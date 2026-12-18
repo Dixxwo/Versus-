@@ -7,21 +7,21 @@ async function cached(req, ctx, key, ttl, fetcher) {
   const cache = caches.default; const ck = new Request(new URL(key, req.url).toString());
   let r = await cache.match(ck); if (r) return r;
   r = await fetcher(); if (!r.ok && r.status !== 400) return r;
-  r = new Response(r.body, r); r.headers.set('cache-control', `public, max-age=${ttl}`);
+  r = new Response(r.body, r); r.headers.set('cache-control', ('public, max-age=' + (ttl)));
   ctx.waitUntil(cache.put(ck, r.clone())); return r;
 }
-const json = (o, s = 200, ttl = 3600) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': `public, max-age=${ttl}` } });
+const json = (o, s = 200, ttl = 3600) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': ('public, max-age=' + (ttl)) } });
 async function ygo(q) { const r = await fetch(API + q, { headers: UA, cf: { cacheTtl: 86400, cacheEverything: true } }); if (r.status === 400) return { data: [] }; if (!r.ok) throw new Error('ygo ' + r.status); return r.json(); }
 
 async function search(url) {
   const q = (url.searchParams.get('q') || '').trim().slice(0, 60);
   if (q.length < 2) return json({ data: [] });
   const e = encodeURIComponent(q);
-  const [fr, en] = await Promise.all([ygo(`cardinfo.php?fname=${e}&language=fr&num=40&offset=0`).catch(() => ({ data: [] })), ygo(`cardinfo.php?fname=${e}&num=40&offset=0`).catch(() => ({ data: [] }))]);
+  const [fr, en] = await Promise.all([ygo(('cardinfo.php?fname=' + (e) + '&language=fr&num=40&offset=0')).catch(() => ({ data: [] })), ygo(('cardinfo.php?fname=' + (e) + '&num=40&offset=0')).catch(() => ({ data: [] }))]);
   const byId = new Map(); (fr.data || []).forEach(c => byId.set(c.id, c));
   const missing = (en.data || []).filter(c => !byId.has(c.id)).slice(0, 40);
   if (missing.length) {
-    const tr = await ygo(`cardinfo.php?id=${missing.map(c => c.id).join(',')}&language=fr`).catch(() => ({ data: [] }));
+    const tr = await ygo(('cardinfo.php?id=' + (missing.map(c => c.id).join(',')) + '&language=fr')).catch(() => ({ data: [] }));
     const trm = new Map((tr.data || []).map(c => [c.id, c]));
     missing.forEach(c => byId.set(c.id, trm.get(c.id) || Object.assign(c, { name_en: c.name })));
   }
@@ -40,20 +40,46 @@ export default {
         const ids = (url.searchParams.get('ids') || '').split(',').filter(x => /^\d+$/.test(x)).slice(0, 50);
         if (!ids.length) return json({ data: [] });
         return await cached(req, ctx, '/__c/c?ids=' + ids.join(','), 86400, async () => {
-          const fr = await ygo(`cardinfo.php?id=${ids.join(',')}&language=fr`).catch(() => ({ data: [] }));
+          const fr = await ygo(('cardinfo.php?id=' + (ids.join(',')) + '&language=fr')).catch(() => ({ data: [] }));
           const got = new Set((fr.data || []).map(c => String(c.id))); const rest = ids.filter(i => !got.has(i));
-          const en = rest.length ? await ygo(`cardinfo.php?id=${rest.join(',')}`).catch(() => ({ data: [] })) : { data: [] };
+          const en = rest.length ? await ygo(('cardinfo.php?id=' + (rest.join(',')))).catch(() => ({ data: [] })) : { data: [] };
           return json({ data: [...(fr.data || []), ...(en.data || []).map(c => Object.assign(c, { name_en: c.name }))] }, 200, 86400);
         });
       }
       if (p === '/api/archetypes') return await cached(req, ctx, '/__c/arch', 604800, async () => json(await ygo('archetypes.php'), 200, 604800));
       const m = p.match(/^\/card-img\/(small|big)\/(\d+)\.jpg$/);
       if (m) return await cached(req, ctx, p, 2592000, async () => {
-        const r = await fetch(`${IMG}${m[1] === 'big' ? 'cards' : 'cards_small'}/${m[2]}.jpg`, { headers: UA, cf: { cacheTtl: 2592000, cacheEverything: true } });
+        const r = await fetch(((IMG) + (m[1] === 'big' ? 'cards' : 'cards_small') + '/' + (m[2]) + '.jpg'), { headers: UA, cf: { cacheTtl: 2592000, cacheEverything: true } });
         if (!r.ok) return new Response('not found', { status: 404 });
         return new Response(r.body, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=2592000, immutable' } });
       });
     } catch (e) { return json({ error: 'upstream' }, 502, 0); }
-    return env.ASSETS.fetch(req);
+    return serveStatic(req, ctx, url);
   }
 };
+
+// Fichiers de l'appli : lus dans le dépôt GitHub public, mis en cache par Cloudflare
+const SRC = 'https://raw.githubusercontent.com/Dixxwo/Versus-/main/';
+const CT = { html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8', webmanifest: 'application/manifest+json', webp: 'image/webp', png: 'image/png', woff2: 'font/woff2', json: 'application/json', txt: 'text/plain; charset=utf-8' };
+const VERSION = '1';
+async function serveStatic(req, ctx, url) {
+  let p = url.pathname.replace(/^\/+/, '');
+  if (!p || p.endsWith('/')) p += 'index.html';
+  if (p.includes('..') || p.startsWith('.') || p.startsWith('worker/') || /(^|\/)(CLAUDE|README)\.md$/.test(p)) return new Response('Introuvable', { status: 404 });
+  const ext = (p.split('.').pop() || '').toLowerCase();
+  if (!CT[ext]) return new Response('Introuvable', { status: 404 });
+  const longCache = /^(img|fonts)\//.test(p) || ext === 'png';
+  const ttl = longCache ? 604800 : 60;
+  const cache = caches.default; const key = new Request(('https://versus-cache/' + (VERSION) + '/' + (p)));
+  let r = await cache.match(key);
+  if (!r) {
+    const up = await fetch(SRC + p, { cf: { cacheTtl: ttl, cacheEverything: true } });
+    if (!up.ok) return new Response('Introuvable', { status: 404 });
+    r = new Response(up.body, { headers: { 'content-type': CT[ext], 'cache-control': ('public, max-age=' + (ttl)) } });
+    ctx.waitUntil(cache.put(key, r.clone()));
+  }
+  const h = new Headers(r.headers);
+  h.set('x-content-type-options', 'nosniff'); h.set('referrer-policy', 'strict-origin-when-cross-origin');
+  h.set('cache-control', longCache ? 'public, max-age=604800' : 'no-cache');
+  return new Response(r.body, { status: 200, headers: h });
+}

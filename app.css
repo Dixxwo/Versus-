@@ -291,7 +291,9 @@ table.mut-t td.rl{text-align:left;font:700 10px Cinzel,serif;color:var(--cream);
 
 .onbw{position:relative;max-width:340px;margin:0 auto}.onbw .pill{position:absolute;right:3%;bottom:0;display:flex;align-items:center;gap:6px;height:30px;padding:0 14px;border-radius:15px;background:linear-gradient(180deg,#2a2015,#0f0a06);box-shadow:0 0 0 1px #b88a3a,0 4px 10px rgba(0,0,0,.6);font:600 13px Inter,sans-serif;color:var(--cream)}
 
-body.with-nav #frame{bottom:calc(70px + var(--safe-b));border-bottom-width:24px}
+body.with-nav #frame{bottom:calc(70px + var(--safe-b));border-bottom-width:24px;-webkit-mask:radial-gradient(circle 44px at 50% calc(100% + 11px),transparent 98%,#000 100%);mask:radial-gradient(circle 44px at 50% calc(100% + 11px),transparent 98%,#000 100%)}
+.tr-pick{position:relative;display:block;margin:0 auto;border:0;padding:0;background:none;width:100%}
+.tr-pick .tr-edit{position:absolute;left:50%;bottom:-14px;transform:translateX(-50%);margin:0;box-shadow:0 4px 12px rgba(0,0,0,.6)}
 
 .mrow{display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid rgba(212,166,81,.15);text-decoration:none;color:inherit;min-width:0}
 .mrow:last-child{border-bottom:0}

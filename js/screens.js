@@ -9,7 +9,8 @@ const pseudo = () => S.data.profile.pseudo || 'Duelliste';
 const cardImg = (id, big) => id ? img(id, big) : 'img/hero.webp';
 // Monstres d'exemple quand un deck ou la collection est vide
 const SAMPLE = [46986414, 89631139, 74677422, 38033121, 70781052, 68468459];
-const sampleOf = d => { let h = 0; for (const ch of String(d.id || d.name || '')) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return SAMPLE[h % SAMPLE.length]; };
+const ARCH = [[/brand|albaz|déchu|dechu/i, 68468459], [/magicien|magician/i, 46986414], [/blue|bleu/i, 89631139], [/red.?eyes|rouges/i, 74677422]];
+const sampleOf = d => { const a = ARCH.find(([r]) => r.test(d.name || '')); if (a) return a[1]; let h = 0; for (const ch of String(d.id || d.name || '')) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return SAMPLE[h % SAMPLE.length]; };
 const deckArt = d => img(coverOf(d) || sampleOf(d));
 
 /* ---------- 1. Ouverture ---------- */
@@ -69,19 +70,40 @@ R.hub = {
       <button class="hub-c" data-act="ygo" aria-label="Entrer dans Yu-Gi-Oh!"><span class="in"><span class="gt" style="font-size:clamp(18px,6vw,25px);display:block">Yu-Gi-Oh!</span><span class="lab" style="display:block;margin-top:4px;font-size:9px;white-space:nowrap">CARTES PHYSIQUES</span><span class="lab" style="display:block;font-size:9px;color:var(--gold2)">${S.data.decks.length} DECK${S.data.decks.length > 1 ? 'S' : ''}</span></span><span class="go">ENTRER</span></button>
       <button class="hub-s r" data-act="locked" aria-label="Clash Royale, bientôt"><span>CLASH<br>ROYALE<br>(BIENTÔT)</span></button></div>
     <div class="soon"><div class="gt h3">Bientôt</div><div class="lab" style="margin-top:6px">CALL OF DUTY · CLASH ROYALE</div></div>`; },
-  act: { ygo: () => go('#/enter'), locked: () => toast('Cette arène arrive bientôt') }
+  act: { ygo: () => go(introOn() ? '#/enter' : '#/ygo'), locked: () => toast('Cette arène arrive bientôt') }
 };
 
 /* ---------- 5. Entrée ---------- */
 R.enter = {
-  html: () => { const fav = favDeck(); return `<div class="tr-scr"><div class="cz" style="font-size:16px;letter-spacing:4px;color:var(--cream)">C’EST L’HEURE DU</div><div class="gt" style="font-size:72px;letter-spacing:4px">DUEL</div>
-    <img class="tr-card" src="${fav ? deckArt(fav) : 'img/fire.webp'}" alt="" style="${fav ? 'border-radius:8px;box-shadow:0 0 0 3px #b88a3a,0 20px 50px rgba(0,0,0,.7)' : ''}">
-    <p class="mut" style="margin-top:28px;font-size:13px">${fav ? `Ton deck fétiche · ${esc(fav.name)}` : 'Ta carte fétiche · bientôt choisie dans ta collection'}</p>
-    <button class="pg enter-b" style="max-width:240px;margin:24px auto 0" data-act="go">Entrer</button></div>`; },
-  mount: () => { R.enter._t = setTimeout(() => { if (location.hash === '#/enter') go('#/ygo'); }, 3200); },
-  act: { go: () => { clearTimeout(R.enter._t); go('#/ygo'); } }
+  html: () => { const fav = favDeck(); const D = S.data.decks.filter(d => !d.archived); const cid = favCardId(fav);
+    return `<div class="tr-scr"><div class="cz" style="font-size:16px;letter-spacing:4px;color:var(--cream)">C’EST L’HEURE DU</div><div class="gt" style="font-size:72px;letter-spacing:4px">DUEL</div>
+    <button class="tr-pick" data-act="card" aria-label="Choisir ma carte fétiche"><img class="tr-card" src="${cid ? img(cid, true) : 'img/fire.webp'}" alt="" onerror="this.src='img/fire.webp'" style="${cid ? 'border-radius:8px;box-shadow:0 0 0 3px #b88a3a,0 20px 50px rgba(0,0,0,.7)' : ''}"><span class="chip on tr-edit">Changer la carte</span></button>
+    ${D.length ? `<div class="lab" style="margin-top:26px">TON DECK FÉTICHE</div><div style="margin-top:8px">${D.map(d => `<button class="chip ${fav && fav.id === d.id ? 'on' : ''}" data-act="deck" data-v="${d.id}">${esc(d.name)}</button>`).join('')}</div>`
+      : '<p class="mut" style="margin-top:26px;font-size:13px">Crée un deck pour choisir ton deck fétiche.</p>'}
+    <button class="pg enter-b" style="max-width:240px;margin:22px auto 0" data-act="go">Entrer</button>
+    <p class="sb" style="margin-top:14px">${P().introDone ? 'Tu peux masquer cet écran dans ton profil.' : 'Cet écran ne s’affichera plus ensuite. Tu pourras tout changer dans ton profil.'}</p></div>`; },
+  act: {
+    deck: (e, b) => { P().favDeck = b.dataset.v; save(); render(); },
+    card: () => pickFavCard(),
+    go: () => { P().introDone = true; save(); go('#/ygo'); }
+  }
 };
+
+// Choix de la carte fétiche : cartes du deck fétiche + recherche
+function pickFavCard() {
+  const fav = favDeck(); const own = fav ? allIds(curVer(fav)) : [];
+  const row = c => `<div class="res"><img src="${img(c.id)}" alt="" loading="lazy" onerror="this.src='img/hero.webp'"><div class="grow"><div class="n ell">${esc(c.name)}</div><div class="s ell">${esc(c.type || '')}</div></div><button class="pg sm" data-fc="${c.id}">Choisir</button></div>`;
+  const el = sheet(`<div class="gt h2 center" style="margin-bottom:12px">Ta carte fétiche</div><input class="inp" id="fcq" placeholder="Chercher une carte (ex. Albaz)"><div id="fcr" style="max-height:52dvh;overflow:auto;margin-top:10px">${own.length ? `<div class="lab" style="margin:4px 0 6px">DANS ${esc(fav.name.toUpperCase())}</div>` + own.map(id => row({ id, name: cname(id), type: S.cards.get(Number(id))?.type })).join('') : '<p class="sb center">Tape au moins 2 lettres.</p>'}</div>
+    ${P().favCard ? '<button class="lnk" id="fcx" style="display:block;margin:12px auto 0">Revenir à la couverture du deck</button>' : ''}`);
+  el.addEventListener('click', e => { const b = e.target.closest('[data-fc]'); if (b) { P().favCard = +b.dataset.fc; save(); closeSheet(); toast('Carte fétiche choisie'); render(); } if (e.target.id === 'fcx') { P().favCard = null; save(); closeSheet(); render(); } });
+  const inp = el.querySelector('#fcq'); let t;
+  inp.addEventListener('input', () => { clearTimeout(t); t = setTimeout(async () => { const q = inp.value.trim(); const box = el.querySelector('#fcr'); if (q.length < 2) return; box.innerHTML = '<p class="sb center">Recherche…</p>'; try { const res = await search(q); box.innerHTML = res.length ? res.slice(0, 30).map(row).join('') : '<p class="sb center">Aucune carte</p>'; } catch (err) { box.innerHTML = '<p class="sb center">Recherche impossible pour le moment</p>'; } }, 380); });
+}
+const P = () => S.data.profile;
+const favCardId = d => P().favCard || (d ? coverOf(d) || sampleOf(d) : null);
+const introOn = () => !P().introDone || P().showIntro;
 function favDeck() {
+  const chosen = P().favDeck && deckById(P().favDeck); if (chosen && !chosen.archived) return chosen;
   const cnt = {}; S.data.matches.forEach(m => { if (m.deckId) cnt[m.deckId] = (cnt[m.deckId] || 0) + 1; });
   const best = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0];
   return (best && deckById(best[0])) || S.data.decks.find(d => !d.archived) || null;
@@ -101,7 +123,7 @@ R.ygo = {
         <div style="width:1px;background:linear-gradient(180deg,transparent,#b88a3a,transparent)"></div>
         <div style="flex:1"><div class="lab" style="text-align:right">${last.length} DERNIERS <b class="win">${lw}V</b> · <b class="loss">${last.length - lw}D</b></div><div class="bars" style="margin-top:8px">${last.map(m => `<i class="${m.result === 'W' ? '' : 'l'}" style="height:${m.result === 'W' ? 100 : 45}%"></i>`).join('')}</div></div></div>`
         : `<div class="empty"><b>Aucun duel pour l’instant</b>Lance ton premier duel avec le médaillon en bas.</div>`}
-      ${fav ? `<a href="#/deck/${fav.id}" class="pn row-p" style="margin-top:14px"><img src="${deckArt(fav)}" alt="" style="width:42px;height:58px;object-fit:cover;border-radius:3px"><div class="grow"><div class="lab">DECK FAVORI</div><div class="nm ell">${esc(fav.name)}</div><div class="sb">${fs.n ? `${fs.rate} % · ${fs.n} duel${fs.n > 1 ? 's' : ''} · ` : ''}v${fav.vers.length}</div></div><span class="pg sm">Modifier</span></a>`
+      ${fav ? `<a href="#/deck/${fav.id}" class="pn row-p" style="margin-top:14px"><img src="${img(favCardId(fav))}" alt="" style="width:42px;height:58px;object-fit:cover;border-radius:3px"><div class="grow"><div class="lab">DECK FAVORI</div><div class="nm ell">${esc(fav.name)}</div><div class="sb">${fs.n ? `${fs.rate} % · ${fs.n} duel${fs.n > 1 ? 's' : ''} · ` : ''}v${fav.vers.length}</div></div><span class="pg sm">Modifier</span></a>`
         : `<a href="#/decks" class="pg dark md" style="margin-top:12px">Créer mon premier deck</a>`}
     </div>
     <div class="row" style="gap:8px;margin-top:12px"><a class="pg md" href="#/new" style="flex:1">⚔ Nouveau duel</a><a class="pg dark md" href="#/lp" style="flex:1">Points de vie</a></div>
@@ -400,16 +422,23 @@ R.stats = {
 /* ---------- 13. Profil ---------- */
 R.profile = {
   nav: 'home',
+  mount: () => { const id = Number(favCardId(favDeck())); if (id && !S.cards.has(id)) ensure([id]).then(() => S.cards.has(id) && location.hash === '#/profile' && render()); },
   html: () => { const st = mstats(S.data.matches); const fav = favDeck(); return hdr('Mon profil', 'SUR CE TÉLÉPHONE', 'back', `<a href="#/settings" class="ib gear" aria-label="Réglages">${ICON.gear}</a>`) + `
     <div class="center enter"><a href="#/avatar" style="display:inline-block">${avatar(null, 112)}</a><div class="gt" style="font-size:28px;margin-top:12px">${esc(pseudo())}</div>
     <div class="sb">membre depuis ${new Date(S.data.created).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}</div>
     <button class="lnk" data-act="ps">Modifier le pseudo</button> · <a class="lnk" href="#/avatar">Changer d’avatar</a></div>
     <div class="kpis" style="margin-top:12px"><div class="kpi"><b class="num">${st.n}</b><span>Duels</span></div><div class="vsep"></div><div class="kpi"><b class="num">${st.rate} %</b><span>Victoires</span></div><div class="vsep"></div><div class="kpi"><b class="num">${streak(S.data.matches)}</b><span>Série</span></div><div class="vsep"></div><div class="kpi"><b class="num">${S.data.decks.length}</b><span>Decks</span></div></div>
-    ${fav ? sec('Deck favori') + `<a href="#/deck/${fav.id}" class="pn row-p"><img src="${deckArt(fav)}" alt="" style="width:40px;height:56px;object-fit:cover;border-radius:3px"><div class="grow"><div class="nm">${esc(fav.name)}</div><div class="sb">v${fav.vers.length}</div></div><span class="pg sm dark">Voir</span></a>` : ''}
+    ${sec('Deck et carte fétiches')}<div class="pn row-p"><img src="${favCardId(fav) ? img(favCardId(fav)) : 'img/fire.webp'}" alt="" style="width:40px;height:56px;object-fit:cover;border-radius:3px"><div class="grow"><div class="nm">${fav ? esc(fav.name) : 'Aucun deck'}</div><div class="sb ell">${esc(S.cards.get(Number(favCardId(fav)))?.name || '')}</div></div><button class="pg sm dark" data-act="fcard">Carte</button></div>
+    ${S.data.decks.filter(d => !d.archived).length > 1 ? `<div style="margin:8px 0 4px">${S.data.decks.filter(d => !d.archived).map(d => `<button class="chip ${fav && fav.id === d.id ? 'on' : ''}" data-act="fdeck" data-v="${d.id}">${esc(d.name)}</button>`).join('')}</div>` : ''}
+    <button class="pn row-p" data-act="intro" style="margin-top:8px;width:100%;text-align:left"><div class="grow"><div class="nm" style="font-size:14px">Écran « C’est l’heure du duel »</div><div class="sb">Afficher à chaque entrée dans Yu-Gi-Oh!</div></div><span class="chk ${P().showIntro ? 'on' : ''}">${P().showIntro ? '✓' : ''}</span></button>
+
     ${sec('Social')}<div class="list">${[['Mes amis', 'Ajoute tes amis par pseudo', 'K'], ['Mon équipe', 'Duo ou club, invitations', 'E'], ['Salle de duel', 'Défie une autre équipe', 'S']].map(([t, s, l], i) => `<button class="pn row-p" data-act="soon">${medal(l, 32, i + 1)}<div class="grow"><div class="nm" style="font-size:14px">${t}</div><div class="sb">${s}</div></div><span class="badge">BIENTÔT</span></button>`).join('')}</div>`; },
   act: {
     ps: () => { const el = sheet(`<div class="gt h2 center" style="margin-bottom:12px">Ton pseudo</div><input class="inp" id="np" maxlength="20" value="${esc(S.data.profile.pseudo)}"><div class="sp"></div><button class="pg" id="ok">Enregistrer</button>`); el.querySelector('#ok').onclick = () => { const v = el.querySelector('#np').value.trim(); if (v.length < 3) return toast('3 caractères minimum'); S.data.profile.pseudo = v; save(); closeSheet(); render(); }; },
-    soon: () => toast('Les comptes en ligne arrivent dans la prochaine version')
+    soon: () => toast('Les comptes en ligne arrivent dans la prochaine version'),
+    fcard: () => pickFavCard(),
+    fdeck: (e, b) => { P().favDeck = b.dataset.v; save(); render(); },
+    intro: () => { P().showIntro = !P().showIntro; save(); render(); }
   }
 };
 

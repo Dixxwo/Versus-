@@ -1,6 +1,6 @@
 // Versus service worker : coquille hors ligne + cache des images de cartes
-const V = 'versus-v3';
-const SHELL = ['/', '/index.html', '/app.css?v=3', '/js/app.js?v=3', '/js/core.js', '/js/cards.js', '/js/ui.js', '/js/screens.js', '/js/duel.js', '/manifest.webmanifest', '/img/logo.webp', '/img/smoke.webp', '/img/frame.webp', '/img/splash.webp', '/img/nav.webp', '/fonts/cinzel-latin-700-normal.woff2', '/fonts/inter-latin-400-normal.woff2'];
+const V = 'versus-v4';
+const SHELL = ['/', '/index.html', '/app.css?v=4', '/js/app.js?v=4', '/js/core.js', '/js/cards.js', '/js/ui.js', '/js/screens.js', '/js/duel.js', '/manifest.webmanifest', '/img/logo.webp', '/img/smoke.webp', '/img/frame.webp', '/img/splash.webp', '/img/nav.webp', '/fonts/cinzel-latin-700-normal.woff2', '/fonts/inter-latin-400-normal.woff2'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V && k !== 'versus-cards').map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {

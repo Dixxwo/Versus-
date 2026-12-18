@@ -85,7 +85,22 @@ export function diff(a, b) {
   return ch;
 }
 export const changesTxt = ch => ch.length ? ch.map(c => `${c.d > 0 ? '+' : '−'}${Math.abs(c.d)} ${cname(c.id)}${c.z !== 'main' ? ` (${c.z === 'extra' ? 'Extra' : 'Side'})` : ''}`).join(' · ') : 'Aucun changement';
-export const coverOf = d => { const v = curVer(d); return d.cover || +Object.keys(v.main)[0] || +Object.keys(v.extra)[0] || null; };
+// Couverture : choisie, sinon le premier monstre du deck (Main puis Extra)
+export const coverOf = d => { const v = curVer(d); if (d.cover) return d.cover;
+  const ids = [...Object.keys(v.main), ...Object.keys(v.extra)];
+  const mon = ids.find(id => kind(S.cards.get(Number(id))) === 'monster' && S.cards.has(Number(id)));
+  return +(mon || ids[0]) || null; };
+// Carte « Versus » : illustration dans un cadre or, nom en français
+export function vcard(id, extraCls = '') {
+  const c = S.cards.get(Number(id)) || {}; const lv = c.level || 0;
+  const name = c.name || '';
+  const fs = name.length > 26 ? 10 : name.length > 18 ? 12 : 14;
+  const stats = c.atk != null ? `ATK ${c.atk}${c.def != null ? ` · DEF ${c.def}` : ''}` : (c.type ? (/Spell/.test(c.type) ? 'CARTE MAGIE' : /Trap/.test(c.type) ? 'CARTE PIÈGE' : '') : '');
+  return `<div class="vc ${extraCls}"><div class="vc-n" style="font-size:${fs}px">${esc(name || '…')}</div>
+    ${lv && !/Link/.test(c.type || '') ? `<div class="vc-lv">${'★'.repeat(Math.min(lv, 12))}</div>` : '<div class="vc-lv"></div>'}
+    <div class="vc-a"><img src="/card-img/art/${id}.jpg" alt="${esc(name)}" onerror="this.src='/card-img/big/${id}.jpg'"><i class="vc-sh"></i><i class="vc-em"></i></div>
+    <div class="vc-b">${c.arch ? `<span>${esc(c.arch)}</span>` : '<span></span>'}<b>${stats}</b></div></div>`;
+}
 
 /* ---------- stats ---------- */
 export function mstats(list) {

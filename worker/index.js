@@ -47,9 +47,9 @@ export default {
         });
       }
       if (p === '/api/archetypes') return await cached(req, ctx, '/__c/arch', 604800, async () => json(await ygo('archetypes.php'), 200, 604800));
-      const m = p.match(/^\/card-img\/(small|big)\/(\d+)\.jpg$/);
+      const m = p.match(/^\/card-img\/(small|big|art)\/(\d+)\.jpg$/);
       if (m) return await cached(req, ctx, p, 2592000, async () => {
-        const r = await fetch(((IMG) + (m[1] === 'big' ? 'cards' : 'cards_small') + '/' + (m[2]) + '.jpg'), { headers: UA, cf: { cacheTtl: 2592000, cacheEverything: true } });
+        const r = await fetch(((IMG) + (m[1] === 'big' ? 'cards' : m[1] === 'art' ? 'cards_cropped' : 'cards_small') + '/' + (m[2]) + '.jpg'), { headers: UA, cf: { cacheTtl: 2592000, cacheEverything: true } });
         if (!r.ok) return new Response('not found', { status: 404 });
         return new Response(r.body, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=2592000, immutable' } });
       });

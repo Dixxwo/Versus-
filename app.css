@@ -309,3 +309,19 @@ body.with-nav #frame{bottom:calc(70px + var(--safe-b));border-bottom-width:24px;
 .hbtn{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;padding-top:12px}
 .hbtn .pg{flex:1 1 90px;min-width:0;padding:0 10px;letter-spacing:.6px}
 .pg.sm{padding:0 12px}
+
+/* carte Versus (illustration + nom français) */
+.vc{position:relative;width:62%;max-width:250px;aspect-ratio:59/86;margin:30px auto 0;padding:7% 6% 5%;border-radius:12px;display:flex;flex-direction:column;gap:3%;
+  background:radial-gradient(ellipse at 50% 0%,#3a2a14,#120c06 70%);box-shadow:0 0 0 2px #f0cf7f,0 0 0 5px #120c06,0 0 0 6.5px #b88a3a,0 24px 50px rgba(0,0,0,.75),0 0 40px rgba(240,207,127,.25);text-align:left}
+.vc::before{content:"";position:absolute;inset:5px;border-radius:8px;border:1px solid rgba(240,207,127,.35);pointer-events:none}
+.vc-n{font:700 14px/1.15 Cinzel,serif;color:#fff3cf;padding:5px 8px;border-radius:4px;background:linear-gradient(180deg,#2e2214,#120c06);box-shadow:inset 0 0 0 1px rgba(240,207,127,.55);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 2px #000}
+.vc-lv{height:12px;font-size:11px;line-height:12px;text-align:right;color:#f6b73c;letter-spacing:1px;text-shadow:0 0 4px rgba(246,183,60,.8)}
+.vc-a{position:relative;flex:1;border-radius:3px;overflow:hidden;box-shadow:0 0 0 1.5px #c99540,0 0 0 3px #120c06,0 0 0 4px rgba(212,166,81,.5)}
+.vc-a img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;animation:kb 14s ease-in-out infinite alternate}
+.vc-sh{position:absolute;inset:0;background:linear-gradient(115deg,transparent 30%,rgba(255,240,200,.0) 38%,rgba(255,240,200,.45) 47%,rgba(190,160,255,.25) 52%,transparent 62%);background-size:250% 100%;mix-blend-mode:screen;animation:sheen 5s ease-in-out infinite}
+.vc-em{position:absolute;inset:0;background:radial-gradient(2px 2px at 20% 90%,#ffb35c,transparent),radial-gradient(1.5px 1.5px at 60% 95%,#ffd27a,transparent),radial-gradient(2px 2px at 80% 88%,#ff9a4a,transparent),radial-gradient(1.5px 1.5px at 40% 92%,#ffe1a0,transparent);animation:embers 4s linear infinite;mix-blend-mode:screen}
+.vc-b{display:flex;justify-content:space-between;align-items:center;gap:6px;font:600 9px Inter,sans-serif;color:var(--muted);padding:4px 6px;border-top:1px solid rgba(212,166,81,.35)}
+.vc-b span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.vc-b b{color:var(--cream);font:700 10px Cinzel,serif;white-space:nowrap}
+.tr-vc{animation:pop .7s cubic-bezier(.2,.8,.2,1) both,float 5s .7s ease-in-out infinite}
+@keyframes kb{from{transform:scale(1.04) translate(0,0)}to{transform:scale(1.16) translate(-3%,-2%)}}
+@keyframes embers{from{transform:translateY(0);opacity:1}to{transform:translateY(-120%);opacity:0}}

@@ -1,7 +1,7 @@
 // Écrans Versus
 import { S, esc, save, toast, sheet, closeSheet, confirmBox, uid, pct, fmtDate, resetAll } from './core.js';
 import { search, ensure, img, cname, isExtra, kind, KIND_FR, BAN_FR, maxCopies } from './cards.js';
-import { ICON, hdr, sec, nav, seg, avatar, medal, toneOf, PORTRAITS, EMBLEMS, emblemSvg, RINGS, curVer, deckCounts, allIds, needs, missing, deckIssues, diff, changesTxt, coverOf, mstats, streak, bestStreak, deckById, heat, zoneCount } from './ui.js';
+import { ICON, hdr, sec, nav, seg, avatar, medal, toneOf, PORTRAITS, EMBLEMS, emblemSvg, RINGS, curVer, deckCounts, allIds, needs, missing, deckIssues, diff, changesTxt, coverOf, vcard, mstats, streak, bestStreak, deckById, heat, zoneCount } from './ui.js';
 
 export const R = {}; // route -> {html, mount}
 const go = h => { location.hash = h; };
@@ -76,9 +76,10 @@ R.hub = {
 
 /* ---------- 5. Entrée ---------- */
 R.enter = {
+  mount: () => { const id = Number(favCardId(favDeck())); if (id && !S.cards.has(id)) ensure([id]).then(() => S.cards.has(id) && location.hash === '#/enter' && render()); },
   html: () => { const fav = favDeck(); const D = S.data.decks.filter(d => !d.archived); const cid = favCardId(fav);
     return `<div class="tr-scr"><div class="cz" style="font-size:16px;letter-spacing:4px;color:var(--cream)">C’EST L’HEURE DU</div><div class="gt" style="font-size:72px;letter-spacing:4px">DUEL</div>
-    <button class="tr-pick" data-act="card" aria-label="Choisir ma carte fétiche"><img class="tr-card" src="${cid ? img(cid, true) : 'img/fire.webp'}" alt="" onerror="this.src='img/fire.webp'" style="${cid ? 'border-radius:8px;box-shadow:0 0 0 3px #b88a3a,0 20px 50px rgba(0,0,0,.7)' : ''}"><span class="chip on tr-edit">Changer la carte</span></button>
+    <button class="tr-pick" data-act="card" aria-label="Choisir ma carte fétiche">${cid ? vcard(cid, 'tr-vc') : '<img class="tr-card" src="img/fire.webp" alt="">'}<span class="chip on tr-edit">Changer la carte</span></button>
     ${D.length ? `<div class="lab" style="margin-top:26px">TON DECK FÉTICHE</div><div style="margin-top:8px">${D.map(d => `<button class="chip ${fav && fav.id === d.id ? 'on' : ''}" data-act="deck" data-v="${d.id}">${esc(d.name)}</button>`).join('')}</div>`
       : '<p class="mut" style="margin-top:26px;font-size:13px">Crée un deck pour choisir ton deck fétiche.</p>'}
     <button class="pg enter-b" style="max-width:240px;margin:22px auto 0" data-act="go">Entrer</button>

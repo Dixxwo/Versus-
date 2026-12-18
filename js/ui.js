@@ -40,7 +40,7 @@ export const medal = (name, size = 36, tone = 0) => {
 export const toneOf = s => [...(s || '')].reduce((a, c) => a + c.charCodeAt(0), 0) % 4;
 
 export function hdr(title, sub = '', left = 'back', right = '') {
-  const l = left === 'back' ? `<button class="ib back" data-act="back" aria-label="Retour"></button>` : left || '<span class="ib ghost"></span>';
+  const l = left === 'back' ? `<button class="ib back" data-act="back" aria-label="Retour"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>` : left || '<span class="ib ghost"></span>';
   return `<div class="hdr">${l}<div class="t"><div class="gt">${esc(title)}</div>${sub ? `<div class="sub">${sub}</div>` : ''}</div>${right || '<span class="ib ghost"></span>'}</div>`;
 }
 export const sec = (t, extra = '') => `<div class="sec"><span class="gt">${esc(t)}</span>${extra}</div>`;
@@ -50,7 +50,7 @@ const IC = {
 };
 export function nav(active) {
   const it = (k, href, label, l, w) => `<a href="${href}" class="${active === k ? 'on' : ''}" style="left:${l}%;width:${w}%" ${active === k ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${IC[k]}</svg>${label}</a>`;
-  return `<nav id="nav" aria-label="Navigation">${it('home', '#/ygo', 'ACCUEIL', 5.4, 19.7)}${it('decks', '#/decks', 'DECKS', 25.1, 18.5)}<a class="med" href="#/new" aria-label="Lancer un duel"></a>${it('coll', '#/collection', 'COLLECTION', 56.9, 17.7)}${it('stats', '#/stats', 'STATS', 74.6, 20)}</nav>`;
+  return `<nav id="nav" aria-label="Navigation">${it('home', '#/ygo', 'ACCUEIL', 5.4, 19.7)}${it('decks', '#/decks', 'DECKS', 25.1, 18.5)}<a class="med" href="#/new" aria-label="Lancer un duel"><i><svg viewBox="0 0 24 24" fill="none" stroke="#2a1a06" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 3.5 L15 15 M13 17 L17 13 M15.5 15.5 L19.5 19.5"/><circle cx="20.4" cy="20.4" r="1.3"/><path d="M20.5 3.5 L9 15 M7 13 L11 17 M8.5 15.5 L4.5 19.5"/><circle cx="3.6" cy="20.4" r="1.3"/></svg></i></a>${it('coll', '#/collection', 'COLLECTION', 56.9, 17.7)}${it('stats', '#/stats', 'STATS', 74.6, 20)}</nav>`;
 }
 export function seg(name, opts, val, cls = '') {
   const i = Math.max(0, opts.findIndex(o => o[0] === val)); const w = 100 / opts.length;
@@ -106,3 +106,5 @@ export function heat(p) { // rouge -> or
   if (p < 45) return 'background:#7a1f2c;color:#ffd9dd'; if (p < 55) return 'background:#8a5a1c;color:#ffe9c4';
   if (p < 65) return 'background:#a8761f;color:#fff3cf'; return 'background:#c99540;color:#2a1a06';
 }
+
+export const ICON = {'back': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>', 'opts': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/></svg>', 'gear': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/></svg>', 'plus': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>'};

@@ -76,8 +76,8 @@ function duelHtml() {
     return `<section class="half ${cls}" aria-label="${p ? 'Adversaire' : 'Toi'}">
       <div class="pl">${p ? medal(oppName(), 40, 2) : avatar(null, 40)}<div><div class="nmx">${esc(p ? oppName() : me)}</div><div class="dk">${esc(p ? (oppDeck() || 'deck inconnu') : (L.deckName || ''))}</div></div></div>
       <div class="lplab">POINTS DE VIE</div><div class="lp num ${low ? 'low' : ''}" id="lp${p}" aria-live="polite">${v}</div>
-      <div class="dbtn"><button class="pq sub" data-d="${p}" data-s="-1">− Retirer</button><button class="pq add" data-d="${p}" data-s="1">Ajouter +</button></div>
-      <button class="pq mini" data-half="${p}" style="margin-top:6px">÷2 Moitié</button></section>`; };
+      <div class="dbtn"><button class="pg red pq" data-d="${p}" data-s="-1">− Retirer</button><button class="pg pq" data-d="${p}" data-s="1">Ajouter +</button></div>
+      <button class="pg dark sm pq mini" data-half="${p}" style="margin-top:8px">÷2 Moitié</button></section>`; };
   return `<div class="duel" id="duel">
     <div class="dtop"><button data-x="undo" aria-label="Annuler la dernière action">↶</button><button data-x="log">Historique</button><button data-x="menu">${L.free ? 'Fin' : 'Fin de manche'}</button></div>
     ${half(0, 'opp')}
@@ -127,7 +127,7 @@ function keypad(p, sign) {
     <div class="disp"><small>${sign < 0 ? '−' : '+'}</small><span id="kv" class="num">0</span></div>
     <div class="quick">${[100, 500, 1000, 2000].map(n => `<button data-q="${n}">${n}</button>`).join('')}</div>
     <div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button data-k="${n}">${n}</button>`).join('')}<button data-k="00">00</button><button data-k="0">0</button><button data-k="del" aria-label="Effacer">⌫</button></div>
-    <div class="act"><button class="cancel" data-a="no">Annuler</button><button class="ok" data-a="ok">Valider</button></div></div>`;
+    <div class="act"><button class="pg dark" data-a="no">Annuler</button><button class="pg" data-a="ok">Valider</button></div></div>`;
   document.body.appendChild(ov);
   const out = ov.querySelector('#kv'); const upd = () => { out.textContent = v ? Number(v).toLocaleString('fr-FR') : '0'; };
   ov.addEventListener('click', e => {

@@ -79,9 +79,9 @@ function duelHtml() {
       <div class="dbtn"><button class="pg red pq" data-d="${p}" data-s="-1">− Retirer</button><button class="pg pq" data-d="${p}" data-s="1">Ajouter +</button></div>
       <button class="pg dark sm pq mini" data-half="${p}" style="margin-top:8px">÷2 Moitié</button></section>`; };
   return `<div class="duel" id="duel">
-    <div class="dtop"><button data-x="undo" aria-label="Annuler la dernière action">↶</button><button data-x="log">Historique</button><button data-x="menu">${L.free ? 'Fin' : 'Fin de manche'}</button></div>
     ${half(0, 'opp')}
     <div class="band"><button data-x="coin">PILE OU FACE</button><div class="mid">${L.free ? 'DUEL LIBRE' : `MANCHE ${g} · ${L.bo === 3 ? 'BO3' : 'BO1'}`}<small>${L.free ? 'non enregistré' : `${L.games.filter(x => x.win).length} – ${L.games.filter(x => !x.win).length}`}</small></div><button data-x="dice">LANCER LE DÉ</button></div>
+    <div class="dtop"><button data-x="undo" aria-label="Annuler la dernière action">↶ Annuler</button><button data-x="log">Historique</button><button data-x="menu">${L.free ? 'Fin du duel' : 'Fin de manche'}</button></div>
     ${half(1, 'me')}
   </div>`;
 }

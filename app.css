@@ -205,7 +205,7 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
 .splash .logo{position:relative;margin-top:calc(46px + var(--safe-t));width:46%;max-width:200px;animation:glow 3s ease-in-out infinite}
 .splash .bolt{position:absolute;inset:0;background:radial-gradient(circle at 50% 40%,rgba(255,255,255,.55),rgba(255,255,255,0) 60%);animation:bolt 4.5s infinite;mix-blend-mode:screen}
 .splash .tt{position:relative;font-size:46px;margin-top:6px;letter-spacing:3px}
-.splash .tag{position:relative;display:flex;align-items:center;gap:12px;font:600 12px Cinzel,serif;letter-spacing:4px;color:var(--cream);margin-top:8px}
+.splash .tag{position:relative;z-index:2;padding:6px 14px;border-radius:14px;background:radial-gradient(ellipse at 50% 50%,rgba(7,5,4,.85),rgba(7,5,4,.55) 60%,rgba(7,5,4,0) 100%);text-shadow:0 0 6px #000,0 0 12px #000,0 1px 2px #000;display:flex;align-items:center;gap:12px;font:600 12px Cinzel,serif;letter-spacing:4px;color:var(--cream);margin-top:8px}
 .splash .tag::before,.splash .tag::after{content:"";width:40px;height:1px;background:var(--gold)}
 .splash .go{position:absolute;left:28px;right:28px;width:auto;bottom:calc(56px + var(--safe-b));height:58px;animation:pulse 2.4s ease-in-out infinite}
 .splash .ver{position:absolute;left:0;right:0;bottom:calc(28px + var(--safe-b));text-align:center;font-size:10px;letter-spacing:2px;color:var(--muted)}
@@ -242,7 +242,7 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
 .band button{border:0;background:none;font:700 10px Cinzel,serif;letter-spacing:1px;color:var(--cream);padding:10px 6px}
 .band .mid{text-align:center;font:700 10px Cinzel,serif;letter-spacing:1px;color:var(--cream);line-height:1.3}
 .band .mid small{display:block;font:500 10px Inter,sans-serif;letter-spacing:0;color:var(--muted)}
-.dtop{position:absolute;right:12px;top:calc(10px + var(--safe-t));z-index:3;display:flex;gap:8px}
+.dtop{position:relative;flex:none;z-index:2;display:flex;justify-content:center;gap:8px;padding:8px 10px;background:#0b0805;box-shadow:0 1px 0 rgba(212,166,81,.4)}
 .dtop button{border:1px solid rgba(212,166,81,.5);border-radius:16px;background:rgba(10,7,4,.7);color:var(--gold);font:700 10px Cinzel,serif;letter-spacing:1px;padding:6px 10px}
 .kp{position:fixed;left:0;right:0;bottom:0;max-width:480px;margin:0 auto;z-index:70;background:linear-gradient(180deg,#1a130b,#0b0805);padding:30px 16px calc(18px + var(--safe-b));animation:up .25s cubic-bezier(.2,.8,.2,1)}
 .kp::before{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:linear-gradient(90deg,transparent,#f0cf7f,transparent)}

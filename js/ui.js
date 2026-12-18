@@ -1,6 +1,9 @@
 // Composants partagés et calculs
 import { S, esc, pct } from './core.js';
-import { cname, isExtra, kind } from './cards.js';
+import { cname, isExtra, kind, ensure } from './cards.js';
+// Charge en tâche de fond les cartes affichées mais pas encore connues (nom français)
+const want = new Set(); let wantT;
+function need(id) { id = Number(id); if (!id || S.cards.has(id) || want.has(id)) return; want.add(id); clearTimeout(wantT); wantT = setTimeout(() => { const ids = [...want]; ensure(ids).then(() => { if (ids.some(i => S.cards.has(i))) dispatchEvent(new Event('cards-loaded')); }); }, 50); }
 
 export const PORTRAITS = [
   ['rival', 'Le Rival', 'img/avatar.webp'], ['ombre', "L'Ombre", 'img/avatar_f.webp'], ['maitre', 'Le Maître', 'img/av_maitre.webp'],
@@ -92,13 +95,13 @@ export const coverOf = d => { const v = curVer(d); if (d.cover) return d.cover;
   return +(mon || ids[0]) || null; };
 // Carte « Versus » : illustration dans un cadre or, nom en français
 export function vcard(id, extraCls = '') {
-  const c = S.cards.get(Number(id)) || {}; const lv = c.level || 0;
+  need(id); const c = S.cards.get(Number(id)) || {}; const lv = c.level || 0;
   const name = c.name || '';
   const fs = name.length > 26 ? 10 : name.length > 18 ? 12 : 14;
   const stats = c.atk != null ? `ATK ${c.atk}${c.def != null ? ` · DEF ${c.def}` : ''}` : (c.type ? (/Spell/.test(c.type) ? 'CARTE MAGIE' : /Trap/.test(c.type) ? 'CARTE PIÈGE' : '') : '');
   return `<div class="vc ${extraCls}"><div class="vc-n" style="font-size:${fs}px">${esc(name || '…')}</div>
     ${lv && !/Link/.test(c.type || '') ? `<div class="vc-lv">${'★'.repeat(Math.min(lv, 12))}</div>` : '<div class="vc-lv"></div>'}
-    <div class="vc-a"><img src="/card-img/art/${id}.jpg" alt="${esc(name)}" onerror="this.src='/card-img/big/${id}.jpg'"><i class="vc-sh"></i><i class="vc-em"></i></div>
+    <div class="vc-a"><img src="/card-img/art/${id}.jpg" alt="${esc(name)}" onerror="this.src='img/hero.webp'"><i class="vc-sh"></i><i class="vc-em"></i></div>
     <div class="vc-b">${c.arch ? `<span>${esc(c.arch)}</span>` : '<span></span>'}<b>${stats}</b></div></div>`;
 }
 
@@ -123,3 +126,6 @@ export function heat(p) { // rouge -> or
 }
 
 export const ICON = {'back': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>', 'opts': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/></svg>', 'gear': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/></svg>', 'plus': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>'};
+
+// Mini carte pour les grilles : illustration + nom français
+export const mcard = id => { need(id); const n = S.cards.get(Number(id))?.name || ''; return `<span class="mc"><img src="/card-img/art/${id}.jpg" alt="" loading="lazy" onerror="this.src='img/hero.webp'"><b>${esc(n)}</b></span>`; };

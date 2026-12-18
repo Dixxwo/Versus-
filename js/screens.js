@@ -1,7 +1,7 @@
 // Écrans Versus
 import { S, esc, save, toast, sheet, closeSheet, confirmBox, uid, pct, fmtDate, resetAll } from './core.js';
 import { search, ensure, img, cname, isExtra, kind, KIND_FR, BAN_FR, maxCopies } from './cards.js';
-import { ICON, hdr, sec, nav, seg, avatar, medal, toneOf, PORTRAITS, EMBLEMS, emblemSvg, RINGS, curVer, deckCounts, allIds, needs, missing, deckIssues, diff, changesTxt, coverOf, vcard, mstats, streak, bestStreak, deckById, heat, zoneCount } from './ui.js';
+import { ICON, hdr, sec, nav, seg, avatar, medal, toneOf, PORTRAITS, EMBLEMS, emblemSvg, RINGS, curVer, deckCounts, allIds, needs, missing, deckIssues, diff, changesTxt, coverOf, vcard, mcard, mstats, streak, bestStreak, deckById, heat, zoneCount } from './ui.js';
 
 export const R = {}; // route -> {html, mount}
 const go = h => { location.hash = h; };
@@ -183,7 +183,7 @@ R.decks = {
 };
 function heroDeck(d) {
   const st = mstats(S.data.matches.filter(m => m.deckId === d.id)); const c = deckCounts(curVer(d)); const mi = missing(d); const empty = !c.main;
-  return `<div class="pn hero enter" style="display:flex;gap:16px;padding:20px 18px;min-height:240px"><img src="${deckArt(d)}" alt="" style="width:40%;max-width:150px;aspect-ratio:59/86;object-fit:cover;border-radius:6px;transform:rotate(-4deg);box-shadow:0 14px 30px rgba(0,0,0,.7),0 0 24px rgba(240,207,127,.3)">
+  return `<div class="pn hero enter" style="display:flex;gap:16px;padding:20px 18px;min-height:240px">${vcard(coverOf(d) || sampleOf(d), 'hero-vc')}
     <div class="grow" style="display:flex;flex-direction:column"><div class="nm" style="font-size:21px">${esc(d.name)} <span style="color:var(--gold)">★</span></div><div style="margin-top:6px"><span class="badge ${mi || empty ? 'r' : ''}">${empty ? 'DECK VIDE' : mi ? 'MANQUE ' + mi : '✓ COMPLET'}</span></div>
     <div class="row" style="align-items:baseline;gap:6px;margin-top:12px"><span class="gt num" style="font-size:36px">${st.n ? st.rate + '%' : '—'}</span><span class="cz" style="font-size:12px;color:var(--gold2)">victoires</span></div>
     <div class="sb num">${st.w} V – ${st.l} D · ${c.main} CARTES · v${d.vers.length}</div>
@@ -232,7 +232,7 @@ R.deck = {
     <div id="results">${resultsHtml(v)}</div>
     <div class="tabsB" role="tablist">${[['main', 'MAIN', c.main + '/60'], ['extra', 'EXTRA', c.extra + '/15'], ['side', 'SIDE', c.side + '/15']].map(t => `<button role="tab" aria-selected="${B.zone === t[0]}" class="${B.zone === t[0] ? 'on' : ''}" data-act="zone" data-v="${t[0]}">${t[1]}<small class="num">${t[2]}</small></button>`).join('')}</div>
     ${B.zone === 'main' ? `<div style="margin:12px 0 4px"><div class="ctypes"><span style="flex:${c.monster || .01};background:#e0a24a"></span><span style="flex:${c.spell || .01};background:#4a9ad6"></span><span style="flex:${c.trap || .01};background:#9a5ad6"></span></div><div class="row" style="justify-content:space-between;font:700 10px Cinzel,serif;letter-spacing:1px"><span style="color:#e0a24a">MONSTRES (${c.monster})</span><span style="color:#4a9ad6">MAGIES (${c.spell})</span><span style="color:#9a5ad6">PIÈGES (${c.trap})</span></div></div>` : '<div class="sp"></div>'}
-    ${ids.length ? `<div class="cgrid">${ids.map(i => { const cd = S.cards.get(+i); return `<button class="cg" data-act="card" data-v="${i}" aria-label="${esc(cname(i))}, ${z[i]} exemplaire${z[i] > 1 ? 's' : ''}"><img src="${img(i)}" alt="" loading="lazy" onerror="this.src='img/hero.webp'"><span class="q">x${z[i]}</span>${cd?.ban != null ? `<span class="ban">${BAN_FR[cd.ban]}</span>` : ''}</button>`; }).join('')}</div>`
+    ${ids.length ? `<div class="cgrid">${ids.map(i => { const cd = S.cards.get(+i); return `<button class="cg" data-act="card" data-v="${i}" aria-label="${esc(cname(i))}, ${z[i]} exemplaire${z[i] > 1 ? 's' : ''}">${mcard(i)}<span class="q">x${z[i]}</span>${cd?.ban != null ? `<span class="ban">${BAN_FR[cd.ban]}</span>` : ''}</button>`; }).join('')}</div>`
       : `<div class="pn empty"><b>Zone vide</b>Cherche une carte au-dessus pour l’ajouter au ${B.zone === 'main' ? 'Main Deck' : B.zone === 'extra' ? 'Extra Deck' : 'Side Deck'}.</div>`}
     <div class="pn bottom" style="margin-top:16px;text-align:center;padding:18px 18px 16px">
       <div class="cz" style="font-size:11px;letter-spacing:1.5px;color:var(--gold2)">CHANGEMENTS DEPUIS LA V${d.vers.length}</div>
@@ -287,8 +287,8 @@ function addCard(id, delta, zoneOverride) {
 function cardSheet(id) {
   const c = S.cards.get(id); const v = B.dirty?.v; const own = S.data.collection[id] || 0;
   const zones = v ? ['main', 'extra', 'side'].filter(z => z !== 'extra' || isExtra(c)).filter(z => !(z === 'main' && isExtra(c))) : [];
-  const el = sheet(`<div class="card-det"><img src="${img(id, true)}" alt="${esc(c?.name || '')}" onerror="this.src='img/hero.webp'"></div>
-    <div class="gt h2 center">${esc(c?.name || cname(id))}</div>${c?.en && c.en !== c.name ? `<div class="center sb">${esc(c.en)}</div>` : ''}
+  const el = sheet(`<div class="card-det">${vcard(id, 'det-vc')}</div>
+    <div class="gt h2 center">${esc(c?.name || cname(id))}</div>
     <div class="center sb" style="margin:6px 0">${esc(c?.type || '')}${c?.attr ? ' · ' + esc(c.attr) : ''}${c?.level ? ' · Niv. ' + c.level : ''}${c?.atk != null ? ` · ATK ${c.atk}${c.def != null ? ' / DEF ' + c.def : ''}` : ''}${c?.ban != null ? ` · <b class="loss">${BAN_FR[c.ban]}</b>` : ''}${c?.price ? ` · ~${c.price} €` : ''}</div>
     ${v ? zones.map(z => `<div class="row" style="justify-content:space-between;padding:8px 2px"><b class="cz">${z === 'main' ? 'Main' : z === 'extra' ? 'Extra' : 'Side'}</b><div class="stepper"><button data-z="${z}" data-d="-1" aria-label="Retirer">−</button><b class="num" id="q-${z}">${v[z][id] || 0}</b><button data-z="${z}" data-d="1" aria-label="Ajouter">+</button></div></div>`).join('') : ''}
     <div class="row" style="justify-content:space-between;padding:8px 2px;border-top:1px solid rgba(212,166,81,.2)"><b class="cz">Je possède</b><div class="stepper"><button data-own="-1" aria-label="Un de moins">−</button><b class="num" id="own">${own}</b><button data-own="1" aria-label="Un de plus">+</button></div></div>
@@ -359,7 +359,7 @@ R.collection = {
       ${shared.length ? sec('Cartes partagées') + `<div class="pn sb">${shared.map(([id, u]) => `<div style="padding:4px 0">⚠ <b>${esc(cname(id))}</b> sert dans ${u.length} decks (${u.reduce((a, b) => a + b[1], 0)} au total) : tu ne peux pas les monter en même temps.</div>`).join('')}</div>` : ''}`
     : `<div class="sp"></div><label class="search"><span class="sr">Ajouter une carte</span><input id="ccs" type="search" enterkeyhint="search" placeholder="Ajouter une carte à ma collection…" value="${esc(C.q)}"></label><div id="cres"></div>
       ${sec('Mes cartes', `<span class="lab" style="order:3">${diffN}</span>`)}
-      ${diffN ? `<div class="cgrid">${Object.entries(col).sort((a, b) => cname(a[0]).localeCompare(cname(b[0]))).map(([id, q]) => `<button class="cg" data-act="ccard" data-v="${id}" aria-label="${esc(cname(id))}, ${q}"><img src="${img(id)}" alt="" loading="lazy" onerror="this.src='img/hero.webp'"><span class="q">x${q}</span></button>`).join('')}</div>` : '<div class="pn empty"><b>Collection vide</b>Cherche une carte et indique combien tu en as.</div>'}`}`;
+      ${diffN ? `<div class="cgrid">${Object.entries(col).sort((a, b) => cname(a[0]).localeCompare(cname(b[0]))).map(([id, q]) => `<button class="cg" data-act="ccard" data-v="${id}" aria-label="${esc(cname(id))}, ${q}">${mcard(id)}<span class="q">x${q}</span></button>`).join('')}</div>` : '<div class="pn empty"><b>Collection vide</b>Cherche une carte et indique combien tu en as.</div>'}`}`;
   },
   mount: () => {
     ensure([...Object.keys(S.data.collection), ...S.data.decks.flatMap(d => allIds(curVer(d)))]).then(() => {});

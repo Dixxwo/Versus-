@@ -8,7 +8,8 @@ export const KIND_FR = { monster: 'Monstre', spell: 'Magie', trap: 'Piège' };
 export const BAN = { Banned: 0, Forbidden: 0, Limited: 1, 'Semi-Limited': 2 };
 export const BAN_FR = { 0: 'INTERDITE', 1: 'LIMITÉE', 2: 'SEMI-LIMITÉE' };
 export const maxCopies = c => (c && c.ban != null) ? c.ban : 3;
-export const img = (id, big) => `/card-img/${big ? 'big' : 'small'}/${id}.jpg`;
+// Illustration seule (sans le texte anglais des cartes officielles)
+export const img = id => `/card-img/art/${id}.jpg`;
 export const cname = id => S.cards.get(Number(id))?.name || `Carte ${id}`;
 
 function slim(c) {

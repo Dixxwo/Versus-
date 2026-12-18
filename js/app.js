@@ -41,6 +41,7 @@ app.addEventListener('click', e => {
 const setNW = () => document.documentElement.style.setProperty('--nw', Math.min(innerWidth, 480) + 'px');
 addEventListener('resize', setNW); setNW();
 addEventListener('hashchange', () => render());
+addEventListener('cards-loaded', () => { if (!document.getElementById('sheet')) render(true); });
 
 (async () => {
   await load(); await loadLive();

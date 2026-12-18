@@ -203,7 +203,13 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
 .splash{position:relative;min-height:100dvh;overflow:hidden;display:flex;flex-direction:column;align-items:center}
 .splash .art{position:absolute;inset:0;background:url(img/splash.webp) center bottom/cover no-repeat}
 .splash .logo{position:relative;margin-top:calc(46px + var(--safe-t));width:46%;max-width:200px;animation:glow 3s ease-in-out infinite}
-.splash .bolt{position:absolute;inset:0;background:radial-gradient(circle at 50% 40%,rgba(255,255,255,.55),rgba(255,255,255,0) 60%);animation:bolt 4.5s infinite;mix-blend-mode:screen}
+.splash .bolt{position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse 80% 45% at 50% 18%,rgba(214,196,255,.38),rgba(240,207,127,.12) 45%,rgba(255,255,255,0) 75%);animation:skyflash 7s ease-in-out infinite;mix-blend-mode:screen;pointer-events:none}
+.splash .sky{position:absolute;left:0;top:0;width:100%;height:42%;pointer-events:none;mix-blend-mode:screen}
+.splash .sky .b{fill:none;stroke:#f6efff;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;opacity:0;filter:drop-shadow(0 0 3px #c9b6ff) drop-shadow(0 0 9px rgba(160,130,255,.8));stroke-dasharray:600;stroke-dashoffset:600;animation:strike 7s linear infinite}
+.splash .sky .b1{animation-delay:2.3s;stroke-width:1.3}.splash .sky .b2{animation-delay:4.6s;stroke:#fff3cf;filter:drop-shadow(0 0 3px #f0cf7f) drop-shadow(0 0 10px rgba(240,190,90,.8))}
+.splash .sky .b3{animation-delay:5.7s;stroke-width:1}.splash .sky .b4{animation-delay:3.4s;stroke-width:1}
+@keyframes strike{0%{opacity:0;stroke-dashoffset:600}1%{opacity:1}4%{stroke-dashoffset:0;opacity:1}5%{opacity:.35}6%{opacity:1}9%{opacity:.6}14%{opacity:0;stroke-dashoffset:0}100%{opacity:0;stroke-dashoffset:0}}
+@keyframes skyflash{0%,100%{opacity:0}3%{opacity:.85}6%{opacity:.4}8%{opacity:.7}20%{opacity:0}33%{opacity:0}36%{opacity:.5}48%{opacity:0}66%{opacity:0}69%{opacity:.75}72%{opacity:.35}74%{opacity:.6}88%{opacity:0}}
 .splash .tt{position:relative;font-size:46px;margin-top:6px;letter-spacing:3px}
 .splash .tag{position:relative;z-index:2;padding:6px 14px;border-radius:14px;background:radial-gradient(ellipse at 50% 50%,rgba(7,5,4,.85),rgba(7,5,4,.55) 60%,rgba(7,5,4,0) 100%);text-shadow:0 0 6px #000,0 0 12px #000,0 1px 2px #000;display:flex;align-items:center;gap:12px;font:600 12px Cinzel,serif;letter-spacing:4px;color:var(--cream);margin-top:8px}
 .splash .tag::before,.splash .tag::after{content:"";width:40px;height:1px;background:var(--gold)}

@@ -1,6 +1,6 @@
 // Écrans Versus
 import { S, esc, save, toast, sheet, closeSheet, confirmBox, uid, pct, fmtDate, resetAll } from './core.js';
-import { search, ensure, img, cname, isExtra, kind, KIND_FR, BAN_FR, maxCopies } from './cards.js';
+import { search, ensure, img, cname, typeLine, attrFr, isExtra, kind, KIND_FR, BAN_FR, maxCopies } from './cards.js';
 import { ICON, hdr, sec, nav, seg, avatar, medal, toneOf, PORTRAITS, EMBLEMS, emblemSvg, RINGS, curVer, deckCounts, allIds, needs, missing, deckIssues, diff, changesTxt, coverOf, vcard, mcard, mstats, streak, bestStreak, deckById, heat, zoneCount } from './ui.js';
 
 export const R = {}; // route -> {html, mount}
@@ -94,8 +94,8 @@ R.enter = {
 // Choix de la carte fétiche : cartes du deck fétiche + recherche
 function pickFavCard() {
   const fav = favDeck(); const own = fav ? allIds(curVer(fav)) : [];
-  const row = c => `<div class="res"><img src="${img(c.id)}" alt="" loading="lazy" onerror="this.src='img/hero.webp'"><div class="grow"><div class="n ell">${esc(c.name)}</div><div class="s ell">${esc(c.type || '')}</div></div><button class="pg sm" data-fc="${c.id}">Choisir</button></div>`;
-  const el = sheet(`<div class="gt h2 center" style="margin-bottom:12px">Ta carte fétiche</div><input class="inp" id="fcq" placeholder="Chercher une carte (ex. Albaz)"><div id="fcr" style="max-height:52dvh;overflow:auto;margin-top:10px">${own.length ? `<div class="lab" style="margin:4px 0 6px">DANS ${esc(fav.name.toUpperCase())}</div>` + own.map(id => row({ id, name: cname(id), type: S.cards.get(Number(id))?.type })).join('') : '<p class="sb center">Tape au moins 2 lettres.</p>'}</div>
+  const row = c => `<div class="res"><img src="${img(c.id)}" alt="" loading="lazy" onerror="this.src='img/hero.webp'"><div class="grow"><div class="n ell">${esc(c.name)}</div><div class="s ell">${esc(typeLine(c))}</div></div><button class="pg sm" data-fc="${c.id}">Choisir</button></div>`;
+  const el = sheet(`<div class="gt h2 center" style="margin-bottom:12px">Ta carte fétiche</div><input class="inp" id="fcq" placeholder="Chercher une carte (ex. Albaz)"><div id="fcr" style="max-height:52dvh;overflow:auto;margin-top:10px">${own.length ? `<div class="lab" style="margin:4px 0 6px">DANS ${esc(fav.name.toUpperCase())}</div>` + own.map(id => row(S.cards.get(Number(id)) || { id, name: cname(id) })).join('') : '<p class="sb center">Tape au moins 2 lettres.</p>'}</div>
     ${P().favCard ? '<button class="lnk" id="fcx" style="display:block;margin:12px auto 0">Revenir à la couverture du deck</button>' : ''}`);
   el.addEventListener('click', e => { const b = e.target.closest('[data-fc]'); if (b) { P().favCard = +b.dataset.fc; save(); closeSheet(); toast('Carte fétiche choisie'); render(); } if (e.target.id === 'fcx') { P().favCard = null; save(); closeSheet(); render(); } });
   const inp = el.querySelector('#fcq'); let t;
@@ -183,7 +183,7 @@ R.decks = {
 };
 function heroDeck(d) {
   const st = mstats(S.data.matches.filter(m => m.deckId === d.id)); const c = deckCounts(curVer(d)); const mi = missing(d); const empty = !c.main;
-  return `<div class="pn hero enter" style="display:flex;gap:16px;padding:20px 18px;min-height:240px">${vcard(coverOf(d) || sampleOf(d), 'hero-vc')}
+  return `<div class="pn hero enter" style="display:flex;gap:16px;padding:20px 18px;min-height:240px">${vcard(coverOf(d) || sampleOf(d), 'hero-vc', true)}
     <div class="grow" style="display:flex;flex-direction:column"><div class="nm" style="font-size:21px">${esc(d.name)} <span style="color:var(--gold)">★</span></div><div style="margin-top:6px"><span class="badge ${mi || empty ? 'r' : ''}">${empty ? 'DECK VIDE' : mi ? 'MANQUE ' + mi : '✓ COMPLET'}</span></div>
     <div class="row" style="align-items:baseline;gap:6px;margin-top:12px"><span class="gt num" style="font-size:36px">${st.n ? st.rate + '%' : '—'}</span><span class="cz" style="font-size:12px;color:var(--gold2)">victoires</span></div>
     <div class="sb num">${st.w} V – ${st.l} D · ${c.main} CARTES · v${d.vers.length}</div>
@@ -262,7 +262,7 @@ function resultsHtml(v) {
   let r = B.res; if (B.kind) r = r.filter(c => kind(c) === B.kind);
   if (!r.length) return '<div class="pn empty" style="margin-bottom:10px">Aucune carte trouvée</div>';
   const n = needs(v);
-  return `<div class="pn" style="padding:6px 8px;margin-bottom:12px;max-height:340px;overflow:auto">${r.slice(0, 40).map(c => `<div class="res"><img src="${img(c.id)}" alt="" loading="lazy" onerror="this.src='img/hero.webp'"><div class="grow" data-act="card" data-v="${c.id}" role="button" tabindex="0"><div class="n ell">${esc(c.name)}</div><div class="s ell">${c.en !== c.name ? esc(c.en) + ' · ' : ''}${esc(c.type || '')}${c.ban != null ? ` · <b class="loss">${BAN_FR[c.ban]}</b>` : ''}</div></div><span class="sb num" style="margin-right:4px">${n[c.id] || 0}/${maxCopies(c)}</span><button class="pg sm" style="width:44px;padding:0" data-act="add" data-v="${c.id}" aria-label="Ajouter ${esc(c.name)}">+</button></div>`).join('')}</div>`;
+  return `<div class="pn" style="padding:6px 8px;margin-bottom:12px;max-height:340px;overflow:auto">${r.slice(0, 40).map(c => `<div class="res"><img src="${img(c.id)}" alt="" loading="lazy" onerror="this.src='img/hero.webp'"><div class="grow" data-act="card" data-v="${c.id}" role="button" tabindex="0"><div class="n ell">${esc(c.name)}</div><div class="s ell">${c.en !== c.name ? esc(c.en) + ' · ' : ''}${esc(typeLine(c))}${c.ban != null ? ` · <b class="loss">${BAN_FR[c.ban]}</b>` : ''}</div></div><span class="sb num" style="margin-right:4px">${n[c.id] || 0}/${maxCopies(c)}</span><button class="pg sm" style="width:44px;padding:0" data-act="add" data-v="${c.id}" aria-label="Ajouter ${esc(c.name)}">+</button></div>`).join('')}</div>`;
 }
 async function runSearch() {
   const q = B.q.trim(); const box = document.getElementById('results');
@@ -289,11 +289,11 @@ function cardSheet(id) {
   const zones = v ? ['main', 'extra', 'side'].filter(z => z !== 'extra' || isExtra(c)).filter(z => !(z === 'main' && isExtra(c))) : [];
   const el = sheet(`<div class="card-det">${vcard(id, 'det-vc')}</div>
     <div class="gt h2 center">${esc(c?.name || cname(id))}</div>
-    <div class="center sb" style="margin:6px 0">${esc(c?.type || '')}${c?.attr ? ' · ' + esc(c.attr) : ''}${c?.level ? ' · Niv. ' + c.level : ''}${c?.atk != null ? ` · ATK ${c.atk}${c.def != null ? ' / DEF ' + c.def : ''}` : ''}${c?.ban != null ? ` · <b class="loss">${BAN_FR[c.ban]}</b>` : ''}${c?.price ? ` · ~${c.price} €` : ''}</div>
+    <div class="center sb" style="margin:6px 0">${esc(typeLine(c))}${c?.attr ? ' · ' + esc(attrFr(c)) : ''}${c?.level ? ' · Niv. ' + c.level : ''}${c?.atk != null ? ` · ATK ${c.atk}${c.def != null ? ' / DEF ' + c.def : ''}` : ''}${c?.ban != null ? ` · <b class="loss">${BAN_FR[c.ban]}</b>` : ''}${c?.price ? ` · ~${c.price} €` : ''}</div>
     ${v ? zones.map(z => `<div class="row" style="justify-content:space-between;padding:8px 2px"><b class="cz">${z === 'main' ? 'Main' : z === 'extra' ? 'Extra' : 'Side'}</b><div class="stepper"><button data-z="${z}" data-d="-1" aria-label="Retirer">−</button><b class="num" id="q-${z}">${v[z][id] || 0}</b><button data-z="${z}" data-d="1" aria-label="Ajouter">+</button></div></div>`).join('') : ''}
     <div class="row" style="justify-content:space-between;padding:8px 2px;border-top:1px solid rgba(212,166,81,.2)"><b class="cz">Je possède</b><div class="stepper"><button data-own="-1" aria-label="Un de moins">−</button><b class="num" id="own">${own}</b><button data-own="1" aria-label="Un de plus">+</button></div></div>
     ${v ? `<button class="pg dark md" style="margin-top:10px" data-cover>Choisir comme couverture</button>` : ''}
-    <details style="margin-top:12px"><summary class="lab" style="cursor:pointer">TEXTE DE LA CARTE</summary><p class="desc">${esc(c?.desc || '')}</p></details>`);
+    <details open style="margin-top:12px"><summary class="lab" style="cursor:pointer">EFFET DE LA CARTE</summary><p class="desc">${esc(c?.desc || '')}</p></details>`);
   el.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.z) { addCard(id, +b.dataset.d, b.dataset.z); const q = el.querySelector('#q-' + b.dataset.z); if (q) q.textContent = B.dirty.v[b.dataset.z][id] || 0; }
@@ -364,7 +364,7 @@ R.collection = {
   mount: () => {
     ensure([...Object.keys(S.data.collection), ...S.data.decks.flatMap(d => allIds(curVer(d)))]).then(() => {});
     const inp = document.getElementById('ccs'); if (!inp) return; let t;
-    const run = async () => { C.q = inp.value; const box = document.getElementById('cres'); if (C.q.trim().length < 2) { box.innerHTML = ''; return; } box.innerHTML = '<div class="pn empty">Recherche…</div>'; try { C.res = await search(C.q); } catch (e) { box.innerHTML = '<div class="pn empty">Recherche impossible pour le moment</div>'; return; } box.innerHTML = C.res.length ? `<div class="pn" style="padding:6px 8px;margin-top:10px;max-height:320px;overflow:auto">${C.res.slice(0, 30).map(c => `<div class="res"><img src="${img(c.id)}" alt="" loading="lazy" onerror="this.src='img/hero.webp'"><div class="grow"><div class="n ell">${esc(c.name)}</div><div class="s ell">${esc(c.type)}</div></div><button class="pg sm" data-act="ccard" data-v="${c.id}">${S.data.collection[c.id] ? 'x' + S.data.collection[c.id] : '+'}</button></div>`).join('')}</div>` : '<div class="pn empty">Aucune carte</div>'; };
+    const run = async () => { C.q = inp.value; const box = document.getElementById('cres'); if (C.q.trim().length < 2) { box.innerHTML = ''; return; } box.innerHTML = '<div class="pn empty">Recherche…</div>'; try { C.res = await search(C.q); } catch (e) { box.innerHTML = '<div class="pn empty">Recherche impossible pour le moment</div>'; return; } box.innerHTML = C.res.length ? `<div class="pn" style="padding:6px 8px;margin-top:10px;max-height:320px;overflow:auto">${C.res.slice(0, 30).map(c => `<div class="res"><img src="${img(c.id)}" alt="" loading="lazy" onerror="this.src='img/hero.webp'"><div class="grow"><div class="n ell">${esc(c.name)}</div><div class="s ell">${esc(typeLine(c))}</div></div><button class="pg sm" data-act="ccard" data-v="${c.id}">${S.data.collection[c.id] ? 'x' + S.data.collection[c.id] : '+'}</button></div>`).join('')}</div>` : '<div class="pn empty">Aucune carte</div>'; };
     inp.addEventListener('input', () => { clearTimeout(t); t = setTimeout(run, 380); });
   },
   act: {

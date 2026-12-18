@@ -1,6 +1,6 @@
 // Composants partagés et calculs
 import { S, esc, pct } from './core.js';
-import { cname, isExtra, kind, ensure } from './cards.js';
+import { cname, isExtra, kind, ensure, typeLine } from './cards.js';
 // Charge en tâche de fond les cartes affichées mais pas encore connues (nom français)
 const want = new Set(); let wantT;
 function need(id) { id = Number(id); if (!id || S.cards.has(id) || want.has(id)) return; want.add(id); clearTimeout(wantT); wantT = setTimeout(() => { const ids = [...want]; ensure(ids).then(() => { if (ids.some(i => S.cards.has(i))) dispatchEvent(new Event('cards-loaded')); }); }, 50); }
@@ -94,7 +94,7 @@ export const coverOf = d => { const v = curVer(d); if (d.cover) return d.cover;
   const mon = ids.find(id => kind(S.cards.get(Number(id))) === 'monster' && S.cards.has(Number(id)));
   return +(mon || ids[0]) || null; };
 // Carte « Versus » : illustration dans un cadre or, nom en français
-export function vcard(id, extraCls = '') {
+export function vcard(id, extraCls = '', plain = false) {
   need(id); const c = S.cards.get(Number(id)) || {}; const lv = c.level || 0;
   const name = c.name || '';
   const fs = name.length > 26 ? 10 : name.length > 18 ? 12 : 14;
@@ -102,7 +102,7 @@ export function vcard(id, extraCls = '') {
   return `<div class="vc ${extraCls}"><div class="vc-n" style="font-size:${fs}px">${esc(name || '…')}</div>
     ${lv && !/Link/.test(c.type || '') ? `<div class="vc-lv">${'★'.repeat(Math.min(lv, 12))}</div>` : '<div class="vc-lv"></div>'}
     <div class="vc-a"><img src="/card-img/art/${id}.jpg" alt="${esc(name)}" onerror="this.src='img/hero.webp'"><i class="vc-sh"></i><i class="vc-em"></i></div>
-    <div class="vc-b">${c.arch ? `<span>${esc(c.arch)}</span>` : '<span></span>'}<b>${stats}</b></div></div>`;
+    ${plain ? '' : `<div class="vc-b"><span>${esc(typeLine(c))}</span><b>${c.atk != null ? stats : ''}</b></div>`}</div>`;
 }
 
 /* ---------- stats ---------- */

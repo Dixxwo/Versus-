@@ -4,6 +4,16 @@ import { S, cardsPut } from './core.js';
 const EXTRA = /^(fusion|synchro|xyz|link)/;
 export const isExtra = c => EXTRA.test(c?.frameType || '');
 export const kind = c => { const t = c?.type || ''; return /Spell/.test(t) ? 'spell' : /Trap/.test(t) ? 'trap' : 'monster'; };
+// Traductions françaises (l'API garde les types en anglais)
+const T_FR = [['Normal Monster','Monstre Normal'],['Effect Monster','Monstre à Effet'],['Flip Effect Monster','Monstre Effet Flip'],['Tuner Monster','Monstre Syntoniseur'],['Spirit Monster','Monstre Spirit'],['Toon Monster','Monstre Toon'],['Union Effect Monster','Monstre Union'],['Gemini Monster','Monstre Gémeau'],['Ritual Effect Monster','Monstre Rituel à Effet'],['Ritual Monster','Monstre Rituel'],['Fusion Monster','Monstre Fusion'],['Synchro Tuner Monster','Monstre Synchro Syntoniseur'],['Synchro Monster','Monstre Synchro'],['Synchro Pendulum Effect Monster','Monstre Synchro Pendule'],['XYZ Pendulum Effect Monster','Monstre Xyz Pendule'],['XYZ Monster','Monstre Xyz'],['Link Monster','Monstre Lien'],['Pendulum Normal Monster','Monstre Pendule Normal'],['Pendulum Effect Monster','Monstre Pendule à Effet'],['Pendulum Effect Fusion Monster','Monstre Fusion Pendule'],['Pendulum Tuner Effect Monster','Monstre Pendule Syntoniseur'],['Pendulum Flip Effect Monster','Monstre Pendule Flip'],['Pendulum Effect Ritual Monster','Monstre Rituel Pendule'],['Normal Tuner Monster','Monstre Normal Syntoniseur'],['Spell Card','Carte Magie'],['Trap Card','Carte Piège'],['Skill Card','Carte Compétence'],['Token','Jeton']];
+const TYPE_FR = Object.fromEntries(T_FR);
+const ATTR_FR = { LIGHT: 'Lumière', DARK: 'Ténèbres', WATER: 'Eau', FIRE: 'Feu', EARTH: 'Terre', WIND: 'Vent', DIVINE: 'Divin' };
+const RACE_FR = { 'Spellcaster': 'Magicien', 'Warrior': 'Guerrier', 'Beast-Warrior': 'Bête-Guerrier', 'Beast': 'Bête', 'Winged Beast': 'Bête Ailée', 'Fiend': 'Démon', 'Fairy': 'Elfe', 'Insect': 'Insecte', 'Dinosaur': 'Dinosaure', 'Fish': 'Poisson', 'Sea Serpent': 'Serpent de Mer', 'Thunder': 'Tonnerre', 'Rock': 'Rocher', 'Plant': 'Plante', 'Psychic': 'Psychique', 'Divine-Beast': 'Bête Divine', 'Creator-God': 'Dieu Créateur', 'Continuous': 'Continue', 'Quick-Play': 'Jeu-Rapide', 'Field': 'Terrain', 'Equip': 'Équipement', 'Ritual': 'Rituel', 'Counter': 'Contre-Piège', 'Normal': 'Normale' };
+export const typeFr = c => TYPE_FR[c?.type] || (c?.type || '').replace('Monster', 'Monstre').replace('Effect', 'à Effet');
+export const attrFr = c => ATTR_FR[c?.attr] || c?.attr || '';
+export const raceFr = c => RACE_FR[c?.race] || c?.race || '';
+// Ligne de type complète en français, ex. « Dragon / Monstre Normal » ou « Carte Magie Jeu-Rapide »
+export const typeLine = c => { if (!c?.type) return ''; const k = kind(c); return k === 'monster' ? `${raceFr(c)} / ${typeFr(c)}` : `${typeFr(c)}${c.race && c.race !== 'Normal' ? ' ' + raceFr(c) : ''}`; };
 export const KIND_FR = { monster: 'Monstre', spell: 'Magie', trap: 'Piège' };
 export const BAN = { Banned: 0, Forbidden: 0, Limited: 1, 'Semi-Limited': 2 };
 export const BAN_FR = { 0: 'INTERDITE', 1: 'LIMITÉE', 2: 'SEMI-LIMITÉE' };

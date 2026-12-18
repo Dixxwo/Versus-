@@ -7,7 +7,10 @@ export const R = {}; // route -> {html, mount}
 const go = h => { location.hash = h; };
 const pseudo = () => S.data.profile.pseudo || 'Duelliste';
 const cardImg = (id, big) => id ? img(id, big) : 'img/hero.webp';
-const deckArt = d => coverOf(d) ? img(coverOf(d)) : 'img/t1.webp';
+// Monstres d'exemple quand un deck ou la collection est vide
+const SAMPLE = [46986414, 89631139, 74677422, 38033121, 70781052, 68468459];
+const sampleOf = d => { let h = 0; for (const ch of String(d.id || d.name || '')) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return SAMPLE[h % SAMPLE.length]; };
+const deckArt = d => img(coverOf(d) || sampleOf(d));
 
 /* ---------- 1. Ouverture ---------- */
 R.splash = {
@@ -145,8 +148,8 @@ R.decks = {
   html: () => {
     const D = S.data.decks.filter(d => !d.archived); const fav = favDeck();
     const others = D.filter(d => d !== fav);
-    const row = d => { const st = mstats(S.data.matches.filter(m => m.deckId === d.id)); const c = deckCounts(curVer(d)); const mi = missing(d);
-      return `<a href="#/deck/${d.id}" class="pn row-p" style="min-height:72px"><img src="${deckArt(d)}" alt="" style="width:40px;height:56px;object-fit:cover;border-radius:3px"><div class="grow"><div class="nm ell">${esc(d.name)} <span class="sb" style="font-family:Inter">v${d.vers.length}</span></div><div class="sb num">${st.n ? st.rate + ' % · ' : ''}${c.main}/40 cartes</div></div><span class="cz" style="font-size:11px;letter-spacing:1px;color:${mi ? 'var(--ruby)' : 'var(--gold)'}">${mi ? '● MANQUE ' + mi : '✓ COMPLET'}</span></a>`; };
+    const row = d => { const st = mstats(S.data.matches.filter(m => m.deckId === d.id)); const c = deckCounts(curVer(d)); const mi = missing(d); const empty = !c.main;
+      return `<a href="#/deck/${d.id}" class="pn row-p" style="min-height:72px"><img src="${deckArt(d)}" alt="" style="width:40px;height:56px;object-fit:cover;border-radius:3px"><div class="grow"><div class="nm ell">${esc(d.name)} <span class="sb" style="font-family:Inter">v${d.vers.length}</span></div><div class="sb num">${st.n ? st.rate + ' % · ' : ''}${c.main}/40 cartes</div></div><span class="cz" style="font-size:11px;letter-spacing:1px;color:${mi || empty ? 'var(--ruby)' : 'var(--gold)'}">${empty ? '● VIDE' : mi ? '● MANQUE ' + mi : '✓ COMPLET'}</span></a>`; };
     return `<div class="row" style="margin-bottom:14px"><div class="grow"><div class="lab">COLLECTION · ${D.length} DECK${D.length > 1 ? 'S' : ''}</div><h1 class="gt h1" style="margin:4px 0 0">Mes decks</h1></div><button class="ib plus" data-act="new" aria-label="Créer un deck">${ICON.plus}</button></div>
     ${fav ? heroDeck(fav) : `<div class="pn hero empty" style="padding:30px 20px"><b>Aucun deck</b>Crée ton premier deck et ajoute tes cartes.<div class="sp"></div><button class="pg md" data-act="new">Créer un deck</button></div>`}
     ${others.length ? sec('Autres decks') + `<div class="list">${others.map(row).join('')}</div>` : ''}
@@ -155,9 +158,9 @@ R.decks = {
   act: { new: newDeck }
 };
 function heroDeck(d) {
-  const st = mstats(S.data.matches.filter(m => m.deckId === d.id)); const c = deckCounts(curVer(d)); const mi = missing(d);
+  const st = mstats(S.data.matches.filter(m => m.deckId === d.id)); const c = deckCounts(curVer(d)); const mi = missing(d); const empty = !c.main;
   return `<div class="pn hero enter" style="display:flex;gap:16px;padding:20px 18px;min-height:240px"><img src="${deckArt(d)}" alt="" style="width:40%;max-width:150px;aspect-ratio:59/86;object-fit:cover;border-radius:6px;transform:rotate(-4deg);box-shadow:0 14px 30px rgba(0,0,0,.7),0 0 24px rgba(240,207,127,.3)">
-    <div class="grow" style="display:flex;flex-direction:column"><div class="nm" style="font-size:21px">${esc(d.name)} <span style="color:var(--gold)">★</span></div><div style="margin-top:6px"><span class="badge ${mi ? 'r' : ''}">${mi ? 'MANQUE ' + mi : '✓ COMPLET'}</span></div>
+    <div class="grow" style="display:flex;flex-direction:column"><div class="nm" style="font-size:21px">${esc(d.name)} <span style="color:var(--gold)">★</span></div><div style="margin-top:6px"><span class="badge ${mi || empty ? 'r' : ''}">${empty ? 'DECK VIDE' : mi ? 'MANQUE ' + mi : '✓ COMPLET'}</span></div>
     <div class="row" style="align-items:baseline;gap:6px;margin-top:12px"><span class="gt num" style="font-size:36px">${st.n ? st.rate + '%' : '—'}</span><span class="cz" style="font-size:12px;color:var(--gold2)">victoires</span></div>
     <div class="sb num">${st.w} V – ${st.l} D · ${c.main} CARTES · v${d.vers.length}</div>
     <div class="hbtn"><a href="#/deck/${d.id}" class="pg sm dark">Modifier</a><a href="#/new?deck=${d.id}" class="pg sm">⚔ Duel</a></div></div></div>`;
@@ -313,7 +316,7 @@ R.collection = {
   nav: 'coll',
   html: () => {
     const col = S.data.collection; const tot = Object.values(col).reduce((a, b) => a + b, 0); const diffN = Object.keys(col).length;
-    const D = S.data.decks.filter(d => !d.archived); const complete = D.filter(d => !missing(d)).length;
+    const D = S.data.decks.filter(d => !d.archived); const complete = D.filter(d => deckCounts(curVer(d)).main && !missing(d)).length;
     // liste d'achats : max nécessaire par carte sur tous les decks (alerte si plusieurs decks montés en même temps)
     const need = {}, users = {};
     D.forEach(d => { for (const [id, q] of Object.entries(needs(curVer(d)))) { need[id] = Math.max(need[id] || 0, q); (users[id] ||= []).push([d.name, q]); } });
@@ -321,7 +324,7 @@ R.collection = {
     const shared = Object.entries(users).filter(([id, u]) => u.length > 1 && u.reduce((a, b) => a + b[1], 0) > (col[id] || 0) && (col[id] || 0) >= need[id]);
     const fan = Object.keys(col).slice(0, 3);
     return `<h1 class="gt h1 center" style="margin:6px 0 14px">Ma collection</h1>
-    <div class="row" style="gap:14px;align-items:center"><div style="position:relative;width:46%;height:150px;flex:none">${(fan.length ? fan : [null, null, null]).map((id, i) => `<img src="${id ? img(id) : ['img/t2.webp', 'img/t3.webp', 'img/t4.webp'][i]}" alt="" onerror="this.src='img/hero.webp'" style="position:absolute;left:${4 + i * 20}%;top:${i === 1 ? 0 : 10}px;width:48%;aspect-ratio:59/86;object-fit:cover;border-radius:6px;transform:rotate(${(i - 1) * 9}deg);box-shadow:0 0 0 2px #b88a3a,0 10px 20px rgba(0,0,0,.7)">`).join('')}</div>
+    <div class="row" style="gap:14px;align-items:center"><div style="position:relative;width:46%;height:150px;flex:none">${(fan.length ? fan : [null, null, null]).map((id, i) => `<img src="${img(id || [46986414, 89631139, 38033121][i])}" alt="" onerror="this.src='img/hero.webp'" style="position:absolute;left:${4 + i * 20}%;top:${i === 1 ? 0 : 10}px;width:48%;aspect-ratio:59/86;object-fit:cover;border-radius:6px;transform:rotate(${(i - 1) * 9}deg);box-shadow:0 0 0 2px #b88a3a,0 10px 20px rgba(0,0,0,.7)">`).join('')}</div>
       <div class="grow">${[[tot, 'CARTES POSSÉDÉES'], [diffN, 'CARTES DIFFÉRENTES'], [`${complete} / ${D.length}`, 'DECKS COMPLETS']].map(([n, l], i) => `<div style="padding:6px 0;${i < 2 ? 'border-bottom:1px solid rgba(212,166,81,.2)' : ''}"><div class="gt num" style="font-size:24px">${n}</div><div class="lab">${l}</div></div>`).join('')}</div></div>
     <div class="sp"></div>${seg('ctab', [['cards', 'Mes cartes'], ['shop', 'Liste d’achats']], C.tab)}
     ${C.tab === 'shop' ? `

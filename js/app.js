@@ -23,9 +23,11 @@ function render(keepScroll) {
   const y = window.scrollY;
   document.body.classList.remove('in-duel'); document.body.dataset.page = r === R.splash ? 'splash' : name; document.body.classList.toggle('with-nav', !!r.nav && !r.full);
   const body = r.html(arg);
+  const keep = {}; if (!changed) app.querySelectorAll('[data-keep]').forEach(el => { keep[el.id] = el.scrollTop; });
   app.innerHTML = r.full ? body : `<main class="scr enter-no ${r.nav ? 'has-nav' : ''}">${body}</main>${r.nav ? nav(r.nav) : ''}`;
   document.getElementById('frame').hidden = !!r.full && name !== 'result';
   if (changed) { window.scrollTo(0, 0); const ORD = ['ygo', 'decks', 'deck', 'palmares', 'social', 'collection', 'stats']; const i1 = ORD.indexOf(prevName), i2 = ORD.indexOf(name); const dir = i1 >= 0 && i2 >= 0 && i1 !== i2 ? (i2 > i1 ? 'pg-r' : 'pg-l') : 'pg-in'; const el = app.firstElementChild; if (el && !r.full) { el.classList.add(dir); el.addEventListener('animationend', () => el.classList.remove(dir), { once: true }); } else el?.classList.add('enter'); } else window.scrollTo(0, y);
+  if (!changed) { for (const [id, t] of Object.entries(keep)) { const el = document.getElementById(id); if (el) el.scrollTop = t; } if (window.scrollY !== y) window.scrollTo(0, y); }
   prevName = name;
   r.mount && r.mount(arg);
   const t = app.querySelector('h1,.hdr .gt'); document.title = 'Versus' + (t ? ' · ' + t.textContent.trim() : '');

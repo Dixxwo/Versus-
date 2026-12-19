@@ -1,4 +1,4 @@
-// Simulateur Versus : écran de préparation, plateau jouable 1 contre 1 contre l'IA
+// Simulateur Versus : plateau jouable 1 contre 1 — contre l'IA, en entraînement ou en ligne contre un ami
 import { S, esc, save, toast, sheet, closeSheet, confirmBox, uid, buzz } from '../core.js';
 import { R, render } from '../screens.js';
 import { hdr, seg, sec, avatar } from '../ui.js';
@@ -6,6 +6,7 @@ import { ensure, cname, typeLine } from '../cards.js';
 import { sound } from '../fx.js';
 import { loadAll, Duel, getO, enName, descText, hasCard, freePlaces, stat } from './engine.js';
 import { decide, safe } from './ai.js';
+import { api, whoami, pav } from '../online.js';
 
 const go = h => { location.hash = h; };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -21,7 +22,8 @@ const SET = { mine: null, aiDeck: 'gen', aiMine: null, level: 'novice', first: '
 R.sim = {
   nav: 'home',
   html: () => {
-    const D = decks(); SET.mine ||= S.data.profile.favDeck && D.find(d => d.id === S.data.profile.favDeck) ? S.data.profile.favDeck : D[0]?.id || null;
+    const D = decks(); const qd = new URLSearchParams(location.hash.split('?')[1] || '').get('deck'); if (qd && D.some(d => d.id === qd)) SET.mine = qd;
+    SET.mine ||= S.data.profile.favDeck && D.find(d => d.id === S.data.profile.favDeck) ? S.data.profile.favDeck : D[0]?.id || null;
     const cnt = d => Object.values(verOf(d).main).reduce((a, b) => a + b, 0);
     const opt = sel => D.map(d => `<option value="${d.id}" ${sel === d.id ? 'selected' : ''}>${esc(d.name)} · ${cnt(d)} cartes</option>`).join('');
     return hdr('Duel contre l’IA', 'SIMULATEUR · EFFETS AUTOMATIQUES') + `
@@ -62,7 +64,7 @@ async function start() {
     const humanFirst = SET.first === 'me' ? true : SET.first === 'ai' ? false : Math.random() < .5;
     const decksArr = humanFirst ? [me, ai] : [ai, me];
     const duel = new Duel({ seed: Math.floor(Math.random() * 2 ** 31), decks: decksArr });
-    G = { duel, me: humanFirst ? 0 : 1, ai: humanFirst ? 1 : 0, level: SET.level, deckId: mine.id, deckName: mine.name, aiName, log: [], ask: null, prev: {}, miss: miss.length, done: false, thinking: false };
+    G = { mode: 'ai', oppName: 'IA ' + LV[SET.level], duel, me: humanFirst ? 0 : 1, ai: humanFirst ? 1 : 0, level: SET.level, deckId: mine.id, deckName: mine.name, aiName, log: [], ask: null, prev: {}, miss: miss.length, done: false, thinking: false };
     go('#/simplay'); if (miss.length) setTimeout(() => toast(miss.length + ' carte(s) inconnue(s) du simulateur retirée(s)'), 800);
   } catch (e) { toast(e.message || 'Impossible de lancer le simulateur'); b.disabled = false; ld.hidden = true; }
 }
@@ -72,30 +74,38 @@ R.simplay = {
   full: true,
   html: () => G ? `<div class="sim" id="sim"></div>` : `<div class="sim"><div class="onl-load" style="margin:auto">Aucune partie en cours</div></div>`,
   leave: () => { document.body.classList.remove('in-duel'); },
-  mount: () => { if (!G) { setTimeout(() => go('#/sim'), 300); return; } document.body.classList.add('in-duel'); draw(); pump(); }
+  mount: () => { if (!G) { setTimeout(() => go('#/sim'), 300); return; } document.body.classList.add('in-duel'); const el = document.getElementById('sim') || document.getElementById('app').appendChild(Object.assign(document.createElement('div'), { className: 'sim', id: 'sim' })); el.innerHTML = ''; draw(); if (G.mode !== 'guest') pump(); }
 };
 
 const L = () => getO().OcgLocation, P = () => getO().OcgPosition, T = () => getO().OcgMessageType, RT = () => getO().OcgResponseType;
 const PH = { 1: 'PIOCHE', 2: 'STANDBY', 4: 'MAIN 1', 8: 'COMBAT', 16: 'COMBAT', 32: 'COMBAT', 64: 'COMBAT', 128: 'COMBAT', 256: 'MAIN 2', 512: 'FIN' };
-const who = p => p === G.me ? 'Tu' : 'L’IA'; const vb = (p, tu, ia) => p === G.me ? 'Tu ' + tu : 'L’IA ' + ia;
-
+// Phrase du journal pour un joueur donné (« Tu … » pour lui, le nom de l'adversaire sinon)
+function lineOf(m, viewer, opp) {
+  const t = T(); const vb = (p, tu, il) => p === viewer ? 'Tu ' + tu : opp + ' ' + il;
+  if (m.type === t.NEW_TURN) return [`— Tour ${G.duel.turn} : ${m.player === viewer ? 'à toi' : 'à ' + opp} —`, 1];
+  if (m.type === t.SUMMONING) return [`${vb(m.controller, 'invoques', 'invoque')} ${nameOf(m.code)}`, 1, 'card'];
+  if (m.type === t.SPSUMMONING) return [`✦ ${vb(m.controller, 'invoques spécialement', 'invoque spécialement')} ${nameOf(m.code)}`, 1, 'card'];
+  if (m.type === t.FLIPSUMMONING) return [`${vb(m.controller, 'retournes', 'retourne')} ${nameOf(m.code)}`, 1];
+  if (m.type === t.SET) return [`${vb(m.controller, 'poses', 'pose')} une carte`, 1];
+  if (m.type === t.CHAINING) return [`⚡ ${vb(m.controller, 'actives', 'active')} ${nameOf(m.code)}`, 1, 'coin'];
+  if (m.type === t.ATTACK) { const a = m.card, d = m.target; return [`⚔ ${nameOf(G.duel.side(a.controller).m[a.sequence]?.code)} attaque ${d ? nameOf(G.duel.side(d.controller).m[d.sequence]?.code) : 'directement'}`, 1]; }
+  if (m.type === t.DAMAGE) return [`💥 ${m.player === viewer ? 'Tu perds' : opp + ' perd'} ${m.amount} PV`, 1, 'hit'];
+  if (m.type === t.RECOVER) return [`✚ ${m.player === viewer ? 'Tu gagnes' : opp + ' gagne'} ${m.amount} PV`, 0, 'heal'];
+  if (m.type === t.WIN) return [m.player === viewer ? '🏆 Victoire !' : 'Défaite', 0];
+  return null;
+}
 function logEv(events) {
   const t = T(); let visible = false;
   for (const m of events) {
-    let s = '';
-    if (m.type === t.NEW_TURN) { s = `— Tour ${G.duel.turn} : ${m.player === G.me ? 'à toi' : 'à l’IA'} —`; visible = true; }
-    else if (m.type === t.SUMMONING) { s = `${vb(m.controller, 'invoques', 'invoque')} ${nameOf(m.code)}`; visible = true; sound('card'); }
-    else if (m.type === t.SPSUMMONING) { s = `✦ ${vb(m.controller, 'invoques spécialement', 'invoque spécialement')} ${nameOf(m.code)}`; visible = true; sound('card'); }
-    else if (m.type === t.FLIPSUMMONING) { s = `${vb(m.controller, 'retournes', 'retourne')} ${nameOf(m.code)}`; visible = true; }
-    else if (m.type === t.SET) { s = `${vb(m.controller, 'poses', 'pose')} une carte`; visible = true; }
-    else if (m.type === t.CHAINING) { s = `⚡ ${vb(m.controller, 'actives', 'active')} ${nameOf(m.code)}`; visible = true; G.flash = m.code; sound('coin'); }
-    else if (m.type === t.ATTACK) { const a = m.card, d = m.target; s = `⚔ ${nameOf(G.duel.side(a.controller).m[a.sequence]?.code)} attaque ${d ? nameOf(G.duel.side(d.controller).m[d.sequence]?.code) : 'directement'}`; visible = true; }
-    else if (m.type === t.DAMAGE) { s = `💥 ${m.player === G.me ? 'Tu perds' : 'L’IA perd'} ${m.amount} PV`; visible = true; sound('hit'); buzz(m.player === G.me ? 30 : 10); G.hit = m.player; }
-    else if (m.type === t.RECOVER) { s = `✚ ${m.player === G.me ? 'Tu gagnes' : 'L’IA gagne'} ${m.amount} PV`; sound('heal'); }
-    else if (m.type === t.WIN) { s = m.player === G.me ? '🏆 Victoire !' : 'Défaite'; }
-    if (s) G.log.push(s);
+    const l = lineOf(m, G.me, G.oppName); if (!l) continue;
+    G.log.push(l[0]); if (l[1]) visible = true; if (l[2]) sound(l[2]);
+    if (m.type === t.CHAINING) G.flash = m.code;
+    if (m.type === t.DAMAGE) { buzz(m.player === G.me ? 30 : 10); G.hit = m.player; }
+    const shown = [t.SUMMONING, t.SPSUMMONING, t.FLIPSUMMONING, t.CHAINING].includes(m.type) && m.code;
+    if (shown && m.controller === G.ai) G.pop = m.code;
+    if (G.mode === 'host') { if (shown && m.controller === G.me) G.rpop = m.code; const r = lineOf(m, G.ai, G.myName); if (r) G.rlog.push(r[0]); if (m.type === t.CHAINING) G.rflash = m.code; if (m.type === t.DAMAGE) G.rhit = m.player; }
   }
-  G.log = G.log.slice(-40); return visible;
+  G.log = G.log.slice(-40); if (G.rlog) G.rlog = G.rlog.slice(-40); return visible;
 }
 
 async function pump() {
@@ -106,9 +116,13 @@ async function pump() {
       const visible = logEv(events); const retry = events.some(e => e.type === T().RETRY);
       if (G.duel.ended) { draw(); finish(); break; }
       if (!ask) { draw(); break; }
+      if (ask.player === G.ai && G.mode === 'host') { // c'est à l'ami de répondre : on lui envoie la question
+        const acted = events.some(e => (e.type === T().CHAINING || e.type === T().SUMMONING || e.type === T().SPSUMMONING || e.type === T().ATTACK) && (e.controller ?? e.card?.controller) === G.me);
+        G.rask = { seq: ++G.seq, ask, acted, retry }; draw(); break;
+      }
       if (ask.player === G.ai) {
-        if (visible) { draw(); await sleep(650); }
-        let a; try { a = retry ? safe(ask) : decide(G.level, ask, G.duel, G.ai); } catch (e) { a = safe(ask); }
+        if (visible && G.mode !== 'train') { draw(); await sleep(650); }
+        let a; try { a = retry || G.mode === 'train' ? safe(ask) : decide(G.level, ask, G.duel, G.ai); } catch (e) { a = safe(ask); }
         G.thinking = false; G.duel.respond(a); continue;
       }
       if (visible) { draw(); await sleep(450); }
@@ -120,10 +134,10 @@ async function pump() {
 }
 const isBig = m => [T().SELECT_IDLECMD, T().SELECT_BATTLECMD, T().SELECT_CHAIN].includes(m.type);
 // Réponses automatiques côté joueur pour ce qui n'a pas besoin de lui
-function autoAnswer(m, events) {
+function autoAnswer(m, events, acted) {
   const t = T(), r = RT();
   if (m.type === t.SELECT_CHAIN && !m.forced && !m.selects.length) return { type: r.SELECT_CHAIN, index: null };
-  if (m.type === t.SELECT_CHAIN && !m.forced && S.data.settings?.simAsk === 'opp') { const oppActed = events.some(e => (e.type === t.CHAINING || e.type === t.SUMMONING || e.type === t.SPSUMMONING || e.type === t.ATTACK) && (e.controller ?? e.card?.controller) === G.ai); if (!oppActed) return { type: r.SELECT_CHAIN, index: null }; }
+  if (m.type === t.SELECT_CHAIN && !m.forced && S.data.settings?.simAsk === 'opp') { const oppActed = acted ?? events.some(e => (e.type === t.CHAINING || e.type === t.SUMMONING || e.type === t.SPSUMMONING || e.type === t.ATTACK) && (e.controller ?? e.card?.controller) === G.ai); if (!oppActed) return { type: r.SELECT_CHAIN, index: null }; }
   if (m.type === t.SORT_CARD || m.type === t.SORT_CHAIN) return { type: r.SORT_CARD, order: null };
   if (m.type === t.SELECT_PLACE) return { type: r.SELECT_PLACE, places: freePlaces(m).slice(0, m.count).map(({ player, location, sequence }) => ({ player, location, sequence })) };
   if (m.type === t.SELECT_DISFIELD) return { type: r.SELECT_DISFIELD, places: freePlaces(m, false).filter(x => !x.mine).concat(freePlaces(m)).slice(0, m.count).map(({ player, location, sequence }) => ({ player, location, sequence })) };
@@ -131,7 +145,11 @@ function autoAnswer(m, events) {
   if (m.type === t.SELECT_POSITION && !(m.positions & (m.positions - 1))) return { type: r.SELECT_POSITION, position: m.positions };
   return null;
 }
-function answer(resp) { if (!G || !G.ask) return; closeSheet(); G.ask = null; G.menu = null; G.duel.respond(resp); buzz(6); pump(); }
+function answer(resp) {
+  if (!G || !G.ask) return; closeSheet(); G.ask = null; G.menu = null; buzz(6);
+  if (G.mode === 'guest') { G.sent = G.askSeq; G.net.send('m', pack({ t: 'resp', seq: G.askSeq, resp })); draw(); return; }
+  G.duel.respond(resp); pump();
+}
 
 /* ---------- Dessin du plateau ---------- */
 const key = (c, l, s) => c + ':' + l + ':' + s;
@@ -172,9 +190,9 @@ function draw() {
   const emzCell = (mySeq, oppSeq) => sm.m[mySeq] || !so.m[oppSeq] ? z(sm, me, 'm', mySeq, { mine: 1 }).replace('class="sz ', 'class="sz emzz ') : z(so, ai, 'm', oppSeq, { opp: 1 }).replace('class="sz ', 'class="sz emzz ');
   const field = so.s[5], myField = sm.s[5];
   el.innerHTML = `
-    <div class="sbar top"><span class="medal" style="width:34px;height:34px;font-size:15px;background:radial-gradient(circle at 35% 30%,#f6c3c8,#a3323f 50%,#4a0f16)">IA</span><div class="grow" style="min-width:0"><b class="ell">IA ${LV[G.level]}</b><div class="mini"><span>Main ${so.hand.length}</span><span>Deck ${so.deck}</span></div></div><div class="slp o num ${G.hit === ai ? 'hit' : ''}">${d.lp[ai]}</div></div>
+    <div class="sbar top">${G.oppAv || `<span class="medal" style="width:34px;height:34px;font-size:15px;background:radial-gradient(circle at 35% 30%,#f6c3c8,#a3323f 50%,#4a0f16)">${G.mode === 'train' ? '🎯' : 'IA'}</span>`}<div class="grow" style="min-width:0"><b class="ell">${esc(G.oppName)}</b><div class="mini"><span>Main ${so.hand.length}</span><span>Deck ${so.deck}</span></div></div><div class="slp o num ${G.hit === ai ? 'hit' : ''}">${d.lp[ai] >= 999999 ? '∞' : d.lp[ai]}</div></div>
     <div class="ohand">${so.hand.map((_, i) => `<i style="--r:${(i - (so.hand.length - 1) / 2) * 6}"></i>`).join('')}</div>
-    <div class="slog" aria-live="polite">${G.thinking ? '<span class="spin"></span> L’IA réfléchit…' : esc(G.log[G.log.length - 1] || '')}</div>
+    <div class="slog" aria-live="polite">${G.rask || G.waitHost ? `<span class="spin"></span> ${esc(G.oppName)} réfléchit…` : esc(G.log[G.log.length - 1] || '')}</div>
     <div class="sfield"><div class="sboard">
       <div class="srow">${pile('DECK', so.deck, ai, L().DECK, { opp: 1, back: 1 })}${rowO(i => z(so, ai, 's', i, { opp: 1 }))}${pile('EXTRA', so.extra.filter(Boolean).length, ai, L().EXTRA, { opp: 1, back: 1 })}</div>
       <div class="srow">${pile('CIM.', so.grave, ai, L().GRAVE, { opp: 1 })}${rowO(i => z(so, ai, 'm', i, { opp: 1 }))}<div class="sz o side">${cardEl(field, key(ai, L().SZONE, 5), null, { opp: 1 })}<b>TERRAIN</b></div></div>
@@ -183,13 +201,14 @@ function draw() {
       <div class="srow">${pile('EXTRA', sm.extra, me, L().EXTRA, { back: 1 })}${rowM(i => z(sm, me, 's', i, { mine: 1 }))}${pile('DECK', sm.deck, me, L().DECK, { back: 1 })}</div>
     </div>
     <div class="sphase">${['PIOCHE', 'STANDBY', 'MAIN 1', 'COMBAT', 'MAIN 2', 'FIN'].map(p => `<span class="${p === ph ? 'on' : ''}">${p}</span>`).join('')}</div></div>
-    <div class="sglob">${G.ask && ![T().SELECT_IDLECMD, T().SELECT_BATTLECMD].includes(G.ask.type) ? '<button class="pg sm" data-g="reopen">⚡ Répondre</button>' : ''}${global.map(([k, l]) => `<button class="pg sm ${k === 'ep' ? 'dark' : ''}" data-g="${k}">${l}</button>`).join('')}${!myTurn && !G.ask ? '<span class="sb">Tour de l’IA…</span>' : ''}</div>
+    <div class="sglob">${G.ask && ![T().SELECT_IDLECMD, T().SELECT_BATTLECMD].includes(G.ask.type) ? '<button class="pg sm" data-g="reopen">⚡ Répondre</button>' : ''}${global.map(([k, l]) => `<button class="pg sm ${k === 'ep' ? 'dark' : ''}" data-g="${k}">${l}</button>`).join('')}${G.mode === 'train' ? '<button class="pg sm dark" data-g="reset">🔄 Nouvelle main</button>' : ''}${!myTurn && !G.ask ? `<span class="sb">Tour de ${esc(G.oppName)}…</span>` : ''}</div>
     <div class="shand">${myHand}</div>
-    <div class="sbar bot">${avatar(null, 34)}<div class="grow" style="min-width:0"><b class="ell">${esc(S.data.profile.pseudo || 'Toi')}</b><div class="mini"><span>Tour ${d.turn}</span><span>${myTurn ? 'à toi' : 'IA'}</span></div></div><div class="slp num ${G.hit === me ? 'hit' : ''}">${d.lp[me]}</div><button class="ib sm smenu" data-g="menu" aria-label="Menu du duel">☰</button></div>
-    ${G.menu ? menuHtml() : ''}`;
+    <div class="sbar bot">${avatar(null, 34)}<div class="grow" style="min-width:0"><b class="ell">${esc(G.myName || S.data.profile.pseudo || 'Toi')}</b><div class="mini"><span>Tour ${d.turn}</span><span>${myTurn ? 'à toi' : esc(G.oppName)}</span></div></div><div class="slp num ${G.hit === me ? 'hit' : ''}">${d.lp[me]}</div><button class="ib sm smenu" data-g="menu" aria-label="Menu du duel">☰</button></div>
+    ${G.menu ? menuHtml() : ''}${G.pop ? `<button class="spop" data-popv="${G.pop}" aria-label="Carte jouée par l’adversaire : ${esc(nameOf(G.pop))}"><img src="${img(G.pop, true)}" alt=""><span class="ell">${esc(nameOf(G.pop))}</span></button>` : ''}`;
   // mémorise l'état pour les animations
   const snap = {}; [[sm, me], [so, ai]].forEach(([s, p]) => { s.m.forEach((c, i) => { if (c) snap[key(p, L().MZONE, i)] = c.code + ':' + c.position; }); s.s.forEach((c, i) => { if (c) snap[key(p, L().SZONE, i)] = c.code + ':' + c.position; }); });
   G.prev = snap; G.flash = null; G.hit = null;
+  if (G.mode === 'host') pushView();
 }
 function menuHtml() {
   const acts = actionsFor(G.ask)[G.menu] || []; const code = G.menuCode;
@@ -199,10 +218,13 @@ function menuHtml() {
 // Interactions sur le plateau
 document.addEventListener('click', async e => {
   const root = document.getElementById('sim'); if (!root || !G || !root.contains(e.target)) return;
+  const pv = e.target.closest('[data-popv]'); if (pv) { viewCard(+pv.dataset.popv); return; }
+  if (G.pop) { G.pop = null; root.querySelector('.spop')?.remove(); }
   const g = e.target.closest('[data-g]'); const O = getO(); const r = RT();
   if (g) {
     const k = g.dataset.g;
     if (k === 'menu') return duelMenu();
+    if (k === 'reset') return resetTraining();
     if (k === 'reopen' && G.ask) return openAsk(G.ask);
     if (!G.ask) return;
     if (k === 'bp') answer({ type: r.SELECT_IDLECMD, action: O.SelectIdleCMDAction.TO_BP, index: null });
@@ -226,7 +248,7 @@ function viewCard(code) {
 function pileSheet(p, loc) {
   const s = G.duel.side(p); const arr = loc === L().GRAVE ? s.grave : loc === L().REMOVED ? s.banished : loc === L().EXTRA ? s.extra : [];
   const vis = arr.filter(Boolean).filter(c => p === G.me || loc !== L().EXTRA || (c.position & P().FACEUP));
-  const title = { [L().GRAVE]: 'Cimetière', [L().REMOVED]: 'Cartes bannies', [L().EXTRA]: 'Extra Deck', [L().DECK]: 'Deck' }[loc] + (p === G.me ? '' : ' de l’IA');
+  const title = { [L().GRAVE]: 'Cimetière', [L().REMOVED]: 'Cartes bannies', [L().EXTRA]: 'Extra Deck', [L().DECK]: 'Deck' }[loc] + (p === G.me ? '' : ' de ' + G.oppName);
   sheet(`<div class="gt h2 center" style="margin-bottom:10px">${title}</div>${loc === L().DECK ? `<p class="center sb">${s.deck} cartes, face cachée</p>` : vis.length ? `<div class="pick-grid">${vis.map(c => `<button class="pick" data-view="${c.code}"><img src="${img(c.code)}" alt=""><span class="ell">${esc(nameOf(c.code))}</span></button>`).join('')}</div>` : '<div class="empty">Vide</div>'}`, el => el.addEventListener('click', ev => { const b = ev.target.closest('[data-view]'); if (b) viewCard(+b.dataset.view); }));
 }
 
@@ -281,7 +303,7 @@ function pickCards(m) {
   let chosen = m.type === t.SELECT_SUM ? m.selects_must.map((_, i) => i) : [];
   const min = m.type === t.SELECT_SUM ? 1 : m.min, max = m.type === t.SELECT_SUM ? list.length : m.max;
   const hint = m.type === t.SELECT_TRIBUTE ? 'Choisis les monstres à Sacrifier' : m.type === t.SELECT_SUM ? `Choisis des cartes pour un total de ${m.amount}` : 'Choisis ' + (min === max ? min : min + ' à ' + max) + ' carte' + (max > 1 ? 's' : '');
-  const el = askSheet(`<div class="gt h2 center" style="margin-bottom:4px">${hint}</div><p class="sb center" style="margin:0 0 10px" id="pkc">0 / ${max}</p><div class="pick-grid">${list.map((c, i) => `<button class="pick ${chosen.includes(i) ? 'on' : ''}" data-i="${i}" ${c.must ? 'disabled' : ''}><img src="${img(c.code)}" alt=""><span class="ell">${esc(nameOf(c.code))}</span><small>${c.controller === G.me ? '' : 'IA · '}${locFr(c.location)}</small></button>`).join('')}</div><button class="pg md" data-ok style="margin-top:10px">Valider</button>${m.can_cancel ? '<button class="lnk" data-cancel style="display:block;margin:10px auto 0">Annuler</button>' : ''}`);
+  const el = askSheet(`<div class="gt h2 center" style="margin-bottom:4px">${hint}</div><p class="sb center" style="margin:0 0 10px" id="pkc">0 / ${max}</p><div class="pick-grid">${list.map((c, i) => `<button class="pick ${chosen.includes(i) ? 'on' : ''}" data-i="${i}" ${c.must ? 'disabled' : ''}><img src="${img(c.code)}" alt=""><span class="ell">${esc(nameOf(c.code))}</span><small>${c.controller === G.me ? '' : 'Adv. · '}${locFr(c.location)}</small></button>`).join('')}</div><button class="pg md" data-ok style="margin-top:10px">Valider</button>${m.can_cancel ? '<button class="lnk" data-cancel style="display:block;margin:10px auto 0">Annuler</button>' : ''}`);
   const upd = () => { el.querySelectorAll('[data-i]').forEach(b => b.classList.toggle('on', chosen.includes(+b.dataset.i))); el.querySelector('#pkc').textContent = chosen.length + ' / ' + max; el.querySelector('[data-ok]').disabled = chosen.length < min; };
   upd();
   el.addEventListener('click', e => {
@@ -294,25 +316,195 @@ function pickCards(m) {
 /* ---------- Menu, fin de partie ---------- */
 function duelMenu() {
   const ask = S.data.settings?.simAsk || 'all';
-  const el = sheet(`<div class="gt h2 center" style="margin-bottom:12px">Duel contre l’IA ${LV[G.level]}</div>
-    <div class="lab" style="margin-bottom:6px">ME PROPOSER DE RÉPONDRE</div>${seg('sak', [['all', 'Dès que possible'], ['opp', 'Quand l’IA agit']], ask)}
+  const title = G.mode === 'ai' ? 'Duel contre l’IA ' + LV[G.level] : G.mode === 'train' ? 'Entraînement' : 'Duel contre ' + G.oppName;
+  const el = sheet(`<div class="gt h2 center" style="margin-bottom:12px">${esc(title)}</div>
+    <div class="lab" style="margin-bottom:6px">ME PROPOSER DE RÉPONDRE</div>${seg('sak', [['all', 'Dès que possible'], ['opp', 'Quand l’adversaire agit']], ask)}
+    ${G.mode === 'train' ? '<button class="pg md" data-reset style="margin-top:14px">🔄 Nouvelle main (rebattre le deck)</button>' : ''}
     <button class="pg md dark" data-log style="margin-top:14px">📜 Journal du duel</button>
-    <button class="lnk danger" data-ff style="display:block;margin:16px auto 0">Abandonner le duel</button>`);
+    <button class="lnk danger" data-ff style="display:block;margin:16px auto 0">${G.mode === 'train' ? 'Quitter l’entraînement' : 'Abandonner le duel'}</button>`);
   el.querySelector('[data-seg=sak]').addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) { S.data.settings ||= {}; S.data.settings.simAsk = v; save(); el.querySelectorAll('[data-seg=sak] button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); } });
+  el.querySelector('[data-reset]')?.addEventListener('click', () => { closeSheet(); resetTraining(); });
   el.querySelector('[data-log]').onclick = () => sheet(`<div class="gt h2 center" style="margin-bottom:10px">Journal du duel</div><div class="hist">${[...G.log].reverse().map(l => `<div style="padding:6px 0;border-bottom:1px solid rgba(212,166,81,.12)">${esc(l)}</div>`).join('')}</div>`);
-  el.querySelector('[data-ff]').onclick = async () => { closeSheet(); if (await confirmBox('Abandonner ? Ça compte comme une défaite.', 'Abandonner', true, 'Continuer')) { G.duel.winner = G.ai; G.duel.ended = true; finish(); } };
+  el.querySelector('[data-ff]').onclick = async () => {
+    closeSheet();
+    if (G.mode === 'train') { G.net?.close(); G = null; go('#/ygo'); return; }
+    if (!await confirmBox('Abandonner ? Ça compte comme une défaite.', 'Abandonner', true, 'Continuer')) return;
+    if (G.mode === 'guest') { G.net.send('m', pack({ t: 'ff' })); return; }
+    G.duel.winner = G.ai; G.duel.ended = true; if (G.mode === 'host') pushView(true); finish();
+  };
 }
 function finish() {
   if (!G || G.done) return; G.done = true; const win = G.duel.winner === G.me;
-  const dk = decks().find(d => d.id === G.deckId);
-  const m = { id: uid(), date: Date.now(), format: '1v1', bo: 1, deckId: G.deckId, deckName: G.deckName, deckVer: dk ? dk.vers.length : 1, opps: [{ name: 'IA ' + LV[G.level], deck: G.aiName }], mate: null, games: [{ win, first: G.me === 0, side: false, lp: G.duel.lp[G.me] }], result: win ? 'W' : 'L', note: 'Simulateur contre l’IA ' + LV[G.level], sim: true };
-  S.data.matches.push(m); save(); sound(win ? 'win' : 'lose'); import('../screens.js').then(x => x.checkBadges && x.checkBadges());
-  const el = document.getElementById('sim'); if (!el) return;
+  const el = document.getElementById('sim');
+  if (G.mode === 'train') {
+    sound('win'); if (!el) return;
+    const ov = document.createElement('div'); ov.className = 'sim-end w';
+    ov.innerHTML = `<div class="sim-end-c"><div class="lab">${G.duel.turn} tours</div><div class="gt" style="font-size:40px;margin:6px 0">${win ? 'Mannequin battu !' : 'Fin de l’entraînement'}</div><div class="sb">Les entraînements ne comptent pas dans tes stats.</div><div class="col" style="margin-top:18px"><button class="pg big" data-again>🔄 Nouvelle main</button><button class="pg md dark" data-out>Retour</button></div></div>`;
+    el.appendChild(ov); ov.querySelector('[data-again]').onclick = resetTraining; ov.querySelector('[data-out]').onclick = () => { G = null; go('#/ygo'); }; return;
+  }
+  const dk = decks().find(d => d.id === G.deckId); const online = G.mode === 'host' || G.mode === 'guest';
+  const m = { id: online ? 'sim-' + G.roomId : uid(), date: Date.now(), format: '1v1', bo: 1, deckId: G.deckId, deckName: G.deckName, deckVer: dk ? dk.vers.length : 1, opps: [{ name: online ? G.oppName : 'IA ' + LV[G.level], deck: G.aiName }], mate: null, games: [{ win, first: G.me === 0, side: false, lp: G.duel.lp[G.me] }], result: win ? 'W' : 'L', note: online ? 'Simulateur en ligne' : 'Simulateur contre l’IA ' + LV[G.level], sim: true, online };
+  if (!S.data.matches.some(x => x.id === m.id)) { S.data.matches.push(m); save(); }
+  sound(win ? 'win' : 'lose'); import('../screens.js').then(x => x.checkBadges && x.checkBadges());
+  if (online && G.mode === 'host') api.updateRoom(G.roomId, { status: 'done' }).catch(() => {});
+  if (!el) return;
   const ov = document.createElement('div'); ov.className = 'sim-end ' + (win ? 'w' : 'l');
-  ov.innerHTML = `<div class="sim-end-c"><div class="lab">${G.duel.turn} tours · IA ${LV[G.level]}</div><div class="gt" style="font-size:44px;margin:6px 0">${win ? 'Victoire !' : 'Défaite'}</div><div class="sb">${win ? 'Bien joué, tu as battu l’ordinateur.' : 'L’IA a gagné cette fois.'} Résultat ajouté à tes stats.</div><div class="col" style="margin-top:18px"><button class="pg big" data-again>⚔ Rejouer</button><button class="pg md dark" data-out>Retour</button></div></div>`;
+  ov.innerHTML = `<div class="sim-end-c"><div class="lab">${G.duel.turn} tours · ${esc(online ? 'contre ' + G.oppName : 'IA ' + LV[G.level])}</div><div class="gt" style="font-size:44px;margin:6px 0">${win ? 'Victoire !' : 'Défaite'}</div><div class="sb">${win ? (online ? 'Bien joué, tu as battu ' + esc(G.oppName) + '.' : 'Bien joué, tu as battu l’ordinateur.') : (online ? esc(G.oppName) + ' a gagné cette fois.' : 'L’IA a gagné cette fois.')} Résultat ajouté à tes stats.</div><div class="col" style="margin-top:18px">${online ? '<button class="pg big" data-salle>⚔ Nouvelle salle</button>' : '<button class="pg big" data-again>⚔ Rejouer</button>'}<button class="pg md dark" data-out>Retour</button></div></div>`;
   el.appendChild(ov);
-  ov.querySelector('[data-again]').onclick = () => { G = null; go('#/sim'); setTimeout(() => document.getElementById('sgo')?.click(), 400); };
-  ov.querySelector('[data-out]').onclick = () => { G = null; go('#/ygo'); };
+  ov.querySelector('[data-again]')?.addEventListener('click', () => { G = null; go('#/sim'); setTimeout(() => document.getElementById('sgo')?.click(), 400); });
+  ov.querySelector('[data-salle]')?.addEventListener('click', () => { G?.net?.close(); G = null; go('#/salle?mode=sim'); });
+  ov.querySelector('[data-out]').onclick = () => { G?.net?.close(); G = null; go('#/ygo'); };
 }
+
+/* ---------- Entraînement : pas d'adversaire, juste des cartes posées en face ---------- */
+const TR = { mine: null, field: 'mons', lp: 'inf' };
+const DUMMY = 15025844; // Elfe Mystique : deck du mannequin (il ne joue jamais)
+const FIELDS = {
+  none: { label: 'Terrain vide', cards: [] },
+  mons: { label: '3 monstres', cards: [[69140098, 'm', 1, 'atk'], [70781052, 'm', 2, 'atk'], [15025844, 'm', 3, 'def']] },
+  full: { label: 'Monstres + cartes posées', cards: [[69140098, 'm', 1, 'atk'], [89631139, 'm', 2, 'atk'], [15025844, 'm', 3, 'set'], [44095762, 's', 1, 'set'], [12607053, 's', 3, 'set']] }
+};
+R.train = {
+  nav: 'home',
+  html: () => {
+    const D = decks(); const qd = new URLSearchParams(location.hash.split('?')[1] || '').get('deck'); if (qd && D.some(d => d.id === qd)) TR.mine = qd;
+    TR.mine ||= S.data.profile.favDeck && D.find(d => d.id === S.data.profile.favDeck) ? S.data.profile.favDeck : D[0]?.id || null;
+    return hdr('Entraînement', 'TESTE TES COMBOS') + `
+    <div class="pn sim-hero enter"><div class="sim-bot" aria-hidden="true">🎯</div><div><div class="gt" style="font-size:19px">Arène d’entraînement</div><div class="sb">Pas d’adversaire : un mannequin qui ne joue jamais. Pioche ta main, fais tes combos, attaque, puis rebats pour une nouvelle main de 5 cartes.</div></div></div>
+    ${D.length ? `<label class="fld"><span>Ton deck</span><select class="inp" id="tm">${D.map(d => `<option value="${d.id}" ${TR.mine === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select></label>` : '<div class="pn empty">Crée d’abord un deck pour t’entraîner.</div>'}
+    <div class="lab" style="margin:14px 0 6px">TERRAIN EN FACE</div>${seg('tfl', Object.entries(FIELDS).map(([k, f]) => [k, f.label]), TR.field)}
+    <p class="sb" style="margin:8px 0 0">${TR.field === 'full' ? 'Les cartes posées ne s’activent jamais : elles servent à tester tes destructions.' : TR.field === 'mons' ? 'Elfe Gémeaux (1900), Crâne Invoqué (2500) et Elfe Mystique en défense (2000).' : 'Rien en face : idéal pour tester tes enchaînements.'}</p>
+    <div class="lab" style="margin:16px 0 6px">PV DU MANNEQUIN</div>${seg('tlp', [['inf', '∞ Infinis'], ['8000', '8 000'], ['16000', '16 000']], TR.lp)}
+    <button class="pg big" id="tgo" style="margin-top:18px" ${D.length ? '' : 'disabled'}>🎯 Commencer</button>
+    <div id="sld" class="sim-load" hidden><div class="sb center" id="sldt">Chargement du moteur…</div><div class="sim-bar"><i id="sldb"></i></div><div class="sb center" style="font-size:11px">Environ 6 Mo la première fois, ensuite instantané.</div></div>`;
+  },
+  mount: () => {
+    const el = document.getElementById('app');
+    ['tfl', 'tlp'].forEach(k => el.querySelector(`[data-seg=${k}]`)?.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (!v) return; if (k === 'tfl') TR.field = v; else TR.lp = v; render(); }));
+    el.querySelector('#tm')?.addEventListener('change', e => { TR.mine = e.target.value; });
+    el.querySelector('#tgo')?.addEventListener('click', startTraining);
+  }
+};
+async function startTraining() {
+  const b = document.getElementById('tgo'); const ld = document.getElementById('sld'); if (b) b.disabled = true; if (ld) ld.hidden = false;
+  const txt = t => { const e = document.getElementById('sldt'); if (e) e.textContent = t; };
+  try {
+    const mine = decks().find(d => d.id === TR.mine) || decks()[0];
+    await loadAll(p => { const e = document.getElementById('sldb'); if (e) e.style.width = Math.round(p * 100) + '%'; txt('Chargement du moteur… ' + Math.round(p * 100) + ' %'); });
+    const me = { main: expand(verOf(mine).main), extra: expand(verOf(mine).extra) };
+    if (me.main.filter(hasCard).length < 20) throw new Error('Ton deck doit contenir au moins 20 cartes reconnues par le simulateur');
+    txt('Préparation des cartes…'); await ensure([...new Set([...me.main, ...me.extra, DUMMY, ...FIELDS.full.cards.map(c => c[0])])]).catch(() => {});
+    TR.run = { me, mine };
+    newTrainingDuel(); go('#/simplay');
+  } catch (e) { toast(e.message || 'Impossible de lancer l’entraînement'); if (b) b.disabled = false; if (ld) ld.hidden = true; }
+}
+function newTrainingDuel() {
+  const { me, mine } = TR.run; const lp = TR.lp === 'inf' ? 999999 : +TR.lp;
+  const field = FIELDS[TR.field].cards.map(([code, zone, seq, pos]) => ({ code, player: 1, zone, seq, pos }));
+  const duel = new Duel({ seed: Math.floor(Math.random() * 2 ** 31), decks: [me, { main: Array(40).fill(DUMMY), extra: [] }], lp: [8000, lp], field });
+  G?.duel?.destroy?.();
+  G = { mode: 'train', oppName: 'Mannequin', duel, me: 0, ai: 1, level: 'facile', deckId: mine.id, deckName: mine.name, aiName: 'Mannequin', log: [], ask: null, prev: {}, done: false };
+}
+function resetTraining() { if (!TR.run) return; closeSheet(); newTrainingDuel(); sound('card'); toast('🔄 Deck rebattu : nouvelle main'); if (location.hash === '#/simplay') { draw(); pump(); } else go('#/simplay'); }
+
+/* ---------- En ligne : l'hôte fait tourner le moteur, l'ami reçoit le plateau vu de son côté ---------- */
+// les messages du moteur contiennent des BigInt : on les encode en texte
+const pack = o => ({ d: JSON.stringify(o, (k, v) => typeof v === 'bigint' ? { $b: v.toString() } : v) });
+const unpack = p => JSON.parse(p.d, (k, v) => v && typeof v === 'object' && '$b' in v ? BigInt(v.$b) : v);
+// Plateau vu par le joueur p : les cartes cachées de l'autre sont masquées avant l'envoi
+function viewFor(p) {
+  const F = P().FACEDOWN; const d = G.duel;
+  const hideCard = c => c && (c.position & F) ? { position: c.position, code: 0, overlayCards: [] } : c;
+  const sides = [0, 1].map(q => { const s = d.side(q); if (q === p) return s;
+    return { m: s.m.map(hideCard), s: s.s.map(hideCard), hand: s.hand.map(c => c && c.isPublic ? c : null), grave: s.grave, banished: s.banished, extra: s.extra.map(c => c && (c.position & P().FACEUP) && !(c.position & F) ? c : null), deck: s.deck }; });
+  return { sides, lp: d.lp, turn: d.turn, phase: d.phase, turnPlayer: d.turnPlayer, ended: d.ended, winner: d.winner };
+}
+function pushView(force) {
+  if (!G || G.mode !== 'host' || !G.net) return;
+  const body = { t: 'st', v: viewFor(G.ai), log: G.rlog.slice(-40), ask: G.rask ? { seq: G.rask.seq, ask: G.rask.ask, acted: G.rask.acted, retry: G.rask.retry } : null, flash: G.rflash || null, pop: G.rpop || null, hit: G.rhit ?? null, myName: G.myName, mineIdx: G.ai };
+  const msg = pack(body); if (!force && msg.d === G.lastSent) return; G.lastSent = msg.d; G.rflash = null; G.rhit = null; G.rpop = null; G.net.send('m', msg);
+}
+// vue locale pour l'invité, avec la même forme que le vrai moteur
+function viewDuel() {
+  return { get lp() { return G.view.lp; }, get turn() { return G.view.turn; }, get phase() { return G.view.phase; }, get turnPlayer() { return G.view.turnPlayer; }, get ended() { return G.view.ended; }, set ended(v) {}, get winner() { return G.view.winner; }, set winner(v) {}, side: p => G.view.sides[p], respond() {}, destroy() {} };
+}
+R.simon = {
+  full: true,
+  html: () => `<div class="sim" id="sim"><div class="sim-wait"><span class="spin" aria-hidden="true"></span><div class="gt" style="font-size:20px;margin-top:12px">Préparation du duel</div><div class="sb" id="swt">Connexion…</div><div class="sim-bar" style="width:220px;margin-top:12px"><i id="sldb"></i></div></div></div>`,
+  leave: () => { document.body.classList.remove('in-duel'); },
+  mount: () => { document.body.classList.add('in-duel'); onlineStart().catch(e => { toast(e.message || 'Duel impossible'); setTimeout(() => go('#/social'), 600); }); }
+};
+const wt = t => { const e = document.getElementById('swt'); if (e) e.textContent = t; };
+async function onlineStart() {
+  const id = location.hash.split('/')[2]; const me = await whoami(); if (!me) { go('#/compte'); return; }
+  if (G && G.roomId === id && (G.mode === 'host' || G.mode === 'guest')) { R.simplay.mount(); if (G.mode === 'guest') G.net.send('m', pack({ t: 'hello' })); return; } // déjà en cours (retour sur l'écran)
+  const rm = await api.room(id); if (!rm) throw new Error('Duel introuvable');
+  const mine = rm.players.find(p => p.id === me.id), opp = rm.players.find(p => p.id !== me.id); if (!mine || !opp) throw new Error('Il manque un joueur');
+  const host = rm.host === me.id; const lp = rm.state?.start || 8000;
+  wt('Chargement du moteur…');
+  await loadAll(p => { const e = document.getElementById('sldb'); if (e) e.style.width = Math.round(p * 100) + '%'; wt('Chargement du moteur… ' + Math.round(p * 100) + ' %'); });
+  const dk = decks().find(d => d.name === mine.deck) || decks()[0]; if (!dk) throw new Error('Choisis un deck dans la salle');
+  const myDeck = { main: expand(verOf(dk).main), extra: expand(verOf(dk).extra), name: dk.name };
+  if (myDeck.main.filter(hasCard).length < 20) throw new Error('Ton deck doit contenir au moins 20 cartes reconnues');
+  const base = { roomId: id, oppName: opp.pseudo, oppAv: pav(opp, 34), myName: me.pseudo, deckId: dk.id, deckName: dk.name, aiName: opp.deck || '', log: [], ask: null, prev: {}, done: false };
+  let oppDeck = null, first = null, timer = null;
+  const net = await api.channel('sim:' + id, { broadcast: { m: async p => {
+    const x = unpack(p);
+    if (host) {
+      if (x.t === 'deck' && !oppDeck) { oppDeck = x.deck; G0.aiName = x.deck.name; wt('Pile ou face…'); coin(); }
+      else if ((x.t === 'deck' || x.t === 'hello') && G?.mode === 'host') pushView(true);
+      else if (x.t === 'first' && first == null) begin(x.me ? 'opp' : 'me');
+      else if (x.t === 'resp' && G?.rask && x.seq === G.rask.seq) { G.rask = null; G.duel.respond(x.resp); pump(); }
+      else if (x.t === 'ff' && G?.mode === 'host' && !G.done) { G.duel.winner = G.me; G.duel.ended = true; pushView(true); finish(); }
+    } else {
+      if (x.t === 'coin') { clearInterval(timer); coinShow(x.win === me.id, x.win === me.id ? choose : null); }
+      else if (x.t === 'st') guestState(x);
+    }
+  } } });
+  const G0 = { ...base, net };
+  if (!host) {
+    wt('En attente de ' + opp.pseudo + '…');
+    const sendDeck = () => net.send('m', pack({ t: 'deck', deck: myDeck }));
+    sendDeck(); timer = setInterval(sendDeck, 1500);
+    var choose = f => net.send('m', pack({ t: 'first', me: f === 'me' }));
+    var guestState = x => {
+      clearInterval(timer); document.getElementById('coinov')?.remove();
+      if (!G || G.mode !== 'guest') { G = { ...G0, mode: 'guest', view: x.v, askSeq: 0, sent: 0 }; G.duel = viewDuel(); }
+      G.view = x.v; G.log = x.log; G.oppName = x.myName || G.oppName; G.me = x.mineIdx;
+      G.ai = 1 - G.me; G.flash = x.flash; G.hit = x.hit; if (x.pop) G.pop = x.pop;
+      const fresh = x.ask && x.ask.seq !== G.askSeq;
+      if (x.ask) { G.askSeq = x.ask.seq; if (G.sent === x.ask.seq) G.ask = null; else G.ask = x.ask.ask; } else G.ask = null;
+      G.waitHost = !G.ask;
+      if (!G.mounted) { G.mounted = true; R.simplay.mount(); }
+      if (G.view.ended) { draw(); finish(); return; }
+      draw();
+      if (fresh && G.ask) {
+        if (x.ask.retry) toast('Ce choix n’est pas possible, choisis autre chose');
+        const auto = autoAnswer(G.ask, [], x.ask.acted); if (auto && !x.ask.retry) { const a = G.ask; G.ask = { ...a }; answer(auto); return; }
+        G.sel = []; openAsk(G.ask);
+      }
+    };
+  } else {
+    wt('En attente du deck de ' + opp.pseudo + '…');
+    var coin = () => { const win = Math.random() < .5 ? me.id : opp.id; net.send('m', pack({ t: 'coin', win })); coinShow(win === me.id, win === me.id ? f => begin(f) : null); if (win !== me.id) wt(opp.pseudo + ' choisit qui commence…'); };
+    var begin = async f => {
+      if (first != null) return; first = f; document.getElementById('coinov')?.remove(); wt('Mélange des decks…');
+      await ensure([...new Set([...myDeck.main, ...myDeck.extra, ...oppDeck.main, ...oppDeck.extra])]).catch(() => {});
+      const meFirst = f === 'me'; const duel = new Duel({ seed: Math.floor(Math.random() * 2 ** 31), decks: meFirst ? [myDeck, oppDeck] : [oppDeck, myDeck], lp });
+      G = { ...G0, mode: 'host', duel, me: meFirst ? 0 : 1, ai: meFirst ? 1 : 0, rlog: [], seq: 0, rask: null, mounted: true };
+      R.simplay.mount();
+    };
+  }
+}
+// pile ou face : le gagnant choisit de jouer en premier ou en second
+function coinShow(won, onChoose) {
+  document.getElementById('coinov')?.remove(); sound('coin');
+  const ov = document.createElement('div'); ov.className = 'coin-ov'; ov.id = 'coinov';
+  ov.innerHTML = `<div class="coin3d ${won ? 'w' : 'l'}" aria-hidden="true"><i></i></div><div class="gt" style="font-size:26px;margin-top:18px">${won ? 'Tu gagnes le pile ou face !' : 'Ton adversaire gagne le pile ou face'}</div>
+    ${onChoose ? '<div class="col" style="margin-top:16px;width:min(300px,80vw)"><button class="pg big" data-f="me">Je commence</button><button class="pg md dark" data-f="opp">Je joue en second</button></div>' : '<div class="sb" style="margin-top:10px">Il choisit qui commence…</div>'}`;
+  document.body.appendChild(ov);
+  ov.addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (b && onChoose) { ov.querySelectorAll('button').forEach(x => x.disabled = true); onChoose(b.dataset.f); } });
+}
+
 // outils de test locaux (jamais actifs en ligne)
-if (/^(127\.0\.0\.1|localhost)$/.test(location.hostname)) { window.__sim = { G: () => G, answer: r => answer(r), decide: (m) => decide('novice', m, G.duel, G.me), openAsk: m => openAsk(m) }; }
+if (/^(127\.0\.0\.1|localhost)$/.test(location.hostname)) { window.__sim = { G: () => G, answer: r => answer(r), decide: (m) => decide('novice', m, G.duel, G.me), safe: m => safe(m), openAsk: m => openAsk(m) }; }

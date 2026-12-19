@@ -77,7 +77,16 @@ export function deckIssues(v) {
   if (c.main < 40) out.push(`Main : ${c.main}/40 minimum`); if (c.main > 60) out.push(`Main : ${c.main}/60 maximum`);
   if (c.extra > 15) out.push(`Extra : ${c.extra}/15`); if (c.side > 15) out.push(`Side : ${c.side}/15`);
   const n = needs(v);
-  for (const [id, q] of Object.entries(n)) { const card = S.cards.get(+id); const mx = card?.ban ?? 3; if (q > mx) out.push(`${cname(id)} : ${q} exemplaires (max ${mx})`); }
+  return [...banIssues(v), ...out];
+}
+// Cartes interdites, limitées ou semi-limitées en trop : le deck n'est pas jouable en tournoi
+export function banIssues(v) {
+  const out = []; const n = needs(v);
+  for (const [id, q] of Object.entries(n)) {
+    const card = S.cards.get(+id); const mx = card?.ban ?? 3;
+    if (q > 3) out.push(`« ${cname(id)} » : ${q} exemplaires (3 max)`);
+    else if (q > mx) out.push(mx === 0 ? `« ${cname(id)} » est une carte bannie` : `« ${cname(id)} » est ${mx === 1 ? 'limitée' : 'semi-limitée'} (${q} au lieu de ${mx} max)`);
+  }
   return out;
 }
 export function diff(a, b) {
@@ -101,8 +110,8 @@ export function vcard(id, extraCls = '') {
   return `<span class="ycw ${extraCls}"><img class="ycard ${u ? 'in' : ''}" ${u ? 'data-ok="1"' : ''} data-yc="${id}" src="${u || BLANK}" alt="${esc(n)}"></span>`;
 }
 // Carte de deck (page Mes decks) : illustration du monstre principal + nom du deck, sans cadre
-export function deckCardHtml(name, artId, extraCls = '') {
-  return `<div class="dk ${extraCls}"><img src="/card-img/art/${artId}.jpg" alt="" onerror="this.src='img/hero.webp'"><i class="vc-sh"></i><i class="vc-em"></i><b>${esc(name)}</b></div>`;
+export function deckCardHtml(name, artId, extraCls = '', fs = 0) {
+  return `<div class="dk ${extraCls}"><img src="/card-img/art/${artId}.jpg" alt="" onerror="this.src='img/hero.webp'"><i class="vc-sh"></i><i class="vc-em"></i><b${fs ? ` style="font-size:${fs}px"` : ''}>${esc(name)}</b></div>`;
 }
 
 /* ---------- stats ---------- */

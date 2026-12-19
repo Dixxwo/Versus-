@@ -49,7 +49,7 @@ function rng(seed) { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s >>>
 // Une partie : opts = { seed, decks: [{main:[ids], extra:[ids]}, {…}], lp }
 export class Duel {
   constructor(opts) {
-    this.opts = opts; this.history = []; this.lp = [opts.lp || 8000, opts.lp || 8000]; this.turn = 0; this.turnPlayer = 0; this.phase = 0; this.winner = null; this.ended = false; this.pending = null;
+    this.opts = opts; this.history = []; const lp = Array.isArray(opts.lp) ? opts.lp : [opts.lp || 8000, opts.lp || 8000]; this.lp = [lp[0] || 8000, lp[1] || 8000]; this.turn = 0; this.turnPlayer = 0; this.phase = 0; this.winner = null; this.ended = false; this.pending = null;
     const S = BigInt(opts.seed);
     this.h = lib.createDuel({ flags: O.OcgDuelMode.MODE_MR5, seed: [S, S ^ 0x9e3779b97f4a7c15n & 0xffffffffffffffffn, 7n, 11n],
       team1: { drawCountPerTurn: 1, startingDrawCount: 5, startingLP: this.lp[0] }, team2: { drawCountPerTurn: 1, startingDrawCount: 5, startingLP: this.lp[1] },
@@ -61,6 +61,9 @@ export class Duel {
       for (const code of main) if (DATA.CARDS.has(code)) lib.duelNewCard(this.h, { team, duelist: 0, code, controller: team, location: O.OcgLocation.DECK, sequence: 0, position: O.OcgPosition.FACEDOWN_DEFENSE });
       for (const code of d.extra) if (DATA.CARDS.has(code)) lib.duelNewCard(this.h, { team, duelist: 0, code, controller: team, location: O.OcgLocation.EXTRA, sequence: 0, position: O.OcgPosition.FACEDOWN_DEFENSE });
     });
+    // cartes déjà posées au départ (mode entraînement) : { player, zone 'm'|'s', seq, pos 'atk'|'def'|'set' }
+    const PS = O.OcgPosition;
+    for (const f of opts.field || []) if (DATA.CARDS.has(f.code)) lib.duelNewCard(this.h, { team: f.player, duelist: 0, code: f.code, controller: f.player, location: f.zone === 's' ? O.OcgLocation.SZONE : O.OcgLocation.MZONE, sequence: f.seq, position: f.pos === 'def' ? PS.FACEUP_DEFENSE : f.pos === 'set' ? (f.zone === 's' ? PS.FACEDOWN : PS.FACEDOWN_DEFENSE) : PS.FACEUP_ATTACK });
     lib.startDuel(this.h);
   }
   // Fait avancer le moteur jusqu'à la prochaine question (ou la fin). Renvoie { events, ask }

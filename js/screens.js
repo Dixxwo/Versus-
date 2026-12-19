@@ -2,7 +2,7 @@
 import { S, esc, save, toast, sheet, closeSheet, confirmBox, uid, pct, fmtDate, resetAll } from './core.js';
 import { sound } from './fx.js';
 import { search, ensure, img, cname, typeLine, attrFr, isExtra, kind, KIND_FR, BAN_FR, maxCopies } from './cards.js';
-import { ICON, hdr, sec, nav, seg, avatar, medal, toneOf, PORTRAITS, EMBLEMS, emblemSvg, RINGS, curVer, deckCounts, allIds, needs, missing, deckIssues, diff, changesTxt, coverOf, vcard, mcard, deckCardHtml, mstats, streak, bestStreak, deckById, heat, zoneCount } from './ui.js';
+import { ICON, hdr, sec, nav, seg, avatar, medal, toneOf, PORTRAITS, EMBLEMS, emblemSvg, RINGS, curVer, deckCounts, allIds, needs, missing, deckIssues, diff, changesTxt, coverOf, vcard, mcard, deckCardHtml, mstats, streak, bestStreak, deckById, heat, zoneCount, banIssues } from './ui.js';
 
 export const R = {}; // route -> {html, mount}
 const go = h => { location.hash = h; };
@@ -140,17 +140,16 @@ R.ygo = {
     </section>
     ${S.live && (S.live.free || S.live.games) ? `<div class="pn row-p resume enter"><a class="res-go" href="#/${S.live.free ? 'lp' : 'duel'}" aria-label="Reprendre le duel"></a><span class="medal" style="width:38px;height:38px">⚔</span><div class="grow"><div class="lab" style="color:var(--gold2)">DUEL EN COURS</div><div class="nm ell" style="font-size:14px">${S.live.free ? 'Duel libre' : 'contre ' + esc(S.live.opps.map(o => o.name).join(' & '))}</div><div class="sb num">${S.live.lp[0]} – ${S.live.lp[1]} PV</div></div><span class="pg sm" aria-hidden="true">Reprendre</span><button class="res-x" data-act="cancellive" aria-label="Annuler le duel en cours">✕</button></div>` : ''}
     <div class="homeb enter">
-      <a class="pg big" href="#/new"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3.5 3.5 L15 15 M13 17 L17 13 M15.5 15.5 L19.5 19.5 M20.5 3.5 L9 15 M7 13 L11 17 M8.5 15.5 L4.5 19.5"/></svg>Nouveau duel</a>
+      <button class="pg big" data-act="duel"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3.5 3.5 L15 15 M13 17 L17 13 M15.5 15.5 L19.5 19.5 M20.5 3.5 L9 15 M7 13 L11 17 M8.5 15.5 L4.5 19.5"/></svg>Nouveau duel</button>
       <div class="row" style="gap:10px"><a class="pg dark big2" href="#/lp">Points de vie</a><button class="pg dark big2" data-act="newdeck">Créer un deck</button></div>
-      <a class="pg dark big2 sim-cta" href="#/sim">🤖 Duel contre l’IA</a>
     </div>
     ${st.n ? `<a href="#/stats" class="mini-st enter"><div><b class="gt num">${st.rate}%</b><span>victoires</span></div><i></i><div><b class="gt num">${st.n}</b><span>match${st.n > 1 ? 's' : ''}</span></div><i></i><div><b class="gt num">${streak(M)}</b><span>série</span></div><i></i><div class="bars" style="height:30px;flex:1.4">${last.map(m => `<i class="${m.result === 'W' ? '' : 'l'}" style="height:${m.result === 'W' ? 100 : 45}%"></i>`).join('')}</div></a>` : ''}
-    ${D.length ? sec('Mes decks', '<a class="x" href="#/decks">TOUT VOIR</a>') + `<div class="hdecks">${D.map(d => `<a href="#/deck/${d.id}" class="hdeck">${deckCardHtml(d.name, coverOf(d) || sampleOf(d), 'hdk')}<span class="hdm">${dMini(d)}</span></a>`).join('')}<button class="hdeck add" data-act="newdeck" aria-label="Créer un deck"><span class="hplus">+</span><span class="sb">Nouveau deck</span></button></div>` : ''}
+    ${D.length ? sec('Mes decks', '<a class="x" href="#/decks">TOUT VOIR</a>') + `<div class="hdecks">${D.map(d => `<a href="#/deck/${d.id}" class="hdeck">${deckCardHtml(d.name, coverOf(d) || sampleOf(d), 'hdk', fitName(d.name, 13, 96))}<span class="hdm">${dMini(d)}</span></a>`).join('')}<button class="hdeck add" data-act="newdeck" aria-label="Créer un deck"><span class="hplus">+</span><span class="sb">Nouveau deck</span></button></div>` : ''}
     ${sec('Derniers duels', M.length ? '<a class="x" href="#/history">TOUT VOIR</a>' : '')}
     ${M.length ? `<div class="pn list">${M.slice(0, 4).map(matchRow).join('')}</div>` : `<div class="pn hempty"><span class="medal" style="width:44px;height:44px;font-size:20px">⚔</span><div><b class="cz">Aucun duel enregistré</b><div class="sb">Lance un duel : il apparaîtra ici avec le score.</div></div></div>`}
     ${next ? sec('Prochain succès', `<span class="lab" style="order:3">${nb} / ${BADGES.length}</span>`) + `<a href="#/stats" class="pn row-p nextb"><span class="nb-ic">🏅</span><div class="grow"><div class="nm" style="font-size:14px">${esc(next[1])}</div><div class="sb">${esc(next[2])}</div><div class="nbar"><i style="width:${Math.round(nb / BADGES.length * 100)}%"></i></div></div></a>` : ''}`;
   },
-  act: { newdeck: () => newDeck(), cancellive: async () => { if (await confirmBox('Annuler ce duel ? Il ne comptera ni comme victoire ni comme défaite.', 'Annuler le duel', true, 'Continuer')) { const { cancelLive } = await import('./duel.js'); await cancelLive(); toast('Duel annulé'); render(); } } }
+  act: { newdeck: () => newDeck(), duel: () => duelChoice(), cancellive: async () => { if (await confirmBox('Annuler ce duel ? Il ne comptera ni comme victoire ni comme défaite.', 'Annuler le duel', true, 'Continuer')) { const { cancelLive } = await import('./duel.js'); await cancelLive(); toast('Duel annulé'); render(); } } }
 };
 function matchRow(m) {
   const opp = m.opps?.map(o => o.name).join(' & ') || 'Adversaire'; const od = m.opps?.map(o => o.deck).filter(Boolean).join(' & ');
@@ -198,6 +197,8 @@ R.decks = {
   },
   act: {
     new: newDeck,
+    fav: (e, b) => { const id = b.dataset.v; if (P().favDeck === id && favDeck()?.id === id) return toast('C’est déjà ton deck favori'); P().favDeck = id; save(); sound('badge'); toast('★ Nouveau deck favori'); render(); scrollTo({ top: 0, behavior: 'smooth' }); },
+    duel: (e, b) => duelChoice(b.dataset.v),
     tg: (e, b) => {
       const card = b.closest('.dcard'); const id = card.dataset.id; const open = !card.classList.contains('open');
       card.classList.toggle('open', open); b.closest('.dcard').querySelectorAll('[data-act="tg"]').forEach(x => x.setAttribute('aria-expanded', open));
@@ -206,9 +207,13 @@ R.decks = {
     }
   }
 };
-function dstate(d) { const main = deckCounts(curVer(d)).main; const add = Math.max(0, 40 - main), buy = missing(d); return { main, add, buy, ok: !add && !buy }; }
-function dBadges(d) { const x = dstate(d); if (x.ok) return '<span class="badge">✓ COMPLET</span>'; return (x.add ? `<span class="badge o">+${x.add} À AJOUTER</span>` : '') + (x.buy ? `<span class="badge r">${x.buy} À ACHETER</span>` : ''); }
-function dMini(d) { const x = dstate(d); if (x.ok) return '<span class="dm ok">✓ COMPLET</span>'; return (x.add ? `<span class="dm o">+${x.add} à ajouter</span>` : '') + (x.buy ? `<span class="dm r">${x.buy} à acheter</span>` : ''); }
+// « À acheter » n'apparaît que si la collection est utilisée (au moins une carte possédée)
+const usesColl = () => Object.values(S.data.collection || {}).some(n => n > 0);
+// Taille de texte pour que le nom tienne en largeur (Cinzel ≈ 0,78 em par lettre majuscule)
+function fitName(name, max, width) { const w = Math.max(...String(name).split(/\s+/).map(x => x.length), 1); return Math.max(10, Math.min(max, Math.floor(width / (w * .78)))); }
+function dstate(d) { const v = curVer(d); const main = deckCounts(v).main; const add = Math.max(0, 40 - main), buy = usesColl() ? missing(d) : 0, ban = banIssues(v).length; return { main, add, buy, ban, ok: !add && !buy && !ban }; }
+function dBadges(d) { const x = dstate(d); if (x.ok) return '<span class="badge">✓ COMPLET</span>'; return (x.ban ? '<span class="badge r">⛔ INTERDIT</span>' : '') + (x.add ? `<span class="badge o">+${x.add} À AJOUTER</span>` : '') + (x.buy ? `<span class="badge r">${x.buy} À ACHETER</span>` : ''); }
+function dMini(d) { const x = dstate(d); if (x.ok) return '<span class="dm ok">✓ COMPLET</span>'; return (x.ban ? '<span class="dm r">⛔ interdit</span>' : '') + (x.add ? `<span class="dm o">+${x.add} à ajouter</span>` : '') + (x.buy ? `<span class="dm r">${x.buy} à acheter</span>` : ''); }
 function openDecks() { const o = S.data.settings?.openDecks; if (o) return o; const f = favDeck(); return f ? { [f.id]: true } : {}; }
 function deckCard(d, isFav) {
   const M = S.data.matches.filter(m => m.deckId === d.id).sort((a, b) => a.date - b.date); const st = mstats(M); const c = deckCounts(curVer(d)); const mi = missing(d); const empty = !c.main;
@@ -220,12 +225,25 @@ function deckCard(d, isFav) {
     <div class="pn dc-big">
       <button class="dc-x" data-act="tg" aria-label="Réduire" aria-expanded="${open}">${chev}</button>
       <div class="dc-top"><div class="dframe">${deckCardHtml(d.name, coverOf(d) || sampleOf(d), 'hero-vc')}</div>
-      <div class="grow" style="display:flex;flex-direction:column;min-width:0"><div class="nm" style="font-size:20px;padding-right:30px">${esc(d.name)}${isFav ? ' <span style="color:var(--gold)">★</span>' : ''}</div><div class="dbadges">${dBadges(d)}</div>
+      <div class="grow" style="display:flex;flex-direction:column;min-width:0"><div class="nm dc-title" style="font-size:${fitName(d.name, 20, 112)}px">${esc(d.name)}</div><div class="dbadges">${dBadges(d)}</div>
       <div class="sb num" style="margin-top:10px">${c.main} / 40 cartes · v${d.vers.length}</div>
-      <div class="hbtn"><a href="#/deck/${d.id}" class="pg sm dark">Modifier</a><a href="#/new?deck=${d.id}" class="pg sm">⚔ Duel</a></div></div></div>
+      <button class="favb${isFav ? ' on' : ''}" data-act="fav" data-v="${d.id}" aria-pressed="${!!isFav}">${isFav ? '★ Deck favori' : '☆ Mettre en favori'}</button>
+      <div class="hbtn"><a href="#/deck/${d.id}" class="pg sm dark">Modifier</a><button class="pg sm" data-act="duel" data-v="${d.id}">⚔ Duel</button></div></div></div>
       <div class="dc-stats"><div><b class="gt num">${st.n ? st.rate + '%' : '—'}</b><span>taux</span></div><i></i><div><b class="num win">${st.w}</b><span>vict.</span></div><i></i><div><b class="num loss">${st.l}</b><span>déf.</span></div><i></i><div><b class="num">${st.n}</b><span>match${st.n > 1 ? 's' : ''}</span></div>
       ${last.length ? `<i></i><div class="bars" style="height:28px">${last.map(m => `<i class="${m.result === 'W' ? '' : 'l'}" style="height:${m.result === 'W' ? 100 : 45}%"></i>`).join('')}</div>` : ''}</div>
     </div></div>`;
+}
+document.addEventListener('click', e => { const m = e.target.closest('#nav a.med'); if (m) { e.preventDefault(); duelChoice(); } });
+// Choix du type de duel (accueil, bouton du milieu, « Duel » d'un deck)
+export function duelChoice(deckId) {
+  const q = deckId ? '?deck=' + deckId : '';
+  const opt = (href, ic, t, d) => `<a class="pn row-p dch" href="${href}"><span class="dch-ic" aria-hidden="true">${ic}</span><div class="grow" style="min-width:0"><div class="nm">${t}</div><div class="sb">${d}</div></div><span class="chev2">›</span></a>`;
+  const el = sheet(`<div class="gt h2 center" style="margin-bottom:4px">Nouveau duel</div><p class="sb center" style="margin:0 0 14px">${deckId ? 'Avec ' + esc(deckById(deckId)?.name || 'ce deck') : 'Comment veux-tu jouer ?'}</p>
+    <div class="list">${opt('#/new' + q, '❤', 'Points de vie', 'Duel avec tes vraies cartes : l’appli tient les PV')}
+    ${opt('#/salle?mode=sim', '🌐', 'Simulateur en ligne', 'Contre un ami connecté, chacun sur son téléphone')}
+    ${opt('#/sim' + q, '🤖', 'Contre l’IA', 'Facile, Novice ou Expert, effets automatiques')}
+    ${opt('#/train' + q, '🎯', 'Entraînement', 'Teste tes combos et tes mains, sans adversaire')}</div>`);
+  el.addEventListener('click', e => { if (e.target.closest('a')) closeSheet(); });
 }
 function newDeck(start = 'new') {
   let tab = start, gm = 'rand', seed = null, size = 40, busy = false;
@@ -235,6 +253,7 @@ function newDeck(start = 'new') {
     box.innerHTML = `<div class="gt h2 center" style="margin-bottom:12px">Nouveau deck</div>${seg('ndt', [['new', 'Créer ou importer'], ['gen', '✦ Générer']], tab)}
     ${tab === 'new' ? `<div style="margin-top:14px"><label class="fld"><span>Nom du deck</span><input class="inp" id="dn" maxlength="30" placeholder="ex. Branded"></label>
       <label class="fld"><span>Importer (optionnel)</span><textarea class="inp" id="di" placeholder="Colle un lien YGOPRODeck, un lien ydke://, une liste .ydk ou « 3 Ash Blossom »…"></textarea></label>
+      <p class="sb imp-help">Sur YGOPRODeck, ouvre un deck et copie l’adresse de la page : elle ressemble à <b>ygoprodeck.com/deck/nom-du-deck-123456</b>. Les cartes du Main, de l’Extra et du Side sont ajoutées.</p>
       <button class="pg" data-x="ok">Créer</button></div>`
     : `<div style="margin-top:14px">${seg('ndg', [['rand', '🎲 Au hasard'], ['mon', 'Autour d’un monstre']], gm)}
       ${gm === 'mon' ? `<div class="gen-pick">${seed ? `<div class="pn row-p gen-seed">${vcard(seed.id, 'res-vc')}<div class="grow" style="min-width:0"><div class="nm ell">${esc(seed.name)}</div><div class="sb ell">${seed.arch ? 'Archétype ' + esc(seed.arch) : esc(seed.race || '')}</div></div><button class="ib2 sm" data-x="unseed" aria-label="Changer de monstre">✕</button></div>`
@@ -265,7 +284,14 @@ function newDeck(start = 'new') {
       const name = box.querySelector('#dn').value.trim() || 'Nouveau deck';
       const d = { id: uid(), name, created: Date.now(), cover: null, notes: '', archived: false, vers: [{ n: 1, date: Date.now(), main: {}, extra: {}, side: {}, changes: [] }] };
       const txt = box.querySelector('#di').value.trim();
-      if (txt) { try { await importInto(d, txt); } catch (er) { toast('Import partiel : ' + er.message); } }
+      if (txt) {
+        b.disabled = true; b.textContent = 'Import des cartes…';
+        try { await importInto(d, txt); } catch (er) { toast('Import impossible : ' + er.message); b.disabled = false; b.textContent = 'Créer'; return; }
+        const c = deckCounts(d.vers[0]); if (!c.main && !c.extra) { toast('Aucune carte reconnue dans ce texte'); b.disabled = false; b.textContent = 'Créer'; return; }
+        const slug = txt.match(/ygoprodeck\.com\/deck\/([a-z0-9-]+?)-\d+/i);
+        if (!box.querySelector('#dn').value.trim() && slug) d.name = slug[1].replace(/-/g, ' ').replace(/\b\w/g, m => m.toUpperCase()).slice(0, 30);
+        toast(`Importé : ${c.main} Main · ${c.extra} Extra · ${c.side} Side`);
+      }
       S.data.decks.push(d); save(); closeSheet(); go('#/deck/' + d.id); checkBadges();
     }
     if (x === 'gen') {
@@ -274,8 +300,8 @@ function newDeck(start = 'new') {
         const { generate } = await import('./gen.js');
         const g = await generate({ seed: gm === 'mon' ? seed : null, size, onStep: t => { st.textContent = t; } });
         const base = gm === 'mon' && seed ? seed.name : g.label; const name = ('Deck ' + base).length <= 30 ? 'Deck ' + base : base.slice(0, 30);
-        const d = { id: uid(), name, created: Date.now(), cover: gm === 'mon' && seed ? seed.id : null, notes: `Généré automatiquement (${gm === 'mon' ? 'autour de ' + (seed?.name || '') : 'au hasard'}, archétype ${g.label}).`, archived: false, vers: [{ n: 1, date: Date.now(), main: g.main, extra: g.extra, side: {}, changes: [] }] };
-        S.data.decks.push(d); save(); closeSheet(); sound('badge'); toast(`Deck généré : ${g.count} cartes + ${g.extraCount} Extra`); go('#/deck/' + d.id); checkBadges();
+        const d = { id: uid(), name, created: Date.now(), cover: gm === 'mon' && seed ? seed.id : null, notes: `Généré automatiquement (${gm === 'mon' ? 'autour de ' + (seed?.name || '') : 'au hasard'}, archétype ${g.label}).`, archived: false, vers: [{ n: 1, date: Date.now(), main: g.main, extra: g.extra, side: g.side, changes: [] }] };
+        S.data.decks.push(d); save(); closeSheet(); sound('badge'); toast(`Deck généré : ${g.count} + ${g.extraCount} Extra + ${g.sideCount} Side`); go('#/deck/' + d.id); checkBadges();
       } catch (er) { st.textContent = er.message || 'Génération impossible (hors ligne ?)'; busy = false; b.disabled = false; }
     }
   });
@@ -289,8 +315,10 @@ async function importInto(d, txt) {
     ['main', 'extra', 'side'].forEach((z, i) => { const b = atob(yd[i + 1] || ''); for (let k = 0; k + 3 < b.length; k += 4) { const id = (b.charCodeAt(k) | b.charCodeAt(k + 1) << 8 | b.charCodeAt(k + 2) << 16 | b.charCodeAt(k + 3) << 24) >>> 0; v[z][id] = (v[z][id] || 0) + 1; ids.push(id); } });
     await ensure(ids); return;
   }
-  if (/^https?:\/\/(www\.)?ygoprodeck\.com\/deck\//i.test(txt.trim())) {
-    const r = await fetch('/api/deck?url=' + encodeURIComponent(txt.trim())); const j = r.ok ? await r.json() : {};
+  const yu = txt.match(/(?:https?:\/\/)?(?:www\.|m\.)?ygoprodeck\.com\/deck\/[^\s"'<>]+/i);
+  if (yu) {
+    const url = (/^https?:/i.test(yu[0]) ? '' : 'https://') + yu[0].replace(/^(https?:\/\/)?(m\.)?/i, (m, a) => a || '');
+    const r = await fetch('/api/deck?url=' + encodeURIComponent(url)); const j = r.ok ? await r.json() : {};
     if (!j.main?.length) throw new Error('lien non reconnu, colle plutôt le lien ydke ou la liste .ydk');
     ['main', 'extra', 'side'].forEach(z => (j[z] || []).forEach(id => { v[z][id] = (v[z][id] || 0) + 1; }));
     await ensure([...j.main, ...(j.extra || []), ...(j.side || [])]); return;
@@ -348,9 +376,9 @@ function genSheet(d) {
       busy = true; b.disabled = true; const st = box.querySelector('#gst');
       try {
         const { generate } = await import('./gen.js');
-        const g = await generate({ seed: src === 'rand' ? null : seed, size, base: mode === 'fill' ? { main: v.main, extra: v.extra } : null, onStep: t => { st.textContent = t; } });
-        B.dirty.v.main = g.main; B.dirty.v.extra = g.extra; B.zone = 'main';
-        closeSheet(); sound('badge'); toast(`${g.count} cartes + ${g.extraCount} Extra · enregistre la version pour garder`); render();
+        const g = await generate({ seed: src === 'rand' ? null : seed, size, base: mode === 'fill' ? { main: v.main, extra: v.extra, side: v.side } : null, onStep: t => { st.textContent = t; } });
+        B.dirty.v.main = g.main; B.dirty.v.extra = g.extra; B.dirty.v.side = g.side; B.zone = 'main';
+        closeSheet(); sound('badge'); toast(`${g.count} + ${g.extraCount} Extra + ${g.sideCount} Side · enregistre la version pour garder`); render();
         setTimeout(() => document.querySelector('[data-act=savever]')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 400);
       } catch (er) { st.textContent = er.message || 'Génération impossible (hors ligne ?)'; busy = false; b.disabled = false; }
     }
@@ -372,6 +400,7 @@ R.deck = {
     <div class="row dtools"><button class="pg dark sm" data-act="hand">🃏 Tester</button><button class="pg dark sm" data-act="anal">📊 Analyse</button><button class="pg sm" data-act="gen">✦ Générer</button></div>
     <label class="search"><span class="sr">Chercher une carte</span><input id="cs" type="search" enterkeyhint="search" placeholder="Chercher une carte (FR ou EN)…" value="${esc(B.q)}" autocomplete="off"></label>
     <div style="margin:8px 0 10px">${['', 'monster', 'spell', 'trap'].map(k => `<button class="chip ${B.kind === k ? 'on' : ''}" data-act="kind" data-v="${k}">${k ? KIND_FR[k] : 'Tout'}</button>`).join('')}</div>
+    ${banIssues(v).length ? `<div class="banbar" role="alert"><b>⛔ Deck interdit</b><span>${esc(banIssues(v).join(' · '))}</span></div>` : ''}
     <div id="results">${resultsHtml(v)}</div>
     <div class="tabsB" role="tablist">${[['main', 'MAIN', c.main + '/60'], ['extra', 'EXTRA', c.extra + '/15'], ['side', 'SIDE', c.side + '/15']].map(t => `<button role="tab" aria-selected="${B.zone === t[0]}" class="${B.zone === t[0] ? 'on' : ''}" data-act="zone" data-v="${t[0]}">${t[1]}<small class="num">${t[2]}</small></button>`).join('')}</div>
     ${B.zone === 'main' ? `<div style="margin:12px 0 4px"><div class="ctypes"><span style="flex:${c.monster || .01};background:#e0a24a"></span><span style="flex:${c.spell || .01};background:#4a9ad6"></span><span style="flex:${c.trap || .01};background:#9a5ad6"></span></div><div class="row" style="justify-content:space-between;font:700 10px Cinzel,serif;letter-spacing:1px"><span style="color:#e0a24a">MONSTRES (${c.monster})</span><span style="color:#4a9ad6">MAGIES (${c.spell})</span><span style="color:#9a5ad6">PIÈGES (${c.trap})</span></div></div>` : '<div class="sp"></div>'}
@@ -393,7 +422,7 @@ R.deck = {
   act: {
     zone: (e, b) => { B.zone = b.dataset.v; render(); },
     kind: (e, b) => { B.kind = b.dataset.v; runSearch(); },
-    add: (e, b) => addCard(+b.dataset.v, 1),
+    add: (e, b) => { document.activeElement?.blur?.(); qtySheet(+b.dataset.v); },
     card: (e, b) => cardSheet(+b.dataset.v),
     savever: saveVersion, menu: deckMenu,
     hand: () => handSheet(B.dirty.v), anal: () => analysisSheet(B.dirty.v), gen: () => genSheet(deckById(B.dirty.id))
@@ -406,7 +435,7 @@ function resultsHtml(v) {
   let r = B.res; if (B.kind) r = r.filter(c => kind(c) === B.kind);
   if (!r.length) return '<div class="pn empty" style="margin-bottom:10px">Aucune carte trouvée</div>';
   const n = needs(v);
-  return `<div class="pn" style="padding:6px 8px;margin-bottom:12px;max-height:340px;overflow:auto">${r.slice(0, 40).map(c => `<div class="res" data-act="card" data-v="${c.id}">${vcard(c.id, 'res-vc')}<div class="grow" data-act="card" data-v="${c.id}" role="button" tabindex="0"><div class="n ell">${esc(c.name)}</div><div class="s ell">${esc(typeLine(c))}${c.ban != null ? ` · <b class="loss">${BAN_FR[c.ban]}</b>` : ''}</div></div><span class="sb num" style="margin-right:4px">${n[c.id] || 0}/${maxCopies(c)}</span><button class="pg sm" style="width:44px;padding:0" data-act="add" data-v="${c.id}" aria-label="Ajouter ${esc(c.name)}">+</button></div>`).join('')}</div>`;
+  return `<div class="pn res-box"><div class="res-scroll" id="rscroll" data-keep>${r.slice(0, 40).map(c => `<div class="res" data-act="card" data-v="${c.id}">${vcard(c.id, 'res-vc')}<div class="grow" data-act="card" data-v="${c.id}" role="button" tabindex="0"><div class="n ell">${esc(c.name)}</div><div class="s ell">${esc(typeLine(c))}${c.ban != null ? ` · <b class="loss">${BAN_FR[c.ban]}</b>` : ''}</div></div><span class="sb num" style="margin-right:4px">${n[c.id] || 0}/${maxCopies(c)}</span><button class="pg sm" style="width:44px;padding:0" data-act="add" data-v="${c.id}" aria-label="Ajouter ${esc(c.name)}">+</button></div>`).join('')}</div></div>`;
 }
 async function runSearch() {
   const q = B.q.trim(); const box = document.getElementById('results');
@@ -416,16 +445,39 @@ async function runSearch() {
   B.loading = false; const b2 = document.getElementById('results'); if (b2) b2.innerHTML = resultsHtml(B.dirty.v);
   document.querySelectorAll('.chip[data-act=kind]').forEach(x => x.classList.toggle('on', x.dataset.v === B.kind));
 }
+// Choix du nombre d'exemplaires avant l'ajout (1 à 3)
+function qtySheet(id) {
+  const c = S.cards.get(id); const v = B.dirty.v; const have = needs(v)[id] || 0; const room = 3 - have;
+  if (room <= 0) return toast('Tu as déjà 3 exemplaires de cette carte');
+  let q = 1; const lim = maxCopies(c);
+  const zone = isExtra(c) ? 'Extra Deck' : B.zone === 'side' ? 'Side Deck' : 'Main Deck';
+  const el = sheet(`<div class="qty"><div class="qty-c">${vcard(id, 'det-vc')}</div>
+    <div class="gt h2 center" style="margin-top:10px">${esc(c?.name || cname(id))}</div>
+    <div class="center sb" style="margin:4px 0 14px">${have ? `Déjà ${have} dans le deck · ` : ''}vers le ${zone}${c?.ban != null ? ` · <b class="loss">${BAN_FR[c.ban]}</b>` : ''}</div>
+    <div class="qty-pick" role="radiogroup" aria-label="Nombre d'exemplaires">${[1, 2, 3].map(k => `<button role="radio" data-q="${k}" ${k > room ? 'disabled' : ''}>×${k}</button>`).join('')}</div>
+    <div class="qty-warn" id="qw" hidden></div>
+    <button class="pg" id="qok" style="margin-top:14px"></button></div>`);
+  const paint = () => {
+    el.querySelectorAll('[data-q]').forEach(b => { const on = +b.dataset.q === q; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+    el.querySelector('#qok').textContent = `Ajouter ${q} exemplaire${q > 1 ? 's' : ''}`;
+    const w = el.querySelector('#qw'); const over = have + q > lim;
+    w.hidden = !over; if (over) w.textContent = c?.ban === 0 ? '⛔ Carte interdite : ton deck ne pourra pas être joué en tournoi.' : `⛔ Carte ${BAN_FR[c.ban].toLowerCase()} (${lim} max) : avec ${have + q} exemplaires, ton deck sera interdit.`;
+  };
+  el.addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (b && !b.disabled) { q = +b.dataset.q; paint(); } });
+  el.querySelector('#qok').onclick = () => { closeSheet(); addCard(id, q); };
+  paint();
+}
 function addCard(id, delta, zoneOverride) {
   const v = B.dirty.v; const c = S.cards.get(id);
   let z = zoneOverride || B.zone; if (z === 'main' && isExtra(c)) z = 'extra'; if (z === 'extra' && c && !isExtra(c)) z = 'main';
   const tot = needs(v)[id] || 0;
-  if (delta > 0 && tot >= maxCopies(c)) return toast(c?.ban === 0 ? 'Carte interdite en TCG' : `Maximum ${maxCopies(c)} exemplaire${maxCopies(c) > 1 ? 's' : ''}`);
+  if (delta > 0 && tot + delta > 3) return toast('3 exemplaires maximum');
   const cnt = (v[z][id] || 0) + delta;
   if (delta > 0 && z === 'main' && zoneCount(v.main) >= 60) return toast('Main Deck plein (60)');
   if (delta > 0 && z !== 'main' && zoneCount(v[z]) >= 15) return toast(`${z === 'extra' ? 'Extra' : 'Side'} Deck plein (15)`);
   if (cnt <= 0) delete v[z][id]; else v[z][id] = cnt;
-  if (z !== B.zone && delta > 0) toast(`Ajoutée à l’${z === 'extra' ? 'Extra' : 'Side'} Deck`);
+  if (delta > 0 && tot + delta > maxCopies(c)) toast(c?.ban === 0 ? '⛔ Carte interdite : le deck ne peut plus être joué' : `⛔ ${BAN_FR[c.ban].toLowerCase()} (${maxCopies(c)} max) : deck interdit`);
+  else if (z !== B.zone && delta > 0) toast(`Ajoutée à l’${z === 'extra' ? 'Extra' : 'Side'} Deck`);
   render();
 }
 function cardSheet(id) {
@@ -446,12 +498,24 @@ function cardSheet(id) {
   });
 }
 function saveVersion() {
-  const d = deckById(B.dirty.id); const prev = curVer(d); const v = structuredClone(B.dirty.v);
-  v.changes = diff(prev, v); v.n = d.vers.length + 1; v.date = Date.now();
-  // une version vide créée à la main (v1 sans cartes) est remplacée plutôt que doublée
-  if (d.vers.length === 1 && !zoneCount(prev.main) && !zoneCount(prev.extra) && !zoneCount(prev.side)) { v.n = 1; d.vers = [v]; }
-  else d.vers.push(v);
-  save(); B.dirty = null; toast(`Version ${v.n} enregistrée`); render();
+  const d = deckById(B.dirty.id); const prev = curVer(d);
+  const emptyPrev = !zoneCount(prev.main) && !zoneCount(prev.extra) && !zoneCount(prev.side);
+  const commit = replace => {
+    const v = structuredClone(B.dirty.v); v.date = Date.now();
+    if (emptyPrev && d.vers.length === 1) { v.n = 1; v.changes = []; d.vers = [v]; } // une v1 vide est simplement remplie
+    else if (replace) { const before = d.vers[d.vers.length - 2]; v.n = prev.n; v.changes = before ? diff(before, v) : []; d.vers[d.vers.length - 1] = v; }
+    else { v.changes = diff(prev, v); v.n = d.vers.length + 1; d.vers.push(v); }
+    save(); B.dirty = null; sound('badge'); toast(replace ? `Version ${v.n} mise à jour` : `Version ${v.n} enregistrée`); render();
+  };
+  if (emptyPrev && d.vers.length === 1) return commit(false);
+  const n = d.vers.length;
+  const el = sheet(`<div class="gt h2 center" style="margin-bottom:6px">Enregistrer</div>
+    <p class="sb center" style="margin:0 0 14px">${esc(changesTxt(diff(prev, B.dirty.v)))}</p>
+    <div class="col"><button class="pg" data-x="new">Nouvelle version ${n + 1}</button>
+    <p class="sb center" style="margin:-4px 0 8px">La version ${n} reste dans l’historique.</p>
+    <button class="pg dark" data-x="rep">Remplacer la version ${n}</button>
+    <p class="sb center" style="margin:-4px 0 0">L’ancienne liste est écrasée, pas de version en plus.</p></div>`);
+  el.addEventListener('click', e => { const b = e.target.closest('[data-x]'); if (!b) return; closeSheet(); commit(b.dataset.x === 'rep'); });
 }
 function deckMenu() {
   const d = deckById(B.dirty.id);
@@ -531,30 +595,18 @@ R.collection = {
   html: () => {
     const col = S.data.collection; const tot = Object.values(col).reduce((a, b) => a + b, 0); const diffN = Object.keys(col).length;
     const D = S.data.decks.filter(d => !d.archived); const complete = D.filter(d => dstate(d).ok).length;
-    // liste d'achats : max nécessaire par carte sur tous les decks (alerte si plusieurs decks montés en même temps)
-    const need = {}, users = {};
-    D.forEach(d => { for (const [id, q] of Object.entries(needs(curVer(d)))) { need[id] = Math.max(need[id] || 0, q); (users[id] ||= []).push([d.name, q]); } });
-    const shop = Object.entries(need).map(([id, q]) => [id, q - (col[id] || 0)]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]);
-    const shared = Object.entries(users).filter(([id, u]) => u.length > 1 && u.reduce((a, b) => a + b[1], 0) > (col[id] || 0) && (col[id] || 0) >= need[id]);
     const fan = Object.keys(col).slice(0, 3);
     return `<h1 class="gt h1 center" style="margin:6px 0 14px">Ma collection</h1>
     <div class="row" style="gap:14px;align-items:center"><div style="position:relative;width:46%;height:150px;flex:none">${(fan.length ? fan : [null, null, null]).map((id, i) => `<img src="${img(id || [46986414, 89631139, 38033121][i])}" alt="" onerror="this.src='img/hero.webp'" style="position:absolute;left:${4 + i * 20}%;top:${i === 1 ? 0 : 10}px;width:48%;aspect-ratio:59/86;object-fit:cover;border-radius:6px;transform:rotate(${(i - 1) * 9}deg);box-shadow:0 0 0 2px #b88a3a,0 10px 20px rgba(0,0,0,.7)">`).join('')}</div>
       <div class="grow">${[[tot, 'CARTES POSSÉDÉES'], [`${collValue()} €`, 'VALEUR ESTIMÉE'], [`${complete} / ${D.length}`, 'DECKS COMPLETS']].map(([n, l], i) => `<div style="padding:6px 0;${i < 2 ? 'border-bottom:1px solid rgba(212,166,81,.2)' : ''}"><div class="gt num" style="font-size:24px">${n}</div><div class="lab">${l}</div></div>`).join('')}</div></div>
-    <div class="sp"></div>${seg('ctab', [['cards', 'Mes cartes'], ['shop', 'Liste d’achats']], C.tab)}
-    ${C.tab === 'shop' ? `
-      ${sec('Cartes manquantes', `<span class="lab" style="order:3">${shop.reduce((a, b) => a + b[1], 0)} À ACHETER</span>`)}
-      ${shop.length ? `<div class="list">${shop.map(([id, q]) => { const done = S.data.wishlistDone[id]; return `<div class="pn row-p" style="opacity:${done ? .55 : 1}"><img src="${img(id)}" alt="" onerror="this.src='img/hero.webp'" style="width:34px;height:48px;object-fit:cover;border-radius:3px"><div class="grow"><div class="nm ell" style="font-size:14px">${esc(cname(id))}</div><div class="sb ell">Pour : ${esc(users[id].map(u => u[0]).join(', '))}</div></div><span class="cz" style="font-size:11px;letter-spacing:1px;color:var(--ruby)">x${q} À ACHETER</span><button class="chk ${done ? 'on' : ''}" data-act="tick" data-v="${id}" aria-label="Marquer comme acheté" aria-pressed="${!!done}">${done ? '✓' : ''}</button></div>`; }).join('')}</div>
-        <div class="sp"></div><button class="pg dark" data-act="export">⎙ Exporter la liste</button>`
-        : `<div class="pn empty"><b>Rien à acheter</b>${D.length ? 'Tous tes decks sont complets avec ta collection.' : 'Crée un deck : les cartes que tu n’as pas apparaîtront ici.'}</div>`}
-      ${shared.length ? sec('Cartes partagées') + `<div class="pn sb">${shared.map(([id, u]) => `<div style="padding:4px 0">⚠ <b>${esc(cname(id))}</b> sert dans ${u.length} decks (${u.reduce((a, b) => a + b[1], 0)} au total) : tu ne peux pas les monter en même temps.</div>`).join('')}</div>` : ''}`
-    : `<div class="sp"></div><label class="search"><span class="sr">Ajouter une carte</span><input id="ccs" type="search" enterkeyhint="search" placeholder="Ajouter une carte à ma collection…" value="${esc(C.q)}"></label><div id="cres"></div>
+    <div class="sp"></div><label class="search"><span class="sr">Ajouter une carte</span><input id="ccs" type="search" enterkeyhint="search" placeholder="Ajouter une carte à ma collection…" value="${esc(C.q)}"></label><div id="cres"></div>
       ${sec('Mes cartes', `<span class="lab" style="order:3">${diffN}</span>`)}
-      ${diffN ? `<div class="cgrid">${Object.entries(col).sort((a, b) => cname(a[0]).localeCompare(cname(b[0]))).map(([id, q]) => `<button class="cg" data-act="ccard" data-v="${id}" aria-label="${esc(cname(id))}, ${q}">${mcard(id)}<span class="q">x${q}</span></button>`).join('')}</div>` : '<div class="pn empty"><b>Collection vide</b>Cherche une carte et indique combien tu en as.</div>'}`}`;
+      ${diffN ? `<div class="cgrid">${Object.entries(col).sort((a, b) => cname(a[0]).localeCompare(cname(b[0]))).map(([id, q]) => `<button class="cg" data-act="ccard" data-v="${id}" aria-label="${esc(cname(id))}, ${q}">${mcard(id)}<span class="q">x${q}</span></button>`).join('')}</div>` : '<div class="pn empty"><b>Collection vide</b>Cherche une carte et indique combien tu en as.</div>'}`;
   },
   mount: () => {
     ensure([...Object.keys(S.data.collection), ...S.data.decks.flatMap(d => allIds(curVer(d)))]).then(() => {});
     const inp = document.getElementById('ccs'); if (!inp) return; let t;
-    const run = async () => { C.q = inp.value; const box = document.getElementById('cres'); if (C.q.trim().length < 2) { box.innerHTML = ''; return; } box.innerHTML = '<div class="pn empty">Recherche…</div>'; try { C.res = await search(C.q); } catch (e) { box.innerHTML = '<div class="pn empty">Recherche impossible pour le moment</div>'; return; } box.innerHTML = C.res.length ? `<div class="pn" style="padding:6px 8px;margin-top:10px;max-height:320px;overflow:auto">${C.res.slice(0, 30).map(c => `<div class="res" data-act="card" data-v="${c.id}">${vcard(c.id, 'res-vc')}<div class="grow"><div class="n ell">${esc(c.name)}</div><div class="s ell">${esc(typeLine(c))}</div></div><button class="pg sm" data-act="ccard" data-v="${c.id}">${S.data.collection[c.id] ? 'x' + S.data.collection[c.id] : '+'}</button></div>`).join('')}</div>` : '<div class="pn empty">Aucune carte</div>'; };
+    const run = async () => { C.q = inp.value; const box = document.getElementById('cres'); if (C.q.trim().length < 2) { box.innerHTML = ''; return; } box.innerHTML = '<div class="pn empty">Recherche…</div>'; try { C.res = await search(C.q); } catch (e) { box.innerHTML = '<div class="pn empty">Recherche impossible pour le moment</div>'; return; } box.innerHTML = C.res.length ? `<div class="pn res-box" style="margin-top:10px"><div class="res-scroll">${C.res.slice(0, 30).map(c => `<div class="res" data-act="card" data-v="${c.id}">${vcard(c.id, 'res-vc')}<div class="grow"><div class="n ell">${esc(c.name)}</div><div class="s ell">${esc(typeLine(c))}</div></div><button class="pg sm" data-act="ccard" data-v="${c.id}">${S.data.collection[c.id] ? 'x' + S.data.collection[c.id] : '+'}</button></div>`).join('')}</div></div>` : '<div class="pn empty">Aucune carte</div>'; };
     inp.addEventListener('input', () => { clearTimeout(t); t = setTimeout(run, 380); });
   },
   act: {
@@ -736,7 +788,7 @@ R.profile = {
     ${S.data.decks.filter(d => !d.archived).length > 1 ? `<div style="margin:8px 0 4px">${S.data.decks.filter(d => !d.archived).map(d => `<button class="chip ${fav && fav.id === d.id ? 'on' : ''}" data-act="fdeck" data-v="${d.id}">${esc(d.name)}</button>`).join('')}</div>` : ''}
     <button class="pn row-p" data-act="intro" style="margin-top:8px;width:100%;text-align:left"><div class="grow"><div class="nm" style="font-size:14px">Écran « C’est l’heure du duel »</div><div class="sb">Afficher à chaque entrée dans Yu-Gi-Oh!</div></div><span class="chk ${P().showIntro ? 'on' : ''}">${P().showIntro ? '✓' : ''}</span></button>
 
-    ${sec('Social')}<div class="list">${[['#/compte', 'Mon compte en ligne', 'Pseudo et mot de passe, sans e-mail', 'C'], ['#/amis', 'Mes amis', 'Ajoute tes amis par pseudo', 'A'], ['#/salle', 'Salle de duel', 'Duel en direct, 1 contre 1 ou 2 contre 2', 'S']].map(([h, t, s, l], i) => `<a class="pn row-p" href="${h}">${medal(l, 32, i + 1)}<div class="grow"><div class="nm" style="font-size:14px">${t}</div><div class="sb">${s}</div></div><span class="chev2">›</span></a>`).join('')}<button class="pn row-p" data-act="soon">${medal('E', 32, 0)}<div class="grow"><div class="nm" style="font-size:14px">Mon équipe</div><div class="sb">Duo ou club, invitations</div></div><span class="badge">BIENTÔT</span></button></div>`; },
+    ${sec('Social')}<div class="list">${[['#/compte', 'Mon compte en ligne', 'Pseudo et mot de passe, sans e-mail', 'C'], ['#/amis', 'Mes amis', 'Ajoute tes amis par pseudo', 'A'], ['#/salle', 'Salle de duel', 'Duel en direct, 1 contre 1 ou 2 contre 2', 'S']].map(([h, t, s, l], i) => `<a class="pn row-p" href="${h}">${medal(l, 32, i + 1)}<div class="grow"><div class="nm" style="font-size:14px">${t}</div><div class="sb">${s}</div></div><span class="chev2">›</span></a>`).join('')}<a class="pn row-p" href="#/equipes">${medal('E', 32, 0)}<div class="grow"><div class="nm" style="font-size:14px">Mes équipes</div><div class="sb">Ton duo pour les 2 contre 2, invitations</div></div><span class="chev2">›</span></a></div>`; },
   act: {
     ps: () => { const el = sheet(`<div class="gt h2 center" style="margin-bottom:12px">Ton pseudo</div><input class="inp" id="np" maxlength="20" value="${esc(S.data.profile.pseudo)}"><div class="sp"></div><button class="pg" id="ok">Enregistrer</button>`); el.querySelector('#ok').onclick = () => { const v = el.querySelector('#np').value.trim(); if (v.length < 3) return toast('3 caractères minimum'); S.data.profile.pseudo = v; save(); closeSheet(); render(); }; },
     soon: () => toast('Les comptes en ligne arrivent dans la prochaine version'),

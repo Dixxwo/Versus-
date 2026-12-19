@@ -2,7 +2,7 @@
 import { S, esc, save, toast, sheet, closeSheet, confirmBox, uid, buzz } from './core.js';
 import { R, render } from './screens.js';
 import { hdr, sec, avatar, medal, seg, toneOf } from './ui.js';
-const pav = (p, size) => p && p.avatar && p.avatar.kind && p.avatar.kind !== 'photo' ? avatar(p.avatar, size) : medal(p?.pseudo || '?', size, toneOf(p?.pseudo || ''));
+export const pav = (p, size) => p && p.avatar && p.avatar.kind && p.avatar.kind !== 'photo' ? avatar(p.avatar, size) : medal(p?.pseudo || '?', size, toneOf(p?.pseudo || ''));
 const pubAv = () => { const a = S.data.profile.avatar || {}; return a.kind === 'photo' ? { kind: 'portrait', id: 'rival', ring: a.ring || 0 } : a; };
 import { sound } from './fx.js';
 
@@ -46,21 +46,24 @@ const real = {
   async ask(me, other) { const c = await sb(); const { error } = await c.from('friendships').insert({ requester: me, addressee: other }); if (error) fail({ message: error.code === '23505' ? 'Demande déjà envoyée ou déjà amis' : '' }); },
   async accept(id) { const c = await sb(); const { error } = await c.from('friendships').update({ status: 'accepted' }).eq('id', id); if (error) fail(error); },
   async unfriend(id) { const c = await sb(); const { error } = await c.from('friendships').delete().eq('id', id); if (error) fail(error); },
-  async createRoom(me, format, deck) {
+  async createRoom(me, format, deck, state = {}) {
     const c = await sb(); const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     for (let i = 0; i < 5; i++) {
       const code = Array.from(crypto.getRandomValues(new Uint8Array(6)), b => A[b % A.length]).join('');
-      const { data, error } = await c.from('rooms').insert({ code, host: me, format }).select('id,code').single();
+      const { data, error } = await c.from('rooms').insert({ code, host: me, format, state }).select('id,code').single();
       if (error?.code === '23505') continue; if (error) fail(error);
       const { error: e2 } = await c.from('room_players').insert({ room_id: data.id, user_id: me, team: 1, slot: 'A', deck_name: deck || '' }); if (e2) fail(e2);
       return data;
     }
     fail(null);
   },
-  async findRoom(code) { const c = await sb(); const { data, error } = await c.from('rooms').select('id,code,format,status,host').eq('code', code.toUpperCase().replace(/[^A-Z0-9]/g, '')).maybeSingle(); if (error) fail(error); return data; },
-  async joinRoom(room, me, deck) {
+  async findRoom(code) { const c = await sb(); const { data, error } = await c.from('rooms').select('id,code,format,status,host,state').eq('code', code.toUpperCase().replace(/[^A-Z0-9]/g, '')).maybeSingle(); if (error) fail(error); return data; },
+  async joinRoom(room, me, deck, seat) {
     const c = await sb();
-    const { error } = await c.from('room_players').insert({ room_id: room.id, user_id: me, team: 2, slot: 'A', deck_name: deck || '' });
+    const { data: taken } = await c.from('room_players').select('team,slot').eq('room_id', room.id);
+    const free = (room.format === '2v2' ? ['2A', '2B', '1B', '1A'] : ['2A', '1A']).filter(k => !(taken || []).some(t => t.team + t.slot === k));
+    const res = room.state?.res?.[me]?.seat; const pick = [seat, res].find(k => k && free.includes(k)) || free[0] || '2A';
+    const { error } = await c.from('room_players').insert({ room_id: room.id, user_id: me, team: +pick[0], slot: pick[1], deck_name: deck || '' });
     if (error && error.code !== '23505') fail({ message: /row-level/i.test(error.message) ? 'Cette salle n’accepte plus de joueurs' : '' });
   },
   async room(id) {
@@ -73,6 +76,23 @@ const real = {
   async kick(roomId, who) { const c = await sb(); await c.from('room_players').delete().eq('room_id', roomId).eq('user_id', who); },
   async closeRoom(roomId) { const c = await sb(); await c.from('rooms').delete().eq('id', roomId); },
   async updateRoom(roomId, patch) { const c = await sb(); const { error } = await c.from('rooms').update(patch).eq('id', roomId); if (error) fail(error); },
+  async myTeams(me) {
+    const c = await sb(); const { data: mm } = await c.from('team_members').select('team_id').eq('user_id', me); const ids = (mm || []).map(x => x.team_id); if (!ids.length) return [];
+    return real.teamsById(ids);
+  },
+  async teamsById(ids) {
+    const c = await sb(); const { data, error } = await c.from('teams').select('id,name,owner,team_members(user_id,status,p:profiles(' + PROF + '))').in('id', ids); if (error) fail(error);
+    return (data || []).map(t => ({ id: t.id, name: t.name, owner: t.owner, members: (t.team_members || []).map(m => ({ id: m.user_id, status: m.status, pseudo: m.p?.pseudo || '?', avatar: m.p?.avatar || {} })) }));
+  },
+  async friendTeams(ids) { if (!ids.length) return []; const c = await sb(); const { data } = await c.from('team_members').select('team_id').in('user_id', ids).eq('status', 'accepted'); const t = [...new Set((data || []).map(x => x.team_id))]; return t.length ? real.teamsById(t) : []; },
+  async createTeam(me, name) { const c = await sb(); const { data, error } = await c.from('teams').insert({ name, owner: me }).select('id').single(); if (error) fail(error); const { error: e2 } = await c.from('team_members').insert({ team_id: data.id, user_id: me, status: 'accepted' }); if (e2) fail(e2); return data.id; },
+  async teamInvite(teamId, to) { const c = await sb(); const { error } = await c.from('team_members').insert({ team_id: teamId, user_id: to }); if (error) fail({ message: /maximum/.test(error.message) ? 'Une équipe compte 2 joueurs maximum' : error.code === '23505' ? 'Déjà invité' : '' }); await c.from('invites').insert({ to_user: to, kind: 'team', team_id: teamId }); },
+  async teamAccept(teamId, me) { const c = await sb(); const { error } = await c.from('team_members').update({ status: 'accepted' }).eq('team_id', teamId).eq('user_id', me); if (error) fail(error); },
+  async teamLeave(teamId, who) { const c = await sb(); await c.from('team_members').delete().eq('team_id', teamId).eq('user_id', who); },
+  async teamDelete(teamId) { const c = await sb(); await c.from('teams').delete().eq('id', teamId); },
+  async invites(me) { const c = await sb(); const { data } = await c.from('invites').select('id,kind,room_id,team_id,seat,created_at,f:profiles!invites_from_user_fkey(' + PROF + '),t:teams(name),r:rooms(id,code,format,status,state)').eq('to_user', me).order('created_at', { ascending: false }).limit(20); return (data || []).filter(i => i.kind === 'team' ? i.t : i.r && i.r.status === 'waiting'); },
+  async invite(to, kind, roomId, seat) { const c = await sb(); const { error } = await c.from('invites').insert({ to_user: to, kind, room_id: roomId || null, seat: seat || null }); if (error) fail(error); },
+  async delInvite(id) { const c = await sb(); await c.from('invites').delete().eq('id', id); },
   async friendRooms(ids) { if (!ids.length) return []; const c = await sb(); const { data } = await c.from('rooms').select('id,code,format,host,created_at').eq('status', 'waiting').in('host', ids).gt('created_at', new Date(Date.now() - 6 * 3600e3).toISOString()); return data || []; },
   async channel(name, handlers) {
     const c = await sb(); const ch = c.channel(name, { config: { broadcast: { self: false } } });
@@ -81,11 +101,11 @@ const real = {
     ch.subscribe(); return { send: (event, payload) => ch.send({ type: 'broadcast', event, payload }), close: () => c.removeChannel(ch) };
   }
 };
-const api = window.__VERSUS_API || real;
+export const api = window.__VERSUS_API || real;
 
 // ——— état du compte ———
 export const ON = { me: null, checked: false };
-async function whoami(force) { if (ON.checked && !force) return ON.me; try { ON.me = await api.session(); } catch (e) { ON.me = ON.me || null; } ON.checked = true; return ON.me; }
+export async function whoami(force) { if (ON.checked && !force) return ON.me; try { ON.me = await api.session(); } catch (e) { ON.me = ON.me || null; } ON.checked = true; if (ON.me) setTimeout(() => watchInvites(), 0); return ON.me; }
 const needMe = async () => { const m = await whoami(); if (!m) { go('#/compte?next=' + encodeURIComponent(location.hash.slice(1))); return null; } return m; };
 const mountAsync = (fn) => () => { fn().catch(e => toast(e.message || 'Erreur réseau')); };
 const box = () => document.getElementById('onl');
@@ -99,15 +119,78 @@ R.social = {
   html: () => `<div class="row" style="margin-bottom:12px"><div class="grow"><div class="lab">VERSUS EN LIGNE</div><h1 class="gt h1" style="margin:4px 0 0">Social</h1></div></div><div id="onl">${loader}</div>`,
   mount: mountAsync(async () => {
     const el = box(); const me = await whoami(true); if (!el) return;
+    el.onclick = e => onInvClick(e, me);
     if (!me) { el.innerHTML = `<div class="pn soc-hero enter">${avatar(null, 76)}<div class="gt" style="font-size:20px;margin-top:10px">Joue avec tes amis</div><p class="sb" style="margin:6px 0 14px">Crée ton compte gratuit en 10 secondes : pseudo et mot de passe, sans e-mail. Ajoute tes potes et lance des duels en direct, PV partagés sur tous les téléphones.</p><a class="pg big" href="#/compte?next=social">Créer mon compte</a><a class="lnk" href="#/compte?next=social" style="display:block;margin-top:12px">J’ai déjà un compte</a></div>`; return; }
     const fr = await api.friends(me.id).catch(() => []); const acc = fr.filter(f => f.status === 'accepted'), inc = fr.filter(f => f.status === 'pending' && !f.mine);
-    const rooms = await api.friendRooms(acc.map(f => f.who.id)).catch(() => []);
-    el.innerHTML = `<a class="pn row-p soc-me enter" href="#/compte">${avatar(null, 52)}<div class="grow"><div class="nm" style="font-size:17px">${esc(me.pseudo)}</div><div class="sb"><span class="live-dot" aria-hidden="true" style="background:#7fc982;box-shadow:0 0 8px #7fc982"></span>connecté</div></div><span class="chev2">›</span></a>
+    const [rooms, invs, teams] = await Promise.all([api.friendRooms(acc.map(f => f.who.id)).catch(() => []), api.invites(me.id).catch(() => []), api.myTeams(me.id).catch(() => [])]);
+    el.innerHTML = `${invs.length ? sec('Invitations', `<span class="lab" style="order:3">${invs.length}</span>`) + `<div class="list">${invs.map(invRow).join('')}</div>` : ''}<a class="pn row-p soc-me enter" href="#/compte">${avatar(null, 52)}<div class="grow"><div class="nm" style="font-size:17px">${esc(me.pseudo)}</div><div class="sb"><span class="live-dot" aria-hidden="true" style="background:#7fc982;box-shadow:0 0 8px #7fc982"></span>connecté</div></div><span class="chev2">›</span></a>
       <a class="pg big enter" href="#/salle" style="margin-top:14px">⚔ Salle de duel</a>
       ${rooms.length ? sec('Tes amis t’attendent') + `<div class="list">${rooms.map(r => { const f = acc.find(x => x.who.id === r.host); return `<a class="pn row-p" href="#/room/${r.id}">${pav(f?.who, 44)}<div class="grow"><div class="nm">${esc(f?.who.pseudo || '?')}</div><div class="sb">${r.format === '2v2' ? '2 contre 2' : '1 contre 1'} · code ${esc(r.code)}</div></div><span class="pg sm">Rejoindre</span></a>`; }).join('')}</div>` : ''}
+      ${sec('Mes équipes', '<a class="x" href="#/equipes">GÉRER</a>')}
+      ${teams.length ? `<div class="list">${teams.map(t => `<a class="pn row-p" href="#/equipes"><span class="duo">${t.members.map(m => pav(m, 36)).join('')}</span><div class="grow" style="min-width:0"><div class="nm ell">${esc(t.name)}</div><div class="sb ell">${esc(t.members.map(m => m.pseudo + (m.status === 'pending' ? ' (invité)' : '')).join(' & '))}</div></div><span class="chev2">›</span></a>`).join('')}</div>` : `<a class="pn hempty" href="#/equipes" style="text-decoration:none;color:inherit"><span class="medal" style="width:44px;height:44px;font-size:20px">⚑</span><div><b class="cz">Crée ton équipe</b><div class="sb">Un nom et un coéquipier pour les 2 contre 2.</div></div></a>`}
       ${sec('Mes amis', '<a class="x" href="#/amis">GÉRER</a>')}
       ${inc.length ? `<a class="pn row-p soc-req" href="#/amis"><span class="nb-ic">✉</span><div class="grow"><div class="nm">${inc.length} demande${inc.length > 1 ? 's' : ''} d’ami</div><div class="sb">${esc(inc.map(f => f.who.pseudo).join(', '))}</div></div><span class="pg sm">Voir</span></a>` : ''}
       ${acc.length ? `<div class="soc-fr">${acc.map(f => `<a class="soc-f" href="#/amis">${pav(f.who, 54)}<span class="ell">${esc(f.who.pseudo)}</span></a>`).join('')}<a class="soc-f add" href="#/amis"><span class="soc-plus">+</span><span>Ajouter</span></a></div>` : `<a class="pn hempty" href="#/amis" style="text-decoration:none;color:inherit"><span class="medal" style="width:44px;height:44px;font-size:20px">+</span><div><b class="cz">Ajoute tes premiers amis</b><div class="sb">Cherche leur pseudo Versus.</div></div></a>`}`;
+  })
+};
+
+// ——— Invitations (duel ou équipe) ———
+const invText = i => i.kind === 'team' ? `t’invite dans l’équipe « ${esc(i.t?.name || '?')} »` : `t’invite à un duel · ${esc(roomLabel(i.r))}`;
+const invRow = i => `<div class="pn row-p inv">${pav(i.f, 44)}<div class="grow" style="min-width:0"><div class="nm ell">${esc(i.f?.pseudo || '?')}</div><div class="sb">${invText(i)}</div></div><button class="pg sm" data-invok="${i.id}">${i.kind === 'team' ? 'Accepter' : 'Rejoindre'}</button><button class="ib2 sm" data-invno="${i.id}" aria-label="Refuser">✕</button></div>`;
+let INV = [];
+async function onInvClick(e, me) {
+  const b = e.target.closest('[data-invok],[data-invno]'); if (!b || !me) return;
+  const id = +(b.dataset.invok || b.dataset.invno); const i = INV.find(x => x.id === id) || (await api.invites(me.id)).find(x => x.id === id); if (!i) return;
+  b.disabled = true; document.getElementById('invban')?.remove();
+  try {
+    if (b.dataset.invno) { await api.delInvite(id); if (i.kind === 'team') await api.teamLeave(i.team_id, me.id); toast('Invitation refusée'); render(); return; }
+    await api.delInvite(id);
+    if (i.kind === 'team') { await api.teamAccept(i.team_id, me.id); sound('badge'); toast('Tu as rejoint l’équipe ' + (i.t?.name || '')); render(); return; }
+    const r = await api.findRoom(i.r.code); if (!r || r.status !== 'waiting') { toast('Ce duel a déjà commencé ou est fermé'); render(); return; }
+    await api.joinRoom(r, me.id, myDeckName(), i.seat); go('#/room/' + r.id);
+  } catch (er) { toast(er.message); b.disabled = false; }
+}
+// bandeau qui apparaît sur n'importe quel écran quand un ami t'invite
+function invBanner(i, me) {
+  document.getElementById('invban')?.remove(); if (/^#\/(room|live|simon|simplay)/.test(location.hash)) return;
+  const d = document.createElement('div'); d.id = 'invban'; d.className = 'inv-ban'; d.setAttribute('role', 'alert'); d.innerHTML = invRow(i);
+  d.addEventListener('click', e => { if (e.target.closest('[data-invno]') && false) return; onInvClick(e, me); });
+  document.body.appendChild(d); sound('badge'); buzz(20); setTimeout(() => d.remove(), 20000);
+}
+let invCh = null;
+let invBusy = false;
+export async function watchInvites() {
+  const me = ON.me; if (!me || invCh || invBusy) return; invBusy = true;
+  const pull = async ev => { INV = await api.invites(me.id).catch(() => INV); const fresh = INV.find(x => x.id === ev?.new?.id); if (fresh) invBanner(fresh, me); };
+  invCh = await api.channel('inv:' + me.id, { db: [['invites', 'to_user=eq.' + me.id, pull]] }).catch(() => null);
+  INV = await api.invites(me.id).catch(() => []); invBusy = false;
+}
+setTimeout(() => whoami(), 2500);
+
+// ——— Équipes ———
+R.equipes = {
+  nav: 'social',
+  html: () => hdr('Mes équipes', 'DUO POUR LES 2 CONTRE 2') + `<div id="onl">${loader}</div>`,
+  mount: mountAsync(async () => {
+    const me = await needMe(); if (!me) return; const el = box(); if (!el) return;
+    const [teams, friends] = await Promise.all([api.myTeams(me.id), friendsOf(me)]);
+    const mine = teams.filter(t => t.members.some(m => m.id === me.id && m.status === 'accepted'));
+    el.innerHTML = `<div class="pn salle-c enter"><div class="lab">CRÉER UNE ÉQUIPE</div><div class="row" style="gap:8px;margin-top:8px"><input class="inp grow" id="tn" maxlength="24" placeholder="Nom de l’équipe" autocomplete="off"><button class="pg md" id="tmk">Créer</button></div></div>
+      ${mine.length ? mine.map(t => { const owner = t.owner === me.id; const mates = t.members.filter(m => m.id !== me.id); const full = t.members.length >= 2;
+        return `<div class="pn team-c enter" data-team="${t.id}"><div class="row" style="gap:10px"><span class="duo">${t.members.map(m => pav(m, 44)).join('')}</span><div class="grow" style="min-width:0"><div class="gt ell" style="font-size:19px">${esc(t.name)}</div><div class="sb ell">${esc(t.members.map(m => m.pseudo + (m.status === 'pending' ? ' · invité' : '')).join(' & '))}</div></div></div>
+        ${!full && owner ? `<div class="lab" style="margin:12px 0 6px">INVITER UN COÉQUIPIER</div>${friends.length ? `<div class="chips-w">${friends.map(f => `<button class="chip" data-tinv="${t.id}" data-u="${f.id}">${esc(f.pseudo)}</button>`).join('')}</div>` : '<p class="sb">Ajoute d’abord des amis dans Social.</p>'}` : ''}
+        ${owner && mates.length ? `<div class="row" style="gap:8px;margin-top:10px">${mates.map(m => `<button class="lnk" data-tkick="${t.id}" data-u="${m.id}">Retirer ${esc(m.pseudo)}</button>`).join('')}</div>` : ''}
+        <button class="lnk danger" style="display:block;margin:10px 0 0" ${owner ? `data-tdel="${t.id}">Supprimer l’équipe` : `data-tquit="${t.id}">Quitter l’équipe`}</button></div>`; }).join('') : '<div class="pn empty" style="margin-top:12px"><b>Pas encore d’équipe</b>Donne-lui un nom, puis invite un ami : il recevra une invitation.</div>'}`;
+    el.onclick = async e => {
+      const b = e.target.closest('button'); if (!b) return;
+      try {
+        if (b.id === 'tmk') { const n = el.querySelector('#tn').value.trim(); if (!n) return toast('Donne un nom à ton équipe'); b.disabled = true; await api.createTeam(me.id, n); sound('badge'); toast('Équipe créée'); render(); }
+        if (b.dataset.tinv) { b.disabled = true; await api.teamInvite(b.dataset.tinv, b.dataset.u); toast('Invitation envoyée'); render(); }
+        if (b.dataset.tkick) { await api.teamLeave(b.dataset.tkick, b.dataset.u); render(); }
+        if (b.dataset.tquit) { if (!await confirmBox('Quitter cette équipe ?', 'Quitter', true)) return; await api.teamLeave(b.dataset.tquit, me.id); render(); }
+        if (b.dataset.tdel) { if (!await confirmBox('Supprimer cette équipe ?', 'Supprimer', true)) return; await api.teamDelete(b.dataset.tdel); render(); }
+      } catch (er) { toast(er.message); b.disabled = false; }
+    };
   })
 };
 
@@ -138,13 +221,13 @@ R.compte = {
         e.preventDefault(); const b = el.querySelector('#cgo'); const p = el.querySelector('#cp').value.trim(), w = el.querySelector('#cw').value;
         if (p.length < 3) return toast('Pseudo : 3 caractères minimum'); if (w.length < 6) return toast('Mot de passe : 6 caractères minimum');
         b.disabled = true; b.textContent = 'Un instant…';
-        try { ON.me = mode === 'new' ? await api.signup(p, w, pubAv()) : await api.signin(p, w); ON.checked = true; sound('badge'); toast(mode === 'new' ? 'Compte créé, bienvenue ' + p : 'Connecté'); const nx = new URLSearchParams(location.hash.split('?')[1] || '').get('next'); go('#/' + (nx || 'compte')); if (!nx) render(); }
+        try { ON.me = mode === 'new' ? await api.signup(p, w, pubAv()) : await api.signin(p, w); ON.checked = true; watchInvites(); sound('badge'); toast(mode === 'new' ? 'Compte créé, bienvenue ' + p : 'Connecté'); const nx = new URLSearchParams(location.hash.split('?')[1] || '').get('next'); go('#/' + (nx || 'compte')); if (!nx) render(); }
         catch (er) { toast(er.message); b.disabled = false; b.textContent = mode === 'new' ? 'Créer mon compte' : 'Me connecter'; }
       });
     };
     draw();
   }),
-  act: { out: async () => { if (!await confirmBox('Te déconnecter de Versus en ligne ? Tes decks et stats restent sur ce téléphone.', 'Se déconnecter', true)) return; await api.signout(); ON.me = null; render(); } }
+  act: { out: async () => { if (!await confirmBox('Te déconnecter de Versus en ligne ? Tes decks et stats restent sur ce téléphone.', 'Se déconnecter', true)) return; await api.signout(); invCh?.close(); invCh = null; ON.me = null; render(); } }
 };
 
 // ——— Amis ———
@@ -183,24 +266,35 @@ R.amis = {
 };
 
 // ——— Salle de duel : créer / rejoindre ———
+const MODE_FR = { lp: 'Points de vie', sim: 'Simulateur' };
+const roomLabel = r => `${r.format === '2v2' ? '2 contre 2' : '1 contre 1'} · ${MODE_FR[r.state?.mode || 'lp']} · ${(r.state?.start || (r.format === '2v2' ? 16000 : 8000)).toLocaleString('fr-FR')} PV`;
 R.salle = {
   nav: 'home',
   html: () => hdr('Salle de duel', 'EN DIRECT AVEC TES AMIS') + `<div id="onl">${loader}</div>`,
   mount: mountAsync(async () => {
     const me = await needMe(); if (!me) return; const el = box(); if (!el) return;
-    let fmt = '1v1';
+    const q = new URLSearchParams(location.hash.split('?')[1] || '');
+    let mode = q.get('mode') === 'sim' ? 'sim' : 'lp', fmt = '1v1', lp = 8000;
     const fr = await api.friends(me.id).catch(() => []); const acc = fr.filter(f => f.status === 'accepted');
     const rooms = await api.friendRooms(acc.map(f => f.who.id)).catch(() => []);
-    const draw = () => { el.innerHTML = `<div class="pn salle-c enter"><div class="lab">CRÉER UNE SALLE</div>${seg('sf', [['1v1', '1 contre 1'], ['2v2', '2 contre 2']], fmt)}<p class="sb" style="margin:8px 0 12px">${fmt === '2v2' ? '4 joueurs · 16 000 PV par équipe, règles Tag Duel officielles' : '2 joueurs · 8 000 PV chacun'}</p><button class="pg big" id="mk">⚔ Créer la salle</button></div>
+    const draw = () => { el.innerHTML = `<div class="pn salle-c enter"><div class="lab">CRÉER UNE SALLE</div>
+      ${seg('sm', [['lp', '❤ Points de vie'], ['sim', '🃏 Simulateur']], mode)}
+      <p class="sb" style="margin:6px 0 10px">${mode === 'sim' ? 'Vous jouez sur le plateau de l’appli : effets automatiques, chacun sur son téléphone.' : 'Vous jouez avec vos vraies cartes, l’appli tient les PV en direct.'}</p>
+      ${mode === 'lp' ? seg('sf', [['1v1', '1 contre 1'], ['2v2', '2 contre 2']], fmt) : '<p class="sb" style="margin:0 0 6px">1 contre 1 · le 2 contre 2 se joue en mode Points de vie.</p>'}
+      <div class="lab" style="margin:12px 0 6px">POINTS DE VIE ${fmt === '2v2' && mode === 'lp' ? 'PAR ÉQUIPE' : 'PAR JOUEUR'}</div>${seg('slp', [['8000', '8 000'], ['16000', '16 000']], String(lp))}
+      <button class="pg big" id="mk" style="margin-top:14px">⚔ Créer la salle</button></div>
       <div class="pn salle-c enter" style="margin-top:12px"><div class="lab">REJOINDRE AVEC UN CODE</div><div class="row" style="gap:8px;margin-top:8px"><input class="inp grow code-in" id="jc" maxlength="6" placeholder="CODE" autocapitalize="characters" autocomplete="off" spellcheck="false"><button class="pg md" id="jg">Rejoindre</button></div></div>
       ${rooms.length ? sec('Salles de tes amis') + `<div class="list">${rooms.map(r => { const f = acc.find(x => x.who.id === r.host); return `<button class="pn row-p" data-code="${esc(r.code)}" style="width:100%">${pav(f?.who, 44)}<div class="grow" style="text-align:left"><div class="nm">${esc(f?.who.pseudo || '?')}</div><div class="sb">${r.format === '2v2' ? '2 contre 2' : '1 contre 1'} · code ${esc(r.code)}</div></div><span class="pg sm">Rejoindre</span></button>`; }).join('')}</div>` : ''}`; };
     draw();
-    const join = async code => { const r = await api.findRoom(code); if (!r || r.status === 'done') return toast('Aucune salle avec ce code'); await api.joinRoom(r, me.id, myDeckName()); go('#/room/' + r.id); };
+    const join = async code => { const r = await api.findRoom(code); if (!r || r.status !== 'waiting') return toast('Aucune salle ouverte avec ce code'); await api.joinRoom(r, me.id, myDeckName()); go('#/room/' + r.id); };
     el.addEventListener('click', async e => {
       const b = e.target.closest('button'); if (!b) return;
-      const sv = b.closest('[data-seg=sf]') && b.dataset.v; if (sv) { fmt = sv; draw(); return; }
+      const sg = b.closest('[data-seg]')?.dataset.seg; const v = b.dataset.v;
+      if (sg === 'sm' && v) { mode = v; if (mode === 'sim') { fmt = '1v1'; } draw(); return; }
+      if (sg === 'sf' && v) { fmt = v; lp = fmt === '2v2' ? 16000 : 8000; draw(); return; }
+      if (sg === 'slp' && v) { lp = +v; draw(); return; }
       try {
-        if (b.id === 'mk') { b.disabled = true; const r = await api.createRoom(me.id, fmt, myDeckName()); go('#/room/' + r.id); }
+        if (b.id === 'mk') { b.disabled = true; const r = await api.createRoom(me.id, fmt, myDeckName(), { mode, start: lp }); go('#/room/' + r.id); }
         if (b.id === 'jg') { const c = el.querySelector('#jc').value.trim(); if (c.length < 6) return toast('Le code fait 6 caractères'); b.disabled = true; await join(c); b.disabled = false; }
         if (b.dataset.code) await join(b.dataset.code);
       } catch (er) { toast(er.message); b.disabled = false; }
@@ -208,50 +302,146 @@ R.salle = {
   })
 };
 
+// ——— Animation d'avant-match : « pseudo VS pseudo » ———
+export function showVS(left, right, label) {
+  return new Promise(ok => {
+    document.getElementById('vsov')?.remove();
+    const side = (ps, cls) => `<div class="vs-side ${cls}">${ps.map(p => `<div class="vs-p">${pav(p, ps.length > 1 ? 74 : 96)}<b class="ell">${esc(p.pseudo)}</b>${p.deck ? `<small class="ell">${esc(p.deck)}</small>` : ''}</div>`).join('')}</div>`;
+    const ov = document.createElement('div'); ov.className = 'vs-ov'; ov.id = 'vsov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', 'Début du duel');
+    ov.innerHTML = `<div class="vs-band"></div>${side(left, 'l')}<div class="vs-mid"><span class="vs-word">VS</span><small>${esc(label || '')}</small></div>${side(right, 'r')}<div class="vs-flash"></div>`;
+    document.body.appendChild(ov); sound('coin'); buzz(25);
+    const rm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    setTimeout(() => { ov.classList.add('out'); }, rm ? 1200 : 2300);
+    setTimeout(() => { ov.remove(); ok(); }, rm ? 1400 : 2750);
+  });
+}
+
+// ——— Inviter dans une salle / une équipe ———
+async function friendsOf(me) { const fr = await api.friends(me.id).catch(() => []); return fr.filter(f => f.status === 'accepted').map(f => f.who); }
+async function inviteSheet(me, rm, freeSeats) {
+  const friends = await friendsOf(me); const inRoom = id => rm.players.some(p => p.id === id);
+  const two = rm.format === '2v2';
+  const [mine, others] = two ? await Promise.all([api.myTeams(me.id).catch(() => []), api.friendTeams(friends.map(f => f.id)).catch(() => [])]) : [[], []];
+  const myT = mine.filter(t => t.members.filter(m => m.status === 'accepted').length === 2);
+  const oppT = others.filter(t => !t.members.some(m => m.id === me.id) && t.members.filter(m => m.status === 'accepted').length === 2);
+  const el = sheet(`<div class="gt h2 center" style="margin-bottom:12px">Inviter</div>
+    ${two ? `${myT.length ? `<div class="lab" style="margin-bottom:6px">PLACER MON ÉQUIPE</div><div class="list">${myT.map(t => `<button class="pn row-p inv-t" data-myteam="${t.id}"><span class="duo">${t.members.map(m => pav(m, 34)).join('')}</span><div class="grow" style="text-align:left"><div class="nm ell">${esc(t.name)}</div><div class="sb ell">${esc(t.members.map(m => m.pseudo).join(' & '))} · équipe 1</div></div></button>`).join('')}</div>` : '<p class="sb" style="margin:0 0 8px">Crée une équipe dans Social pour placer ton duo d’un coup.</p>'}
+    ${oppT.length ? `<div class="lab" style="margin:12px 0 6px">INVITER UNE ÉQUIPE ADVERSE</div><div class="list">${oppT.map(t => `<button class="pn row-p inv-t" data-oppteam="${t.id}"><span class="duo">${t.members.map(m => pav(m, 34)).join('')}</span><div class="grow" style="text-align:left"><div class="nm ell">${esc(t.name)}</div><div class="sb ell">${esc(t.members.map(m => m.pseudo).join(' & '))} · équipe 2</div></div></button>`).join('')}</div>` : ''}` : ''}
+    <div class="lab" style="margin:12px 0 6px">INVITER UN AMI</div>
+    ${friends.length ? `<div class="list">${friends.map(f => `<div class="pn row-p">${pav(f, 40)}<div class="grow"><div class="nm ell">${esc(f.pseudo)}</div></div>${inRoom(f.id) ? '<span class="sb">dans la salle</span>' : `<button class="pg sm" data-friend="${f.id}">Inviter</button>`}</div>`).join('')}</div>` : '<div class="pn empty">Ajoute des amis dans Social pour les inviter.</div>'}`);
+  const reserve = async list => { // list = [[user, seat]]
+    const r2 = await api.room(rm.id); const res = { ...(r2?.state?.res || {}) };
+    for (const [u, seat] of list) res[u.id] = { seat, pseudo: u.pseudo };
+    await api.updateRoom(rm.id, { state: { ...(r2?.state || {}), res } });
+    for (const [u, seat] of list) if (u.id !== me.id && !inRoom(u.id)) await api.invite(u.id, 'room', rm.id, seat);
+    roomCh?.send('ping', {});
+  };
+  el.addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b) return; b.disabled = true;
+    try {
+      if (b.dataset.friend) { const f = friends.find(x => x.id === b.dataset.friend); await reserve([[f, freeSeats()[0] || null]].filter(x => x[1])); if (!freeSeats().length) await api.invite(f.id, 'room', rm.id, null); toast('Invitation envoyée à ' + f.pseudo); b.outerHTML = '<span class="sb">invité ✓</span>'; }
+      if (b.dataset.myteam) { const t = myT.find(x => x.id === b.dataset.myteam); const mate = t.members.find(m => m.id !== me.id);
+        const mineSeat = rm.players.find(p => p.id === me.id); if (!(mineSeat.team === 1 && mineSeat.slot === 'A')) { if (rm.players.some(p => p.team === 1 && p.slot === 'A' && p.id !== me.id)) throw new Error('La place 1A est prise'); await api.setSeat(rm.id, me.id, { team: 1, slot: 'A' }); }
+        await reserve([[mate, '1B']]); closeSheet(); toast(`Équipe ${t.name} placée · invitation envoyée à ${mate.pseudo}`); }
+      if (b.dataset.oppteam) { const t = oppT.find(x => x.id === b.dataset.oppteam); const ms = t.members.filter(m => m.status === 'accepted'); await reserve([[ms[0], '2A'], [ms[1], '2B']]); closeSheet(); toast(`Équipe ${t.name} invitée`); }
+    } catch (er) { toast(er.message); b.disabled = false; }
+  });
+}
+// fiche d'un joueur de la salle : ajout en ami
+async function playerSheet(me, p) {
+  const fr = await api.friends(me.id).catch(() => []); const f = fr.find(x => x.who.id === p.id);
+  const el = sheet(`<div class="center">${pav(p, 84)}</div><div class="gt h2 center" style="margin:10px 0 2px">${esc(p.pseudo)}</div><div class="sb center" style="margin-bottom:14px">${p.deck ? 'Deck : ' + esc(p.deck) : 'Pas encore de deck choisi'}</div>
+    ${f ? `<div class="pn center sb">${f.status === 'accepted' ? '✓ Vous êtes amis' : f.mine ? 'Demande d’ami envoyée' : esc(p.pseudo) + ' t’a demandé en ami'}</div>${f.status === 'pending' && !f.mine ? `<button class="pg" data-acc="${f.id}" style="margin-top:10px">Accepter</button>` : ''}` : `<button class="pg" data-ask>+ Ajouter en ami</button>`}`);
+  el.addEventListener('click', async e => {
+    try {
+      if (e.target.closest('[data-ask]')) { await api.ask(me.id, p.id); sound('badge'); toast('Demande d’ami envoyée à ' + p.pseudo); closeSheet(); }
+      const a = e.target.closest('[data-acc]'); if (a) { await api.accept(+a.dataset.acc); sound('badge'); toast('Vous êtes amis'); closeSheet(); }
+    } catch (er) { toast(er.message); }
+  });
+}
+
 // ——— Salle d'attente ———
 let roomCh = null;
 const closeCh = () => { if (roomCh) { roomCh.close(); roomCh = null; } };
 const seats = f => f === '2v2' ? [[1, 'A'], [1, 'B'], [2, 'A'], [2, 'B']] : [[1, 'A'], [2, 'A']];
+const CNT = { on: false, t: null, launched: false };
+function countOverlay(show, n) {
+  let ov = document.getElementById('cntov');
+  if (!show) { ov?.remove(); return; }
+  if (!ov) { ov = document.createElement('div'); ov.id = 'cntov'; ov.className = 'cnt-ov'; ov.setAttribute('aria-live', 'assertive'); document.body.appendChild(ov); }
+  ov.innerHTML = `<div class="lab">TOUT LE MONDE EST PRÊT</div><div class="cnt-n" key="${n}">${n}</div><div class="sb">Le duel commence…</div>`; sound('tap'); buzz(12);
+}
 R.room = {
   nav: 'home',
   html: () => hdr('Salle d’attente', 'DUEL EN DIRECT') + `<div id="onl">${loader}</div>`,
-  leave: () => { if (!location.hash.startsWith('#/live/')) closeCh(); },
+  leave: () => { if (!/^#\/(live|simon)\//.test(location.hash)) closeCh(); clearInterval(CNT.t); CNT.on = false; countOverlay(false); },
   mount: mountAsync(async () => {
     const me = await needMe(); if (!me) return; const id = location.hash.split('/')[2];
-    let rm = await api.room(id); const el = box(); if (!el) return;
+    let rm = await api.room(id); const el = box(); if (!el) return; CNT.launched = false;
     if (!rm) { el.innerHTML = '<div class="pn empty">Cette salle n’existe plus.</div><a class="pg md" href="#/salle" style="margin-top:12px">Retour</a>'; return; }
     if (!rm.players.some(p => p.id === me.id)) { try { await api.joinRoom(rm, me.id, myDeckName()); rm = await api.room(id); } catch (er) { el.innerHTML = `<div class="pn empty">${esc(er.message)}</div>`; return; } }
-    if (rm.status === 'playing') { go('#/live/' + id); return; }
+    const dest = () => (rm.state?.mode === 'sim' ? '#/simon/' : '#/live/') + id;
+    if (rm.status === 'playing') { go(dest()); return; }
+    api.invites(me.id).then(l => l.filter(i => i.room_id === id).forEach(i => api.delInvite(i.id))).catch(() => {});
     const host = rm.host === me.id;
+    const S2 = () => seats(rm.format);
+    const full = () => S2().every(([t, s]) => rm.players.some(p => p.team === t && p.slot === s));
+    const allReady = () => full() && rm.players.every(p => p.ready);
+    const freeSeats = () => S2().map(([t, s]) => t + s).filter(k => !rm.players.some(p => p.team + p.slot === k) && !Object.values(rm.state?.res || {}).some(r => r.seat === k && !rm.players.some(p => p.pseudo === r.pseudo)));
+    const launch = async () => { // tout le monde voit le VS puis part au duel
+      if (CNT.launched) return; CNT.launched = true; clearInterval(CNT.t); CNT.on = false; countOverlay(false);
+      const t1 = rm.players.filter(p => p.team === 1).sort((a, b) => a.slot < b.slot ? -1 : 1), t2 = rm.players.filter(p => p.team === 2).sort((a, b) => a.slot < b.slot ? -1 : 1);
+      const mineT = rm.players.find(p => p.id === me.id)?.team || 1;
+      await showVS(mineT === 1 ? t2 : t1, mineT === 1 ? t1 : t2, roomLabel(rm)); go(dest());
+    };
+    const startCount = () => {
+      if (CNT.on || CNT.launched) return; CNT.on = true; let n = 3; countOverlay(true, n);
+      if (host) roomCh?.send('count', {});
+      CNT.t = setInterval(async () => {
+        n--; if (n > 0) return countOverlay(true, n);
+        clearInterval(CNT.t);
+        if (host) {
+          const r2 = await api.room(id).catch(() => null); if (r2) rm = r2;
+          if (!allReady()) { CNT.on = false; countOverlay(false); roomCh?.send('cancel', {}); return draw(); }
+          const lp = rm.state?.start || (rm.format === '2v2' ? 16000 : 8000);
+          await api.updateRoom(id, { status: 'playing', state: { ...(rm.state || {}), lp: [lp, lp], start: lp, t: Date.now(), log: [] } }).catch(er => toast(er.message));
+          roomCh?.send('start', {}); launch();
+        }
+      }, 1000);
+    };
+    const cancelCount = () => { if (!CNT.on) return; clearInterval(CNT.t); CNT.on = false; countOverlay(false); };
     const draw = () => {
       if (!document.getElementById('onl')) return;
-      const mine = rm.players.find(p => p.id === me.id); const S2 = seats(rm.format);
-      const full = S2.every(([t, s]) => rm.players.some(p => p.team === t && p.slot === s)); const allReady = full && rm.players.every(p => p.ready || p.id === rm.host);
-      const seat = (t, s) => { const p = rm.players.find(x => x.team === t && x.slot === s); return `<button class="seat ${p ? 'on' : ''} ${p && p.id === me.id ? 'me' : ''} ${p?.ready || (p && p.id === rm.host) ? 'rd' : ''}" data-seat="${t}${s}" ${p && p.id !== me.id ? 'disabled' : ''}>
-        ${p ? pav(p, 52) : '<span class="seat-e">+</span>'}<b class="ell">${p ? esc(p.pseudo) : 'Place libre'}</b><span class="sb ell">${p ? (p.deck ? esc(p.deck) : 'deck non choisi') : rm.format === '2v2' ? 'Joueur ' + s : 'en attente'}</span>${p ? `<i class="seat-st">${p.id === rm.host ? 'HÔTE' : p.ready ? '✓ PRÊT' : 'PAS PRÊT'}</i>` : ''}${host && p && p.id !== me.id ? `<span class="seat-x" data-kick="${p.id}" role="button" aria-label="Retirer ${esc(p.pseudo)}">✕</span>` : ''}</button>`; };
-      el.innerHTML = `<div class="pn code-c enter"><div class="lab">CODE DE LA SALLE</div><div class="code-big num">${esc(rm.code)}</div><div class="row" style="gap:8px;justify-content:center"><button class="pg sm" id="share">Partager</button><button class="pg sm dark" id="copy">Copier</button></div><div class="sb" style="margin-top:6px">${rm.format === '2v2' ? '2 contre 2 · 16 000 PV par équipe' : '1 contre 1 · 8 000 PV'}</div></div>
-        <div class="teams ${rm.format}"><div class="tm"><div class="lab">ÉQUIPE 1</div>${S2.filter(x => x[0] === 1).map(x => seat(...x)).join('')}</div><div class="vs gt">VS</div><div class="tm"><div class="lab">ÉQUIPE 2</div>${S2.filter(x => x[0] === 2).map(x => seat(...x)).join('')}</div></div>
-        <p class="sb center" style="margin:6px 0 10px">Touche une place libre pour changer de place.</p>${rm.format === '2v2' && full ? `<div class="order"><span class="lab">ORDRE DES TOURS</span><span>${[[1, 'A'], [2, 'A'], [1, 'B'], [2, 'B']].map(([t, s]) => esc(rm.players.find(p => p.team === t && p.slot === s)?.pseudo || '?')).join(' <i>›</i> ')}</span><span class="sb">Les 3 premiers ne peuvent pas attaquer à leur premier tour.</span></div>` : ''}
-        <label class="fld"><span>Ton deck pour ce duel</span><select class="inp" id="dk"><option value="">— Aucun —</option>${decks().map(d => `<option ${mine?.deck === d.name ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select></label>
-        ${host ? `<button class="pg big" id="start" ${allReady ? '' : 'disabled'}>${full ? (allReady ? '⚔ Lancer le duel' : 'Joueurs pas prêts') : 'Places libres'}</button>` : `<button class="pg big ${mine?.ready ? 'dark' : ''}" id="rdy">${mine?.ready ? 'Je ne suis plus prêt' : '✓ Je suis prêt'}</button>`}
+      const mine = rm.players.find(p => p.id === me.id); const res = rm.state?.res || {};
+      const resAt = k => Object.values(res).find(r => r.seat === k && !rm.players.some(p => p.pseudo === r.pseudo));
+      const nReady = rm.players.filter(p => p.ready).length, nSeats = S2().length;
+      const seat = (t, s) => { const p = rm.players.find(x => x.team === t && x.slot === s); const rz = !p && resAt(t + s);
+        return `<button class="seat ${p ? 'on' : ''} ${rz ? 'rz' : ''} ${p && p.id === me.id ? 'me' : ''} ${p?.ready ? 'rd' : ''}" data-seat="${t}${s}" ${p && p.id !== me.id ? `data-who="${p.id}"` : ''}>
+        ${p ? pav(p, 52) : `<span class="seat-e">${rz ? '✉' : '+'}</span>`}<b class="ell">${p ? esc(p.pseudo) : rz ? esc(rz.pseudo) : 'Place libre'}</b><span class="sb ell">${p ? (p.deck ? esc(p.deck) : 'deck non choisi') : rz ? 'invité · en route' : rm.format === '2v2' ? 'Joueur ' + s : 'en attente'}</span>${p ? `<i class="seat-st">${p.ready ? '✓ PRÊT' : p.id === rm.host ? 'HÔTE' : 'PAS PRÊT'}</i>` : ''}${host && p && p.id !== me.id ? `<span class="seat-x" data-kick="${p.id}" role="button" aria-label="Retirer ${esc(p.pseudo)}">✕</span>` : ''}</button>`; };
+      el.innerHTML = `<div class="pn code-c enter"><div class="lab">CODE DE LA SALLE</div><div class="code-big num">${esc(rm.code)}</div><div class="row" style="gap:8px;justify-content:center"><button class="pg sm" id="inv">＋ Inviter</button><button class="pg sm dark" id="share">Partager</button></div><div class="sb" style="margin-top:6px">${esc(roomLabel(rm))}</div></div>
+        <div class="teams ${rm.format}"><div class="tm"><div class="lab">ÉQUIPE 1</div>${S2().filter(x => x[0] === 1).map(x => seat(...x)).join('')}</div><div class="vs gt">VS</div><div class="tm"><div class="lab">ÉQUIPE 2</div>${S2().filter(x => x[0] === 2).map(x => seat(...x)).join('')}</div></div>
+        <p class="sb center" style="margin:6px 0 10px">Touche une place libre pour t’y mettre, ou un joueur pour l’ajouter en ami.</p>${rm.format === '2v2' && full() ? `<div class="order"><span class="lab">ORDRE DES TOURS</span><span>${[[1, 'A'], [2, 'A'], [1, 'B'], [2, 'B']].map(([t, s]) => esc(rm.players.find(p => p.team === t && p.slot === s)?.pseudo || '?')).join(' <i>›</i> ')}</span><span class="sb">L’équipe qui commence se décide à pile ou face.</span></div>` : ''}
+        ${host ? `<div class="lab" style="margin:4px 0 6px">POINTS DE VIE ${rm.format === '2v2' ? 'PAR ÉQUIPE' : 'PAR JOUEUR'}</div>${seg('rlp', [['8000', '8 000'], ['16000', '16 000']], String(rm.state?.start || (rm.format === '2v2' ? 16000 : 8000)))}` : ''}
+        <label class="fld" style="margin-top:10px"><span>Ton deck pour ce duel</span><select class="inp" id="dk"><option value="">— Aucun —</option>${decks().map(d => `<option ${mine?.deck === d.name ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select></label>
+        <button class="pg big ${mine?.ready ? 'dark' : ''}" id="rdy">${mine?.ready ? 'Je ne suis plus prêt' : '✓ Je suis prêt'}</button>
+        <div class="rdy-st sb center"><b class="num">${nReady}/${nSeats}</b> prêts${full() ? (allReady() ? ' · lancement…' : ' · le duel démarre quand tout le monde est prêt') : ' · en attente de joueurs'}</div>
         <button class="lnk" style="display:block;margin:14px auto 0" id="quit">${host ? 'Fermer la salle' : 'Quitter la salle'}</button>`;
+      if (allReady()) { if (host) startCount(); } else cancelCount();
     };
-    const refresh = async () => { const r2 = await api.room(id).catch(() => null); if (!r2) { if (location.hash.endsWith(id)) { toast('La salle a été fermée'); go('#/salle'); } return; } if (!r2.players.some(p => p.id === me.id)) { toast('Tu as été retiré de la salle'); go('#/salle'); return; } rm = r2; if (rm.status === 'playing') { go('#/live/' + id); return; } draw(); };
-    closeCh(); roomCh = await api.channel('room:' + id, { db: [['room_players', 'room_id=eq.' + id, refresh], ['rooms', 'id=eq.' + id, refresh]], broadcast: { ping: refresh, lp: () => {}, start: () => go('#/live/' + id) } });
+    const refresh = async () => { const r2 = await api.room(id).catch(() => null); if (!r2) { if (location.hash.endsWith(id)) { toast('La salle a été fermée'); go('#/salle'); } return; } if (!r2.players.some(p => p.id === me.id)) { toast('Tu as été retiré de la salle'); go('#/salle'); return; } rm = r2; if (rm.status === 'playing') { launch(); return; } draw(); };
+    closeCh(); roomCh = await api.channel('room:' + id, { db: [['room_players', 'room_id=eq.' + id, refresh], ['rooms', 'id=eq.' + id, refresh]], broadcast: { ping: refresh, lp: () => {}, count: () => startCount(), cancel: cancelCount, start: async () => { const r2 = await api.room(id).catch(() => null); if (r2) rm = r2; launch(); } } });
     draw();
-    el.addEventListener('change', async e => { if (e.target.id === 'dk') { await api.setSeat(id, me.id, { deck_name: e.target.value }).catch(er => toast(er.message)); roomCh?.send('ping', {}); refresh(); } });
+    el.addEventListener('change', async e => { if (e.target.id === 'dk') { await api.setSeat(id, me.id, { deck_name: e.target.value, ready: false }).catch(er => toast(er.message)); roomCh?.send('ping', {}); refresh(); } });
     el.addEventListener('click', async e => {
       const k = e.target.closest('[data-kick]'); if (k) { e.stopPropagation(); await api.kick(id, k.dataset.kick); roomCh?.send('ping', {}); refresh(); return; }
       const b = e.target.closest('button'); if (!b) return;
       try {
-        if (b.dataset.seat) { const t = +b.dataset.seat[0], s = b.dataset.seat[1]; if (rm.players.some(p => p.team === t && p.slot === s)) return; await api.setSeat(id, me.id, { team: t, slot: s }); buzz(8); roomCh?.send('ping', {}); refresh(); }
-        if (b.id === 'rdy') { const mine = rm.players.find(p => p.id === me.id); await api.setSeat(id, me.id, { ready: !mine.ready }); sound('tap'); roomCh?.send('ping', {}); refresh(); }
-        if (b.id === 'copy') { await navigator.clipboard?.writeText(rm.code); toast('Code copié'); }
+        const sg = b.closest('[data-seg=rlp]'); if (sg && b.dataset.v) { await api.updateRoom(id, { state: { ...(rm.state || {}), start: +b.dataset.v } }); roomCh?.send('ping', {}); refresh(); return; }
+        if (b.dataset.who) { const p = rm.players.find(x => x.id === b.dataset.who); if (p) playerSheet(me, p); return; }
+        if (b.dataset.seat) { const t = +b.dataset.seat[0], s = b.dataset.seat[1]; if (rm.players.some(p => p.team === t && p.slot === s)) return; await api.setSeat(id, me.id, { team: t, slot: s, ready: false }); buzz(8); roomCh?.send('ping', {}); refresh(); }
+        if (b.id === 'rdy') { const mine = rm.players.find(p => p.id === me.id); if (!mine.ready && !mine.deck) return toast('Choisis d’abord ton deck'); await api.setSeat(id, me.id, { ready: !mine.ready }); sound('tap'); roomCh?.send('ping', {}); refresh(); }
+        if (b.id === 'inv') inviteSheet(me, rm, freeSeats);
         if (b.id === 'share') { const t = `Rejoins mon duel Versus ! Code : ${rm.code}`; if (navigator.share) navigator.share({ text: t, url: location.origin + '/#/room/' + id }).catch(() => {}); else { await navigator.clipboard?.writeText(t); toast('Invitation copiée'); } }
-        if (b.id === 'start') {
-          const lp = rm.format === '2v2' ? 16000 : 8000;
-          await api.updateRoom(id, { status: 'playing', state: { lp: [lp, lp], start: lp, t: Date.now(), log: [] } }); roomCh?.send('start', {}); sound('coin'); go('#/live/' + id);
-        }
         if (b.id === 'quit') { if (!await confirmBox(host ? 'Fermer la salle pour tout le monde ?' : 'Quitter la salle ?', host ? 'Fermer' : 'Quitter', true)) return; if (host) await api.closeRoom(id); else await api.leave(id, me.id); roomCh?.send('ping', {}); closeCh(); go('#/salle'); }
       } catch (er) { toast(er.message); }
     });

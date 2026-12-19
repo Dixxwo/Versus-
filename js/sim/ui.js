@@ -445,12 +445,13 @@ function finish() {
   }
   const dk = decks().find(d => d.id === G.deckId); const online = G.mode === 'host' || G.mode === 'guest';
   const m = { id: online ? 'sim-' + G.roomId : uid(), date: Date.now(), format: '1v1', bo: 1, deckId: G.deckId, deckName: G.deckName, deckVer: dk ? dk.vers.length : 1, opps: [{ name: online ? G.oppName : 'IA ' + LV[G.level], deck: G.aiName }], mate: null, games: [{ win, first: G.me === 0, side: false, lp: G.duel.lp[G.me] }], result: win ? 'W' : 'L', note: online ? 'Simulateur en ligne' : 'Simulateur contre l’IA ' + LV[G.level], sim: true, online };
-  if (!S.data.matches.some(x => x.id === m.id)) { S.data.matches.push(m); save(); }
-  sound(win ? 'win' : 'lose'); import('../screens.js').then(x => x.checkBadges && x.checkBadges());
+  // seuls les duels en ligne contre un ami comptent dans les stats (pas l'IA, pas l'entraînement)
+  if (online && !S.data.matches.some(x => x.id === m.id)) { S.data.matches.push(m); save(); import('../screens.js').then(x => x.checkBadges && x.checkBadges()); }
+  sound(win ? 'win' : 'lose');
   if (online && G.mode === 'host') api.updateRoom(G.roomId, { status: 'done' }).catch(() => {});
   if (!el) return;
   const ov = document.createElement('div'); ov.className = 'sim-end ' + (win ? 'w' : 'l');
-  ov.innerHTML = `<div class="sim-end-c"><div class="lab">${G.duel.turn} tours · ${esc(online ? 'contre ' + G.oppName : 'IA ' + LV[G.level])}</div><div class="gt" style="font-size:44px;margin:6px 0">${win ? 'Victoire !' : 'Défaite'}</div><div class="sb">${win ? (online ? 'Bien joué, tu as battu ' + esc(G.oppName) + '.' : 'Bien joué, tu as battu l’ordinateur.') : (online ? esc(G.oppName) + ' a gagné cette fois.' : 'L’IA a gagné cette fois.')} Résultat ajouté à tes stats.</div><div class="col" style="margin-top:18px">${online ? '<button class="pg big" data-salle>⚔ Nouvelle salle</button>' : '<button class="pg big" data-again>⚔ Rejouer</button>'}<button class="pg md dark" data-out>Retour</button></div></div>`;
+  ov.innerHTML = `<div class="sim-end-c"><div class="lab">${G.duel.turn} tours · ${esc(online ? 'contre ' + G.oppName : 'IA ' + LV[G.level])}</div><div class="gt" style="font-size:44px;margin:6px 0">${win ? 'Victoire !' : 'Défaite'}</div><div class="sb">${win ? (online ? 'Bien joué, tu as battu ' + esc(G.oppName) + '.' : 'Bien joué, tu as battu l’ordinateur.') : (online ? esc(G.oppName) + ' a gagné cette fois.' : 'L’IA a gagné cette fois.')}${online ? ' Résultat ajouté à tes stats.' : ' Les duels contre l’IA ne comptent pas dans tes stats.'}</div><div class="col" style="margin-top:18px">${online ? '<button class="pg big" data-salle>⚔ Nouvelle salle</button>' : '<button class="pg big" data-again>⚔ Rejouer</button>'}<button class="pg md dark" data-out>Retour</button></div></div>`;
   el.appendChild(ov);
   ov.querySelector('[data-again]')?.addEventListener('click', () => { G = null; go('#/sim'); setTimeout(() => document.getElementById('sgo')?.click(), 400); });
   ov.querySelector('[data-salle]')?.addEventListener('click', () => { G?.net?.close(); G = null; go('#/salle?mode=sim'); });

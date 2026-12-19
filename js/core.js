@@ -42,6 +42,8 @@ export async function load() {
   try {
     const d = await kvGet('state');
     if (d) S.data = Object.assign(DEFAULT(), d);
+    // les duels contre l'IA ne comptent pas dans les stats : on retire ceux enregistrés avant
+    if (S.data.matches?.some(m => m.sim && !m.online)) { S.data.matches = S.data.matches.filter(m => !(m.sim && !m.online)); kvSet('state', S.data).catch(() => {}); }
     const all = await cardsAll(); all.forEach(c => S.cards.set(c.id, c));
   } catch (e) { console.warn('stockage indisponible', e); }
   try { navigator.storage?.persist?.(); } catch (e) {}

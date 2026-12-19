@@ -241,8 +241,8 @@ export function duelChoice(deckId) {
   const el = sheet(`<div class="gt h2 center" style="margin-bottom:4px">Nouveau duel</div><p class="sb center" style="margin:0 0 14px">${deckId ? 'Avec ' + esc(deckById(deckId)?.name || 'ce deck') : 'Comment veux-tu jouer ?'}</p>
     <div class="list">${opt('#/new' + q, '❤', 'Points de vie', 'Duel avec tes vraies cartes : l’appli tient les PV')}
     ${opt('#/salle?mode=sim', '🌐', 'Simulateur en ligne', 'Contre un ami connecté, chacun sur son téléphone')}
-    ${opt('#/sim' + q, '🤖', 'Contre l’IA', 'Facile, Novice ou Expert, effets automatiques')}
-    ${opt('#/train' + q, '🎯', 'Entraînement', 'Teste tes combos et tes mains, sans adversaire')}</div>`);
+    ${opt('#/sim' + q, '🤖', 'Contre l’IA', 'Facile, Novice ou Expert · ne compte pas dans les stats')}
+    ${opt('#/train' + q, '🎯', 'Entraînement', 'Teste tes combos, sans adversaire · hors stats')}</div>`);
   el.addEventListener('click', e => { if (e.target.closest('a')) closeSheet(); });
 }
 function newDeck(start = 'new') {

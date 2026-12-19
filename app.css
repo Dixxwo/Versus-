@@ -585,3 +585,19 @@ a.pn.row-p{text-decoration:none;color:inherit}
 .salle-c .row #jg{flex:none;width:auto;padding:0 18px}
 .order{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;padding:10px 12px;margin:0 0 12px;border-radius:10px;border:1px solid rgba(212,166,81,.3);background:rgba(10,7,4,.6)}
 .order>span:nth-child(2){font:700 13px Cinzel,serif;color:var(--cream)}.order i{font-style:normal;color:var(--gold)}
+
+/* générateur de deck */
+.gen-seed{margin-top:12px}
+.gen-size{margin:16px 0 8px;padding:12px 14px;border-radius:12px;border:1px solid rgba(212,166,81,.3);background:rgba(10,7,4,.6)}
+.gen-size b{font-size:24px}
+.gen-size input[type=range]{width:100%;margin:10px 0 2px;accent-color:#e3b45a;height:28px}
+
+.soc-hero{text-align:center;padding:22px 18px;display:flex;flex-direction:column;align-items:center}
+.soc-me{min-height:76px}
+.soc-req{text-decoration:none;color:inherit;margin-bottom:10px}
+.soc-fr{display:flex;gap:14px;overflow-x:auto;margin:0 -20px;padding:4px 20px 8px;scrollbar-width:none}.soc-fr::-webkit-scrollbar{display:none}
+.soc-f{flex:none;width:64px;display:flex;flex-direction:column;align-items:center;gap:6px;text-decoration:none;color:var(--cream);font:600 11px Inter,sans-serif}
+.soc-f span.ell{max-width:64px}
+.soc-plus{width:54px;height:54px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:1.5px dashed rgba(212,166,81,.6);color:var(--gold);font:300 28px Inter,sans-serif}
+#nav .ng a{font-size:8px;letter-spacing:.2px}
+.pn.hempty{display:flex}

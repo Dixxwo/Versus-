@@ -64,6 +64,17 @@ export default {
           return json(out, 200, 3600);
         });
       }
+      if (p === '/api/arch' || p === '/api/pool') {
+        const nm = (url.searchParams.get('name') || '').slice(0, 60), race = (url.searchParams.get('race') || '').slice(0, 30), at = (url.searchParams.get('attr') || '').slice(0, 10);
+        const q = p === '/api/arch' ? 'archetype=' + encodeURIComponent(nm) : 'race=' + encodeURIComponent(race) + (at ? '&attribute=' + encodeURIComponent(at) : '') + '&num=150&offset=0&sort=new';
+        if (p === '/api/arch' ? !nm : !race) return json({ data: [] });
+        return await cached(req, ctx, '/__c/' + p.slice(5) + '?' + q.toLowerCase(), 86400, async () => {
+          const en = await ygo('cardinfo.php?' + q).catch(() => ({ data: [] }));
+          const list = (en.data || []).slice(0, 150); const fr = new Map();
+          for (let i = 0; i < list.length; i += 50) { const r = await ygo('cardinfo.php?id=' + list.slice(i, i + 50).map(c => c.id).join(',') + '&language=fr').catch(() => ({ data: [] })); (r.data || []).forEach(c => fr.set(c.id, c)); }
+          return json({ data: list.map(c => fr.get(c.id) || Object.assign(c, { name_en: c.name })) }, 200, 86400);
+        });
+      }
       if (p === '/api/archetypes') return await cached(req, ctx, '/__c/arch', 604800, async () => json(await ygo('archetypes.php'), 200, 604800));
       const m = p.match(/^\/card-img\/(small|big|art)\/(\d+)\.jpg$/);
       if (m) return await cached(req, ctx, p, 2592000, async () => {

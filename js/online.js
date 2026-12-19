@@ -93,6 +93,24 @@ const loader = '<div class="onl-load"><span class="spin" aria-hidden="true"></sp
 const decks = () => S.data.decks.filter(d => !d.archived);
 const myDeckName = () => decks().find(d => d.id === S.data.profile.favDeck)?.name || decks()[0]?.name || '';
 
+// ——— Social : l'accueil de tout le mode en ligne ———
+R.social = {
+  nav: 'social',
+  html: () => `<div class="row" style="margin-bottom:12px"><div class="grow"><div class="lab">VERSUS EN LIGNE</div><h1 class="gt h1" style="margin:4px 0 0">Social</h1></div></div><div id="onl">${loader}</div>`,
+  mount: mountAsync(async () => {
+    const el = box(); const me = await whoami(true); if (!el) return;
+    if (!me) { el.innerHTML = `<div class="pn soc-hero enter">${avatar(null, 76)}<div class="gt" style="font-size:20px;margin-top:10px">Joue avec tes amis</div><p class="sb" style="margin:6px 0 14px">Crée ton compte gratuit en 10 secondes : pseudo et mot de passe, sans e-mail. Ajoute tes potes et lance des duels en direct, PV partagés sur tous les téléphones.</p><a class="pg big" href="#/compte?next=social">Créer mon compte</a><a class="lnk" href="#/compte?next=social" style="display:block;margin-top:12px">J’ai déjà un compte</a></div>`; return; }
+    const fr = await api.friends(me.id).catch(() => []); const acc = fr.filter(f => f.status === 'accepted'), inc = fr.filter(f => f.status === 'pending' && !f.mine);
+    const rooms = await api.friendRooms(acc.map(f => f.who.id)).catch(() => []);
+    el.innerHTML = `<a class="pn row-p soc-me enter" href="#/compte">${avatar(null, 52)}<div class="grow"><div class="nm" style="font-size:17px">${esc(me.pseudo)}</div><div class="sb"><span class="live-dot" aria-hidden="true" style="background:#7fc982;box-shadow:0 0 8px #7fc982"></span>connecté</div></div><span class="chev2">›</span></a>
+      <a class="pg big enter" href="#/salle" style="margin-top:14px">⚔ Salle de duel</a>
+      ${rooms.length ? sec('Tes amis t’attendent') + `<div class="list">${rooms.map(r => { const f = acc.find(x => x.who.id === r.host); return `<a class="pn row-p" href="#/room/${r.id}">${pav(f?.who, 44)}<div class="grow"><div class="nm">${esc(f?.who.pseudo || '?')}</div><div class="sb">${r.format === '2v2' ? '2 contre 2' : '1 contre 1'} · code ${esc(r.code)}</div></div><span class="pg sm">Rejoindre</span></a>`; }).join('')}</div>` : ''}
+      ${sec('Mes amis', '<a class="x" href="#/amis">GÉRER</a>')}
+      ${inc.length ? `<a class="pn row-p soc-req" href="#/amis"><span class="nb-ic">✉</span><div class="grow"><div class="nm">${inc.length} demande${inc.length > 1 ? 's' : ''} d’ami</div><div class="sb">${esc(inc.map(f => f.who.pseudo).join(', '))}</div></div><span class="pg sm">Voir</span></a>` : ''}
+      ${acc.length ? `<div class="soc-fr">${acc.map(f => `<a class="soc-f" href="#/amis">${pav(f.who, 54)}<span class="ell">${esc(f.who.pseudo)}</span></a>`).join('')}<a class="soc-f add" href="#/amis"><span class="soc-plus">+</span><span>Ajouter</span></a></div>` : `<a class="pn hempty" href="#/amis" style="text-decoration:none;color:inherit"><span class="medal" style="width:44px;height:44px;font-size:20px">+</span><div><b class="cz">Ajoute tes premiers amis</b><div class="sb">Cherche leur pseudo Versus.</div></div></a>`}`;
+  })
+};
+
 // ——— Compte ———
 R.compte = {
   nav: 'home',

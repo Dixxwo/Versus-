@@ -47,6 +47,9 @@ export async function search(q, filter = {}) {
   await cardsPut(list); list.forEach(c => S.cards.set(c.id, c));
   return list;
 }
+// Cartes d'un archétype, ou d'un type + attribut (pour le générateur de deck)
+export async function archetype(name) { const l = (await api('/api/arch?name=' + encodeURIComponent(name))).map(slim); await cardsPut(l); l.forEach(c => S.cards.set(c.id, c)); return l; }
+export async function racePool(race, attr) { const l = (await api('/api/pool?race=' + encodeURIComponent(race) + (attr ? '&attr=' + encodeURIComponent(attr) : ''))).map(slim); await cardsPut(l); l.forEach(c => S.cards.set(c.id, c)); return l; }
 export async function ensure(ids) {
   const miss = [...new Set(ids.map(Number))].filter(i => !S.cards.has(i));
   for (let i = 0; i < miss.length; i += 40) {

@@ -226,17 +226,59 @@ function deckCard(d, isFav) {
       ${last.length ? `<i></i><div class="bars" style="height:28px">${last.map(m => `<i class="${m.result === 'W' ? '' : 'l'}" style="height:${m.result === 'W' ? 100 : 45}%"></i>`).join('')}</div>` : ''}</div>
     </div></div>`;
 }
-function newDeck() {
-  const el = sheet(`<div class="gt h2 center" style="margin-bottom:14px">Nouveau deck</div><label class="fld"><span>Nom du deck</span><input class="inp" id="dn" maxlength="30" placeholder="ex. Branded"></label>
-    <label class="fld"><span>Importer (optionnel)</span><textarea class="inp" id="di" placeholder="Colle un lien YGOPRODeck, un lien ydke://, une liste .ydk ou « 3 Ash Blossom »…"></textarea></label>
-    <button class="pg" data-x="ok">Créer</button>`);
-  el.querySelector('[data-x=ok]').onclick = async () => {
-    const name = el.querySelector('#dn').value.trim() || 'Nouveau deck';
-    const d = { id: uid(), name, created: Date.now(), cover: null, notes: '', archived: false, vers: [{ n: 1, date: Date.now(), main: {}, extra: {}, side: {}, changes: [] }] };
-    const txt = el.querySelector('#di').value.trim();
-    if (txt) { try { await importInto(d, txt); } catch (e) { toast('Import partiel : ' + e.message); } }
-    S.data.decks.push(d); save(); closeSheet(); go('#/deck/' + d.id); checkBadges();
+function newDeck(start = 'new') {
+  let tab = start, gm = 'rand', seed = null, size = 40, busy = false;
+  const el = sheet('<div id="nd"></div>');
+  const box = el.querySelector('#nd');
+  const draw = () => {
+    box.innerHTML = `<div class="gt h2 center" style="margin-bottom:12px">Nouveau deck</div>${seg('ndt', [['new', 'Créer ou importer'], ['gen', '✦ Générer']], tab)}
+    ${tab === 'new' ? `<div style="margin-top:14px"><label class="fld"><span>Nom du deck</span><input class="inp" id="dn" maxlength="30" placeholder="ex. Branded"></label>
+      <label class="fld"><span>Importer (optionnel)</span><textarea class="inp" id="di" placeholder="Colle un lien YGOPRODeck, un lien ydke://, une liste .ydk ou « 3 Ash Blossom »…"></textarea></label>
+      <button class="pg" data-x="ok">Créer</button></div>`
+    : `<div style="margin-top:14px">${seg('ndg', [['rand', '🎲 Au hasard'], ['mon', 'Autour d’un monstre']], gm)}
+      ${gm === 'mon' ? `<div class="gen-pick">${seed ? `<div class="pn row-p gen-seed">${vcard(seed.id, 'res-vc')}<div class="grow" style="min-width:0"><div class="nm ell">${esc(seed.name)}</div><div class="sb ell">${seed.arch ? 'Archétype ' + esc(seed.arch) : esc(seed.race || '')}</div></div><button class="ib2 sm" data-x="unseed" aria-label="Changer de monstre">✕</button></div>`
+        : `<div class="pn srch" style="margin-top:12px"><input class="inp" id="gq" placeholder="ex. Dragon Blanc aux Yeux Bleus" autocomplete="off" enterkeyhint="search"><button class="pg sm" data-x="gs">Chercher</button></div><div id="gres"></div>`}</div>`
+        : `<p class="sb center" style="margin:12px 0 0">Un archétype est tiré au hasard, puis un deck complet est construit avec ses cartes.</p>`}
+      <div class="gen-size"><div class="row"><span class="lab grow">CARTES MAXIMUM DANS LE DECK</span><b class="gt num" id="gsz">${size}</b></div><input type="range" id="gsr" min="40" max="60" step="1" value="${size}" aria-label="Nombre de cartes maximum"><div class="row sb"><span>40</span><span class="grow"></span><span>60</span></div></div>
+      <p class="sb center" style="margin:0 0 10px">+ jusqu’à 15 cartes d’Extra Deck. Les cartes interdites et limitées sont respectées.</p>
+      <button class="pg big" data-x="gen" ${gm === 'mon' && !seed ? 'disabled' : ''}>✦ Générer le deck</button><div id="gst" class="sb center" style="margin-top:8px" aria-live="polite"></div></div>`}`;
+    box.querySelector('[data-seg=ndt]').onclick = e => { const v = e.target.closest('button')?.dataset.v; if (v && v !== tab && !busy) { tab = v; draw(); } };
+    box.querySelector('[data-seg=ndg]')?.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v && v !== gm && !busy) { gm = v; draw(); } });
+    const r = box.querySelector('#gsr'); if (r) r.oninput = () => { size = +r.value; box.querySelector('#gsz').textContent = size; };
+    const q = box.querySelector('#gq'); if (q) q.onkeydown = e => { if (e.key === 'Enter') doSearch(); };
   };
+  const doSearch = async () => {
+    const q = box.querySelector('#gq').value.trim(); const res = box.querySelector('#gres'); if (q.length < 2) return;
+    res.innerHTML = '<div class="onl-load"><span class="spin"></span>Recherche…</div>';
+    try { const l = (await search(q)).filter(c => kind(c) === 'monster').slice(0, 12);
+      res.innerHTML = l.length ? `<div class="list" style="margin-top:8px">${l.map(c => `<button class="pn row-p" data-seed="${c.id}" style="width:100%">${vcard(c.id, 'res-vc')}<div class="grow" style="min-width:0;text-align:left"><div class="nm ell">${esc(c.name)}</div><div class="sb ell">${c.arch ? 'Archétype ' + esc(c.arch) : esc(c.race || '')}</div></div></button>`).join('')}</div>` : '<div class="pn empty" style="margin-top:8px">Aucun monstre trouvé</div>';
+    } catch (e) { res.innerHTML = '<div class="pn empty" style="margin-top:8px">Recherche impossible (hors ligne ?)</div>'; }
+  };
+  box.addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b || busy) return;
+    if (b.dataset.seed) { seed = S.cards.get(+b.dataset.seed); draw(); return; }
+    const x = b.dataset.x;
+    if (x === 'gs') doSearch();
+    if (x === 'unseed') { seed = null; draw(); }
+    if (x === 'ok') {
+      const name = box.querySelector('#dn').value.trim() || 'Nouveau deck';
+      const d = { id: uid(), name, created: Date.now(), cover: null, notes: '', archived: false, vers: [{ n: 1, date: Date.now(), main: {}, extra: {}, side: {}, changes: [] }] };
+      const txt = box.querySelector('#di').value.trim();
+      if (txt) { try { await importInto(d, txt); } catch (er) { toast('Import partiel : ' + er.message); } }
+      S.data.decks.push(d); save(); closeSheet(); go('#/deck/' + d.id); checkBadges();
+    }
+    if (x === 'gen') {
+      busy = true; b.disabled = true; const st = box.querySelector('#gst');
+      try {
+        const { generate } = await import('./gen.js');
+        const g = await generate({ seed: gm === 'mon' ? seed : null, size, onStep: t => { st.textContent = t; } });
+        const base = gm === 'mon' && seed ? seed.name : g.label; const name = ('Deck ' + base).length <= 30 ? 'Deck ' + base : base.slice(0, 30);
+        const d = { id: uid(), name, created: Date.now(), cover: gm === 'mon' && seed ? seed.id : null, notes: `Généré automatiquement (${gm === 'mon' ? 'autour de ' + (seed?.name || '') : 'au hasard'}, archétype ${g.label}).`, archived: false, vers: [{ n: 1, date: Date.now(), main: g.main, extra: g.extra, side: {}, changes: [] }] };
+        S.data.decks.push(d); save(); closeSheet(); sound('badge'); toast(`Deck généré : ${g.count} cartes + ${g.extraCount} Extra`); go('#/deck/' + d.id); checkBadges();
+      } catch (er) { st.textContent = er.message || 'Génération impossible (hors ligne ?)'; busy = false; b.disabled = false; }
+    }
+  });
+  draw();
 }
 async function importInto(d, txt) {
   const v = curVer(d);

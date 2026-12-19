@@ -10,7 +10,7 @@ const ST_FR = { 'Continuous': 'CONTINUE', 'Quick-Play': 'JEU-RAPIDE', 'Field': '
 
 // Géométrie d'une carte (fractions de la largeur / hauteur)
 const G = {
-  name: [0.060, 0.050, 0.815, 0.110],          // x1, y1, x2, y2 (avant le rond d'attribut)
+  name: [0.060, 0.050, 0.835, 0.110],          // x1, y1, x2, y2 (jusqu'au rond d'attribut, pour cacher tout le nom anglais)
   st: [0.42, 0.122, 0.93, 0.168],              // ligne « [CARTE MAGIE] » des Magies / Pièges
   text: [0.068, 0.749, 0.932, 0.906],          // boîte d'effet (au-dessus de la ligne ATK/DEF)
   textST: [0.068, 0.749, 0.932, 0.940]         // Magies / Pièges : pas de ligne ATK/DEF
@@ -37,7 +37,10 @@ function patch(ctx, W, H, [x1, y1, x2, y2]) {
 }
 // Texte sur une ligne, compressé en largeur s'il est trop long (comme sur les vraies cartes)
 function fitLine(ctx, txt, x, y, maxW, font, align = 'left') {
-  ctx.font = font; const w = ctx.measureText(txt).width; const k = Math.min(1, maxW / w);
+  ctx.font = font; let w = ctx.measureText(txt).width;
+  // au-delà d'une compression de 30 %, on réduit la taille plutôt que d'écraser les lettres
+  const m = font.match(/([\d.]+)px/); if (m && maxW / w < 0.7) { const sz = +m[1] * (maxW / w) / 0.7; ctx.font = font.replace(m[0], sz + 'px'); w = ctx.measureText(txt).width; }
+  const k = Math.min(1, maxW / w);
   ctx.save(); ctx.translate(align === 'right' ? x + maxW : x, y); ctx.scale(k, 1); ctx.textAlign = align; ctx.fillText(txt, 0, 0); ctx.restore();
 }
 function wrap(ctx, txt, maxW) {
@@ -80,7 +83,7 @@ async function build(id) {
   const n = patch(ctx, W, H, G.name);
   ctx.fillStyle = WHITE_NAME.test(fr) || k !== 'monster' ? '#f4f0e6' : '#141414'; ctx.textBaseline = 'middle';
   if (ctx.fillStyle === '#f4f0e6') { ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = H * 0.003; }
-  fitLine(ctx, c.name, n.x + W * 0.01, n.y + n.h * 0.54, n.w - W * 0.02, `700 ${H * 0.05}px Cinzel, Georgia, serif`);
+  fitLine(ctx, c.name, n.x + W * 0.012, n.y + n.h * 0.54, n.w - W * 0.03, `700 ${H * 0.048}px Cinzel, Georgia, serif`);
   ctx.shadowBlur = 0;
   // Magie / Piège : « [CARTE MAGIE …] »
   if (k !== 'monster') {
@@ -90,14 +93,16 @@ async function build(id) {
     fitLine(ctx, lab, s.x, s.y + s.h * 0.55, s.w - W * 0.01, `700 ${H * 0.03}px Cinzel, Georgia, serif`, 'right');
   }
   // Type et effet
-  const t = patch(ctx, W, H, k === 'monster' ? G.text : G.textST);
-  ctx.fillStyle = '#141414'; let ty = t.y + H * 0.004;
+  const t0 = patch(ctx, W, H, k === 'monster' ? G.text : G.textST);
+  const px = W * 0.018, py = H * 0.006; // marge intérieure : le texte ne touche plus le cadre
+  const t = { x: t0.x + px, y: t0.y + py, w: t0.w - 2 * px, h: t0.h - 2 * py };
+  ctx.fillStyle = '#141414'; let ty = t.y;
   if (k === 'monster') {
     ctx.textBaseline = 'top';
     fitLine(ctx, `[${typeLine(c).toUpperCase()}]`, t.x, ty, t.w, `700 ${H * 0.022}px Cinzel, Georgia, serif`);
     ty += H * 0.027;
   }
-  drawDesc(ctx, c.desc || '', t.x, ty, t.w, t.y + t.h - ty - H * 0.003, fr === 'normal', H);
+  drawDesc(ctx, c.desc || '', t.x, ty, t.w, t.y + t.h - ty, fr === 'normal', H);
   const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.9));
   return blob ? URL.createObjectURL(blob) : `/card-img/big/${id}.jpg`;
 }

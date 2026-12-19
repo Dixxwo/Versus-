@@ -50,9 +50,10 @@ async function search(url) {
     }
   }
   const ql = q.toLowerCase();
-  const list = [...byId.values()].sort((a, b) => score(b, ql) - score(a, ql)).slice(0, 50);
+  const list = [...byId.values()].slice(0, 80);
   await frYugi(list);
-  return json({ data: list }, 200, 86400);
+  list.sort((a, b) => score(b, ql) - score(a, ql));
+  return json({ data: list.slice(0, 50) }, 200, 86400);
 }
 async function lookup(q) {
   const e = encodeURIComponent(q);
@@ -72,7 +73,7 @@ export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url); const p = url.pathname;
     try {
-      if (p === '/api/search') return await cached(req, ctx, '/__c/s2?q=' + encodeURIComponent((url.searchParams.get('q') || '').toLowerCase().trim()), 86400, () => search(url));
+      if (p === '/api/search') return await cached(req, ctx, '/__c/s3?q=' + encodeURIComponent((url.searchParams.get('q') || '').toLowerCase().trim()), 86400, () => search(url));
       if (p === '/api/cards') {
         const ids = (url.searchParams.get('ids') || '').split(',').filter(x => /^\d+$/.test(x)).slice(0, 50);
         if (!ids.length) return json({ data: [] });

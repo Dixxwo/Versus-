@@ -4,7 +4,7 @@ import { R, render } from '../screens.js';
 import { hdr, seg, sec, avatar } from '../ui.js';
 import { ensure, cname, typeLine } from '../cards.js';
 import { sound } from '../fx.js';
-import { loadAll, Duel, getO, enName, descText, hasCard, freePlaces, stat } from './engine.js';
+import { loadAll, Duel, getO, enName, descText, frDesc, hasCard, freePlaces, stat } from './engine.js';
 import { decide, safe } from './ai.js';
 import { api, whoami, pav } from '../online.js';
 
@@ -99,7 +99,9 @@ function logEv(events) {
   for (const m of events) {
     const l = lineOf(m, G.me, G.oppName); if (!l) continue;
     G.log.push(l[0]); if (l[1]) visible = true; if (l[2]) sound(l[2]);
-    if (m.type === t.CHAINING) G.flash = m.code;
+    if (m.type === t.CHAINING) { G.flash = m.code; if (m.controller === G.ai) G.slow = true; }
+    if (m.type === t.CHAIN_END || m.type === t.NEW_PHASE) G.tgt = null;
+    if (m.type === t.BECOME_TARGET) { G.tgt = (m.cards || []).map(c => key(c.controller, c.location, c.sequence)); const n = (m.cards || []).map(c => G.duel.side(c.controller)?.[c.location === L().MZONE ? 'm' : 's']?.[c.sequence]?.code).filter(Boolean); if (n.length) G.log.push('🎯 Cible : ' + n.map(nameOf).join(', ')); visible = true; G.slow = true; }
     if (m.type === t.DAMAGE) { buzz(m.player === G.me ? 30 : 10); G.hit = m.player; }
     const shown = [t.SUMMONING, t.SPSUMMONING, t.FLIPSUMMONING, t.CHAINING].includes(m.type) && m.code;
     if (shown && m.controller === G.ai) G.pop = m.code;
@@ -121,7 +123,7 @@ async function pump() {
         G.rask = { seq: ++G.seq, ask, acted, retry }; draw(); break;
       }
       if (ask.player === G.ai) {
-        if (visible && G.mode !== 'train') { draw(); await sleep(650); }
+        if (visible && G.mode !== 'train') { draw(); await sleep(G.slow ? 1700 : 1100); G.slow = false; }
         let a; try { a = retry || G.mode === 'train' ? safe(ask) : decide(G.level, ask, G.duel, G.ai); } catch (e) { a = safe(ask); }
         G.thinking = false; G.duel.respond(a); continue;
       }
@@ -154,32 +156,34 @@ function answer(resp) {
 /* ---------- Dessin du plateau ---------- */
 const key = (c, l, s) => c + ':' + l + ':' + s;
 function actionsFor(ask) {
-  const map = {}; if (!ask) return map; const t = T(), r = RT(), O = getO(); const add = (c, label, resp) => { const k = key(c.controller, c.location, c.sequence); (map[k] ||= []).push({ label, resp }); };
+  const map = {}; if (!ask) return map; const t = T(), r = RT(), O = getO(); const add = (c, label, resp, sub) => { const k = key(c.controller, c.location, c.sequence); (map[k] ||= []).push({ label, resp, sub, code: c.code }); };
   if (ask.type === t.SELECT_IDLECMD) {
     ask.summons.forEach((c, i) => add(c, 'Invoquer', { type: r.SELECT_IDLECMD, action: O.SelectIdleCMDAction.SELECT_SUMMON, index: i }));
     ask.special_summons.forEach((c, i) => add(c, 'Invocation Spéciale', { type: r.SELECT_IDLECMD, action: O.SelectIdleCMDAction.SELECT_SPECIAL_SUMMON, index: i }));
     ask.monster_sets.forEach((c, i) => add(c, 'Poser', { type: r.SELECT_IDLECMD, action: O.SelectIdleCMDAction.SELECT_MONSTER_SET, index: i }));
     ask.spell_sets.forEach((c, i) => add(c, 'Poser', { type: r.SELECT_IDLECMD, action: O.SelectIdleCMDAction.SELECT_SPELL_SET, index: i }));
-    ask.activates.forEach((c, i) => add(c, '⚡ ' + (descText(c.description) || 'Activer'), { type: r.SELECT_IDLECMD, action: O.SelectIdleCMDAction.SELECT_ACTIVATE, index: i }));
+    ask.activates.forEach((c, i) => add(c, '⚡ Activer l’effet', { type: r.SELECT_IDLECMD, action: O.SelectIdleCMDAction.SELECT_ACTIVATE, index: i }));
     ask.pos_changes.forEach((c, i) => add(c, 'Changer de position', { type: r.SELECT_IDLECMD, action: O.SelectIdleCMDAction.SELECT_POS_CHANGE, index: i }));
   } else if (ask.type === t.SELECT_BATTLECMD) {
     ask.attacks.forEach((c, i) => add(c, c.can_direct ? '⚔ Attaquer directement' : '⚔ Attaquer', { type: r.SELECT_BATTLECMD, action: O.SelectBattleCMDAction.SELECT_BATTLE, index: i }));
-    ask.chains.forEach((c, i) => add(c, '⚡ ' + (descText(c.description) || 'Activer'), { type: r.SELECT_BATTLECMD, action: O.SelectBattleCMDAction.SELECT_CHAIN, index: i }));
+    ask.chains.forEach((c, i) => add(c, '⚡ Activer l’effet', { type: r.SELECT_BATTLECMD, action: O.SelectBattleCMDAction.SELECT_CHAIN, index: i }));
   }
+  // plusieurs effets sur la même carte : on les numérote
+  for (const l of Object.values(map)) { const fx = l.filter(x => x.label === '⚡ Activer l’effet'); if (fx.length > 1) fx.forEach((x, n) => { x.label = '⚡ Activer l’effet ' + (n + 1); }); }
   return map;
 }
 function cardEl(c, k, acts, opts = {}) {
   if (!c) return '';
   const pos = c.position || 0; const down = pos & P().FACEDOWN; const def = pos & P().DEFENSE; const mon = opts.mon;
   const hide = down && opts.opp; const code = c.code;
-  const changed = G.prev[k] !== (code + ':' + pos); const cls = `scd ${down ? 'down' : ''} ${def && mon ? 'def' : ''} ${acts ? 'can' : ''} ${changed ? 'pop' : ''} ${G.flash === code ? 'flash' : ''}`;
+  const changed = G.prev[k] !== (code + ':' + pos); const cls = `scd ${G.tgt?.includes(k) ? 'tgt' : ''} ${down ? 'down' : ''} ${def && mon ? 'def' : ''} ${acts ? 'can' : ''} ${changed ? 'pop' : ''} ${G.flash === code ? 'flash' : ''}`;
   return `<button class="${cls}" data-k="${k}" data-code="${hide ? '' : code}" style="--d:${(code % 37) / 10}" aria-label="${hide ? 'Carte face cachée' : esc(nameOf(code))}">${hide || down && !opts.mine ? '' : `<img src="${img(code)}" alt="" loading="lazy">`}${down && opts.mine ? '<i class="peek">👁</i>' : ''}${mon && !down ? `<span class="sat num">${c.attack ?? ''}${def ? ' / ' + (c.defense ?? '') : ''}</span>` : ''}${(c.overlayCards || []).length ? `<span class="xyz">${c.overlayCards.length}</span>` : ''}</button>`;
 }
 function draw() {
   const el = document.getElementById('sim'); if (!el || !G) return;
   const d = G.duel, me = G.me, ai = G.ai; const sm = d.side(me), so = d.side(ai); const acts = actionsFor(G.ask && G.ask.player === me ? G.ask : null);
   const z = (side, p, kind, seq, opts) => { const c = side[kind][seq]; const loc = kind === 'm' ? L().MZONE : L().SZONE; const k = key(p, loc, seq); return `<div class="sz ${opts.opp ? 'o' : ''}">${cardEl(c, k, acts[k], { ...opts, mon: kind === 'm' })}</div>`; };
-  const pile = (label, arr, p, loc, opts = {}) => { const top = Array.isArray(arr) ? arr.filter(Boolean).slice(-1)[0] : null; const k = key(p, loc, 'pile'); const n = typeof arr === 'number' ? arr : arr.filter(Boolean).length; return `<button class="sz pile ${opts.opp ? 'o' : ''}" data-pile="${p}:${loc}" aria-label="${label} : ${n}">${opts.back ? (n ? '<span class="scd down"></span>' : '') : top ? `<span class="scd"><img src="${img(top.code)}" alt=""></span>` : ''}<b>${label}</b><em class="num">${n}</em></button>`; };
+  const pile = (label, arr, p, loc, opts = {}) => { const top = Array.isArray(arr) ? arr.filter(Boolean).slice(-1)[0] : null; const n = typeof arr === 'number' ? arr : arr.filter(Boolean).length; const can = Object.keys(acts).some(k => k.startsWith(p + ':' + loc + ':')); return `<button class="sz pile ${opts.opp ? 'o' : ''} ${can ? 'can' : ''}" data-pile="${p}:${loc}" aria-label="${label} : ${n}">${opts.back ? (n ? '<span class="scd down"></span>' : '') : top ? `<span class="scd"><img src="${img(top.code)}" alt=""></span>` : ''}<b>${label}</b><em class="num">${n}</em></button>`; };
   const rowO = arr => [4, 3, 2, 1, 0].map(i => arr(i)).join(''); const rowM = arr => [0, 1, 2, 3, 4].map(i => arr(i)).join('');
   const handActs = k => acts[k];
   const myHand = sm.hand.map((c, i) => { const k = key(me, L().HAND, i); const a = handActs(k); const n = sm.hand.length; const r = (i - (n - 1) / 2) * Math.min(7, 40 / n); return `<button class="hcd ${a ? 'can' : ''} ${G.menu === k ? 'up' : ''}" data-k="${k}" data-code="${c?.code}" style="--r:${r};--y:${Math.abs(r) * .9}"><img src="${img(c?.code)}" alt="${esc(nameOf(c?.code))}"></button>`; }).join('');
@@ -221,10 +225,9 @@ function phaseBtn(ph, myTurn, global) {
   return `<button class="sphb ${any ? 'live' : ''} ${myTurn ? '' : 'opp'}" data-g="phase" aria-label="Phase : ${cur[1]}${any ? ', toucher pour changer' : ''}" aria-expanded="${!!G.phaseOpen}"><b>${cur[2]}</b><small>${myTurn ? 'TON TOUR' : 'ADVERSE'}</small></button>${pop}`;
 }
 function menuHtml() {
-  const acts = actionsFor(G.ask)[G.menu] || []; const code = G.menuCode;
-  return `<div class="smenu-pop" role="menu">${code ? `<button class="smenu-c" data-view="${code}"><img src="${img(code)}" alt=""><span class="ell">${esc(nameOf(code))}</span></button>` : ''}${acts.map((a, i) => `<button class="pg sm" data-a="${i}">${esc(a.label.length > 46 ? a.label.slice(0, 44) + '…' : a.label)}</button>`).join('')}<button class="pg sm dark" data-a="x">Fermer</button></div>`;
+  const acts = actionsFor(G.ask)[G.menu] || []; const code = G.menuCode || acts[0]?.code; const c = S.cards.get(+code);
+  return `<div class="smenu-pop" role="menu">${code ? `<div class="smenu-det"><button class="smenu-img" data-view="${code}" aria-label="Voir en grand"><img src="${img(code, true)}" alt=""></button><div class="smenu-txt"><b>${esc(nameOf(code))}</b><small>${esc(c ? typeLine(c) : '')}${c?.atk != null ? ` · ATK ${c.atk}${c.def != null ? ' / DEF ' + c.def : ''}` : ''}</small><p>${esc(c?.desc || '')}</p></div></div>` : ''}<div class="smenu-acts">${acts.map((a, i) => `<button class="pg sm" data-a="${i}">${esc(a.label)}${a.sub ? `<small>${esc(a.sub.length > 70 ? a.sub.slice(0, 68) + '…' : a.sub)}</small>` : ''}</button>`).join('')}<button class="pg sm dark" data-a="x">Fermer</button></div></div>`;
 }
-
 // Interactions sur le plateau
 document.addEventListener('click', async e => {
   const root = document.getElementById('sim'); if (!root || !G || !root.contains(e.target)) return;
@@ -259,6 +262,20 @@ function viewCard(code) {
   sheet(`<div class="sim-view"><img src="${img(code, true)}" alt=""><div class="gt h2" style="margin:10px 0 2px">${esc(nameOf(code))}</div><div class="sb">${esc(c ? typeLine(c) : '')}</div><p class="sim-desc">${esc(c?.desc || '')}</p></div>`);
 }
 function pileSheet(p, loc) {
+  const pa = Object.entries(actionsFor(G.ask?.player === G.me ? G.ask : null)).filter(([k]) => k.startsWith(p + ':' + loc + ':'));
+  if (pa.length) { // cartes jouables depuis cette zone (Invocation Lien/Synchro/Xyz/Fusion, effets au cimetière…)
+    const title = { [L().EXTRA]: 'Extra Deck', [L().GRAVE]: 'Cimetière', [L().REMOVED]: 'Cartes bannies', [L().DECK]: 'Deck' }[loc];
+    const el = sheet(`<div class="gt h2 center" style="margin-bottom:4px">${title}</div><p class="sb center" style="margin:0 0 12px">Cartes que tu peux jouer maintenant</p><div class="pick-list">${pa.map(([k, list]) => list.map((a, i) => `<div class="pile-act"><button class="pick wide" data-view="${a.code}"><img src="${img(a.code)}" alt=""><span><b class="ell">${esc(nameOf(a.code))}</b><small>${esc(a.sub || '')}</small></span></button><button class="pg sm" data-pk="${k}" data-pi="${i}">${esc(a.label.replace('Invocation Spéciale', 'Invoquer'))}</button></div>`).join('')).join('')}</div>${loc !== L().DECK ? '<button class="lnk" data-all style="display:block;margin:12px auto 0">Voir toute la zone</button>' : ''}`);
+    el.addEventListener('click', ev => {
+      const b = ev.target.closest('[data-pk]'); if (b) { const a = actionsFor(G.ask)[b.dataset.pk]?.[+b.dataset.pi]; if (a) answer(a.resp); return; }
+      const v = ev.target.closest('[data-view]'); if (v) return viewCard(+v.dataset.view);
+      if (ev.target.closest('[data-all]')) pileAll(p, loc);
+    });
+    return;
+  }
+  pileAll(p, loc);
+}
+function pileAll(p, loc) {
   const s = G.duel.side(p); const arr = loc === L().GRAVE ? s.grave : loc === L().REMOVED ? s.banished : loc === L().EXTRA ? s.extra : [];
   const vis = arr.filter(Boolean).filter(c => p === G.me || loc !== L().EXTRA || (c.position & P().FACEUP));
   const title = { [L().GRAVE]: 'Cimetière', [L().REMOVED]: 'Cartes bannies', [L().EXTRA]: 'Extra Deck', [L().DECK]: 'Deck' }[loc] + (p === G.me ? '' : ' de ' + G.oppName);
@@ -273,17 +290,18 @@ function openAsk(m) {
   const t = T(), r = RT(); const lastHint = G.duel.lastHint;
   if (m.type === t.SELECT_IDLECMD || m.type === t.SELECT_BATTLECMD) return; // le plateau suffit
   if (m.type === t.SELECT_CHAIN) {
-    const opts = m.selects.map((c, i) => `<button class="pick wide" data-i="${i}"><img src="${img(c.code)}" alt=""><span><b class="ell">${esc(nameOf(c.code))}</b><small>${esc(descText(c.description) || 'Activer l’effet')}</small></span></button>`).join('');
+    const opts = m.selects.map((c, i) => `<button class="pick wide" data-i="${i}"><img src="${img(c.code)}" alt=""><span><b class="ell">${esc(nameOf(c.code))}</b><small>${esc(frDesc(c.description) || (m.selects.filter(x => x.code === c.code).length > 1 ? 'Activer l’effet ' + (m.selects.filter((x, j) => x.code === c.code && j <= i).length) : 'Activer l’effet'))}</small></span></button>`).join('');
     return askSheet(`<div class="lab center">RÉPONDRE ?</div><div class="gt h2 center" style="margin:4px 0 4px">${esc(G.log[G.log.length - 1] || 'Tu peux activer une carte')}</div><p class="sb center" style="margin:0 0 12px">Seules les cartes que tu as le droit d’activer maintenant sont proposées.</p><div class="pick-list">${opts}</div>${m.forced ? '' : '<button class="pg md dark" data-pass style="margin-top:10px">Laisser passer</button>'}`,
       el => el.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) answer({ type: r.SELECT_CHAIN, index: +b.dataset.i }); if (e.target.closest('[data-pass]')) answer({ type: r.SELECT_CHAIN, index: null }); }), !m.forced);
   }
   if (m.type === t.SELECT_EFFECTYN || m.type === t.SELECT_YESNO) {
-    const code = m.code || Number(BigInt(m.description || 0) >> 20n); const q = descText(m.description);
-    return askSheet(`${code ? `<div class="center"><img class="ask-img" src="${img(code)}" alt=""></div><div class="gt h2 center" style="margin:8px 0 2px">${esc(nameOf(code))}</div>` : ''}<p class="center" style="margin:6px 0 14px">${esc(q || (m.type === t.SELECT_EFFECTYN ? 'Activer cet effet ?' : 'Confirmer ?'))}</p><div class="row" style="gap:10px"><button class="pg md grow" data-y="1">Oui</button><button class="pg md dark grow" data-y="0">Non</button></div>`,
+    const code = m.code || Number(BigInt(m.description || 0) >> 20n); const q = frDesc(m.description);
+    return askSheet(`${code ? `<div class="center"><img class="ask-img" src="${img(code)}" alt=""></div><div class="gt h2 center" style="margin:8px 0 2px">${esc(nameOf(code))}</div><p class="ask-desc">${esc(S.cards.get(+code)?.desc || '')}</p>` : ''}<p class="center" style="margin:6px 0 14px">${esc(q || (m.type === t.SELECT_EFFECTYN ? 'Activer cet effet ?' : 'Confirmer ?'))}</p><div class="row" style="gap:10px"><button class="pg md grow" data-y="1">Oui</button><button class="pg md dark grow" data-y="0">Non</button></div>`,
       el => el.addEventListener('click', e => { const b = e.target.closest('[data-y]'); if (b) answer({ type: m.type === t.SELECT_EFFECTYN ? r.SELECT_EFFECTYN : r.SELECT_YESNO, yes: b.dataset.y === '1' }); }));
   }
   if (m.type === t.SELECT_OPTION) {
-    return askSheet(`<div class="gt h2 center" style="margin-bottom:12px">Choisis une option</div><div class="col">${m.options.map((o, i) => `<button class="pg md dark" data-o="${i}">${esc(descText(o) || 'Option ' + (i + 1))}</button>`).join('')}</div>`, el => el.addEventListener('click', e => { const b = e.target.closest('[data-o]'); if (b) answer({ type: r.SELECT_OPTION, index: +b.dataset.o }); }));
+    const oc = Number(BigInt(m.options[0] || 0) >> 20n); const desc = oc ? S.cards.get(oc)?.desc : '';
+    return askSheet(`${oc ? `<div class="center"><img class="ask-img" src="${img(oc)}" alt=""></div><div class="gt h2 center" style="margin:8px 0 2px">${esc(nameOf(oc))}</div>${desc ? `<p class="ask-desc">${esc(desc)}</p>` : ''}` : ''}<div class="gt h2 center" style="margin:6px 0 12px;font-size:17px">Quel effet appliquer ?</div><div class="col">${m.options.map((o, i) => `<button class="pg md dark" data-o="${i}">${esc(frDesc(o) || 'Effet ' + (i + 1) + ' du texte')}</button>`).join('')}</div>`, el => el.addEventListener('click', e => { const b = e.target.closest('[data-o]'); if (b) answer({ type: r.SELECT_OPTION, index: +b.dataset.o }); }));
   }
   if (m.type === t.SELECT_POSITION) {
     const P2 = P(); const ps = [[P2.FACEUP_ATTACK, 'Attaque'], [P2.FACEDOWN_ATTACK, 'Attaque face cachée'], [P2.FACEUP_DEFENSE, 'Défense'], [P2.FACEDOWN_DEFENSE, 'Défense face cachée']].filter(([v]) => m.positions & v);
@@ -434,7 +452,7 @@ function viewFor(p) {
 }
 function pushView(force) {
   if (!G || G.mode !== 'host' || !G.net) return;
-  const body = { t: 'st', v: viewFor(G.ai), log: G.rlog.slice(-40), ask: G.rask ? { seq: G.rask.seq, ask: G.rask.ask, acted: G.rask.acted, retry: G.rask.retry } : null, flash: G.rflash || null, pop: G.rpop || null, hit: G.rhit ?? null, myName: G.myName, mineIdx: G.ai };
+  const body = { t: 'st', v: viewFor(G.ai), log: G.rlog.slice(-40), ask: G.rask ? { seq: G.rask.seq, ask: G.rask.ask, acted: G.rask.acted, retry: G.rask.retry } : null, flash: G.rflash || null, pop: G.rpop || null, tgt: G.tgt || null, hit: G.rhit ?? null, myName: G.myName, mineIdx: G.ai };
   const msg = pack(body); if (!force && msg.d === G.lastSent) return; G.lastSent = msg.d; G.rflash = null; G.rhit = null; G.rpop = null; G.net.send('m', msg);
 }
 // vue locale pour l'invité, avec la même forme que le vrai moteur
@@ -484,7 +502,7 @@ async function onlineStart() {
       clearInterval(timer); document.getElementById('coinov')?.remove();
       if (!G || G.mode !== 'guest') { G = { ...G0, mode: 'guest', view: x.v, askSeq: 0, sent: 0 }; G.duel = viewDuel(); }
       G.view = x.v; G.log = x.log; G.oppName = x.myName || G.oppName; G.me = x.mineIdx;
-      G.ai = 1 - G.me; G.flash = x.flash; G.hit = x.hit; if (x.pop) G.pop = x.pop;
+      G.ai = 1 - G.me; G.flash = x.flash; G.hit = x.hit; if (x.pop) G.pop = x.pop; G.tgt = x.tgt;
       const fresh = x.ask && x.ask.seq !== G.askSeq;
       if (x.ask) { G.askSeq = x.ask.seq; if (G.sent === x.ask.seq) G.ask = null; else G.ask = x.ask.ask; } else G.ask = null;
       G.waitHost = !G.ask;

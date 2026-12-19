@@ -37,7 +37,9 @@ export function descText(desc) {
   if (code) { const t = DATA?.TEXTS.get(code); return (t && t[i + 1]) || ''; }
   return SYS[i] || '';
 }
-const SYS = { 1150: 'Activer', 1151: 'Invoquer Normalement', 1152: 'Invoquer Spécialement', 1153: 'Poser', 1154: 'Invocation Flip', 1155: 'Changer de position', 1157: 'Attaquer', 1160: 'Activer en Zone Pendule' };
+// texte en français seulement quand il vient des textes système (sinon rien : les textes des cartes du moteur sont en anglais)
+export function frDesc(desc) { if (desc == null) return ''; const d = BigInt(desc); return Number(d >> 20n) ? '' : SYS[Number(d & 0xfffffn)] || ''; }
+const SYS = { 1150: 'Activer', 1151: 'Invoquer Normalement', 1152: 'Invoquer Spécialement', 1153: 'Poser', 1154: 'Invocation Flip', 1155: 'Changer de position', 1157: 'Attaquer', 1160: 'Activer en Zone Pendule', 1190: 'Ajouter à la main', 1191: 'Envoyer au Cimetière', 1192: 'Bannir', 1193: 'Remettre dans le Deck' };
 
 function cardData(code) {
   const c = DATA.CARDS.get(code); if (!c) return null;

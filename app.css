@@ -651,11 +651,11 @@ a.pn.row-p{text-decoration:none;color:inherit}
 .sphase span.on{color:#2a1606;background:linear-gradient(180deg,#f6dc95,#b9862b);border-color:transparent}
 .sglob{display:flex;justify-content:center;align-items:center;gap:8px;min-height:40px;position:relative;z-index:3}
 .sglob .pg{width:auto;padding:0 16px;min-width:110px}
-.shand{display:flex;justify-content:center;align-items:flex-end;height:108px;padding:0 14px;position:relative;z-index:3}
-.hcd{width:62px;height:90px;margin:0 -8px;border-radius:5px;overflow:hidden;padding:0;border:1px solid #6b4a1a;box-shadow:0 8px 18px rgba(0,0,0,.7);transform:translateY(calc(var(--y)*1px)) rotate(calc(var(--r)*1deg));transition:transform .18s ease-out;background:#120c06}
+.shand{display:flex;justify-content:center;align-items:flex-end;height:132px;padding:0 14px;position:relative;z-index:3}
+.hcd{width:80px;height:117px;margin:0 -12px;border-radius:5px;overflow:hidden;padding:0;border:1px solid #6b4a1a;box-shadow:0 8px 18px rgba(0,0,0,.7);transform:translateY(calc(var(--y)*1px)) rotate(calc(var(--r)*1deg));transition:transform .18s ease-out;background:#120c06}
 .hcd img{width:100%;height:100%;object-fit:cover;display:block}
 .hcd.can{border-color:#f0cf7f;box-shadow:0 0 0 1px #f0cf7f,0 0 14px rgba(240,207,127,.6),0 8px 18px rgba(0,0,0,.7)}
-.hcd.up{transform:translateY(-24px) scale(1.15);z-index:4}
+.hcd.up{transform:translateY(-30px) scale(1.12);z-index:4}
 .smenu-pop{position:absolute;left:50%;bottom:150px;transform:translateX(-50%);z-index:20;width:min(330px,92vw);display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:14px;background:linear-gradient(180deg,rgba(34,24,12,.98),rgba(10,7,4,.98));border:1px solid rgba(240,207,127,.7);box-shadow:0 20px 50px rgba(0,0,0,.85);animation:dcIn .2s ease-out}
 .smenu-c{display:flex;align-items:center;gap:10px;background:none;border:0;color:var(--cream);font:700 13px Cinzel,serif;padding:0 2px 4px;text-align:left}
 .smenu-c img{width:34px;height:49px;border-radius:3px;flex:none}
@@ -766,13 +766,13 @@ a.pn.row-p{text-decoration:none;color:inherit}
 @keyframes spopIn{from{transform:translateX(-120%);opacity:0}to{transform:none;opacity:1}}
 @media (prefers-reduced-motion:reduce){.spop{animation:none}}
 /* bouton rond des phases (comme Master Duel) */
-.sphb{position:absolute;right:12px;bottom:calc(var(--safe-b) + 150px);z-index:12;width:64px;height:64px;border-radius:50%;border:0;padding:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:#1a1006;background:radial-gradient(circle at 35% 28%,#fff1c4,#e2b155 45%,#8a5a1c);box-shadow:0 0 0 3px #1a1006,0 0 0 4.5px rgba(232,192,106,.8),0 10px 24px rgba(0,0,0,.7);transition:transform .15s ease-out}
+.sphb{position:absolute;right:10px;bottom:calc(var(--safe-b) + 178px);z-index:12;width:64px;height:64px;border-radius:50%;border:0;padding:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:#1a1006;background:radial-gradient(circle at 35% 28%,#fff1c4,#e2b155 45%,#8a5a1c);box-shadow:0 0 0 3px #1a1006,0 0 0 4.5px rgba(232,192,106,.8),0 10px 24px rgba(0,0,0,.7);transition:transform .15s ease-out}
 .sphb b{font:900 19px/1 Cinzel,serif}.sphb small{font:700 7px Inter,system-ui,sans-serif;letter-spacing:.8px}
 .sphb.opp{background:radial-gradient(circle at 35% 28%,#d8ccff,#7a62c8 50%,#2e2160);color:#fff}
 .sphb.live{animation:sphPulse 1.8s ease-in-out infinite}
 .sphb:active{transform:scale(.93)}
 @keyframes sphPulse{0%,100%{box-shadow:0 0 0 3px #1a1006,0 0 0 4.5px rgba(232,192,106,.8),0 10px 24px rgba(0,0,0,.7)}50%{box-shadow:0 0 0 3px #1a1006,0 0 0 4.5px #fff1c4,0 0 26px rgba(240,207,127,.8)}}
-.sph-pop{position:absolute;right:12px;bottom:calc(var(--safe-b) + 222px);z-index:13;width:210px;padding:8px;border-radius:16px;background:linear-gradient(180deg,rgba(30,22,13,.97),rgba(10,7,4,.98));box-shadow:0 0 0 1px rgba(232,192,106,.6),0 18px 40px rgba(0,0,0,.8);display:flex;flex-direction:column;gap:4px;animation:sphIn .18s cubic-bezier(.2,.8,.2,1);transform-origin:bottom right}
+.sph-pop{position:absolute;right:12px;bottom:calc(var(--safe-b) + 250px);z-index:13;width:210px;padding:8px;border-radius:16px;background:linear-gradient(180deg,rgba(30,22,13,.97),rgba(10,7,4,.98));box-shadow:0 0 0 1px rgba(232,192,106,.6),0 18px 40px rgba(0,0,0,.8);display:flex;flex-direction:column;gap:4px;animation:sphIn .18s cubic-bezier(.2,.8,.2,1);transform-origin:bottom right}
 .sph-it{display:flex;align-items:center;gap:10px;min-height:42px;padding:0 10px;border-radius:10px;border:1px solid transparent;background:none;color:rgba(243,223,174,.45);text-align:left;font:600 13px Inter,system-ui,sans-serif;cursor:default}
 .sph-it b{width:32px;font:800 14px Cinzel,serif}
 .sph-it span{flex:1}.sph-it i{font-style:normal;font-size:10px;letter-spacing:.5px;text-transform:uppercase}
@@ -794,3 +794,25 @@ a.pn.row-p{text-decoration:none;color:inherit}
 @keyframes prePulse{0%{transform:scale(.94)}60%{transform:scale(1.04)}100%{transform:scale(1)}}
 @keyframes preBar{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 @media (prefers-reduced-motion:reduce){.pre-lg,.pre-lg img,.pre-halo,.pre-bar i{animation:none}}
+
+/* v38 : fiche d'une carte touchée (grande image + texte) */
+.smenu-pop{width:min(360px,94vw)!important;max-height:62vh;overflow:auto;gap:8px!important}
+.smenu-det{display:flex;gap:10px;align-items:flex-start}
+.smenu-img{flex:none;width:112px;padding:0;border:0;background:none;cursor:zoom-in}
+.smenu-img img{width:112px;aspect-ratio:59/86;object-fit:cover;border-radius:6px;box-shadow:0 0 0 1.5px #c99540,0 8px 18px rgba(0,0,0,.7)}
+.smenu-txt{min-width:0;display:flex;flex-direction:column;gap:3px}
+.smenu-txt b{font:700 14px/1.15 Cinzel,serif;color:#fff3cf}
+.smenu-txt small{font-size:11px;color:var(--gold2)}
+.smenu-txt p{margin:4px 0 0;max-height:150px;overflow:auto;font-size:12px;line-height:1.4;color:rgba(243,232,210,.9);white-space:pre-line}
+.smenu-acts{display:flex;flex-direction:column;gap:6px}
+.smenu-acts .pg{height:auto;min-height:42px;padding:6px 14px;flex-direction:column;line-height:1.15}
+.smenu-acts .pg small{display:block;font:500 10px Inter,system-ui,sans-serif;letter-spacing:0;text-transform:none;opacity:.75;margin-top:2px}
+/* zone avec des cartes jouables (Extra Deck, cimetière) */
+.sz.pile.can{box-shadow:0 0 0 2px #f0cf7f,0 0 18px rgba(240,207,127,.7);animation:pileCan 1.6s ease-in-out infinite}
+@keyframes pileCan{50%{box-shadow:0 0 0 2px #fff1c4,0 0 26px rgba(240,207,127,.95)}}
+.pile-act{display:flex;align-items:center;gap:8px}.pile-act .pick{flex:1;min-width:0}.pile-act .pg{width:auto;flex:none;padding:0 12px}
+/* carte ciblée par un effet */
+.scd.tgt{box-shadow:0 0 0 2.5px #ff5a6e,0 0 22px rgba(255,80,100,.85)!important;animation:tgtPulse .8s ease-in-out infinite}
+@keyframes tgtPulse{50%{box-shadow:0 0 0 2.5px #ffb3bf,0 0 30px rgba(255,80,100,1)}}
+@media (prefers-reduced-motion:reduce){.sz.pile.can,.scd.tgt{animation:none}}
+.ask-desc{margin:6px 0 4px;max-height:28vh;overflow:auto;font-size:12.5px;line-height:1.45;color:rgba(243,232,210,.9);white-space:pre-line;text-align:left;padding:8px 10px;border-radius:10px;background:rgba(10,7,4,.55);border:1px solid rgba(212,166,81,.2)}

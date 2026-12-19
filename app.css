@@ -165,7 +165,7 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
 .empty b{display:block;font:700 16px Cinzel,serif;color:var(--cream);margin-bottom:4px}
 
 /* cards grid */
-.cgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.cgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .cg{position:relative;border:0;padding:0;background:none}
 .cg img{width:100%;aspect-ratio:59/86;object-fit:cover;border-radius:4px;display:block;background:#1a120a;box-shadow:0 4px 10px rgba(0,0,0,.6)}
 .cg .q{position:absolute;right:-3px;top:-3px;width:30px;height:24px;display:flex;align-items:center;justify-content:center;clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%);background:linear-gradient(180deg,#3a2c1c,#120d08);color:var(--cream);font-weight:800;font-size:11px;box-shadow:inset 0 0 0 1px var(--gold)}
@@ -310,25 +310,27 @@ body.with-nav #frame{bottom:calc(70px + var(--safe-b));border-bottom-width:24px;
 .hbtn .pg{flex:1 1 90px;min-width:0;padding:0 10px;letter-spacing:.6px}
 .pg.sm{padding:0 12px}
 
-/* carte Versus (illustration + nom français) */
-.vc{position:relative;width:62%;max-width:250px;aspect-ratio:59/86;margin:30px auto 0;padding:7% 6% 5%;border-radius:12px;display:flex;flex-direction:column;gap:3%;
-  background:radial-gradient(ellipse at 50% 0%,#3a2a14,#120c06 70%);box-shadow:0 0 0 2px #f0cf7f,0 0 0 5px #120c06,0 0 0 6.5px #b88a3a,0 24px 50px rgba(0,0,0,.75),0 0 40px rgba(240,207,127,.25);text-align:left}
-.vc::before{content:"";position:absolute;inset:5px;border-radius:8px;border:1px solid rgba(240,207,127,.35);pointer-events:none}
-.vc-n{font:700 14px/1.15 Cinzel,serif;color:#fff3cf;padding:5px 8px;border-radius:4px;background:linear-gradient(180deg,#2e2214,#120c06);box-shadow:inset 0 0 0 1px rgba(240,207,127,.55);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 2px #000}
-.vc-lv{height:12px;font-size:11px;line-height:12px;text-align:right;color:#f6b73c;letter-spacing:1px;text-shadow:0 0 4px rgba(246,183,60,.8)}
-.vc-a{position:relative;flex:1;border-radius:3px;overflow:hidden;box-shadow:0 0 0 1.5px #c99540,0 0 0 3px #120c06,0 0 0 4px rgba(212,166,81,.5)}
-.vc-a img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;animation:kb 14s ease-in-out infinite alternate}
-.vc-sh{position:absolute;inset:0;background:linear-gradient(115deg,transparent 30%,rgba(255,240,200,.0) 38%,rgba(255,240,200,.45) 47%,rgba(190,160,255,.25) 52%,transparent 62%);background-size:250% 100%;mix-blend-mode:screen;animation:sheen 5s ease-in-out infinite}
+/* carte Versus : vraie carte recomposée en français, tout en cqw pour s'adapter à la taille */
+.vc{position:relative;container-type:inline-size;width:62%;max-width:250px;aspect-ratio:59/86;margin:30px auto 0;border-radius:4.5cqw;padding:3.2cqw;text-align:left;
+  background:linear-gradient(145deg,#fbe7b1,#c99540 30%,#7a5520 55%,#e0b45a 80%,#fff1c4);box-shadow:0 12px 30px rgba(0,0,0,.7),0 0 30px rgba(240,207,127,.18)}
+.vc-i{position:absolute;inset:3.2cqw;border-radius:2.8cqw;display:flex;flex-direction:column;gap:1.6cqw;padding:3.6cqw 4cqw;overflow:hidden;
+  background:radial-gradient(ellipse at 50% 0%,color-mix(in srgb,var(--k) 38%,#1a120a),#0f0a05 75%);box-shadow:inset 0 0 0 .6cqw #120c06,inset 0 0 0 1cqw color-mix(in srgb,var(--k) 70%,#000)}
+.vc-n{flex:none;display:flex;align-items:center;height:11cqw;padding:0 3cqw;border-radius:1.4cqw;font:700 7.4cqw/1 Cinzel,serif;color:#fff3cf;background:linear-gradient(180deg,#2e2214,#120c06);box-shadow:inset 0 0 0 .5cqw rgba(240,207,127,.7);text-shadow:0 .3cqw .6cqw #000}
+.vc-n span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vc-lv{flex:none;height:5.5cqw;font-size:5.2cqw;line-height:5.5cqw;text-align:right;color:#f6b73c;letter-spacing:.3cqw;text-shadow:0 0 1.5cqw rgba(246,183,60,.8);white-space:nowrap;overflow:hidden}
+.vc-a{position:relative;flex:none;aspect-ratio:1;border-radius:.8cqw;overflow:hidden;box-shadow:0 0 0 .7cqw #c99540,0 0 0 1.4cqw #120c06}
+.vc-a img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.tr-vc .vc-a img,.dk .vc-a img{animation:kb 14s ease-in-out infinite alternate}
+.vc-sh{position:absolute;inset:0;background:linear-gradient(115deg,transparent 30%,rgba(255,240,200,.45) 47%,rgba(190,160,255,.25) 52%,transparent 62%);background-size:250% 100%;mix-blend-mode:screen;animation:sheen 5s ease-in-out infinite}
 .vc-em{position:absolute;inset:0;background:radial-gradient(2px 2px at 20% 90%,#ffb35c,transparent),radial-gradient(1.5px 1.5px at 60% 95%,#ffd27a,transparent),radial-gradient(2px 2px at 80% 88%,#ff9a4a,transparent),radial-gradient(1.5px 1.5px at 40% 92%,#ffe1a0,transparent);animation:embers 4s linear infinite;mix-blend-mode:screen}
-.vc-b{display:flex;justify-content:space-between;align-items:center;gap:6px;font:600 9px Inter,sans-serif;color:var(--muted);padding:4px 6px;border-top:1px solid rgba(212,166,81,.35)}
-.vc-b span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.vc-b b{color:var(--cream);font:700 10px Cinzel,serif;white-space:nowrap}
+.vc-t{flex:1;min-height:0;display:flex;flex-direction:column;padding:1.6cqw 2.2cqw;border-radius:1cqw;background:linear-gradient(180deg,#f3e6c8,#e2cfa4);color:#2a1a06;box-shadow:inset 0 0 0 .5cqw #8a6a34}
+.vc-t b{flex:none;font:700 3.9cqw/1.2 Cinzel,serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vc-t p{flex:1;min-height:0;margin:.6cqw 0 0;font:500 3.3cqw/1.22 Inter,sans-serif;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:6}
+.vc-s{flex:none;text-align:right;font:700 4.4cqw/1.2 Cinzel,serif;border-top:.4cqw solid #2a1a06;padding-top:.6cqw}
 .tr-vc{animation:pop .7s cubic-bezier(.2,.8,.2,1) both,float 5s .7s ease-in-out infinite}
+.grid-vc{width:100%;max-width:none;margin:0;box-shadow:0 4px 10px rgba(0,0,0,.6)}
+.card-det .vc{margin:6px auto 14px;width:74%}
+.dk .vc-n{justify-content:center;height:14cqw}.dk .vc-a{flex:1;aspect-ratio:auto}
+.hero-vc{flex:none;width:42%;max-width:160px;margin:0;transform:rotate(-4deg)}
 @keyframes kb{from{transform:scale(1.04) translate(0,0)}to{transform:scale(1.16) translate(-3%,-2%)}}
 @keyframes embers{from{transform:translateY(0);opacity:1}to{transform:translateY(-120%);opacity:0}}
-
-.mc{position:relative;display:block;aspect-ratio:59/86;border-radius:5px;overflow:hidden;background:#120c06;box-shadow:0 0 0 1.5px #c99540,0 4px 10px rgba(0,0,0,.6)}
-.mc img{position:absolute;left:0;top:0;width:100%;height:76%;object-fit:cover}
-.mc b{position:absolute;left:0;right:0;bottom:0;height:24%;display:flex;align-items:center;justify-content:center;padding:0 4px;text-align:center;font:700 8px/1.15 Cinzel,serif;color:#fff3cf;background:linear-gradient(180deg,#2e2214,#120c06);border-top:1px solid #c99540;overflow:hidden}
-.card-det .vc{margin:6px auto 14px;width:70%}
-.hero-vc{flex:none;width:42%;max-width:160px;margin:0;transform:rotate(-4deg);padding:6% 5% 4%}
-.hero-vc .vc-n{font-size:9px!important;padding:3px 5px}.hero-vc .vc-lv{font-size:7px;height:8px;line-height:8px}.hero-vc .vc-b{font-size:7px;padding:2px 3px}.hero-vc .vc-b b{font-size:7px}

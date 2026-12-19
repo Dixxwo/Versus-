@@ -1,7 +1,7 @@
 // Écrans Versus
 import { S, esc, save, toast, sheet, closeSheet, confirmBox, uid, pct, fmtDate, resetAll } from './core.js';
 import { search, ensure, img, cname, typeLine, attrFr, isExtra, kind, KIND_FR, BAN_FR, maxCopies } from './cards.js';
-import { ICON, hdr, sec, nav, seg, avatar, medal, toneOf, PORTRAITS, EMBLEMS, emblemSvg, RINGS, curVer, deckCounts, allIds, needs, missing, deckIssues, diff, changesTxt, coverOf, vcard, mcard, mstats, streak, bestStreak, deckById, heat, zoneCount } from './ui.js';
+import { ICON, hdr, sec, nav, seg, avatar, medal, toneOf, PORTRAITS, EMBLEMS, emblemSvg, RINGS, curVer, deckCounts, allIds, needs, missing, deckIssues, diff, changesTxt, coverOf, vcard, mcard, deckCardHtml, mstats, streak, bestStreak, deckById, heat, zoneCount } from './ui.js';
 
 export const R = {}; // route -> {html, mount}
 const go = h => { location.hash = h; };
@@ -183,7 +183,7 @@ R.decks = {
 };
 function heroDeck(d) {
   const st = mstats(S.data.matches.filter(m => m.deckId === d.id)); const c = deckCounts(curVer(d)); const mi = missing(d); const empty = !c.main;
-  return `<div class="pn hero enter" style="display:flex;gap:16px;padding:20px 18px;min-height:240px">${vcard(coverOf(d) || sampleOf(d), 'hero-vc', true)}
+  return `<div class="pn hero enter" style="display:flex;gap:16px;padding:20px 18px;min-height:240px">${deckCardHtml(d.name, coverOf(d) || sampleOf(d), 'hero-vc')}
     <div class="grow" style="display:flex;flex-direction:column"><div class="nm" style="font-size:21px">${esc(d.name)} <span style="color:var(--gold)">★</span></div><div style="margin-top:6px"><span class="badge ${mi || empty ? 'r' : ''}">${empty ? 'DECK VIDE' : mi ? 'MANQUE ' + mi : '✓ COMPLET'}</span></div>
     <div class="row" style="align-items:baseline;gap:6px;margin-top:12px"><span class="gt num" style="font-size:36px">${st.n ? st.rate + '%' : '—'}</span><span class="cz" style="font-size:12px;color:var(--gold2)">victoires</span></div>
     <div class="sb num">${st.w} V – ${st.l} D · ${c.main} CARTES · v${d.vers.length}</div>

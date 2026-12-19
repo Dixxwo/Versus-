@@ -93,16 +93,23 @@ export const coverOf = d => { const v = curVer(d); if (d.cover) return d.cover;
   const ids = [...Object.keys(v.main), ...Object.keys(v.extra)];
   const mon = ids.find(id => kind(S.cards.get(Number(id))) === 'monster' && S.cards.has(Number(id)));
   return +(mon || ids[0]) || null; };
-// Carte « Versus » : illustration dans un cadre or, nom en français
-export function vcard(id, extraCls = '', plain = false) {
-  need(id); const c = S.cards.get(Number(id)) || {}; const lv = c.level || 0;
-  const name = c.name || '';
-  const fs = name.length > 26 ? 10 : name.length > 18 ? 12 : 14;
-  const stats = c.atk != null ? `ATK ${c.atk}${c.def != null ? ` · DEF ${c.def}` : ''}` : (c.type ? (/Spell/.test(c.type) ? 'CARTE MAGIE' : /Trap/.test(c.type) ? 'CARTE PIÈGE' : '') : '');
-  return `<div class="vc ${extraCls}"><div class="vc-n" style="font-size:${fs}px">${esc(name || '…')}</div>
-    ${lv && !/Link/.test(c.type || '') ? `<div class="vc-lv">${'★'.repeat(Math.min(lv, 12))}</div>` : '<div class="vc-lv"></div>'}
-    <div class="vc-a"><img src="/card-img/art/${id}.jpg" alt="${esc(name)}" onerror="this.src='img/hero.webp'"><i class="vc-sh"></i><i class="vc-em"></i></div>
-    ${plain ? '' : `<div class="vc-b"><span>${esc(typeLine(c))}</span><b>${c.atk != null ? stats : ''}</b></div>`}</div>`;
+// Carte « Versus » : vraie carte recomposée en français (nom, niveau, illustration, type, effet, ATK/DEF)
+const KCOL = { normal: '#c9a24a', effect: '#b8652c', ritual: '#4b6fb5', fusion: '#7d4a9e', synchro: '#cfd3da', xyz: '#3a3a44', link: '#2a64ad', spell: '#1f8f7d', trap: '#a3427d', token: '#8a8a8a' };
+const kcol = c => { const f = (c.frameType || '').replace('_pendulum', ''); return KCOL[f] || (kind(c) === 'spell' ? KCOL.spell : kind(c) === 'trap' ? KCOL.trap : KCOL.effect); };
+export function vcard(id, extraCls = '') {
+  need(id); const c = S.cards.get(Number(id)) || {}; const lv = c.level || 0; const isLink = /Link/.test(c.type || '');
+  const name = c.name || '…'; const nfs = name.length > 30 ? 5.2 : name.length > 22 ? 6.2 : 7.4;
+  const mon = c.atk != null || kind(c) === 'monster';
+  return `<div class="vc ${extraCls}" style="--k:${kcol(c)}"><div class="vc-i">
+    <div class="vc-n" style="font-size:${nfs}cqw"><span>${esc(name)}</span></div>
+    <div class="vc-lv">${lv && !isLink ? '★'.repeat(Math.min(lv, 12)) : ''}</div>
+    <div class="vc-a"><img src="/card-img/art/${id}.jpg" alt="${esc(name)}" onerror="this.src='img/hero.webp'"><i class="vc-sh"></i></div>
+    <div class="vc-t"><b>[${esc(typeLine(c))}]</b><p>${esc(c.desc || '')}</p>${mon ? `<div class="vc-s">${isLink ? `ATK/${c.atk ?? '?'} LINK–${lv || '?'}` : `ATK/${c.atk ?? '?'} DEF/${c.def ?? '?'}`}</div>` : ''}</div></div></div>`;
+}
+// Carte de deck (page Mes decks) : nom du deck + illustration du monstre principal
+export function deckCardHtml(name, artId, extraCls = '') {
+  return `<div class="vc dk ${extraCls}" style="--k:#c99540"><div class="vc-i"><div class="vc-n" style="font-size:${name.length > 20 ? 7 : 9}cqw"><span>${esc(name)}</span></div>
+    <div class="vc-a"><img src="/card-img/art/${artId}.jpg" alt="" onerror="this.src='img/hero.webp'"><i class="vc-sh"></i><i class="vc-em"></i></div></div></div>`;
 }
 
 /* ---------- stats ---------- */
@@ -128,4 +135,4 @@ export function heat(p) { // rouge -> or
 export const ICON = {'back': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>', 'opts': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/></svg>', 'gear': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/></svg>', 'plus': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>'};
 
 // Mini carte pour les grilles : illustration + nom français
-export const mcard = id => { need(id); const n = S.cards.get(Number(id))?.name || ''; return `<span class="mc"><img src="/card-img/art/${id}.jpg" alt="" loading="lazy" onerror="this.src='img/hero.webp'"><b>${esc(n)}</b></span>`; };
+export const mcard = id => vcard(id, 'grid-vc');

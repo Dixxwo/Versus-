@@ -477,3 +477,14 @@ body.booting .splash .logo{visibility:hidden!important}
 .dc-stats .win,.dc-row .win{color:#9fe0a0}.dc-stats .loss,.dc-row .loss{color:var(--ruby)}
 @media (prefers-reduced-motion:reduce){.dcard.open .dc-big,.dc-row{animation:none}}
 .dc-stats>div.bars{flex:1.3}
+
+/* particules visibles sur l'ouverture et en duel */
+body[data-page="splash"] #dust,body.in-duel #dust{z-index:60;opacity:.85}
+/* page des points de vie : arène en fond */
+.half{isolation:isolate}
+.half::before{content:"";position:absolute;inset:0;z-index:-1;background:url(img/field.webp) center 70%/auto 115% no-repeat;opacity:.4;-webkit-mask:radial-gradient(ellipse 85% 70% at 50% 55%,#000 30%,transparent 80%);mask:radial-gradient(ellipse 85% 70% at 50% 55%,#000 30%,transparent 80%);transform:perspective(600px) rotateX(18deg) scale(1.1);transform-origin:50% 100%}
+.half.opp::before{filter:hue-rotate(225deg) saturate(.9)}
+.half::after{content:"";position:absolute;left:50%;top:52%;width:78%;aspect-ratio:2/1;transform:translate(-50%,-50%);z-index:-1;border-radius:50%;background:radial-gradient(closest-side,rgba(240,207,127,.22),transparent);animation:lpGlow 4s ease-in-out infinite;pointer-events:none}
+.half.opp::after{background:radial-gradient(closest-side,rgba(170,130,255,.26),transparent)}
+@keyframes lpGlow{0%,100%{opacity:.7;transform:translate(-50%,-50%) scale(.95)}50%{opacity:1;transform:translate(-50%,-50%) scale(1.05)}}
+@media (prefers-reduced-motion:reduce){.half::after{animation:none}}

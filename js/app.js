@@ -19,7 +19,7 @@ function render(keepScroll) {
   if (cur && cur !== r && cur.leave) cur.leave();
   const changed = cur !== r; cur = r;
   const y = window.scrollY;
-  document.body.classList.remove('in-duel'); document.body.classList.toggle('with-nav', !!r.nav && !r.full);
+  document.body.classList.remove('in-duel'); document.body.dataset.page = r === R.splash ? 'splash' : name; document.body.classList.toggle('with-nav', !!r.nav && !r.full);
   const body = r.html(arg);
   app.innerHTML = r.full ? body : `<main class="scr enter-no ${r.nav ? 'has-nav' : ''}">${body}</main>${r.nav ? nav(r.nav) : ''}`;
   document.getElementById('frame').hidden = !!r.full && name !== 'result';

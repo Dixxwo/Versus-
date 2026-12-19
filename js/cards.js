@@ -25,7 +25,7 @@ export const cname = id => S.cards.get(Number(id))?.name || `Carte ${id}`;
 function slim(c) {
   const b = c.banlist_info?.ban_tcg;
   return {
-    id: c.id, name: c.name, en: c.name_en || c.name, type: c.type, frameType: c.frameType,
+    id: c.id, name: c.name, en: c.name_en || c.name, untr: !!c.untr, type: c.type, frameType: c.frameType,
     race: c.race, attr: c.attribute, level: c.level ?? c.linkval, atk: c.atk, def: c.def,
     desc: c.desc, arch: c.archetype || '', ban: b in BAN ? BAN[b] : null,
     price: c.card_prices?.[0]?.cardmarket_price || null

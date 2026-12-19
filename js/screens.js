@@ -435,7 +435,7 @@ function resultsHtml(v) {
   let r = B.res; if (B.kind) r = r.filter(c => kind(c) === B.kind);
   if (!r.length) return '<div class="pn empty" style="margin-bottom:10px">Aucune carte trouvée</div>';
   const n = needs(v);
-  return `<div class="pn res-box"><div class="res-scroll" id="rscroll" data-keep>${r.slice(0, 40).map(c => `<div class="res" data-act="card" data-v="${c.id}">${vcard(c.id, 'res-vc')}<div class="grow" data-act="card" data-v="${c.id}" role="button" tabindex="0"><div class="n ell">${esc(c.name)}</div><div class="s ell">${esc(typeLine(c))}${c.ban != null ? ` · <b class="loss">${BAN_FR[c.ban]}</b>` : ''}</div></div><span class="sb num" style="margin-right:4px">${n[c.id] || 0}/${maxCopies(c)}</span><button class="pg sm" style="width:44px;padding:0" data-act="add" data-v="${c.id}" aria-label="Ajouter ${esc(c.name)}">+</button></div>`).join('')}</div></div>`;
+  return `<div class="pn res-box"><div class="res-scroll" id="rscroll" data-keep>${r.slice(0, 40).map(c => `<div class="res" data-act="card" data-v="${c.id}">${vcard(c.id, 'res-vc')}<div class="grow" data-act="card" data-v="${c.id}" role="button" tabindex="0"><div class="n ell">${esc(c.name)}</div><div class="s ell">${c.untr ? '<b class="untr">EN</b> ' : ''}${esc(typeLine(c))}${c.ban != null ? ` · <b class="loss">${BAN_FR[c.ban]}</b>` : ''}</div></div><span class="sb num" style="margin-right:4px">${n[c.id] || 0}/${maxCopies(c)}</span><button class="pg sm" style="width:44px;padding:0" data-act="add" data-v="${c.id}" aria-label="Ajouter ${esc(c.name)}">+</button></div>`).join('')}</div></div>`;
 }
 async function runSearch() {
   const q = B.q.trim(); const box = document.getElementById('results');

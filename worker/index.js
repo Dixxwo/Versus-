@@ -16,6 +16,30 @@ async function ygo(q) { const r = await fetch(API + q, { headers: UA, cf: { cach
 async function search(url) {
   const q = (url.searchParams.get('q') || '').trim().slice(0, 60);
   if (q.length < 2) return json({ data: [] });
+  const byId = await lookup(q);
+  // rien trouvé avec plusieurs mots (ex. une carte pas encore traduite en français) : on cherche l'archétype du premier mot
+  // et on ajoute les cartes de cet archétype qui n'existent qu'en anglais
+  const words = q.split(/\s+/).filter(w => w.length > 1);
+  if (byId.size < 3 && words.length > 1) {
+    const first = await lookup(words[0]);
+    const arch = [...first.values()].map(c => c.archetype).filter(Boolean)[0];
+    if (arch) {
+      const all = await ygo('cardinfo.php?archetype=' + encodeURIComponent(arch) + '&num=150&offset=0').catch(() => ({ data: [] }));
+      const ids = (all.data || []).map(c => c.id); const fr = new Map();
+      for (let i = 0; i < ids.length; i += 50) { const r = await ygo('cardinfo.php?id=' + ids.slice(i, i + 50).join(',') + '&language=fr').catch(() => ({ data: [] })); (r.data || []).forEach(c => fr.set(c.id, c)); }
+      const rest = words.slice(1).map(w => w.toLowerCase());
+      (all.data || []).forEach(c => {
+        const t = fr.get(c.id); const n = ((t && t.name) || '').toLowerCase();
+        if (!t) byId.set(c.id, Object.assign(c, { name_en: c.name, untr: true }));
+        else if (rest.some(w => n.includes(w))) byId.set(c.id, t);
+      });
+    }
+  }
+  const ql = q.toLowerCase();
+  const list = [...byId.values()].sort((a, b) => score(b, ql) - score(a, ql)).slice(0, 50);
+  return json({ data: list }, 200, 86400);
+}
+async function lookup(q) {
   const e = encodeURIComponent(q);
   const [fr, en] = await Promise.all([ygo(('cardinfo.php?fname=' + (e) + '&language=fr&num=40&offset=0')).catch(() => ({ data: [] })), ygo(('cardinfo.php?fname=' + (e) + '&num=40&offset=0')).catch(() => ({ data: [] }))]);
   const byId = new Map(); (fr.data || []).forEach(c => byId.set(c.id, c));
@@ -23,11 +47,9 @@ async function search(url) {
   if (missing.length) {
     const tr = await ygo(('cardinfo.php?id=' + (missing.map(c => c.id).join(',')) + '&language=fr')).catch(() => ({ data: [] }));
     const trm = new Map((tr.data || []).map(c => [c.id, c]));
-    missing.forEach(c => byId.set(c.id, trm.get(c.id) || Object.assign(c, { name_en: c.name })));
+    missing.forEach(c => byId.set(c.id, trm.get(c.id) || Object.assign(c, { name_en: c.name, untr: true })));
   }
-  const ql = q.toLowerCase();
-  const list = [...byId.values()].sort((a, b) => score(b, ql) - score(a, ql)).slice(0, 50);
-  return json({ data: list }, 200, 86400);
+  return byId;
 }
 const score = (c, q) => { const n = (c.name || '').toLowerCase(), m = (c.name_en || '').toLowerCase(); return (n === q || m === q ? 100 : 0) + (n.startsWith(q) || m.startsWith(q) ? 50 : 0) - Math.min(n.length, 40) / 10; };
 
@@ -35,7 +57,7 @@ export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url); const p = url.pathname;
     try {
-      if (p === '/api/search') return await cached(req, ctx, '/__c/s?q=' + encodeURIComponent((url.searchParams.get('q') || '').toLowerCase().trim()), 86400, () => search(url));
+      if (p === '/api/search') return await cached(req, ctx, '/__c/s2?q=' + encodeURIComponent((url.searchParams.get('q') || '').toLowerCase().trim()), 86400, () => search(url));
       if (p === '/api/cards') {
         const ids = (url.searchParams.get('ids') || '').split(',').filter(x => /^\d+$/.test(x)).slice(0, 50);
         if (!ids.length) return json({ data: [] });

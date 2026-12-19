@@ -94,10 +94,22 @@ function lineOf(m, viewer, opp) {
   if (m.type === t.WIN) return [m.player === viewer ? '🏆 Victoire !' : 'Défaite', 0];
   return null;
 }
+// Phrases d'effet du texte français d'une carte, dans l'ordre (les restrictions « Vous ne pouvez… » sont mises de côté)
+function fxParts(desc) {
+  if (!desc) return [];
+  return String(desc).split(/\n+/).flatMap(l => l.split(/(?<=[.!])\s+(?=[A-ZÀ-ÝÉ●«"(])/)).map(x => x.trim())
+    .filter(x => x && !/^(Vous ne pouvez (utiliser|activer|Invoquer)|Ne peut |Doit |Vous ne pouvez contrôler)/i.test(x) && /[:;]|vous pouvez/i.test(x));
+}
+// texte de l'effet activé (description = code << 20 | numéro du texte)
+function fxText(desc, fallbackCode) {
+  if (desc == null) return ''; const d = BigInt(desc); const code = Number(d >> 20n) || fallbackCode; const i = Number(d & 0xfffffn);
+  const parts = fxParts(S.cards.get(+code)?.desc); if (i >= 1000) return parts[0] || ''; return parts[i] || (parts.length === 1 ? parts[0] : '');
+}
+const cut = (t, n) => t && t.length > n ? t.slice(0, n - 1) + '…' : t;
 // ce qui vient de se passer, montré quand on te demande si tu veux répondre
 function ctxOf(m, viewer) {
   const t = T(); const opp = viewer === G.me ? G.oppName : G.myName; const mine = p => p === viewer;
-  if (m.type === t.CHAINING) return { code: m.code, who: mine(m.controller) ? 'me' : 'opp', text: (mine(m.controller) ? 'Tu actives ' : opp + ' active ') + nameOf(m.code) };
+  if (m.type === t.CHAINING) return { code: m.code, who: mine(m.controller) ? 'me' : 'opp', text: (mine(m.controller) ? 'Tu actives ' : opp + ' active ') + nameOf(m.code), fx: fxText(m.description, m.code) };
   if (m.type === t.SUMMONING || m.type === t.SPSUMMONING) return { code: m.code, who: mine(m.controller) ? 'me' : 'opp', text: (mine(m.controller) ? 'Tu invoques ' : opp + ' invoque ') + nameOf(m.code) };
   if (m.type === t.ATTACK) { const a = m.card, d = m.target; const ac = G.duel.side(a.controller).m[a.sequence]?.code; return { code: ac, who: mine(a.controller) ? 'me' : 'opp', text: nameOf(ac) + ' attaque ' + (d ? nameOf(G.duel.side(d.controller).m[d.sequence]?.code) : 'directement') }; }
   if (m.type === t.NEW_PHASE) return { code: 0, who: 'phase', text: 'Début de la phase : ' + ({ 1: 'Pioche', 2: 'Standby', 4: 'Main 1', 8: 'Combat', 256: 'Main 2', 512: 'Fin' }[m.phase] || 'Combat') + (G.duel.turnPlayer === viewer ? ' (ton tour)' : ' (tour adverse)') };
@@ -108,15 +120,15 @@ function logEv(events) {
   for (const m of events) {
     const cx = ctxOf(m, G.me); if (cx) G.ctx = cx;
     if (G.mode === 'host') { const rc = ctxOf(m, G.ai); if (rc) G.rctx = rc; }
-    const l = lineOf(m, G.me, G.oppName); if (!l) continue;
-    G.log.push(l[0]); if (l[1]) visible = true; if (l[2]) sound(l[2]);
+    const l = lineOf(m, G.me, G.oppName); if (l) { G.log.push(l[0]); if (l[1]) visible = true; if (l[2]) sound(l[2]); }
+    if (m.type === t.ATTACK) { const a = m.card, d = m.target; G.atk = { from: key(a.controller, L().MZONE, a.sequence), to: d ? key(d.controller, L().MZONE, d.sequence) : 'lp' + d?.controller ?? '', side: a.controller }; G.slow = true; }
     if (m.type === t.CHAINING) { G.flash = m.code; if (m.controller === G.ai) G.slow = true; }
     if (m.type === t.CHAIN_END || m.type === t.NEW_PHASE) G.tgt = null;
     if (m.type === t.BECOME_TARGET) { G.tgt = (m.cards || []).map(c => key(c.controller, c.location, c.sequence)); const n = (m.cards || []).map(c => G.duel.side(c.controller)?.[c.location === L().MZONE ? 'm' : 's']?.[c.sequence]?.code).filter(Boolean); if (n.length) G.log.push('🎯 Cible : ' + n.map(nameOf).join(', ')); visible = true; G.slow = true; }
     if (m.type === t.DAMAGE) { buzz(m.player === G.me ? 30 : 10); G.hit = m.player; }
     const shown = [t.SUMMONING, t.SPSUMMONING, t.FLIPSUMMONING, t.CHAINING].includes(m.type) && m.code;
     if (shown && m.controller === G.ai) G.pop = m.code;
-    if (G.mode === 'host') { if (shown && m.controller === G.me) G.rpop = m.code; const r = lineOf(m, G.ai, G.myName); if (r) G.rlog.push(r[0]); if (m.type === t.CHAINING) G.rflash = m.code; if (m.type === t.DAMAGE) G.rhit = m.player; }
+    if (G.mode === 'host') { if (m.type === t.ATTACK) G.ratk = G.atk; if (shown && m.controller === G.me) G.rpop = m.code; const r = lineOf(m, G.ai, G.myName); if (r) G.rlog.push(r[0]); if (m.type === t.CHAINING) G.rflash = m.code; if (m.type === t.DAMAGE) G.rhit = m.player; }
   }
   G.log = G.log.slice(-40); if (G.rlog) G.rlog = G.rlog.slice(-40); return visible;
 }
@@ -138,7 +150,7 @@ async function pump() {
         let a; try { a = retry || G.mode === 'train' ? safe(ask) : decide(G.level, ask, G.duel, G.ai); } catch (e) { a = safe(ask); }
         G.thinking = false; G.duel.respond(a); continue;
       }
-      if (visible) { draw(); await sleep(450); }
+      if (visible) { draw(); await sleep(G.animAtk ? 1000 : 450); G.animAtk = false; }
       const auto = autoAnswer(ask, events); if (auto && !retry) { G.duel.respond(auto); continue; }
       if (retry) toast('Ce choix n’est pas possible, choisis autre chose');
       G.ask = ask; G.sel = []; draw(); openAsk(ask); break;
@@ -173,11 +185,11 @@ function actionsFor(ask) {
     ask.special_summons.forEach((c, i) => add(c, 'Invocation Spéciale', { type: r.SELECT_IDLECMD, action: O.SelectIdleCMDAction.SELECT_SPECIAL_SUMMON, index: i }));
     ask.monster_sets.forEach((c, i) => add(c, 'Poser', { type: r.SELECT_IDLECMD, action: O.SelectIdleCMDAction.SELECT_MONSTER_SET, index: i }));
     ask.spell_sets.forEach((c, i) => add(c, 'Poser', { type: r.SELECT_IDLECMD, action: O.SelectIdleCMDAction.SELECT_SPELL_SET, index: i }));
-    ask.activates.forEach((c, i) => add(c, '⚡ Activer l’effet', { type: r.SELECT_IDLECMD, action: O.SelectIdleCMDAction.SELECT_ACTIVATE, index: i }));
+    ask.activates.forEach((c, i) => add(c, '⚡ Activer l’effet', { type: r.SELECT_IDLECMD, action: O.SelectIdleCMDAction.SELECT_ACTIVATE, index: i }, fxText(c.description, c.code)));
     ask.pos_changes.forEach((c, i) => add(c, 'Changer de position', { type: r.SELECT_IDLECMD, action: O.SelectIdleCMDAction.SELECT_POS_CHANGE, index: i }));
   } else if (ask.type === t.SELECT_BATTLECMD) {
     ask.attacks.forEach((c, i) => add(c, c.can_direct ? '⚔ Attaquer directement' : '⚔ Attaquer', { type: r.SELECT_BATTLECMD, action: O.SelectBattleCMDAction.SELECT_BATTLE, index: i }));
-    ask.chains.forEach((c, i) => add(c, '⚡ Activer l’effet', { type: r.SELECT_BATTLECMD, action: O.SelectBattleCMDAction.SELECT_CHAIN, index: i }));
+    ask.chains.forEach((c, i) => add(c, '⚡ Activer l’effet', { type: r.SELECT_BATTLECMD, action: O.SelectBattleCMDAction.SELECT_CHAIN, index: i }, fxText(c.description, c.code)));
   }
   // plusieurs effets sur la même carte : on les numérote
   for (const l of Object.values(map)) { const fx = l.filter(x => x.label === '⚡ Activer l’effet'); if (fx.length > 1) fx.forEach((x, n) => { x.label = '⚡ Activer l’effet ' + (n + 1); }); }
@@ -224,6 +236,7 @@ function draw() {
   // mémorise l'état pour les animations
   const snap = {}; [[sm, me], [so, ai]].forEach(([s, p]) => { s.m.forEach((c, i) => { if (c) snap[key(p, L().MZONE, i)] = c.code + ':' + c.position; }); s.s.forEach((c, i) => { if (c) snap[key(p, L().SZONE, i)] = c.code + ':' + c.position; }); });
   G.prev = snap; G.flash = null; G.hit = null;
+  if (G.atk) { const a = G.atk; G.atk = null; G.animAtk = true; requestAnimationFrame(() => animateAttack(a)); }
   if (G.mode === 'host') pushView();
 }
 // Bouton rond des phases : affiche la phase actuelle, s'ouvre sur la liste des phases
@@ -235,9 +248,29 @@ function phaseBtn(ph, myTurn, global) {
     return `<button class="sph-it ${on ? 'on' : ''} ${ok ? 'go' : ''}" ${ok ? `data-g="${go}"` : 'disabled'} role="menuitem"><b>${ab}</b><span>${en}</span>${on ? '<i>en cours</i>' : ok ? '<i>aller ›</i>' : ''}</button>`; }).join('')}</div>` : '';
   return `<button class="sphb ${any ? 'live' : ''} ${myTurn ? '' : 'opp'}" data-g="phase" aria-label="Phase : ${cur[1]}${any ? ', toucher pour changer' : ''}" aria-expanded="${!!G.phaseOpen}"><b>${cur[2]}</b><small>${myTurn ? 'TON TOUR' : 'ADVERSE'}</small></button>${pop}`;
 }
+// la carte qui attaque se lève, fonce sur sa cible et revient
+function animateAttack(a) {
+  const root = document.getElementById('sim'); if (!root) return;
+  const card = root.querySelector(`[data-k="${a.from}"]`); const cell = card?.closest('.sz'); if (!cell) return;
+  let tgt = a.to && !a.to.startsWith('lp') ? root.querySelector(`[data-k="${a.to}"]`) : null;
+  if (!tgt) tgt = root.querySelector(a.side === G.me ? '.slp.o' : '.slp:not(.o)');
+  if (!tgt) return;
+  const r1 = cell.getBoundingClientRect(), r2 = tgt.getBoundingClientRect();
+  const dx = (r2.left + r2.width / 2) - (r1.left + r1.width / 2), dy = (r2.top + r2.height / 2) - (r1.top + r1.height / 2);
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { tgt.classList.add('hitme'); setTimeout(() => tgt.classList.remove('hitme'), 400); return; }
+  cell.style.zIndex = 30;
+  const an = cell.animate([
+    { transform: 'translate(0,0) scale(1)' },
+    { transform: `translate(0,${dy > 0 ? -10 : 10}px) scale(1.18)`, offset: .3 },
+    { transform: `translate(${dx * .82}px,${dy * .82}px) scale(1.12)`, offset: .58, easing: 'cubic-bezier(.5,0,.75,0)' },
+    { transform: `translate(${dx * .7}px,${dy * .7}px) scale(1.08)`, offset: .66 },
+    { transform: 'translate(0,0) scale(1)' }], { duration: 900, easing: 'cubic-bezier(.3,.7,.3,1)' });
+  setTimeout(() => { tgt.classList.add('hitme'); sound('hit'); buzz(25); setTimeout(() => tgt.classList.remove('hitme'), 450); }, 520);
+  an.onfinish = () => { cell.style.zIndex = ''; };
+}
 function menuHtml() {
   const acts = actionsFor(G.ask)[G.menu] || []; const code = G.menuCode || acts[0]?.code; const c = S.cards.get(+code);
-  return `<div class="smenu-pop" role="menu">${code ? `<div class="smenu-det"><button class="smenu-img" data-view="${code}" aria-label="Voir en grand"><img src="${img(code, true)}" alt=""></button><div class="smenu-txt"><b>${esc(nameOf(code))}</b><small>${esc(c ? typeLine(c) : '')}${c?.atk != null ? ` · ATK ${c.atk}${c.def != null ? ' / DEF ' + c.def : ''}` : ''}</small><p>${esc(c?.desc || '')}</p></div></div>` : ''}<div class="smenu-acts">${acts.map((a, i) => `<button class="pg sm" data-a="${i}">${esc(a.label)}${a.sub ? `<small>${esc(a.sub.length > 70 ? a.sub.slice(0, 68) + '…' : a.sub)}</small>` : ''}</button>`).join('')}<button class="pg sm dark" data-a="x">Fermer</button></div></div>`;
+  return `<div class="smenu-pop" role="menu">${code ? `<div class="smenu-det"><button class="smenu-img" data-view="${code}" aria-label="Voir en grand"><img src="${img(code, true)}" alt=""></button><div class="smenu-txt"><b>${esc(nameOf(code))}</b><small>${esc(c ? typeLine(c) : '')}${c?.atk != null ? ` · ATK ${c.atk}${c.def != null ? ' / DEF ' + c.def : ''}` : ''}</small><p>${esc(c?.desc || '')}</p></div></div>` : ''}<div class="smenu-acts">${acts.map((a, i) => `<button class="pg sm" data-a="${i}">${esc(a.label)}${a.sub ? `<small>${esc(cut(a.sub, 150))}</small>` : ''}</button>`).join('')}<button class="pg sm dark" data-a="x">Fermer</button></div></div>`;
 }
 // Interactions sur le plateau
 document.addEventListener('click', async e => {
@@ -301,9 +334,9 @@ function openAsk(m) {
   const t = T(), r = RT(); const lastHint = G.duel.lastHint;
   if (m.type === t.SELECT_IDLECMD || m.type === t.SELECT_BATTLECMD) return; // le plateau suffit
   if (m.type === t.SELECT_CHAIN) {
-    const opts = m.selects.map((c, i) => `<button class="pick wide" data-i="${i}"><img src="${img(c.code)}" alt=""><span><b class="ell">${esc(nameOf(c.code))}</b><small>${esc(frDesc(c.description) || (m.selects.filter(x => x.code === c.code).length > 1 ? 'Activer l’effet ' + (m.selects.filter((x, j) => x.code === c.code && j <= i).length) : 'Activer l’effet'))}</small></span></button>`).join('');
+    const opts = m.selects.map((c, i) => `<button class="pick wide" data-i="${i}"><img src="${img(c.code)}" alt=""><span><b class="ell">${esc(nameOf(c.code))}</b><small>${esc(cut(fxText(c.description, c.code), 140) || frDesc(c.description) || (m.selects.filter(x => x.code === c.code).length > 1 ? 'Activer l’effet ' + (m.selects.filter((x, j) => x.code === c.code && j <= i).length) : 'Activer l’effet'))}</small></span></button>`).join('');
     const cx = G.ctx || { text: G.log[G.log.length - 1] || '' }; const cd = cx.code ? S.cards.get(+cx.code) : null;
-    const head = cx.code ? `<div class="ctx ${cx.who === 'opp' ? 'opp' : ''}"><button class="ctx-img" data-view="${cx.code}" aria-label="Voir la carte"><img src="${img(cx.code, true)}" alt=""></button><div class="ctx-t"><span class="lab">${cx.who === 'opp' ? 'L’ADVERSAIRE AGIT' : 'TU AS JOUÉ'}</span><b>${esc(cx.text)}</b>${cd?.desc ? `<p>${esc(cd.desc)}</p>` : ''}</div></div>` : `<div class="gt h2 center" style="margin:4px 0">${esc(cx.text)}</div>`;
+    const head = cx.code ? `<div class="ctx ${cx.who === 'opp' ? 'opp' : ''}"><button class="ctx-img" data-view="${cx.code}" aria-label="Voir la carte"><img src="${img(cx.code, true)}" alt=""></button><div class="ctx-t"><span class="lab">${cx.who === 'opp' ? 'L’ADVERSAIRE AGIT' : 'TU AS JOUÉ'}</span><b>${esc(cx.text)}</b>${cx.fx ? `<em class="ctx-fx">⚡ ${esc(cx.fx)}</em>` : ''}${cd?.desc ? `<p>${esc(cd.desc)}</p>` : ''}</div></div>` : `<div class="gt h2 center" style="margin:4px 0">${esc(cx.text)}</div>`;
     return askSheet(`<div class="lab center">RÉPONDRE ?</div>${head}<p class="sb center" style="margin:8px 0 10px">Tes cartes que tu peux activer maintenant :</p><div class="pick-list">${opts}</div>${m.forced ? '' : '<button class="pg md dark" data-pass style="margin-top:10px">Laisser passer</button>'}`,
       el => el.addEventListener('click', e => { const v = e.target.closest('[data-view]'); if (v) return viewCard(+v.dataset.view); const b = e.target.closest('[data-i]'); if (b) answer({ type: r.SELECT_CHAIN, index: +b.dataset.i }); if (e.target.closest('[data-pass]')) answer({ type: r.SELECT_CHAIN, index: null }); }), !m.forced);
   }
@@ -465,8 +498,8 @@ function viewFor(p) {
 }
 function pushView(force) {
   if (!G || G.mode !== 'host' || !G.net) return;
-  const body = { t: 'st', v: viewFor(G.ai), log: G.rlog.slice(-40), ask: G.rask ? { seq: G.rask.seq, ask: G.rask.ask, acted: G.rask.acted, retry: G.rask.retry } : null, flash: G.rflash || null, pop: G.rpop || null, tgt: G.tgt || null, hit: G.rhit ?? null, ctx: G.rctx || null, myName: G.myName, mineIdx: G.ai };
-  const msg = pack(body); if (!force && msg.d === G.lastSent) return; G.lastSent = msg.d; G.rflash = null; G.rhit = null; G.rpop = null; G.net.send('m', msg);
+  const body = { t: 'st', v: viewFor(G.ai), log: G.rlog.slice(-40), ask: G.rask ? { seq: G.rask.seq, ask: G.rask.ask, acted: G.rask.acted, retry: G.rask.retry } : null, flash: G.rflash || null, pop: G.rpop || null, tgt: G.tgt || null, hit: G.rhit ?? null, ctx: G.rctx || null, atk: G.ratk || null, myName: G.myName, mineIdx: G.ai };
+  const msg = pack(body); if (!force && msg.d === G.lastSent) return; G.lastSent = msg.d; G.rflash = null; G.rhit = null; G.rpop = null; G.ratk = null; G.net.send('m', msg);
 }
 // vue locale pour l'invité, avec la même forme que le vrai moteur
 function viewDuel() {
@@ -515,7 +548,7 @@ async function onlineStart() {
       clearInterval(timer); document.getElementById('coinov')?.remove();
       if (!G || G.mode !== 'guest') { G = { ...G0, mode: 'guest', view: x.v, askSeq: 0, sent: 0 }; G.duel = viewDuel(); }
       G.view = x.v; G.log = x.log; G.oppName = x.myName || G.oppName; G.me = x.mineIdx;
-      G.ai = 1 - G.me; G.flash = x.flash; G.hit = x.hit; if (x.pop) G.pop = x.pop; G.tgt = x.tgt; G.ctx = x.ctx;
+      G.ai = 1 - G.me; G.flash = x.flash; G.hit = x.hit; if (x.pop) G.pop = x.pop; G.tgt = x.tgt; G.ctx = x.ctx; if (x.atk) G.atk = x.atk;
       const fresh = x.ask && x.ask.seq !== G.askSeq;
       if (x.ask) { G.askSeq = x.ask.seq; if (G.sent === x.ask.seq) G.ask = null; else G.ask = x.ask.ask; } else G.ask = null;
       G.waitHost = !G.ask;

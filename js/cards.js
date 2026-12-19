@@ -65,16 +65,16 @@ export function archetypes() {
   return archP;
 }
 
-// Cartes gardées en mémoire sous leur nom anglais : on redemande leur version française (une fois par version de l'appli)
+// Cartes gardées en mémoire sous leur nom anglais : on redemande leur version française (au démarrage)
 export async function refreshEnglish() {
   try {
-    if (localStorage.getItem('frFix') === '2') return;
     const used = new Set(S.data.decks.flatMap(d => d.vers.flatMap(v => ['main', 'extra', 'side'].flatMap(z => Object.keys(v[z] || {}).map(Number)))));
-    const ids = [...used].filter(id => { const c = S.cards.get(id); return c && (c.untr || (!('untr' in c) && c.name === c.en)); });
+    for (const id of Object.keys(S.data.collection || {})) used.add(+id);
+    const ids = [...used].filter(id => { const c = S.cards.get(id); return c && !c.frOk && (c.untr || c.name === c.en); });
     for (let i = 0; i < ids.length; i += 40) {
-      const list = (await api('/api/cards?ids=' + ids.slice(i, i + 40).join(','))).map(slim);
+      const list = (await api('/api/cards?ids=' + ids.slice(i, i + 40).join(','))).map(slim).map(c => Object.assign(c, { frOk: true }));
       await cardsPut(list); list.forEach(c => S.cards.set(c.id, c));
     }
-    localStorage.setItem('frFix', '2');
+    if (ids.length) dispatchEvent(new Event('cards-loaded'));
   } catch (e) {}
 }

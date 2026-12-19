@@ -27,6 +27,18 @@ async function frYugi(cards) {
   } catch (e) {}
   return cards;
 }
+// Traductions françaises d'une liste d'ids. YGOPRODeck refuse tout le lot (400) si une seule carte n'a pas de français :
+// on coupe alors le lot en deux jusqu'à isoler les cartes sans traduction
+async function frIds(ids) {
+  const out = new Map(); if (!ids.length) return out;
+  const go = async part => {
+    const r = await ygo('cardinfo.php?id=' + part.join(',') + '&language=fr').catch(() => ({ data: [] }));
+    if ((r.data || []).length) { r.data.forEach(c => out.set(c.id, c)); return; }
+    if (part.length > 1) { const h = Math.ceil(part.length / 2); await go(part.slice(0, h)); await go(part.slice(h)); }
+  };
+  for (let i = 0; i < ids.length; i += 50) await go(ids.slice(i, i + 50));
+  return out;
+}
 async function search(url) {
   const q = (url.searchParams.get('q') || '').trim().slice(0, 60);
   if (q.length < 2) return json({ data: [] });
@@ -39,8 +51,7 @@ async function search(url) {
     const arch = [...first.values()].map(c => c.archetype).filter(Boolean)[0];
     if (arch) {
       const all = await ygo('cardinfo.php?archetype=' + encodeURIComponent(arch) + '&num=150&offset=0').catch(() => ({ data: [] }));
-      const ids = (all.data || []).map(c => c.id); const fr = new Map();
-      for (let i = 0; i < ids.length; i += 50) { const r = await ygo('cardinfo.php?id=' + ids.slice(i, i + 50).join(',') + '&language=fr').catch(() => ({ data: [] })); (r.data || []).forEach(c => fr.set(c.id, c)); }
+      const fr = await frIds((all.data || []).map(c => c.id));
       const rest = words.slice(1).map(w => w.toLowerCase());
       (all.data || []).forEach(c => {
         const t = fr.get(c.id); const n = ((t && t.name) || '').toLowerCase();
@@ -61,8 +72,7 @@ async function lookup(q) {
   const byId = new Map(); (fr.data || []).forEach(c => byId.set(c.id, c));
   const missing = (en.data || []).filter(c => !byId.has(c.id)).slice(0, 40);
   if (missing.length) {
-    const tr = await ygo(('cardinfo.php?id=' + (missing.map(c => c.id).join(',')) + '&language=fr')).catch(() => ({ data: [] }));
-    const trm = new Map((tr.data || []).map(c => [c.id, c]));
+    const trm = await frIds(missing.map(c => c.id));
     missing.forEach(c => byId.set(c.id, trm.get(c.id) || Object.assign(c, { name_en: c.name, untr: true })));
   }
   return byId;
@@ -73,12 +83,12 @@ export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url); const p = url.pathname;
     try {
-      if (p === '/api/search') return await cached(req, ctx, '/__c/s3?q=' + encodeURIComponent((url.searchParams.get('q') || '').toLowerCase().trim()), 86400, () => search(url));
+      if (p === '/api/search') return await cached(req, ctx, '/__c/s4?q=' + encodeURIComponent((url.searchParams.get('q') || '').toLowerCase().trim()), 86400, () => search(url));
       if (p === '/api/cards') {
         const ids = (url.searchParams.get('ids') || '').split(',').filter(x => /^\d+$/.test(x)).slice(0, 50);
         if (!ids.length) return json({ data: [] });
-        return await cached(req, ctx, '/__c/c2?ids=' + ids.join(','), 86400, async () => {
-          const fr = await ygo(('cardinfo.php?id=' + (ids.join(',')) + '&language=fr')).catch(() => ({ data: [] }));
+        return await cached(req, ctx, '/__c/c3?ids=' + ids.join(','), 86400, async () => {
+          const frm = await frIds(ids); const fr = { data: [...frm.values()] };
           const got = new Set((fr.data || []).map(c => String(c.id))); const rest = ids.filter(i => !got.has(i));
           const en = rest.length ? await ygo(('cardinfo.php?id=' + (rest.join(',')))).catch(() => ({ data: [] })) : { data: [] };
           const ens = (en.data || []).map(c => Object.assign(c, { name_en: c.name, untr: true })); await frYugi(ens);
@@ -107,11 +117,11 @@ export default {
         const nm = (url.searchParams.get('name') || '').slice(0, 60), race = (url.searchParams.get('race') || '').slice(0, 30), at = (url.searchParams.get('attr') || '').slice(0, 10);
         const q = p === '/api/arch' ? 'archetype=' + encodeURIComponent(nm) : 'race=' + encodeURIComponent(race) + (at ? '&attribute=' + encodeURIComponent(at) : '') + '&num=150&offset=0&sort=new';
         if (p === '/api/arch' ? !nm : !race) return json({ data: [] });
-        return await cached(req, ctx, '/__c/' + p.slice(5) + '?' + q.toLowerCase(), 86400, async () => {
+        return await cached(req, ctx, '/__c/' + p.slice(5) + '2?' + q.toLowerCase(), 86400, async () => {
           const en = await ygo('cardinfo.php?' + q).catch(() => ({ data: [] }));
-          const list = (en.data || []).slice(0, 150); const fr = new Map();
-          for (let i = 0; i < list.length; i += 50) { const r = await ygo('cardinfo.php?id=' + list.slice(i, i + 50).map(c => c.id).join(',') + '&language=fr').catch(() => ({ data: [] })); (r.data || []).forEach(c => fr.set(c.id, c)); }
-          return json({ data: list.map(c => fr.get(c.id) || Object.assign(c, { name_en: c.name })) }, 200, 86400);
+          const list = (en.data || []).slice(0, 150); const fr = await frIds(list.map(c => c.id));
+          const out = list.map(c => fr.get(c.id) || Object.assign(c, { name_en: c.name, untr: true })); await frYugi(out);
+          return json({ data: out }, 200, 86400);
         });
       }
       if (p === '/api/archetypes') return await cached(req, ctx, '/__c/arch', 604800, async () => json(await ygo('archetypes.php'), 200, 604800));

@@ -823,3 +823,7 @@ a.pn.row-p{text-decoration:none;color:inherit}
 .ctx.opp .ctx-t .lab{color:#ff9aaa}
 .ctx-t p{margin:2px 0 0;max-height:120px;overflow:auto;font-size:11.5px;line-height:1.4;color:rgba(243,232,210,.85);white-space:pre-line}
 .untr{display:inline-block;padding:0 5px;border-radius:4px;font-size:9px;letter-spacing:.5px;background:rgba(74,154,214,.25);color:#9fd0ff;border:1px solid rgba(120,180,240,.5)}
+.ctx-fx{display:block;font-style:normal;font-size:12.5px;line-height:1.4;color:#ffe3a0;padding:6px 8px;border-radius:8px;background:rgba(212,166,81,.12);border-left:2px solid #f0cf7f}
+.hitme{animation:hitMe .45s ease-out}
+@keyframes hitMe{0%{filter:brightness(2.2)}20%{transform:translateX(-5px)}40%{transform:translateX(5px)}60%{transform:translateX(-3px)}100%{transform:none;filter:none}}
+@media (prefers-reduced-motion:reduce){.hitme{animation:none;outline:2px solid #ff5a6e}}

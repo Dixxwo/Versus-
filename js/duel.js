@@ -75,7 +75,7 @@ function duelHtml() {
   const half = (who, cls) => { const p = who ? 0 : 1; // 0 = moi, 1 = adversaire
     const v = L.lp[p]; const low = v <= L.start / 4;
     return `<section class="half ${cls}" aria-label="${p ? 'Adversaire' : 'Toi'}">
-      <div class="pl">${p ? medal(oppName(), 40, 2) : avatar(null, 40)}<div><div class="nmx">${esc(p ? oppName() : me)}</div><div class="dk">${esc(p ? (oppDeck() || 'deck inconnu') : (L.deckName || ''))}</div></div></div>
+      <div class="pl">${p ? medal(oppName(), 40, 2) : avatar(null, 40)}<div><div class="nmx">${esc(p ? oppName() : me)}</div>${(p ? oppDeck() : L.deckName) ? `<div class="dkl">${esc(p ? oppDeck() : L.deckName)}</div>` : ''}</div></div>
       <div class="lplab">POINTS DE VIE</div><div class="lp num ${low ? 'low' : ''}" id="lp${p}" aria-live="polite">${v}</div>
       <div class="dbtn"><button class="pg red pq" data-d="${p}" data-s="-1">− Retirer</button><button class="pg pq" data-d="${p}" data-s="1">Ajouter +</button></div>
       <button class="pg dark sm pq mini" data-half="${p}" style="margin-top:8px">÷2 Moitié</button></section>`; };

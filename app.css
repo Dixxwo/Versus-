@@ -234,7 +234,7 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
 .half.flat.opp{transform:none}
 .pl{display:flex;align-items:center;gap:10px}
 .pl .nmx{font:700 18px Cinzel,serif;color:var(--cream);line-height:1.1}
-.pl .dk{font-size:11px;letter-spacing:1px;color:var(--muted);text-transform:uppercase}
+.pl .dkl{font-size:11px;letter-spacing:1px;color:var(--muted);text-transform:uppercase}
 .lp{font:900 clamp(78px,24vw,112px)/1 Cinzel,serif;background:linear-gradient(180deg,#fffbe8,#fbe3a0 30%,#e3b45a 52%,#b07e2e 62%,#f0cf7f 82%,#fff1c4);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 4px 6px rgba(0,0,0,.8));font-variant-numeric:tabular-nums;transition:transform .2s}
 .lp.hit{animation:hit .4s ease-out}
 @keyframes hit{30%{transform:scale(.94) translateX(-4px)}60%{transform:scale(1.02) translateX(3px)}}

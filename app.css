@@ -342,3 +342,6 @@ body.with-nav #frame{bottom:calc(70px + var(--safe-b));border-bottom-width:24px;
 
 /* iOS zoome sur un champ en dessous de 16 px : on reste à 16 px */
 input,select,textarea,.inp,.search input{font-size:16px!important}
+
+/* tant que le chargement n’a pas posé son logo, celui de l’écran d’ouverture reste caché */
+body.booting .splash .logo{visibility:hidden!important}

@@ -56,34 +56,40 @@ const pre = src => new Promise(r => { const i = new Image(); i.onload = i.onerro
   await Promise.all(tasks.filter(Boolean));
   const left = 1800 - (performance.now() - t0); if (left > 0) { step(90); await new Promise(r => setTimeout(r, left)); }
   step(100);
-  if (!location.hash && S.data.onboarded) location.replace('#/');
+  if (!location.hash && S.data.onboarded) history.replaceState(null, '', '#/');
   render();
   await handoff();
 })();
 
-// Fin du chargement : le logo recule, puis glisse à sa place sur l'écran d'ouverture
+// Fin du chargement : le logo recule, puis glisse se poser à la place du logo de l'écran d'ouverture
 async function handoff() {
-  if (!boot) return;
+  if (!boot) { document.body.classList.remove('booting'); return; }
   const from = boot.querySelector('.lg img'); const to = document.querySelector('.splash .logo');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (!from || !to || reduce || !from.animate) { boot.classList.add('out'); setTimeout(() => boot.remove(), 600); return; }
-  await new Promise(r => setTimeout(r, 250));
-  const cur = getComputedStyle(from).transform; from.style.animation = 'none'; from.style.transform = cur === 'none' ? '' : cur;
-  boot.querySelector('.halo').style.animation = 'none'; boot.querySelector('.fl').style.display = 'none';
-  to.style.visibility = 'hidden';
-  const a = from.getBoundingClientRect(), b = to.getBoundingClientRect();
+  const fade = () => { document.body.classList.remove('booting'); boot.classList.add('out'); setTimeout(() => boot.remove(), 600); };
+  if (!from || !to || reduce) return fade();
+  try { await to.decode(); } catch (e) {}
+  await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+  // copie du logo, posée au même endroit, hors du chargement (aucune perspective, aucun parent qui bouge)
+  from.style.animation = 'none'; boot.querySelector('.halo').style.animation = 'none'; boot.querySelector('.fl').style.display = 'none';
+  const a = from.getBoundingClientRect(); const b = to.getBoundingClientRect();
+  if (!a.width || !b.width) return fade();
+  const ghost = document.createElement('img'); ghost.src = from.src; ghost.alt = '';
+  ghost.style.cssText = 'position:fixed;z-index:1000;left:' + a.left + 'px;top:' + a.top + 'px;width:' + a.width + 'px;height:' + a.height + 'px;margin:0;pointer-events:none;transform-origin:50% 50%;will-change:transform;filter:drop-shadow(0 0 16px rgba(240,207,127,.55));transition:transform .4s cubic-bezier(.4,0,.2,1),filter .4s';
+  document.body.appendChild(ghost); from.style.visibility = 'hidden'; to.style.visibility = 'hidden';
+  boot.querySelectorAll('.bar,.lb,.halo').forEach(e => { e.style.transition = 'opacity .3s'; e.style.opacity = '0'; });
+  await new Promise(r => requestAnimationFrame(r));
+  // 1. il recule
+  ghost.style.transform = 'scale(.84)'; ghost.style.filter = 'brightness(.8) drop-shadow(0 0 8px rgba(240,207,127,.35))';
+  await new Promise(r => setTimeout(r, 420));
+  // 2. il glisse et se pose sur le logo de l'écran d'ouverture, pendant que le fond du chargement s'efface
   const s = b.width / a.width, dx = (b.left + b.width / 2) - (a.left + a.width / 2), dy = (b.top + b.height / 2) - (a.top + a.height / 2);
-  boot.querySelectorAll('.bar,.lb').forEach(e => e.animate([{ opacity: 1 }, { opacity: 0, transform: 'translateY(10px)' }], { duration: 300, fill: 'forwards', easing: 'ease-in' }));
-  // 1. léger recul
-  await from.animate([{ transform: cur === 'none' ? 'none' : cur }, { transform: 'scale(.86)', filter: 'brightness(.85) drop-shadow(0 0 10px rgba(240,207,127,.4))' }], { duration: 380, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' }).finished;
-  // 2. vol jusqu'à sa place, pendant que le fond s'efface et révèle l'écran d'ouverture
-  const veil = document.createElement('i'); veil.style.cssText = 'position:absolute;inset:0;z-index:-1;background:' + getComputedStyle(boot).backgroundImage;
-  boot.prepend(veil); boot.style.background = 'transparent';
-  veil.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 650, easing: 'ease-out', fill: 'forwards', delay: 120 });
-  const fly = from.animate([{ transform: 'scale(.86)' }, { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(' + s * 1.04 + ')', offset: .85 }, { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(' + s + ')', filter: 'drop-shadow(0 0 22px rgba(240,207,127,.7))' }], { duration: 700, easing: 'cubic-bezier(.65,0,.25,1)', fill: 'forwards' });
-  await fly.finished;
-  to.style.visibility = '';
-  boot.remove();
+  ghost.style.transition = 'transform .75s cubic-bezier(.6,0,.2,1),filter .75s';
+  ghost.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(' + s + ')'; ghost.style.filter = 'drop-shadow(0 0 22px rgba(240,207,127,.7))';
+  boot.style.transition = 'opacity .7s ease-out .1s'; boot.style.opacity = '0';
+  await new Promise(r => setTimeout(r, 800));
+  document.body.classList.remove('booting'); to.style.visibility = '';
+  requestAnimationFrame(() => { ghost.remove(); boot.remove(); });
 }
 
 // Pas de zoom : pincement et double appui bloqués

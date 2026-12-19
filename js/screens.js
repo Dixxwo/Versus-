@@ -67,10 +67,22 @@ R.account = {
 R.hub = {
   html: () => { const st = mstats(S.data.matches); return `<div class="hubpage"><div class="row" style="margin-bottom:6px"><a href="#/profile">${avatar(null, 46)}</a><div class="grow"><div class="lab" style="color:var(--gold2)">BON RETOUR, DUELLISTE</div><div class="nm ell" style="font-size:17px">${esc(pseudo())}</div><div class="sb">${st.n} duel${st.n > 1 ? 's' : ''} · ${st.rate} % de victoires</div></div><a href="#/settings" class="ib gear" aria-label="Réglages">${ICON.gear}</a></div>
     <div class="hubmid"><h1 class="gt h1 center" style="margin:0 0 6px;font-size:30px">Choisis ton arène</h1><p class="center mut" style="margin:0">Sélectionne un jeu pour commencer</p>
-    <div class="hubw"><button class="hub-s l" data-act="locked" aria-label="Call of Duty, bientôt"><span>CALL OF<br>DUTY<br>(BIENTÔT)</span></button>
-      <button class="hub-c" data-act="ygo" aria-label="Entrer dans Yu-Gi-Oh!"><span class="in"><span class="gt" style="font-size:clamp(18px,6vw,25px);display:block">Yu-Gi-Oh!</span><span class="lab" style="display:block;margin-top:4px;font-size:9px;white-space:nowrap">CARTES PHYSIQUES</span><span class="lab" style="display:block;font-size:9px;color:var(--gold2)">${S.data.decks.length} DECK${S.data.decks.length > 1 ? 'S' : ''}</span></span><span class="go">ENTRER</span></button>
-      <button class="hub-s r" data-act="locked" aria-label="Clash Royale, bientôt"><span>CLASH<br>ROYALE<br>(BIENTÔT)</span></button></div></div></div>`; },
-  act: { ygo: () => go(introOn() ? '#/enter' : '#/ygo'), locked: () => toast('Cette arène arrive bientôt') }
+    <div class="arenas" id="arenas" role="listbox" aria-label="Arènes">
+      ${[['cod', 'Call of Duty', 'MODE COMPÉTITION', '', 0], ['ygo', 'Yu-Gi-Oh!', 'CARTES PHYSIQUES', S.data.decks.length + ' DECK' + (S.data.decks.length > 1 ? 'S' : ''), 1], ['cr', 'Clash Royale', 'COMBATS EN ARÈNE', '', 0]].map(([k, t, l1, l2, open]) => `<button class="arena ${open ? '' : 'locked'}" role="option" data-act="${open ? 'ygo' : 'locked'}" data-k="${k}" aria-label="${t}${open ? '' : ', bientôt'}" style="background-image:url(img/arena_${k}.webp)">
+        ${open ? '' : '<span class="lock" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>'}
+        <span class="in"><span class="gt" style="font-size:clamp(17px,5.6vw,24px);display:block;white-space:nowrap">${t}</span><span class="lab" style="display:block;margin-top:4px;font-size:9px;white-space:nowrap">${l1}</span><span class="lab" style="display:block;font-size:9px;color:var(--gold2)">${open ? l2 : 'BIENTÔT'}</span></span><span class="go">${open ? 'ENTRER' : 'BIENTÔT'}</span></button>`).join('')}
+    </div>
+    <div class="adots" aria-hidden="true"><i></i><i class="on"></i><i></i></div></div></div>`; },
+  mount: () => {
+    const box = document.getElementById('arenas'); if (!box) return; const items = [...box.children]; const dots = [...document.querySelectorAll('.adots i')];
+    const upd = () => { const c = box.scrollLeft + box.clientWidth / 2; let best = 0, bd = 1e9;
+      items.forEach((el, i) => { const m = el.offsetLeft + el.offsetWidth / 2; const d = (m - c) / el.offsetWidth; const a = Math.min(1, Math.abs(d));
+        el.style.transform = `scale(${1 - a * .16}) rotateY(${-d * 18}deg)`; el.style.opacity = 1 - a * .45; el.style.zIndex = 10 - Math.round(a * 5); if (Math.abs(d) < bd) { bd = Math.abs(d); best = i; } });
+      dots.forEach((d, i) => d.classList.toggle('on', i === best)); };
+    const mid = items[1]; box.scrollLeft = mid.offsetLeft + mid.offsetWidth / 2 - box.clientWidth / 2; upd();
+    let raf; box.addEventListener('scroll', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(upd); }, { passive: true });
+  },
+  act: { ygo: () => go(introOn() ? '#/enter' : '#/ygo'), locked: (e, b) => { const box = document.getElementById('arenas'); const m = b.offsetLeft + b.offsetWidth / 2 - box.clientWidth / 2; if (Math.abs(box.scrollLeft - m) > 20) box.scrollTo({ left: m, behavior: 'smooth' }); else toast('Cette arène arrive bientôt'); } }
 };
 
 /* ---------- 5. Entrée ---------- */

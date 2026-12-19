@@ -303,7 +303,18 @@ R.salle = {
 };
 
 // ——— Animation d'avant-match : « pseudo VS pseudo » ———
-export function showVS(top, bottom, label) {
+// petit chargement avec le logo (~1 s) avant l'animation VS
+function preLoad() {
+  return new Promise(ok => {
+    const rm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const ov = document.createElement('div'); ov.className = 'pre-ov'; ov.setAttribute('role', 'progressbar'); ov.setAttribute('aria-label', 'Préparation du duel');
+    ov.innerHTML = '<div class="pre-lg"><span class="pre-halo"></span><img src="img/logo.webp" alt="Versus"></div><div class="pre-bar"><i></i></div><div class="pre-lb">PRÉPARATION DU DUEL</div>';
+    document.body.appendChild(ov);
+    setTimeout(() => { ov.classList.add('out'); ok(); setTimeout(() => ov.remove(), 400); }, rm ? 500 : 1050);
+  });
+}
+export async function showVS(top, bottom, label) {
+  await preLoad();
   return new Promise(ok => {
     document.getElementById('vsov')?.remove();
     const side = (ps, cls) => `<div class="vs-side ${cls}">${ps.map(p => `<div class="vs-p"><span class="vs-av">${pav(p, ps.length > 1 ? 76 : 104)}</span><b class="vs-n">${esc(p.pseudo)}</b>${p.deck ? `<small class="vs-d ell">${esc(p.deck)}</small>` : ''}</div>`).join('')}</div>`;

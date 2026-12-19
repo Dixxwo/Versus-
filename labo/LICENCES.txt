@@ -1,0 +1,3 @@
+Moteur : ocgcore-wasm (MIT, n1xx1), construit à partir du YGOPro core d'EDOPro (AGPL-3.0, Project Ignis).
+Scripts de cartes et base de cartes : ProjectIgnis/CardScripts et ProjectIgnis/BabelCDB (AGPL-3.0).
+Page de test privée, sans lien avec Konami.

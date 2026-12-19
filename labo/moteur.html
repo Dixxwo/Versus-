@@ -1,0 +1,56 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><title>Versus · test du moteur</title>
+<style>
+@font-face{font-family:Cinzel;src:url(/fonts/cinzel-latin-700-normal.woff2) format("woff2");font-weight:700}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 0,#2a1d0e,#070504 70%);color:#f3e6c8;font:14px/1.45 -apple-system,system-ui,sans-serif;padding:calc(24px + env(safe-area-inset-top)) 18px 40px}
+h1{font:700 26px Cinzel,serif;margin:0;text-align:center;background:linear-gradient(180deg,#fff3cf,#f0cf7f 45%,#a8761f 60%,#f5dc9c);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{text-align:center;color:#a8937a;font-size:12px;letter-spacing:2px;margin:4px 0 18px;text-transform:uppercase}
+.res{border:1px solid rgba(212,166,81,.5);border-radius:14px;padding:16px;text-align:center;background:rgba(20,14,8,.8);margin-bottom:16px}
+.res b{display:block;font:700 19px Cinzel,serif;color:#f6dc95}.res span{display:block;color:#cdb998;margin-top:4px}
+.res.ok{border-color:#7fc982;box-shadow:0 0 24px rgba(127,201,130,.25)}.res.ko{border-color:#e06a76;box-shadow:0 0 24px rgba(224,106,118,.25)}
+#o{border:1px solid rgba(212,166,81,.3);border-radius:12px;padding:10px 12px;background:rgba(10,7,4,.7)}
+.l{padding:3px 0;border-bottom:1px solid rgba(212,166,81,.08);animation:in .3s ease-out both}
+.l.turn{color:#d4a651;font-weight:600;margin-top:4px}.l.fx{color:#f6dc95}.l.dmg{color:#f19aa3}.l.win{color:#9fe0a0;font-weight:700;font-size:16px}.l.err{color:#ff8a95}.l.dim{color:#8a7a64;font-size:12px}
+@keyframes in{from{opacity:0;transform:translateY(4px)}}@media (prefers-reduced-motion:reduce){.l{animation:none}}
+a{color:#f0cf7f}
+</style></head><body>
+<h1>Test du moteur</h1><div class="sub">Duel automatique · Dragon Blanc contre Dragon Blanc</div>
+<div id="res" class="res"><b>Chargement…</b><span>Téléchargement du moteur (environ 2 Mo)</span></div>
+<div id="o"></div>
+<p style="text-align:center;margin-top:18px"><a href="/">Retour à Versus</a></p>
+<script>window.addEventListener('error',function(e){var r=document.getElementById('res');r.className='res ko';r.innerHTML='<b>❌ Erreur</b><span>'+(e.message||'inconnue')+'</span>';});</script>
+<script type="module">
+import createCore, * as O from './dist/index.js';
+const FR = { 88241506: 'Jeune Fille aux Yeux Bleus', 89631139: 'Dragon Blanc aux Yeux Bleus', 71039903: 'Pierre Blanche de l’Ancien', 79814787: 'Pierre Blanche de la Légende', 53129443: 'Trou Noir', 15025844: 'Elfe Mystique' };
+const box = document.getElementById('o'); const log = (s, cls = '') => { const d = document.createElement('div'); d.className = 'l ' + cls; d.textContent = s; box.appendChild(d); };
+const stat = (ok, t, sub) => { const r = document.getElementById('res'); r.className = 'res ' + (ok ? 'ok' : 'ko'); r.innerHTML = '<b>' + t + '</b><span>' + sub + '</span>'; };
+log('Appareil : ' + navigator.userAgent.replace(/^Mozilla\/5\.0 /, ''), 'dim');
+try {
+const B = await (await fetch('bundle.json?v=1')).json();
+const cards = new Map(), names = new Map();
+for (const r of B.cards) { const sc = BigInt(r.setcode), setcodes = []; for (let i = 0n; i < 4n; i++) { const v = Number((sc >> (i * 16n)) & 0xffffn); if (v) setcodes.push(v); } const lvl = Number(r.level);
+  cards.set(+r.id, { code: +r.id, alias: +r.alias, setcodes, type: +r.type, level: lvl & 0xff, attribute: +r.attribute, race: BigInt(r.race), attack: +r.atk, defense: +r.def, lscale: (lvl >> 24) & 0xff, rscale: (lvl >> 16) & 0xff, link_marker: 0 }); names.set(+r.id, FR[+r.id] || r.name); }
+const t0 = performance.now(); const lib = await createCore({ sync: true }); log('moteur chargé en ' + Math.round(performance.now() - t0) + ' ms');
+const h = lib.createDuel({ flags: O.OcgDuelMode.MODE_MR5, seed: [1n, 2n, 3n, 4n], team1: { drawCountPerTurn: 1, startingDrawCount: 5, startingLP: 8000 }, team2: { drawCountPerTurn: 1, startingDrawCount: 5, startingLP: 8000 },
+  cardReader: c => cards.get(c) ?? null, scriptReader: s => B.scripts[s] ?? null, errorHandler: (t, x) => log('[moteur] ' + x, 'err') });
+for (const f of ['constant.lua', 'utility.lua']) lib.loadScript(h, f, B.scripts[f]);
+const D = [...Array(4).fill(88241506), ...Array(3).fill(89631139), ...Array(4).fill(71039903), ...Array(3).fill(79814787), 53129443, ...Array(25).fill(15025844)];
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+for (const team of [0, 1]) { const a = [...D]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } for (const code of a) lib.duelNewCard(h, { team, duelist: 0, code, controller: team, location: O.OcgLocation.DECK, sequence: 0, position: O.OcgPosition.FACEDOWN_DEFENSE }); }
+lib.startDuel(h); const T = O.OcgMessageType, R = O.OcgResponseType; const nm = c => names.get(c) || c;
+const ans = m => { switch (m.type) {
+  case T.SELECT_IDLECMD: { const a = m.activates.findIndex(x => x.code !== 15025844); if (a >= 0) return { type: R.SELECT_IDLECMD, action: 5, index: a }; const s = m.summons.findIndex(x => x.code !== 15025844); if (s >= 0) return { type: R.SELECT_IDLECMD, action: 0, index: s }; if (m.summons.length) return { type: R.SELECT_IDLECMD, action: 0, index: 0 }; return { type: R.SELECT_IDLECMD, action: m.to_bp ? 6 : 7, index: null }; }
+  case T.SELECT_BATTLECMD: return m.attacks?.length ? { type: R.SELECT_BATTLECMD, action: 1, index: 0 } : { type: R.SELECT_BATTLECMD, action: 3, index: null };
+  case T.SELECT_EFFECTYN: return { type: R.SELECT_EFFECTYN, yes: true }; case T.SELECT_YESNO: return { type: R.SELECT_YESNO, yes: true }; case T.SELECT_OPTION: return { type: R.SELECT_OPTION, index: 0 };
+  case T.SELECT_CARD: return { type: R.SELECT_CARD, indicies: Array.from({ length: m.min }, (_, i) => i) }; case T.SELECT_TRIBUTE: return { type: R.SELECT_TRIBUTE, indicies: Array.from({ length: m.min }, (_, i) => i) };
+  case T.SELECT_CHAIN: return { type: R.SELECT_CHAIN, index: m.forced || m.selects.length ? 0 : null };
+  case T.SELECT_POSITION: return { type: R.SELECT_POSITION, position: (m.positions & 1) ? 1 : m.positions & -m.positions };
+  case T.SELECT_PLACE: { const p = []; const f = ~m.field_mask >>> 0; for (let b = 0; b < 32 && p.length < m.count; b++) if (f & (1 << b)) p.push({ player: b >= 16 ? 1 - m.player : m.player, location: (b % 16) < 8 ? O.OcgLocation.MZONE : O.OcgLocation.SZONE, sequence: (b % 16) % 8 }); return { type: R.SELECT_PLACE, places: p }; }
+  case T.SELECT_UNSELECT_CARD: return { type: R.SELECT_UNSELECT_CARD, index: m.can_finish && !m.select_cards.length ? null : 0 };
+  default: return null; } };
+const t1 = performance.now(); let steps = 0, effects = 0, won = false;
+outer: while (steps++ < 3000) { const st = lib.duelProcess(h); for (const m of lib.duelGetMessage(h)) {
+  if (m.type === T.NEW_TURN) log('— Tour du joueur ' + (m.player + 1) + ' —', 'turn'); if (m.type === T.SUMMONING) log('Invocation normale : ' + nm(m.code)); if (m.type === T.CHAINING) { log('⚡ Effet activé : ' + nm(m.code), 'fx'); effects++; } if (m.type === T.SPSUMMONING) log('✦ Invocation spéciale : ' + nm(m.code), 'fx'); if (m.type === T.DAMAGE) log('💥 Le joueur ' + (m.player + 1) + ' perd ' + m.amount + ' PV', 'dmg'); if (m.type === T.WIN) { log('🏆 Victoire du joueur ' + (m.player + 1), 'win'); won = true; break outer; } if (m.type === T.RETRY) { log('Réponse refusée par le moteur (test automatique)', 'err'); break outer; }
+  const r = ans(m); if (r) lib.duelSetResponse(h, r); } if (st === O.OcgProcessResult.END) break; }
+log('Duel calculé en ' + Math.round(performance.now() - t1) + ' ms', 'dim'); if (won && effects) stat(true, '✅ Le moteur fonctionne', effects + ' effets activés automatiquement sur ton appareil'); else stat(false, '⚠️ Duel incomplet', 'Le moteur a tourné, mais le test ne s’est pas terminé normalement. Envoie-moi une capture.'); document.title = 'OK';
+} catch (e) { log('ERREUR : ' + (e && (e.stack || e.message) || e), 'err'); stat(false, '❌ Le moteur ne démarre pas', 'Envoie-moi une capture de cette page.'); document.title = 'ERR'; }
+</script></body></html>

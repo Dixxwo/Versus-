@@ -78,7 +78,7 @@ export default {
 
 // Fichiers de l'appli : lus dans le dépôt GitHub public, mis en cache par Cloudflare
 const SRC = 'https://raw.githubusercontent.com/Dixxwo/Versus-/main/';
-const CT = { html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8', webmanifest: 'application/manifest+json', webp: 'image/webp', png: 'image/png', woff2: 'font/woff2', json: 'application/json', txt: 'text/plain; charset=utf-8' };
+const CT = { html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8', webmanifest: 'application/manifest+json', webp: 'image/webp', png: 'image/png', woff2: 'font/woff2', json: 'application/json', txt: 'text/plain; charset=utf-8', wasm: 'application/wasm' };
 const VERSION = '1';
 async function serveStatic(req, ctx, url) {
   let p = url.pathname.replace(/^\/+/, '');

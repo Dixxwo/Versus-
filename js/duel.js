@@ -81,12 +81,19 @@ function duelHtml() {
       <button class="pg dark sm pq mini" data-half="${p}" style="margin-top:8px">÷2 Moitié</button></section>`; };
   return `<div class="duel" id="duel">
     ${half(0, 'opp')}
-    <div class="band"><button data-x="coin">PILE OU FACE</button><div class="mid">${L.free ? 'DUEL LIBRE' : `MANCHE ${g} · ${L.bo === 3 ? 'BO3' : 'BO1'}${L.games.length ? ` · ${L.games.filter(x => x.win).length}–${L.games.filter(x => !x.win).length}` : ''}`}<small><span class="num" id="clk">${clock()}</span> · <button class="turn" data-x="turn" aria-label="Tour suivant">TOUR <b id="trn">${L.turn || 1}</b> ›</button></small></div><button data-x="dice">LANCER LE DÉ</button></div>
+    <div class="band"><button data-x="coin">PILE OU FACE</button><div class="mid">${L.free ? 'DUEL LIBRE' : `MANCHE ${g} · ${L.bo === 3 ? 'BO3' : 'BO1'}${L.games.length ? ` · ${L.games.filter(x => x.win).length}–${L.games.filter(x => !x.win).length}` : ''}`}<small><button class="turn clkb${ckOn() ? ' on' : ''}" data-x="clk" aria-label="${ckOn() ? 'Mettre le chrono en pause' : 'Lancer le chrono'}"><i class="ck-ic">${ckOn() ? '❚❚' : '▶'}</i><span class="num" id="clk">${clock()}</span></button><button class="turn" data-x="turn" aria-label="Tour et chrono">TOUR <b id="trn">${L.turn || 1}</b></button></small></div><button data-x="dice">LANCER LE DÉ</button></div>
     <div class="dtop"><button data-x="undo" aria-label="Annuler la dernière action">↶ Annuler</button><button data-x="tokens">Jetons${(L.tokens || []).length ? ' · ' + L.tokens.length : ''}</button><button data-x="log">Historique</button><button data-x="menu">${L.free ? 'Fin du duel' : 'Fin de manche'}</button></div>
     ${half(1, 'me')}
   </div>`;
 }
-function clock() { const s = Math.max(0, Math.floor((Date.now() - (L.t0 || Date.now())) / 1000)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }
+function ck() { if (!L.ck) L.ck = { on: false, acc: 0, at: 0 }; return L.ck; }
+function ckOn() { return ck().on; }
+function ckMs() { const c = ck(); return c.acc + (c.on ? Date.now() - c.at : 0); }
+function ckSet(on) { const c = ck(); if (on === c.on) return; if (on) { c.at = Date.now(); } else { c.acc += Date.now() - c.at; } c.on = on; saveLive(); paintClk(); }
+function ckReset() { L.ck = { on: false, acc: 0, at: 0 }; saveLive(); paintClk(); }
+function paintClk() { const b = document.querySelector('.clkb'); if (!b) return; const on = ckOn(); b.classList.toggle('on', on); b.querySelector('.ck-ic').textContent = on ? '❚❚' : '▶'; b.setAttribute('aria-label', on ? 'Mettre le chrono en pause' : 'Lancer le chrono'); document.getElementById('clk').textContent = clock(); }
+function setTurn(n) { L.turn = Math.max(1, n); saveLive(); const t = document.getElementById('trn'); if (t) t.textContent = L.turn; const s = document.getElementById('trs'); if (s) s.textContent = L.turn; }
+function clock() { const s = Math.max(0, Math.floor(ckMs() / 1000)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }
 let tick;
 function tokensSheet() {
   L.tokens ||= [];
@@ -106,7 +113,23 @@ function tokensSheet() {
     if (b.id === 'tka') { const n = el.querySelector('#tkn').value.trim() || 'Jeton'; L.tokens.push({ name: n, v: 1, p: +el.querySelector('#tkp').value }); el.querySelector('#tkn').value = ''; redraw(); buzz(8); }
     if (b.dataset.tk != null) { const t = L.tokens[+b.dataset.tk]; t.v = Math.max(0, t.v + +b.dataset.d); redraw(); buzz(6); }
     if (b.dataset.del != null) { L.tokens.splice(+b.dataset.del, 1); redraw(); }
-    if (b.dataset.turn) { L.turn = Math.max(1, (L.turn || 1) + +b.dataset.turn); saveLive(); el.querySelector('#trs').textContent = L.turn; const t = document.getElementById('trn'); if (t) t.textContent = L.turn; }
+    if (b.dataset.turn) setTurn((L.turn || 1) + +b.dataset.turn);
+  });
+}
+function turnSheet() {
+  const el = sheet(`<div class="gt h2 center" style="margin-bottom:6px">Tour et chrono</div>
+    <div class="trbig"><button class="ib2" data-t="-1" aria-label="Tour précédent">−</button><div class="center"><div class="lab">TOUR</div><b class="gt num" id="trs">${L.turn || 1}</b></div><button class="ib2" data-t="1" aria-label="Tour suivant">+</button></div>
+    <button class="pg md dark" data-t="r">↺ Revenir au tour 1</button>
+    <div class="lab center" style="margin:18px 0 6px">CHRONO · <span class="num" id="clk2">${clock()}</span></div>
+    <div class="row" style="gap:10px"><button class="pg md grow" data-t="ck">${ckOn() ? '❚❚ Pause' : '▶ Lancer'}</button><button class="pg md dark grow" data-t="cr">↺ Mettre à 0</button></div>`);
+  const t2 = setInterval(() => { const c = el.querySelector('#clk2'); if (!c || !document.body.contains(c)) return clearInterval(t2); c.textContent = clock(); }, 1000);
+  el.addEventListener('click', e => {
+    const b = e.target.closest('[data-t]'); if (!b) return; const k = b.dataset.t;
+    if (k === '1' || k === '-1') setTurn((L.turn || 1) + +k);
+    if (k === 'r') setTurn(1);
+    if (k === 'ck') { ckSet(!ckOn()); b.textContent = ckOn() ? '❚❚ Pause' : '▶ Lancer'; }
+    if (k === 'cr') { ckReset(); el.querySelector('[data-t=ck]').textContent = '▶ Lancer'; }
+    el.querySelector('#clk2').textContent = clock(); sound('tap');
   });
 }
 function setLP(p, nv, label) {
@@ -126,8 +149,7 @@ function animateNum(el, a, b) {
 }
 function mountDuel() {
   const root = document.getElementById('duel'); document.body.classList.add('in-duel');
-  if (!L.t0) { L.t0 = Date.now(); saveLive(); }
-  clearInterval(tick); tick = setInterval(() => { const c = document.getElementById('clk'); if (!c) return clearInterval(tick); c.textContent = clock(); }, 1000);
+  clearInterval(tick); tick = setInterval(() => { const c = document.getElementById('clk'); if (!c) return clearInterval(tick); if (ckOn()) c.textContent = clock(); }, 1000);
   try { navigator.wakeLock?.request('screen').then(w => { R.duel._wl = w; }).catch(() => {}); } catch (e) {}
   root.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
@@ -138,7 +160,8 @@ function mountDuel() {
     else if (b.dataset.x === 'dice') sound('card'), flash('🎲 ' + (1 + Math.floor(Math.random() * 6)));
     else if (b.dataset.x === 'log') logSheet();
     else if (b.dataset.x === 'tokens') tokensSheet();
-    else if (b.dataset.x === 'turn') { L.turn = (L.turn || 1) + 1; saveLive(); const t = document.getElementById('trn'); if (t) { t.textContent = L.turn; t.parentElement.animate?.([{ transform: 'scale(1.25)' }, { transform: 'none' }], { duration: 250 }); } buzz(10); }
+    else if (b.dataset.x === 'turn') turnSheet();
+    else if (b.dataset.x === 'clk') { ckSet(!ckOn()); sound('tap'); }
     else if (b.dataset.x === 'menu') L.free ? freeEnd() : endGameSheet(null);
   });
 }
@@ -198,7 +221,7 @@ function endGameSheet(iWon) {
     if (b.id === 'sd') { side = !side; b.classList.toggle('on', side); b.textContent = side ? '✓' : ''; b.setAttribute('aria-pressed', side); }
     if (b.id === 'cancelg') { L.games.pop(); saveLive(); closeSheet(); render(); }
     if (b.id === 'vg' && win != null) {
-      L.games.push({ win, first, side, lp: L.quick ? null : L.lp[0], dur: L.t0 ? Date.now() - L.t0 : null, turns: L.turn || null }); L.lp = [L.start, L.start]; L.log = []; L.t0 = Date.now(); L.turn = 1; L.tokens = []; saveLive(); closeSheet();
+      L.games.push({ win, first, side, lp: L.quick ? null : L.lp[0], dur: ckMs() > 0 ? ckMs() : null, turns: L.turn || null }); L.lp = [L.start, L.start]; L.log = []; L.ck = { on: false, acc: 0, at: 0 }; L.turn = 1; L.tokens = []; saveLive(); closeSheet();
       const w = L.games.filter(x => x.win).length, l = L.games.length - w, need = L.bo === 3 ? 2 : 1;
       if (w >= need || l >= need) finishMatch();
       else if (L.quick) endGameSheet(null);

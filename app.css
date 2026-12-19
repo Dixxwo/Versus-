@@ -488,3 +488,12 @@ body[data-page="splash"] #dust,body.in-duel #dust{z-index:60;opacity:.85}
 .half.opp::after{background:radial-gradient(closest-side,rgba(170,130,255,.26),transparent)}
 @keyframes lpGlow{0%,100%{opacity:.7;transform:translate(-50%,-50%) scale(.95)}50%{opacity:1;transform:translate(-50%,-50%) scale(1.05)}}
 @media (prefers-reduced-motion:reduce){.half::after{animation:none}}
+
+.band .clkb{display:inline-flex;align-items:center;gap:5px;font:600 11px Inter,sans-serif!important;letter-spacing:0;color:var(--cream)!important}
+.band .clkb .ck-ic{font-style:normal;font-size:8px;color:var(--gold)}
+.band .clkb.on{background:rgba(240,207,127,.22);box-shadow:0 0 0 1px rgba(240,207,127,.5)}
+.band .clkb:not(.on) .num{opacity:.7}
+.trbig{display:flex;align-items:center;justify-content:center;gap:26px;margin:8px 0 14px}
+.trbig b{display:block;font-size:56px;line-height:1}
+.ib2{width:56px;height:56px;border-radius:50%;border:1px solid rgba(212,166,81,.6);background:rgba(20,14,8,.8);color:var(--gold);font:600 28px Inter,sans-serif;padding:0}
+.ib2:active{transform:scale(.94)}

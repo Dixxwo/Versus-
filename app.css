@@ -848,3 +848,29 @@ a.pn.row-p{text-decoration:none;color:inherit}
 @keyframes auraPulse{50%{filter:brightness(1.35)}}
 .sboard>.srow{position:relative;z-index:1}
 @media (prefers-reduced-motion:reduce){.sban,.sban.out{animation:none}.sboard.pri-me .aura.me,.sboard.pri-op .aura.op{animation:none}}
+/* v39 : la chaîne (maillons reliés par une chaîne en métal) */
+.chain-ov{position:fixed;left:0;right:0;top:calc(var(--safe-t) + 112px);z-index:58;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;padding:10px 0;background:linear-gradient(180deg,transparent,rgba(5,3,2,.82) 18%,rgba(5,3,2,.82) 82%,transparent)}
+.ch-lab{font:700 10px Inter,system-ui,sans-serif;letter-spacing:2.5px;color:#f0cf7f}
+.ch-row{display:flex;align-items:center;max-width:96vw;overflow:hidden;padding:4px 8px}
+.ch-card{position:relative;flex:none;width:58px;aspect-ratio:59/86;border-radius:5px;transition:transform .25s ease-out,filter .25s ease-out}
+.ch-card img{width:100%;height:100%;object-fit:cover;border-radius:5px;display:block}
+.ch-card.me{box-shadow:0 0 0 2px #5aa8ff,0 0 16px rgba(70,150,255,.6)}
+.ch-card.op{box-shadow:0 0 0 2px #ff5a6e,0 0 16px rgba(255,70,95,.6)}
+.ch-card b{position:absolute;top:-9px;left:50%;transform:translateX(-50%);width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:800 12px Cinzel,serif;color:#1a1006;background:radial-gradient(circle at 35% 30%,#fff1c4,#d9a64e 55%,#8a5a1c);box-shadow:0 0 0 2px #1a1006}
+.ch-card em{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:900 34px/1 Inter,sans-serif;font-style:normal;color:#ff4a5e;background:rgba(0,0,0,.55);border-radius:5px;text-shadow:0 0 12px #ff4a5e}
+.ch-card em.ok{color:#8fe39a;text-shadow:0 0 12px #57d36a;font-size:28px}
+.ch-card.new{animation:chIn .45s cubic-bezier(.2,.9,.3,1.3) .25s both}
+.ch-card.solving{transform:scale(1.22) translateY(-4px);filter:brightness(1.25);z-index:2}
+.ch-card.done,.ch-card.neg{filter:grayscale(.5) brightness(.75)}
+/* chaîne métallique entre deux maillons */
+.ch-link{flex:none;width:30px;height:14px;margin:0 -2px;background:radial-gradient(ellipse 7px 5px at 7px 7px,transparent 48%,#d9dde3 52%,#7d8590 70%,transparent 74%) 0 0/14px 14px repeat-x;filter:drop-shadow(0 0 4px rgba(200,210,225,.6));transform-origin:left center}
+.ch-link.grow{animation:chLink .3s ease-out both}
+.ch-res{display:flex;flex-direction:column;align-items:center;max-width:90vw;text-align:center;gap:2px}
+.ch-res span{font:700 10px Inter,system-ui,sans-serif;letter-spacing:2px;color:#f0cf7f}
+.ch-res b{font:700 15px Cinzel,serif;color:#fff3cf}
+.ch-res small{font-size:12px;line-height:1.35;color:#ffe3a0}
+.ch-res.neg span{color:#ff8a9a}
+@keyframes chIn{from{opacity:0;transform:translateX(30px) scale(.6)}to{opacity:1;transform:none}}
+@keyframes chLink{from{transform:scaleX(0)}to{transform:none}}
+@media (prefers-reduced-motion:reduce){.ch-card.new,.ch-link.grow{animation:none}}
+.ctx-tg{display:block;font-style:normal;font-weight:700;font-size:12.5px;color:#ffd0d6;padding:5px 8px;border-radius:8px;background:rgba(255,70,95,.14);border-left:2px solid #ff5a6e}.ctx-tg:not(.mine){color:#ffe3a0;background:rgba(212,166,81,.1);border-color:#f0cf7f}

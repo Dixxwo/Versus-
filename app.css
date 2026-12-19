@@ -7,7 +7,7 @@
 :root{--gold:#f0cf7f;--gold2:#e0b45a;--cream:#fff3cf;--txt:#f1e7d2;--muted:#c9b48a;--dim:#a99773;--ruby:#e06a76;--ok:#7fe08a;--bg:#070504;
   --safe-t:env(safe-area-inset-top,0px);--safe-b:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font:15px/1.4 Inter,system-ui,sans-serif;overscroll-behavior:none}
+html,body{margin:0;height:100%;touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%;background:var(--bg);color:var(--txt);font:15px/1.4 Inter,system-ui,sans-serif;overscroll-behavior:none}
 body{min-height:100dvh}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
@@ -339,3 +339,6 @@ body.with-nav #frame{bottom:calc(70px + var(--safe-b));border-bottom-width:24px;
 
 .ycw.res-vc{width:52px;max-width:none;margin:0;flex:none;border-radius:3px;box-shadow:0 3px 8px rgba(0,0,0,.6)}
 .res{cursor:pointer}
+
+/* iOS zoome sur un champ en dessous de 16 px : on reste à 16 px */
+input,select,textarea,.inp,.search input{font-size:16px!important}

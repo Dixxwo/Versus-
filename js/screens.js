@@ -567,6 +567,69 @@ R.stats = {
 };
 
 /* ---------- 13. Profil ---------- */
+// ——— Palmarès ———
+let palTab = '1v1';
+const nk = x => (x || '').trim().toLowerCase();
+const rec = () => ({ w: 0, l: 0, n: 0, ms: [] });
+const add = (r, m) => { r.n++; m.result === 'W' ? r.w++ : r.l++; r.ms.push(m); return r; };
+const rate = r => r.n ? Math.round(r.w / r.n * 100) : 0;
+function wl(r, big) { return `<span class="wl${big ? ' big' : ''}"><b class="win">${r.w}</b><i>–</i><b class="loss">${r.l}</b></span>`; }
+function rbar(r) { return `<span class="rbar" aria-hidden="true"><i style="width:${rate(r)}%"></i></span>`; }
+function ring(pc, size = 112) { const R = 46, C = 2 * Math.PI * R; return `<svg class="ring" viewBox="0 0 110 110" width="${size}" height="${size}" aria-hidden="true"><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff1c4"/><stop offset=".5" stop-color="#e3b45a"/><stop offset="1" stop-color="#a8761f"/></linearGradient></defs><circle cx="55" cy="55" r="${R}" fill="none" stroke="rgba(212,166,81,.16)" stroke-width="9"/><circle class="rg-arc" cx="55" cy="55" r="${R}" fill="none" stroke="url(#rg)" stroke-width="9" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - pc / 100)}" style="--c:${C}" transform="rotate(-90 55 55)"/></svg>`; }
+function group(list, keyFn, nameFn) { const g = new Map(); for (const m of list) for (const k of keyFn(m)) { if (!k) continue; const key = nk(k); if (!g.has(key)) g.set(key, Object.assign(rec(), { name: nameFn ? nameFn(m, k) : k, key })); add(g.get(key), m); } return [...g.values()].sort((a, b) => b.n - a.n || b.w - a.w); }
+function palData() {
+  const ms = [...S.data.matches].sort((a, b) => b.date - a.date);
+  const one = ms.filter(m => m.format !== '2v2'), two = ms.filter(m => m.format === '2v2');
+  return { ms, one, two, opps: group(one, m => m.opps.slice(0, 1).map(o => o.name)), teams: group(two, m => [m.mate?.name]) };
+}
+function recList(title, items, empty) { return sec(title) + (items.length ? `<div class="pn plist">${items.map(r => `<div class="prow2"><span class="grow ell">${esc(r.name)}</span>${wl(r)}<span class="pct num">${rate(r)}%</span></div>`).join('')}</div>` : `<div class="pn empty">${empty}</div>`); }
+const deckLabel = m => m.deckName || deckById(m.deckId)?.name || 'Deck inconnu';
+R.palmares = {
+  nav: 'palm',
+  html: () => {
+    const D = palData(); const all = Object.assign(rec(), {}); D.ms.forEach(m => add(all, m));
+    const cur = palTab === '2v2' ? D.two : D.one; const sub = Object.assign(rec(), {}); cur.forEach(m => add(sub, m));
+    const last = D.ms.slice(0, 12).reverse();
+    const hero = `<div class="pn phero enter"><div class="ring-w">${ring(rate(all))}<div class="ring-t"><b class="gt num">${all.n ? rate(all) + '%' : '—'}</b><span>victoires</span></div></div>
+      <div class="grow" style="min-width:0"><div class="lab">BILAN TOTAL</div><div class="ph-wl">${wl(all, true)}</div><div class="sb num">${all.n} duel${all.n > 1 ? 's' : ''} · meilleure série ${bestStreak(D.ms)}</div>
+      ${last.length ? `<div class="bars" style="height:26px;margin-top:8px">${last.map(m => `<i class="${m.result === 'W' ? '' : 'l'}" style="height:${m.result === 'W' ? 100 : 45}%"></i>`).join('')}</div>` : ''}</div></div>`;
+    const tabs = `<div style="margin:14px 0 4px">${seg('pt', [['1v1', `1 contre 1 · ${D.one.length}`], ['2v2', `2 contre 2 · ${D.two.length}`]], palTab)}</div>`;
+    const kp = `<div class="kpis enter" style="margin-top:10px"><div class="kpi"><b class="num win">${sub.w}</b><span>Victoires</span></div><div class="vsep"></div><div class="kpi"><b class="num loss">${sub.l}</b><span>Défaites</span></div><div class="vsep"></div><div class="kpi"><b class="num">${sub.n ? rate(sub) + ' %' : '—'}</b><span>Taux</span></div><div class="vsep"></div><div class="kpi"><b class="num">${bestStreak(cur)}</b><span>Série max</span></div></div>`;
+    let body = '';
+    if (palTab === '1v1') {
+      const prey = [...D.opps].filter(r => r.w).sort((a, b) => b.w - a.w || rate(b) - rate(a))[0];
+      const nem = [...D.opps].filter(r => r.l).sort((a, b) => b.l - a.l || rate(a) - rate(b))[0];
+      body = (prey || nem ? `<div class="hl2 enter">${prey ? `<button class="pn hlc" data-act="opp" data-v="${esc(prey.key)}"><span class="lab" style="color:#9fe0a0">PROIE FAVORITE</span>${medal(prey.name, 40, 1)}<b class="nm ell">${esc(prey.name)}</b>${wl(prey)}</button>` : ''}${nem ? `<button class="pn hlc nem" data-act="opp" data-v="${esc(nem.key)}"><span class="lab" style="color:var(--ruby)">BÊTE NOIRE</span>${medal(nem.name, 40, 2)}<b class="nm ell">${esc(nem.name)}</b>${wl(nem)}</button>` : ''}</div>` : '')
+        + sec('Adversaires', D.opps.length ? `<span class="lab" style="order:3">${D.opps.length}</span>` : '')
+        + (D.opps.length ? `<div class="list">${D.opps.map((r, i) => `<button class="pn prow" data-act="opp" data-v="${esc(r.key)}"><span class="rk num">${i + 1}</span>${medal(r.name, 40, i % 3)}<span class="grow" style="min-width:0;text-align:left"><span class="nm ell" style="display:block">${esc(r.name)}</span><span class="sb" style="display:block">${r.n} duel${r.n > 1 ? 's' : ''} · dernier ${fmtDate(r.ms[0].date)}</span>${rbar(r)}</span><span class="pr-r">${wl(r)}<span class="pct num">${rate(r)}%</span></span></button>`).join('')}</div>` : `<div class="pn hempty"><span class="medal" style="width:44px;height:44px;font-size:20px">⚔</span><div><b class="cz">Aucun duel en 1 contre 1</b><div class="sb">Tes adversaires apparaîtront ici avec ton bilan contre chacun.</div></div></div>`);
+    } else {
+      body = sec('Mes équipes', D.teams.length ? `<span class="lab" style="order:3">${D.teams.length}</span>` : '')
+        + (D.teams.length ? `<div class="list">${D.teams.map((r, i) => { const top = group(r.ms, m => [deckLabel(m)])[0]; return `<button class="pn tcard" data-act="team" data-v="${esc(r.key)}"><span class="duo">${avatar(null, 46)}${medal(r.name, 46, (i + 1) % 3)}</span><span class="grow" style="min-width:0;text-align:left"><span class="nm ell" style="display:block">${esc(pseudo())} &amp; ${esc(r.name)}</span><span class="sb ell" style="display:block">${r.n} duel${r.n > 1 ? 's' : ''}${top ? ' · souvent avec ' + esc(top.name) : ''}</span>${rbar(r)}</span><span class="pr-r">${wl(r)}<span class="pct num">${rate(r)}%</span></span></button>`; }).join('')}</div>` : `<div class="pn hempty"><span class="medal" style="width:44px;height:44px;font-size:20px">⚔</span><div><b class="cz">Aucun duel en 2 contre 2</b><div class="sb">Joue un 2 contre 2 : ton équipe apparaîtra ici avec son bilan.</div></div></div>`)
+        + (D.two.length ? recList('Équipes adverses', group(D.two, m => [m.opps.map(o => o.name).filter(Boolean).join(' & ')]), '') : '');
+    }
+    return hdr('Palmarès', 'TOUS TES DUELS') + hero + tabs + kp + body;
+  },
+  act: {
+    opp: (e, b) => oppSheet(b.dataset.v), team: (e, b) => teamSheet(b.dataset.v)
+  },
+  mount: () => { document.querySelector('[data-seg=pt]')?.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v && v !== palTab) { palTab = v; render(); } }); }
+};
+function detailHead(title, r, art) { return `<div class="dh">${art}<div class="gt h2" style="margin:8px 0 2px">${title}</div><div class="ph-wl" style="justify-content:center">${wl(r, true)}</div><div class="sb num">${r.n} duel${r.n > 1 ? 's' : ''} · ${rate(r)} % de victoires</div></div>`; }
+function oppSheet(key) {
+  const D = palData(); const r = D.opps.find(x => x.key === key); if (!r) return;
+  sheet(detailHead(esc(r.name), r, medal(r.name, 64, 2))
+    + recList('Ses decks', group(r.ms, m => [m.opps[0]?.deck || 'Deck non noté']), '')
+    + recList('Tes decks contre lui', group(r.ms, m => [deckLabel(m)]), '')
+    + sec('Derniers duels') + `<div class="pn list">${r.ms.slice(0, 6).map(matchRow).join('')}</div>`);
+}
+function teamSheet(key) {
+  const D = palData(); const r = D.teams.find(x => x.key === key); if (!r) return;
+  sheet(detailHead(`${esc(pseudo())} &amp; ${esc(r.name)}`, r, `<span class="duo big">${avatar(null, 64)}${medal(r.name, 64, 1)}</span>`)
+    + recList('Avec quels decks', group(r.ms, m => [`${deckLabel(m)} + ${m.mate?.deck || '?'}`]), '')
+    + recList('Contre qui', group(r.ms, m => [m.opps.map(o => o.name).filter(Boolean).join(' & ')]), '')
+    + sec('Derniers duels') + `<div class="pn list">${r.ms.slice(0, 6).map(matchRow).join('')}</div>`);
+}
+
 R.profile = {
   nav: 'home',
   mount: () => { const id = Number(favCardId(favDeck())); if (id && !S.cards.has(id)) ensure([id]).then(() => S.cards.has(id) && location.hash === '#/profile' && render()); },
@@ -575,6 +638,7 @@ R.profile = {
     <div class="sb">membre depuis ${new Date(S.data.created).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}</div>
     <button class="lnk" data-act="ps">Modifier le pseudo</button> · <a class="lnk" href="#/avatar">Changer d’avatar</a></div>
     <div class="kpis" style="margin-top:12px"><div class="kpi"><b class="num">${st.n}</b><span>Duels</span></div><div class="vsep"></div><div class="kpi"><b class="num">${st.rate} %</b><span>Victoires</span></div><div class="vsep"></div><div class="kpi"><b class="num">${streak(S.data.matches)}</b><span>Série</span></div><div class="vsep"></div><div class="kpi"><b class="num">${S.data.decks.length}</b><span>Decks</span></div></div>
+    <a href="#/palmares" class="pn row-p palbtn enter"><span class="pal-ic">🏆</span><span class="grow"><span class="nm" style="display:block">Palmarès</span><span class="sb" style="display:block">Bilan en 1 contre 1, en 2 contre 2 et par équipe</span></span><span class="pg sm">Voir</span></a>
     ${sec('Deck et carte fétiches')}<div class="pn row-p"><img src="${favCardId(fav) ? img(favCardId(fav)) : 'img/fire.webp'}" alt="" style="width:40px;height:56px;object-fit:cover;border-radius:3px"><div class="grow"><div class="nm">${fav ? esc(fav.name) : 'Aucun deck'}</div><div class="sb ell">${esc(S.cards.get(Number(favCardId(fav)))?.name || '')}</div></div><button class="pg sm dark" data-act="fcard">Carte</button></div>
     ${S.data.decks.filter(d => !d.archived).length > 1 ? `<div style="margin:8px 0 4px">${S.data.decks.filter(d => !d.archived).map(d => `<button class="chip ${fav && fav.id === d.id ? 'on' : ''}" data-act="fdeck" data-v="${d.id}">${esc(d.name)}</button>`).join('')}</div>` : ''}
     <button class="pn row-p" data-act="intro" style="margin-top:8px;width:100%;text-align:left"><div class="grow"><div class="nm" style="font-size:14px">Écran « C’est l’heure du duel »</div><div class="sb">Afficher à chaque entrée dans Yu-Gi-Oh!</div></div><span class="chk ${P().showIntro ? 'on' : ''}">${P().showIntro ? '✓' : ''}</span></button>

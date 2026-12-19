@@ -310,40 +310,19 @@ body.with-nav #frame{bottom:calc(70px + var(--safe-b));border-bottom-width:24px;
 .hbtn .pg{flex:1 1 90px;min-width:0;padding:0 10px;letter-spacing:.6px}
 .pg.sm{padding:0 12px}
 
-/* carte recomposée façon vraie carte (tout en cqw) */
-.yc{--f1:#c26a2f;--f2:#8a4419;--nc:#111;position:relative;container-type:inline-size;width:64%;max-width:260px;aspect-ratio:59/86;margin:24px auto 0;border-radius:2.2cqw;overflow:hidden;text-align:left;
-  background:radial-gradient(circle at 20% 15%,rgba(255,255,255,.18),transparent 40%),repeating-linear-gradient(35deg,rgba(0,0,0,.04) 0 1.2cqw,rgba(255,255,255,.04) 1.2cqw 2.4cqw),linear-gradient(160deg,var(--f1),var(--f2));
-  box-shadow:inset 0 0 0 .9cqw rgba(0,0,0,.55),inset 0 0 0 1.4cqw rgba(255,255,255,.12),0 10px 28px rgba(0,0,0,.7)}
-.f-normal{--f1:#e3c37a;--f2:#b08a3e}.f-effect{--f1:#d27a3a;--f2:#93471c}.f-ritual{--f1:#6d8fd6;--f2:#3b5a9e}.f-fusion{--f1:#9a6ab8;--f2:#5e3a7c}
-.f-synchro{--f1:#f2f2f2;--f2:#b9bcc2}.f-xyz{--f1:#2b2b30;--f2:#0d0d10;--nc:#f5f0e6}.f-link{--f1:#2f6fb8;--f2:#173f75;--nc:#f5f0e6}
-.f-spell{--f1:#1fa592;--f2:#0f6055;--nc:#f5f0e6}.f-trap{--f1:#c0599a;--f2:#7a2b5f;--nc:#f5f0e6}.f-token{--f1:#b0b0b0;--f2:#707070}
-.yc-n{position:absolute;left:5.5cqw;right:5.5cqw;top:5cqw;height:11.5cqw;display:flex;align-items:center;justify-content:space-between;gap:1cqw;padding:0 1.6cqw 0 2.6cqw;border-radius:.8cqw;
-  background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(0,0,0,.12));box-shadow:inset 0 0 0 .5cqw rgba(0,0,0,.45),inset .5cqw .5cqw 0 rgba(255,255,255,.25);font:700 8cqw/1 Cinzel,serif;color:var(--nc);font-variant:small-caps}
-.yc-n span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.02em}
-.yc-n em{flex:none;width:9cqw;height:9cqw;border-radius:50%;display:flex;align-items:center;justify-content:center;font:700 5.2cqw/1 serif;font-style:normal;color:#fff;
-  background:radial-gradient(circle at 35% 30%,#fff 0,var(--a) 40%,color-mix(in srgb,var(--a) 55%,#000) 100%);box-shadow:0 0 0 .4cqw rgba(0,0,0,.6);text-shadow:0 0 1cqw #000}
-.yc-lv{position:absolute;left:8cqw;right:8cqw;top:18.2cqw;height:6.4cqw;display:flex;justify-content:flex-end;gap:.7cqw}
-.yc-lv.rk{justify-content:flex-start}
-.yc-lv i{width:6.2cqw;height:6.2cqw;border-radius:50%;background:radial-gradient(circle at 40% 35%,#ffd36a,#e2461f 55%,#8a1e0c);box-shadow:0 0 0 .3cqw rgba(0,0,0,.5);position:relative}
-.yc-lv i::after{content:"★";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:4.6cqw;line-height:1;color:#fff4a8}
-.yc-lv.rk i{background:radial-gradient(circle at 40% 35%,#fff2a0,#222 60%,#000)}.yc-lv.rk i::after{color:#ffe270}
-.yc-st{position:absolute;right:7cqw;top:18cqw;font:700 5cqw/1.3 Cinzel,serif;color:#111;letter-spacing:.02em}
-.f-spell .yc-st,.f-trap .yc-st{color:#111}.yc-st i{font-style:normal;color:#b0103a}
-.yc-a{position:absolute;left:11.5cqw;right:11.5cqw;top:26cqw;aspect-ratio:1;overflow:hidden;box-shadow:0 0 0 .8cqw rgba(0,0,0,.65),0 0 0 1.4cqw rgba(255,255,255,.22)}
-.yc-a img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.yc-t{position:absolute;left:6cqw;right:6cqw;top:107cqw;bottom:6cqw;display:flex;flex-direction:column;padding:1.4cqw 2.2cqw 1cqw;color:#111;
-  background:linear-gradient(180deg,#f2e8d2,#e4d6b8);box-shadow:inset 0 0 0 .5cqw #7a5a2a,0 0 0 .4cqw rgba(0,0,0,.35)}
-.f-spell .yc-t,.f-trap .yc-t{top:105cqw}
-.yc-t b{flex:none;font:700 3.6cqw/1.2 Cinzel,serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.yc-t p{flex:1;min-height:0;margin:.4cqw 0 0;font:400 3.2cqw/1.18 Georgia,'Times New Roman',serif;overflow:hidden;text-align:justify}
-.yc-t p.it{font-style:italic}
-.yc-s{flex:none;text-align:right;font:700 4.1cqw/1.2 Cinzel,serif;border-top:.35cqw solid #111;padding-top:.5cqw;white-space:nowrap}
+/* carte officielle en français (image générée) */
+.ycw{position:relative;display:block;width:64%;max-width:280px;aspect-ratio:421/614;margin:24px auto 0;border-radius:3.2%/2.2%;overflow:hidden;
+  background:linear-gradient(110deg,#1a120a 30%,#2e2214 50%,#1a120a 70%) 0 0/250% 100%;animation:sheen 1.6s linear infinite;box-shadow:0 10px 28px rgba(0,0,0,.7)}
+.ycw:has(.ycard.in){animation:none;background:#120c06}
+.ycard{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .25s}
+.ycard.in{opacity:1}
 .vc-sh{position:absolute;inset:0;background:linear-gradient(115deg,transparent 30%,rgba(255,240,200,.45) 47%,rgba(190,160,255,.25) 52%,transparent 62%);background-size:250% 100%;mix-blend-mode:screen;animation:sheen 5s ease-in-out infinite;pointer-events:none}
 .vc-em{position:absolute;inset:0;background:radial-gradient(2px 2px at 20% 90%,#ffb35c,transparent),radial-gradient(1.5px 1.5px at 60% 95%,#ffd27a,transparent),radial-gradient(2px 2px at 80% 88%,#ff9a4a,transparent),radial-gradient(1.5px 1.5px at 40% 92%,#ffe1a0,transparent);animation:embers 4s linear infinite;mix-blend-mode:screen;pointer-events:none}
 .grid-vc .vc-sh{display:none}
-.tr-vc{animation:pop .7s cubic-bezier(.2,.8,.2,1) both,float 5s .7s ease-in-out infinite}
-.grid-vc{width:100%;max-width:none;margin:0;box-shadow:inset 0 0 0 .9cqw rgba(0,0,0,.55),0 4px 10px rgba(0,0,0,.6)}
-.card-det .yc{margin:4px auto 14px;width:78%;max-width:300px}
+.tr-vc.ycw{animation:pop .7s cubic-bezier(.2,.8,.2,1) both,float 5s .7s ease-in-out infinite}
+.tr-vc-old{animation:pop .7s cubic-bezier(.2,.8,.2,1) both,float 5s .7s ease-in-out infinite}
+.grid-vc{width:100%;max-width:none;margin:0;box-shadow:0 4px 10px rgba(0,0,0,.6)}
+.card-det .ycw{margin:4px auto 14px;width:80%;max-width:320px}
 /* carte de deck : illustration pleine, nom du deck, sans cadre */
 .dk{position:relative;flex:none;width:46%;max-width:190px;aspect-ratio:59/86;border-radius:10px;overflow:hidden;transform:rotate(-3deg);box-shadow:0 16px 34px rgba(0,0,0,.75),0 0 28px rgba(240,207,127,.22);background:#120c06}
 .dk img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;animation:kb 14s ease-in-out infinite alternate}
@@ -353,3 +332,4 @@ body.with-nav #frame{bottom:calc(70px + var(--safe-b));border-bottom-width:24px;
 /* poignée de la fiche : glisser vers le bas pour fermer */
 .sheet .grab{position:relative}.sheet .grab::before{content:"";position:absolute;left:-60px;right:-60px;top:-16px;bottom:-14px}
 .sheet.drag{transition:none!important;animation:none}
+.card-det .ycard{max-width:none;margin:0;border-radius:0;box-shadow:none}

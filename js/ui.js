@@ -1,6 +1,7 @@
 // Composants partagés et calculs
 import { S, esc, pct } from './core.js';
 import { cname, isExtra, kind, ensure, typeLine } from './cards.js';
+import { frCardReady } from './frcard.js';
 // Charge en tâche de fond les cartes affichées mais pas encore connues (nom français)
 const want = new Set(); let wantT;
 function need(id) { id = Number(id); if (!id || S.cards.has(id) || want.has(id)) return; want.add(id); clearTimeout(wantT); wantT = setTimeout(() => { const ids = [...want]; ensure(ids).then(() => { if (ids.some(i => S.cards.has(i))) dispatchEvent(new Event('cards-loaded')); }); }, 50); }
@@ -93,25 +94,11 @@ export const coverOf = d => { const v = curVer(d); if (d.cover) return d.cover;
   const ids = [...Object.keys(v.main), ...Object.keys(v.extra)];
   const mon = ids.find(id => kind(S.cards.get(Number(id))) === 'monster' && S.cards.has(Number(id)));
   return +(mon || ids[0]) || null; };
-// Carte recomposée en français, mise en page d'une vraie carte (cadre, attribut, niveau, illustration, texte, ATK/DEF)
-const FRAME = { normal: 'normal', effect: 'effect', ritual: 'ritual', fusion: 'fusion', synchro: 'synchro', xyz: 'xyz', link: 'link', spell: 'spell', trap: 'trap', token: 'token', skill: 'effect' };
-const ATTR = { LIGHT: ['光', '#f1dc6a'], DARK: ['闇', '#5c2a7e'], WATER: ['水', '#2f7fd6'], FIRE: ['炎', '#d6402f'], EARTH: ['地', '#8a6a3a'], WIND: ['風', '#3fae5a'], DIVINE: ['神', '#c9a24a'] };
-const ICON_ST = { 'Continuous': '∞', 'Quick-Play': 'ϟ', 'Field': '✥', 'Equip': '✚', 'Ritual': '✦', 'Counter': '↺' };
+// Carte officielle en français (voir frcard.js) : l'image est générée puis posée dans la page
+const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
 export function vcard(id, extraCls = '') {
-  need(id); const c = S.cards.get(Number(id)) || {}; const k = kind(c);
-  const fr = FRAME[(c.frameType || '').replace('_pendulum', '')] || (k === 'spell' ? 'spell' : k === 'trap' ? 'trap' : 'effect');
-  const name = c.name || '…'; const nfs = name.length > 30 ? 4.7 : name.length > 25 ? 5.3 : name.length > 21 ? 6.1 : name.length > 17 ? 7 : 8;
-  const lv = c.level || 0; const isLink = fr === 'link', isXyz = fr === 'xyz';
-  const at = k === 'spell' ? ['魔', '#1d9a8a'] : k === 'trap' ? ['罠', '#b24d8a'] : ATTR[c.attr] || ['', '#777'];
-  const row2 = k === 'monster' ? (lv && !isLink ? `<div class="yc-lv ${isXyz ? 'rk' : ''}">${'<i></i>'.repeat(Math.min(lv, 13))}</div>` : '<div class="yc-lv"></div>')
-    : `<div class="yc-st">[${k === 'spell' ? 'CARTE MAGIE' : 'CARTE PIÈGE'}${ICON_ST[c.race] ? ` <i>${ICON_ST[c.race]}</i>` : ''}]</div>`;
-  const stats = k === 'monster' ? `<div class="yc-s">${isLink ? `ATK/${c.atk ?? '?'}&nbsp;&nbsp;LINK–${lv || '?'}` : `ATK/${c.atk ?? '?'}&nbsp;&nbsp;DEF/${c.def ?? '?'}`}</div>` : '';
-  const tl = k === 'monster' ? `<b>[${esc(typeLine(c).toUpperCase())}]</b>` : '';
-  const dl = (c.desc || '').length; const dfs = dl > 600 ? 2.5 : dl > 420 ? 2.85 : dl > 260 ? 3.2 : 3.6;
-  return `<div class="yc f-${fr} ${extraCls}"><div class="yc-n" style="font-size:${nfs}cqw"><span>${esc(name)}</span><em style="--a:${at[1]}">${at[0]}</em></div>
-    ${row2}
-    <div class="yc-a"><img src="/card-img/art/${id}.jpg" alt="${esc(name)}" onerror="this.src='img/hero.webp'"><i class="vc-sh"></i></div>
-    <div class="yc-t">${tl}<p class="${fr === 'normal' ? 'it' : ''}" style="font-size:${dfs}cqw">${esc(c.desc || '')}</p>${stats}</div></div>`;
+  const u = frCardReady(id); const n = S.cards.get(Number(id))?.name || '';
+  return `<span class="ycw ${extraCls}"><img class="ycard ${u ? 'in' : ''}" ${u ? 'data-ok="1"' : ''} data-yc="${id}" src="${u || BLANK}" alt="${esc(n)}"></span>`;
 }
 // Carte de deck (page Mes decks) : illustration du monstre principal + nom du deck, sans cadre
 export function deckCardHtml(name, artId, extraCls = '') {

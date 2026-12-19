@@ -3,6 +3,7 @@ import { S, load } from './core.js';
 import { R, setRender } from './screens.js';
 import { loadLive } from './duel.js';
 import { nav } from './ui.js';
+import { hydrate } from './frcard.js';
 
 const app = document.getElementById('app');
 let cur = null;
@@ -41,6 +42,7 @@ app.addEventListener('click', e => {
 const setNW = () => document.documentElement.style.setProperty('--nw', Math.min(innerWidth, 480) + 'px');
 addEventListener('resize', setNW); setNW();
 addEventListener('hashchange', () => render());
+new MutationObserver(() => hydrate()).observe(document.body, { childList: true, subtree: true });
 addEventListener('cards-loaded', () => { if (!document.getElementById('sheet')) render(true); });
 
 (async () => {

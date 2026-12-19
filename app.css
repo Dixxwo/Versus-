@@ -345,3 +345,10 @@ input,select,textarea,.inp,.search input{font-size:16px!important}
 
 /* tant que le chargement n’a pas posé son logo, celui de l’écran d’ouverture reste caché */
 body.booting .splash .logo{visibility:hidden!important}
+
+/* Choisis ton arène : tout tient dans l'écran, centré dans la hauteur restante */
+.hubpage{--hh:min(calc(100dvh - 310px - var(--safe-t) - var(--safe-b)),calc((min(100vw,480px) - 40px) * .66 * 1.697),500px);display:flex;flex-direction:column;min-height:calc(100dvh - 56px - var(--safe-t) - var(--safe-b))}
+.hubmid{flex:1;display:flex;flex-direction:column;justify-content:center;padding:10px 0 20px}
+.hubmid .hubw{height:calc(var(--hh) + 8px);max-height:none;margin-top:20px}
+.hubmid .hub-c{left:0;right:0;height:var(--hh);width:calc(var(--hh) / 1.697);max-width:none;aspect-ratio:auto}
+.hubmid .hub-s{top:18%;width:16%}

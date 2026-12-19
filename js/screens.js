@@ -65,12 +65,11 @@ R.account = {
 
 /* ---------- 4. Hub ---------- */
 R.hub = {
-  html: () => { const st = mstats(S.data.matches); return `<div class="row" style="margin-bottom:6px"><a href="#/profile">${avatar(null, 46)}</a><div class="grow"><div class="lab" style="color:var(--gold2)">BON RETOUR, DUELLISTE</div><div class="nm ell" style="font-size:17px">${esc(pseudo())}</div><div class="sb">${st.n} duel${st.n > 1 ? 's' : ''} · ${st.rate} % de victoires</div></div><a href="#/settings" class="ib gear" aria-label="Réglages">${ICON.gear}</a></div>
-    <h1 class="gt h1 center" style="margin:22px 0 6px;font-size:28px">Choisis ton arène</h1><p class="center mut" style="margin:0">Sélectionne un jeu pour commencer</p>
+  html: () => { const st = mstats(S.data.matches); return `<div class="hubpage"><div class="row" style="margin-bottom:6px"><a href="#/profile">${avatar(null, 46)}</a><div class="grow"><div class="lab" style="color:var(--gold2)">BON RETOUR, DUELLISTE</div><div class="nm ell" style="font-size:17px">${esc(pseudo())}</div><div class="sb">${st.n} duel${st.n > 1 ? 's' : ''} · ${st.rate} % de victoires</div></div><a href="#/settings" class="ib gear" aria-label="Réglages">${ICON.gear}</a></div>
+    <div class="hubmid"><h1 class="gt h1 center" style="margin:0 0 6px;font-size:30px">Choisis ton arène</h1><p class="center mut" style="margin:0">Sélectionne un jeu pour commencer</p>
     <div class="hubw"><button class="hub-s l" data-act="locked" aria-label="Call of Duty, bientôt"><span>CALL OF<br>DUTY<br>(BIENTÔT)</span></button>
       <button class="hub-c" data-act="ygo" aria-label="Entrer dans Yu-Gi-Oh!"><span class="in"><span class="gt" style="font-size:clamp(18px,6vw,25px);display:block">Yu-Gi-Oh!</span><span class="lab" style="display:block;margin-top:4px;font-size:9px;white-space:nowrap">CARTES PHYSIQUES</span><span class="lab" style="display:block;font-size:9px;color:var(--gold2)">${S.data.decks.length} DECK${S.data.decks.length > 1 ? 'S' : ''}</span></span><span class="go">ENTRER</span></button>
-      <button class="hub-s r" data-act="locked" aria-label="Clash Royale, bientôt"><span>CLASH<br>ROYALE<br>(BIENTÔT)</span></button></div>
-    <div class="soon"><div class="gt h3">Bientôt</div><div class="lab" style="margin-top:6px">CALL OF DUTY · CLASH ROYALE</div></div>`; },
+      <button class="hub-s r" data-act="locked" aria-label="Clash Royale, bientôt"><span>CLASH<br>ROYALE<br>(BIENTÔT)</span></button></div></div></div>`; },
   act: { ygo: () => go(introOn() ? '#/enter' : '#/ygo'), locked: () => toast('Cette arène arrive bientôt') }
 };
 

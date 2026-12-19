@@ -7,3 +7,5 @@
 - Design : obsidienne et or, éléments découpés dans les maquettes (panneaux en border-image, plaques en image de fond). Respecter prefers-reduced-motion. Mobile 390 px d'abord.
 - Prochaine étape : comptes Supabase (projet `versus`, pmnqqkbhlufwjnzimrfm) pour pseudo, amis, équipes, salles de duel en direct.
 - En ligne : https://versus.drahondamien.workers.dev (Worker Cloudflare `versus`, code dans `worker/index.js`, sans gabarits `${}` pour pouvoir l'envoyer par l'outil Cloudflare). Mise à jour : pousser sur `main` ; les fichiers texte se rafraîchissent en ~1 min, les images sont en cache 7 jours (changer `VERSION` dans le Worker et le `?v=` de index.html pour forcer).
+- Simulateur contre l'IA : `js/sim/` (engine.js = moteur EDOPro ocgcore WebAssembly, ai.js = IA Facile/Novice/Expert, ui.js = plateau). Données dans `sim/` (cartes, textes, 13 600 scripts compressés, licences AGPL/MIT). L'IA ne doit jamais lire les cartes cachées de l'adversaire.
+- En ligne : comptes pseudo + mot de passe sans e-mail (fonction Supabase `signup`), amis, salles 1v1/2v2 avec PV en direct (`js/online.js`).

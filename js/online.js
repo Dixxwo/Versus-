@@ -303,16 +303,20 @@ R.salle = {
 };
 
 // ——— Animation d'avant-match : « pseudo VS pseudo » ———
-export function showVS(left, right, label) {
+export function showVS(top, bottom, label) {
   return new Promise(ok => {
     document.getElementById('vsov')?.remove();
-    const side = (ps, cls) => `<div class="vs-side ${cls}">${ps.map(p => `<div class="vs-p">${pav(p, ps.length > 1 ? 74 : 96)}<b class="ell">${esc(p.pseudo)}</b>${p.deck ? `<small class="ell">${esc(p.deck)}</small>` : ''}</div>`).join('')}</div>`;
+    const side = (ps, cls) => `<div class="vs-side ${cls}">${ps.map(p => `<div class="vs-p"><span class="vs-av">${pav(p, ps.length > 1 ? 76 : 104)}</span><b class="vs-n">${esc(p.pseudo)}</b>${p.deck ? `<small class="vs-d ell">${esc(p.deck)}</small>` : ''}</div>`).join('')}</div>`;
+    const sparks = Array.from({ length: 22 }, (_, i) => `<i style="--x:${(i * 37) % 100}%;--d:${(i % 7) * .35}s;--s:${2 + (i % 3)}px;--t:${3.2 + (i % 5) * .5}s"></i>`).join('');
     const ov = document.createElement('div'); ov.className = 'vs-ov'; ov.id = 'vsov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', 'Début du duel');
-    ov.innerHTML = `<div class="vs-band"></div>${side(left, 'l')}<div class="vs-mid"><span class="vs-word">VS</span><small>${esc(label || '')}</small></div>${side(right, 'r')}<div class="vs-flash"></div>`;
-    document.body.appendChild(ov); sound('coin'); buzz(25);
+    ov.innerHTML = `<div class="vs-bg"></div><div class="vs-smoke"></div><div class="vs-sparks" aria-hidden="true">${sparks}</div><div class="vs-frame" aria-hidden="true"></div>
+      ${side(top, 'top')}
+      <div class="vs-mid"><span class="vs-blade" aria-hidden="true"></span><span class="vs-ring" aria-hidden="true"></span><span class="vs-gem"><b>VS</b></span><small class="vs-lab">${esc(label || '')}</small></div>
+      ${side(bottom, 'bot')}<div class="vs-flash"></div>`;
+    document.body.appendChild(ov); sound('coin'); setTimeout(() => { sound('hit'); buzz(30); }, 700);
     const rm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    setTimeout(() => { ov.classList.add('out'); }, rm ? 1200 : 2300);
-    setTimeout(() => { ov.remove(); ok(); }, rm ? 1400 : 2750);
+    setTimeout(() => ov.classList.add('out'), rm ? 1200 : 2500);
+    setTimeout(() => { ov.remove(); ok(); }, rm ? 1450 : 3000);
   });
 }
 

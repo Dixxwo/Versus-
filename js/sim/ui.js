@@ -201,7 +201,8 @@ function draw() {
       <div class="srow">${pile('EXTRA', sm.extra, me, L().EXTRA, { back: 1 })}${rowM(i => z(sm, me, 's', i, { mine: 1 }))}${pile('DECK', sm.deck, me, L().DECK, { back: 1 })}</div>
     </div>
     <div class="sphase">${['PIOCHE', 'STANDBY', 'MAIN 1', 'COMBAT', 'MAIN 2', 'FIN'].map(p => `<span class="${p === ph ? 'on' : ''}">${p}</span>`).join('')}</div></div>
-    <div class="sglob">${G.ask && ![T().SELECT_IDLECMD, T().SELECT_BATTLECMD].includes(G.ask.type) ? '<button class="pg sm" data-g="reopen">⚡ Répondre</button>' : ''}${global.map(([k, l]) => `<button class="pg sm ${k === 'ep' ? 'dark' : ''}" data-g="${k}">${l}</button>`).join('')}${G.mode === 'train' ? '<button class="pg sm dark" data-g="reset">🔄 Nouvelle main</button>' : ''}${!myTurn && !G.ask ? `<span class="sb">Tour de ${esc(G.oppName)}…</span>` : ''}</div>
+    <div class="sglob">${G.ask && ![T().SELECT_IDLECMD, T().SELECT_BATTLECMD].includes(G.ask.type) ? '<button class="pg sm" data-g="reopen">⚡ Répondre</button>' : ''}${G.mode === 'train' ? '<button class="pg sm dark" data-g="reset">🔄 Nouvelle main</button>' : ''}${!myTurn && !G.ask ? `<span class="sb">Tour de ${esc(G.oppName)}…</span>` : ''}</div>
+    ${phaseBtn(ph, myTurn, global)}
     <div class="shand">${myHand}</div>
     <div class="sbar bot">${avatar(null, 34)}<div class="grow" style="min-width:0"><b class="ell">${esc(G.myName || S.data.profile.pseudo || 'Toi')}</b><div class="mini"><span>Tour ${d.turn}</span><span>${myTurn ? 'à toi' : esc(G.oppName)}</span></div></div><div class="slp num ${G.hit === me ? 'hit' : ''}">${d.lp[me]}</div><button class="ib sm smenu" data-g="menu" aria-label="Menu du duel">☰</button></div>
     ${G.menu ? menuHtml() : ''}${G.pop ? `<button class="spop" data-popv="${G.pop}" aria-label="Carte jouée par l’adversaire : ${esc(nameOf(G.pop))}"><img src="${img(G.pop, true)}" alt=""><span class="ell">${esc(nameOf(G.pop))}</span></button>` : ''}`;
@@ -209,6 +210,15 @@ function draw() {
   const snap = {}; [[sm, me], [so, ai]].forEach(([s, p]) => { s.m.forEach((c, i) => { if (c) snap[key(p, L().MZONE, i)] = c.code + ':' + c.position; }); s.s.forEach((c, i) => { if (c) snap[key(p, L().SZONE, i)] = c.code + ':' + c.position; }); });
   G.prev = snap; G.flash = null; G.hit = null;
   if (G.mode === 'host') pushView();
+}
+// Bouton rond des phases : affiche la phase actuelle, s'ouvre sur la liste des phases
+const PHASES = [['PIOCHE', 'Draw Phase', 'DP'], ['STANDBY', 'Standby Phase', 'SP'], ['MAIN 1', 'Main Phase 1', 'M1'], ['COMBAT', 'Battle Phase', 'BP'], ['MAIN 2', 'Main Phase 2', 'M2'], ['FIN', 'End Phase', 'EP']];
+const PH_GO = { 'COMBAT': 'bp', 'MAIN 2': 'm2', 'FIN': 'ep' };
+function phaseBtn(ph, myTurn, global) {
+  const can = new Set(global.map(g => g[0])); const cur = PHASES.find(p => p[0] === ph) || PHASES[2]; const any = can.size > 0;
+  const pop = G.phaseOpen ? `<div class="sph-pop" role="menu" aria-label="Phases du tour">${PHASES.map(([k, en, ab]) => { const go = PH_GO[k]; const ok = go && can.has(go); const on = k === ph;
+    return `<button class="sph-it ${on ? 'on' : ''} ${ok ? 'go' : ''}" ${ok ? `data-g="${go}"` : 'disabled'} role="menuitem"><b>${ab}</b><span>${en}</span>${on ? '<i>en cours</i>' : ok ? '<i>aller ›</i>' : ''}</button>`; }).join('')}</div>` : '';
+  return `<button class="sphb ${any ? 'live' : ''} ${myTurn ? '' : 'opp'}" data-g="phase" aria-label="Phase : ${cur[1]}${any ? ', toucher pour changer' : ''}" aria-expanded="${!!G.phaseOpen}"><b>${cur[2]}</b><small>${myTurn ? 'TON TOUR' : 'ADVERSE'}</small></button>${pop}`;
 }
 function menuHtml() {
   const acts = actionsFor(G.ask)[G.menu] || []; const code = G.menuCode;
@@ -220,9 +230,12 @@ document.addEventListener('click', async e => {
   const root = document.getElementById('sim'); if (!root || !G || !root.contains(e.target)) return;
   const pv = e.target.closest('[data-popv]'); if (pv) { viewCard(+pv.dataset.popv); return; }
   if (G.pop) { G.pop = null; root.querySelector('.spop')?.remove(); }
+  if (G.phaseOpen && !e.target.closest('[data-g]')) { G.phaseOpen = false; draw(); }
   const g = e.target.closest('[data-g]'); const O = getO(); const r = RT();
   if (g) {
     const k = g.dataset.g;
+    if (k === 'phase') { G.phaseOpen = !G.phaseOpen; buzz(5); draw(); return; }
+    G.phaseOpen = false;
     if (k === 'menu') return duelMenu();
     if (k === 'reset') return resetTraining();
     if (k === 'reopen' && G.ask) return openAsk(G.ask);

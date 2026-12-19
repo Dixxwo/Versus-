@@ -46,6 +46,24 @@ export default {
           return json({ data: [...(fr.data || []), ...(en.data || []).map(c => Object.assign(c, { name_en: c.name }))] }, 200, 86400);
         });
       }
+      if (p === '/api/deck') {
+        const u = url.searchParams.get('url') || '';
+        if (!/^https:\/\/(www\.)?ygoprodeck\.com\/deck\/[\w-]+$/.test(u)) return json({ error: 'lien' }, 400, 0);
+        return await cached(req, ctx, '/__c/deck?u=' + encodeURIComponent(u), 3600, async () => {
+          const r = await fetch(u, { headers: UA }); if (!r.ok) return json({ error: 'page' }, 404, 0);
+          const html = await r.text(); const out = { main: [], extra: [], side: [] };
+          for (const z of ['main', 'extra', 'side']) {
+            const m = html.match(new RegExp('var ' + z + 'deckjs\\s*=\\s*\'(\\[[^\']*\\])\''));
+            if (m) { try { out[z] = JSON.parse(m[1]).map(Number).filter(Boolean); } catch (e) {} }
+          }
+          if (!out.main.length) {
+            const sec = (id) => { const i = html.indexOf('id="' + id + '"'); if (i < 0) return ''; const j = html.indexOf('id="', i + 10); return html.slice(i, j > 0 ? j : i + 60000); };
+            const ids = s => [...s.matchAll(/data-cardid="(\d+)"/g)].map(x => +x[1]);
+            out.main = ids(sec('main_deck')); out.extra = ids(sec('extra_deck')); out.side = ids(sec('side_deck'));
+          }
+          return json(out, 200, 3600);
+        });
+      }
       if (p === '/api/archetypes') return await cached(req, ctx, '/__c/arch', 604800, async () => json(await ygo('archetypes.php'), 200, 604800));
       const m = p.match(/^\/card-img\/(small|big|art)\/(\d+)\.jpg$/);
       if (m) return await cached(req, ctx, p, 2592000, async () => {

@@ -35,7 +35,7 @@ export const cardsAll = () => tx('cards', 'readonly', s => s.getAll());
 const DEFAULT = () => ({
   v: 1, onboarded: false, created: Date.now(),
   profile: { pseudo: '', avatar: { kind: 'portrait', id: 'rival', ring: 0 } },
-  decks: [], collection: {}, matches: [], opponents: [], wishlistDone: {}
+  decks: [], collection: {}, matches: [], opponents: [], wishlistDone: {}, badges: {}, settings: { sound: true }
 });
 export const S = { data: DEFAULT(), cards: new Map() };
 export async function load() {

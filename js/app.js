@@ -4,9 +4,10 @@ import { R, setRender } from './screens.js';
 import { loadLive } from './duel.js';
 import { nav } from './ui.js';
 import { hydrate } from './frcard.js';
+import { particles, sound } from './fx.js';
 
 const app = document.getElementById('app');
-let cur = null;
+let cur = null; let prevName = '';
 function parse() {
   const h = location.hash.replace(/^#\/?/, '');
   const [path, q] = h.split('?'); const [name, arg] = path.split('/');
@@ -22,7 +23,8 @@ function render(keepScroll) {
   const body = r.html(arg);
   app.innerHTML = r.full ? body : `<main class="scr enter-no ${r.nav ? 'has-nav' : ''}">${body}</main>${r.nav ? nav(r.nav) : ''}`;
   document.getElementById('frame').hidden = !!r.full && name !== 'result';
-  if (changed) { window.scrollTo(0, 0); app.firstElementChild?.classList.add('enter'); } else window.scrollTo(0, y);
+  if (changed) { window.scrollTo(0, 0); const ORD = ['ygo', 'decks', 'deck', 'collection', 'stats']; const i1 = ORD.indexOf(prevName), i2 = ORD.indexOf(name); const dir = i1 >= 0 && i2 >= 0 && i1 !== i2 ? (i2 > i1 ? 'pg-r' : 'pg-l') : 'pg-in'; const el = app.firstElementChild; if (el && !r.full) { el.classList.add(dir); el.addEventListener('animationend', () => el.classList.remove(dir), { once: true }); } else el?.classList.add('enter'); } else window.scrollTo(0, y);
+  prevName = name;
   r.mount && r.mount(arg);
   const t = app.querySelector('h1,.hdr .gt'); document.title = 'Versus' + (t ? ' · ' + t.textContent.trim() : '');
 }
@@ -42,6 +44,7 @@ app.addEventListener('click', e => {
 const setNW = () => document.documentElement.style.setProperty('--nw', Math.min(innerWidth, 480) + 'px');
 addEventListener('resize', setNW); setNW();
 addEventListener('hashchange', () => render());
+document.addEventListener('click', e => { if (e.target.closest('.pg,#nav a,.ib,.chip,.tabsB button,.seg button')) sound('tap'); }, true);
 new MutationObserver(() => hydrate()).observe(document.body, { childList: true, subtree: true });
 addEventListener('cards-loaded', () => { if (!document.getElementById('sheet')) render(true); });
 
@@ -58,6 +61,7 @@ const pre = src => new Promise(r => { const i = new Image(); i.onload = i.onerro
   step(100);
   if (!location.hash && S.data.onboarded) history.replaceState(null, '', '#/');
   render();
+  particles();
   await handoff();
 })();
 

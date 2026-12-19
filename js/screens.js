@@ -1,5 +1,6 @@
 // Écrans Versus
 import { S, esc, save, toast, sheet, closeSheet, confirmBox, uid, pct, fmtDate, resetAll } from './core.js';
+import { sound } from './fx.js';
 import { search, ensure, img, cname, typeLine, attrFr, isExtra, kind, KIND_FR, BAN_FR, maxCopies } from './cards.js';
 import { ICON, hdr, sec, nav, seg, avatar, medal, toneOf, PORTRAITS, EMBLEMS, emblemSvg, RINGS, curVer, deckCounts, allIds, needs, missing, deckIssues, diff, changesTxt, coverOf, vcard, mcard, deckCardHtml, mstats, streak, bestStreak, deckById, heat, zoneCount } from './ui.js';
 
@@ -130,19 +131,17 @@ R.ygo = {
     const lw = last.filter(m => m.result === 'W').length;
     const fs = fav ? mstats(S.data.matches.filter(m => m.deckId === fav.id)) : null;
     return `<div class="row" style="margin-bottom:12px"><a href="#/profile">${avatar(null, 44)}</a><div class="grow"><div class="nm ell">${esc(pseudo())}</div><div class="lab">YU-GI-OH! · CARTES PHYSIQUES</div></div><a href="#/hub" class="ib" style="width:36px;color:var(--gold);display:flex;align-items:center;justify-content:center" aria-label="Changer d’arène"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg></a></div>
-    <img src="img/field.webp" alt="" style="width:100%;border-radius:8px;display:block;margin-bottom:12px;mask:linear-gradient(#000 75%,transparent);-webkit-mask:linear-gradient(#000 75%,transparent)">
-    <div class="pn stats enter" style="padding:18px 20px">
-      ${st.n ? `<div class="row" style="align-items:stretch"><div style="flex:1"><div class="gt num" style="font-size:46px">${st.rate}%</div><div class="lab" style="margin-top:6px">TAUX DE VICTOIRE · ${st.n} MATCH${st.n > 1 ? 'S' : ''}</div><div class="sb">Série en cours : <b class="win">${streak(M)}</b></div></div>
-        <div style="width:1px;background:linear-gradient(180deg,transparent,#b88a3a,transparent)"></div>
-        <div style="flex:1"><div class="lab" style="text-align:right">${last.length} DERNIERS <b class="win">${lw}V</b> · <b class="loss">${last.length - lw}D</b></div><div class="bars" style="margin-top:8px">${last.map(m => `<i class="${m.result === 'W' ? '' : 'l'}" style="height:${m.result === 'W' ? 100 : 45}%"></i>`).join('')}</div></div></div>`
-        : `<div class="empty"><b>Aucun duel pour l’instant</b>Lance ton premier duel avec le médaillon en bas.</div>`}
-      ${fav ? `<a href="#/deck/${fav.id}" class="pn row-p" style="margin-top:14px"><img src="${img(favCardId(fav))}" alt="" style="width:42px;height:58px;object-fit:cover;border-radius:3px"><div class="grow"><div class="lab">DECK FAVORI</div><div class="nm ell">${esc(fav.name)}</div><div class="sb">${fs.n ? `${fs.rate} % · ${fs.n} duel${fs.n > 1 ? 's' : ''} · ` : ''}v${fav.vers.length}</div></div><span class="pg sm">Modifier</span></a>`
-        : `<a href="#/decks" class="pg dark md" style="margin-top:12px">Créer mon premier deck</a>`}
+    <img src="img/field.webp" alt="" style="width:100%;border-radius:8px;display:block;margin-bottom:6px;mask:linear-gradient(#000 75%,transparent);-webkit-mask:linear-gradient(#000 75%,transparent)">
+    ${S.live && (S.live.free || S.live.games) ? `<a href="#/${S.live.free ? 'lp' : 'duel'}" class="pn row-p resume enter"><span class="medal" style="width:38px;height:38px">⚔</span><div class="grow"><div class="lab" style="color:var(--gold2)">DUEL EN COURS</div><div class="nm ell" style="font-size:14px">${S.live.free ? 'Duel libre' : 'contre ' + esc(S.live.opps.map(o => o.name).join(' & '))}</div><div class="sb num">${S.live.lp[0]} – ${S.live.lp[1]} PV${S.live.free ? '' : ' · manche ' + (S.live.games.length + 1)}</div></div><span class="pg sm">Reprendre</span></a>` : ''}
+    ${st.n ? `<a href="#/stats" class="mini-st enter"><div><b class="gt num">${st.rate}%</b><span>victoires</span></div><i></i><div><b class="gt num">${st.n}</b><span>match${st.n > 1 ? 's' : ''}</span></div><i></i><div><b class="gt num">${streak(M)}</b><span>série</span></div><i></i><div class="bars" style="height:30px;flex:1.4">${last.map(m => `<i class="${m.result === 'W' ? '' : 'l'}" style="height:${m.result === 'W' ? 100 : 45}%"></i>`).join('')}</div></a>` : ''}
+    <div class="homeb enter">
+      <a class="pg big" href="#/new"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3.5 3.5 L15 15 M13 17 L17 13 M15.5 15.5 L19.5 19.5 M20.5 3.5 L9 15 M7 13 L11 17 M8.5 15.5 L4.5 19.5"/></svg>Nouveau duel</a>
+      <div class="row" style="gap:10px"><a class="pg dark big2" href="#/lp">Points de vie</a><button class="pg dark big2" data-act="newdeck">Créer un deck</button></div>
     </div>
-    <div class="row" style="gap:8px;margin-top:12px"><a class="pg md" href="#/new" style="flex:1">⚔ Nouveau duel</a><a class="pg dark md" href="#/lp" style="flex:1">Points de vie</a></div>
     ${sec('Derniers duels', M.length ? '<a class="x" href="#/history">TOUT VOIR</a>' : '')}
     ${M.length ? `<div class="pn list">${M.slice(0, 4).map(matchRow).join('')}</div>` : `<div class="pn empty">Tes 4 derniers duels apparaîtront ici.</div>`}`;
-  }
+  },
+  act: { newdeck: () => newDeck() }
 };
 function matchRow(m) {
   const opp = m.opps?.map(o => o.name).join(' & ') || 'Adversaire'; const od = m.opps?.map(o => o.deck).filter(Boolean).join(' & ');
@@ -202,18 +201,30 @@ function heroDeck(d) {
 }
 function newDeck() {
   const el = sheet(`<div class="gt h2 center" style="margin-bottom:14px">Nouveau deck</div><label class="fld"><span>Nom du deck</span><input class="inp" id="dn" maxlength="30" placeholder="ex. Branded"></label>
-    <label class="fld"><span>Importer (optionnel)</span><textarea class="inp" id="di" placeholder="Colle une liste .ydk ou « 3 Ash Blossom »…"></textarea></label>
+    <label class="fld"><span>Importer (optionnel)</span><textarea class="inp" id="di" placeholder="Colle un lien YGOPRODeck, un lien ydke://, une liste .ydk ou « 3 Ash Blossom »…"></textarea></label>
     <button class="pg" data-x="ok">Créer</button>`);
   el.querySelector('[data-x=ok]').onclick = async () => {
     const name = el.querySelector('#dn').value.trim() || 'Nouveau deck';
     const d = { id: uid(), name, created: Date.now(), cover: null, notes: '', archived: false, vers: [{ n: 1, date: Date.now(), main: {}, extra: {}, side: {}, changes: [] }] };
     const txt = el.querySelector('#di').value.trim();
     if (txt) { try { await importInto(d, txt); } catch (e) { toast('Import partiel : ' + e.message); } }
-    S.data.decks.push(d); save(); closeSheet(); go('#/deck/' + d.id);
+    S.data.decks.push(d); save(); closeSheet(); go('#/deck/' + d.id); checkBadges();
   };
 }
 async function importInto(d, txt) {
   const v = curVer(d);
+  const yd = txt.match(/ydke:\/\/([A-Za-z0-9+/=]*)!([A-Za-z0-9+/=]*)!([A-Za-z0-9+/=]*)!?/);
+  if (yd) { // lien ydke (export YGOPRODeck, EDOPro…) : identifiants sur 4 octets
+    const ids = [];
+    ['main', 'extra', 'side'].forEach((z, i) => { const b = atob(yd[i + 1] || ''); for (let k = 0; k + 3 < b.length; k += 4) { const id = (b.charCodeAt(k) | b.charCodeAt(k + 1) << 8 | b.charCodeAt(k + 2) << 16 | b.charCodeAt(k + 3) << 24) >>> 0; v[z][id] = (v[z][id] || 0) + 1; ids.push(id); } });
+    await ensure(ids); return;
+  }
+  if (/^https?:\/\/(www\.)?ygoprodeck\.com\/deck\//i.test(txt.trim())) {
+    const r = await fetch('/api/deck?url=' + encodeURIComponent(txt.trim())); const j = r.ok ? await r.json() : {};
+    if (!j.main?.length) throw new Error('lien non reconnu, colle plutôt le lien ydke ou la liste .ydk');
+    ['main', 'extra', 'side'].forEach(z => (j[z] || []).forEach(id => { v[z][id] = (v[z][id] || 0) + 1; }));
+    await ensure([...j.main, ...(j.extra || []), ...(j.side || [])]); return;
+  }
   if (/#main|!side/.test(txt)) {
     let z = 'main'; const ids = [];
     for (const l of txt.split(/\r?\n/)) { const t = l.trim(); if (t === '#main') z = 'main'; else if (t === '#extra') z = 'extra'; else if (t === '!side') z = 'side'; else if (/^\d+$/.test(t)) { v[z][+t] = (v[z][+t] || 0) + 1; ids.push(t); } }
@@ -238,6 +249,7 @@ R.deck = {
     const ids = Object.keys(z).sort((a, b) => { const A = S.cards.get(+a), Bc = S.cards.get(+b); return (kind(A) > kind(Bc) ? 1 : kind(A) < kind(Bc) ? -1 : 0) || cname(a).localeCompare(cname(b)); });
     const ch = diff(curVer(d), v); const iss = deckIssues(v); const tot = c.monster + c.spell + c.trap || 1;
     return hdr(d.name, `VERSION ${d.vers.length} · CONSTRUCTEUR`, 'back', `<button class="ib opts" data-act="menu" aria-label="Options du deck">${ICON.opts}</button>`) + `
+    <div class="row dtools"><button class="pg dark sm" data-act="hand">🃏 Tester une main</button><button class="pg dark sm" data-act="anal">📊 Analyse</button></div>
     <label class="search"><span class="sr">Chercher une carte</span><input id="cs" type="search" enterkeyhint="search" placeholder="Chercher une carte (FR ou EN)…" value="${esc(B.q)}" autocomplete="off"></label>
     <div style="margin:8px 0 10px">${['', 'monster', 'spell', 'trap'].map(k => `<button class="chip ${B.kind === k ? 'on' : ''}" data-act="kind" data-v="${k}">${k ? KIND_FR[k] : 'Tout'}</button>`).join('')}</div>
     <div id="results">${resultsHtml(v)}</div>
@@ -263,7 +275,8 @@ R.deck = {
     kind: (e, b) => { B.kind = b.dataset.v; runSearch(); },
     add: (e, b) => addCard(+b.dataset.v, 1),
     card: (e, b) => cardSheet(+b.dataset.v),
-    savever: saveVersion, menu: deckMenu
+    savever: saveVersion, menu: deckMenu,
+    hand: () => handSheet(B.dirty.v), anal: () => analysisSheet(B.dirty.v)
   }
 };
 function resultsHtml(v) {
@@ -345,6 +358,52 @@ async function shareText(name, txt) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
 
+
+function collValue() { let v = 0; for (const [id, q] of Object.entries(S.data.collection)) { const p = parseFloat(S.cards.get(+id)?.price); if (p) v += p * q; } return v.toLocaleString('fr-FR', { maximumFractionDigits: v < 100 ? 2 : 0 }); }
+/* ---------- Outils du deck : main de départ, probabilités, analyse ---------- */
+const comb = (n, k) => { if (k < 0 || k > n) return 0; let r = 1; for (let i = 1; i <= k; i++) r = r * (n - k + i) / i; return r; };
+const pAtLeast1 = (N, K, n) => N ? 1 - comb(N - K, n) / comb(N, n) : 0;
+function handSheet(v) {
+  const pool = Object.entries(v.main).flatMap(([id, q]) => Array(q).fill(+id));
+  if (pool.length < 5) return toast('Il faut au moins 5 cartes dans le Main Deck');
+  let deck = [], hand = [], n = 5;
+  const deal = () => { deck = [...pool]; for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; } hand = deck.splice(0, n); };
+  deal();
+  const el = sheet(`<div class="gt h2 center">Main de départ</div><p class="center sb" style="margin:4px 0 12px">Tirage au hasard dans ton Main Deck (${pool.length} cartes)</p>
+    <div class="seg" data-seg="hn" style="margin-bottom:12px"></div><div class="hand" id="hand"></div>
+    <div class="row" style="gap:10px;margin-top:14px"><button class="pg md" id="hn1" style="flex:1">Nouvelle main</button><button class="pg dark md" id="hd1" style="flex:1">Piocher +1</button></div>
+    <p class="center sb" id="hrest" style="margin-top:8px"></p>`);
+  const draw = () => {
+    el.querySelector('[data-seg=hn]').outerHTML = seg('hn', [['5', 'Je commence (5)'], ['6', 'Second (6)']], String(n));
+    el.querySelector('#hand').innerHTML = hand.map((id, i) => `<button class="hc" data-hc="${id}" style="animation-delay:${i * 60}ms">${vcard(id, 'hand-vc')}</button>`).join('');
+    el.querySelector('#hrest').textContent = deck.length + ' cartes restantes dans le deck';
+  };
+  draw(); sound('card');
+  el.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.closest('[data-seg=hn]')) { n = +b.dataset.v; deal(); draw(); sound('card'); }
+    if (b.id === 'hn1') { deal(); draw(); sound('card'); }
+    if (b.id === 'hd1') { if (!deck.length) return toast('Plus de carte à piocher'); hand.push(deck.shift()); draw(); sound('card'); }
+    if (b.dataset.hc) cardSheet(+b.dataset.hc);
+  });
+}
+function analysisSheet(v) {
+  const N = zoneCount(v.main); if (!N) return toast('Ton Main Deck est vide');
+  const c = deckCounts(v); const lv = {}, at = {}, ex = {};
+  for (const [id, q] of Object.entries(v.main)) { const k = S.cards.get(+id); if (!k) continue; if (kind(k) === 'monster') { const L = k.level || 0; lv[L] = (lv[L] || 0) + q; if (k.attr) at[k.attr] = (at[k.attr] || 0) + q; } }
+  for (const [id, q] of Object.entries(v.extra)) { const k = S.cards.get(+id); const t = (k?.frameType || '').replace('_pendulum', ''); const T = { fusion: 'Fusion', synchro: 'Synchro', xyz: 'Xyz', link: 'Lien' }[t] || 'Autre'; ex[T] = (ex[T] || 0) + q; }
+  const bars = (obj, lab, max) => { const m = Math.max(1, ...Object.values(obj)); return Object.entries(obj).sort((a, b) => (+a[0] || a[0]) > (+b[0] || b[0]) ? 1 : -1).map(([k, q]) => `<div class="abar"><span>${lab(k)}</span><i style="width:${q / m * 100}%"></i><b class="num">${q}</b></div>`).join('') || '<div class="sb">—</div>'; };
+  const ATTR = { LIGHT: 'Lumière', DARK: 'Ténèbres', EARTH: 'Terre', WATER: 'Eau', FIRE: 'Feu', WIND: 'Vent', DIVINE: 'Divin' };
+  const probs = Object.entries(v.main).sort((a, b) => b[1] - a[1] || cname(a[0]).localeCompare(cname(b[0]))).map(([id, q]) => `<div class="prow"><span class="ell grow">${esc(cname(id))} <span class="sb">×${q}</span></span><b class="num">${Math.round(pAtLeast1(N, q, 5) * 100)} %</b><b class="num dim">${Math.round(pAtLeast1(N, q, 6) * 100)} %</b></div>`).join('');
+  sheet(`<div class="gt h2 center" style="margin-bottom:12px">Analyse du deck</div>
+    <div class="kpis"><div class="kpi"><b class="num">${N}</b><span>Main</span></div><div class="vsep"></div><div class="kpi"><b class="num" style="color:#e0a24a">${c.monster}</b><span>Monstres</span></div><div class="vsep"></div><div class="kpi"><b class="num" style="color:#4a9ad6">${c.spell}</b><span>Magies</span></div><div class="vsep"></div><div class="kpi"><b class="num" style="color:#9a5ad6">${c.trap}</b><span>Pièges</span></div></div>
+    ${sec('Niveaux des monstres')}<div class="pn">${bars(lv, k => k === '0' ? 'Lien/—' : 'Niv. ' + k)}</div>
+    ${sec('Attributs')}<div class="pn">${bars(at, k => ATTR[k] || k)}</div>
+    ${Object.keys(ex).length ? sec('Extra Deck') + `<div class="pn">${bars(ex, k => k)}</div>` : ''}
+    ${sec('Probabilités en main')}<div class="pn"><div class="prow lab"><span class="grow">AU MOINS 1 EXEMPLAIRE</span><b>EN 1ER</b><b>EN 2ND</b></div>${probs}</div>
+    <p class="sb center">Calcul sur ${N} cartes, main de 5 (en 1er) ou 6 (en 2nd).</p>`);
+}
+
 /* ---------- 11. Collection ---------- */
 const C = { tab: 'shop', q: '', res: [] };
 R.collection = {
@@ -360,7 +419,7 @@ R.collection = {
     const fan = Object.keys(col).slice(0, 3);
     return `<h1 class="gt h1 center" style="margin:6px 0 14px">Ma collection</h1>
     <div class="row" style="gap:14px;align-items:center"><div style="position:relative;width:46%;height:150px;flex:none">${(fan.length ? fan : [null, null, null]).map((id, i) => `<img src="${img(id || [46986414, 89631139, 38033121][i])}" alt="" onerror="this.src='img/hero.webp'" style="position:absolute;left:${4 + i * 20}%;top:${i === 1 ? 0 : 10}px;width:48%;aspect-ratio:59/86;object-fit:cover;border-radius:6px;transform:rotate(${(i - 1) * 9}deg);box-shadow:0 0 0 2px #b88a3a,0 10px 20px rgba(0,0,0,.7)">`).join('')}</div>
-      <div class="grow">${[[tot, 'CARTES POSSÉDÉES'], [diffN, 'CARTES DIFFÉRENTES'], [`${complete} / ${D.length}`, 'DECKS COMPLETS']].map(([n, l], i) => `<div style="padding:6px 0;${i < 2 ? 'border-bottom:1px solid rgba(212,166,81,.2)' : ''}"><div class="gt num" style="font-size:24px">${n}</div><div class="lab">${l}</div></div>`).join('')}</div></div>
+      <div class="grow">${[[tot, 'CARTES POSSÉDÉES'], [`${collValue()} €`, 'VALEUR ESTIMÉE'], [`${complete} / ${D.length}`, 'DECKS COMPLETS']].map(([n, l], i) => `<div style="padding:6px 0;${i < 2 ? 'border-bottom:1px solid rgba(212,166,81,.2)' : ''}"><div class="gt num" style="font-size:24px">${n}</div><div class="lab">${l}</div></div>`).join('')}</div></div>
     <div class="sp"></div>${seg('ctab', [['cards', 'Mes cartes'], ['shop', 'Liste d’achats']], C.tab)}
     ${C.tab === 'shop' ? `
       ${sec('Cartes manquantes', `<span class="lab" style="order:3">${shop.reduce((a, b) => a + b[1], 0)} À ACHETER</span>`)}
@@ -390,6 +449,54 @@ R.collection = {
   seg: { ctab: v => { C.tab = v; render(); } }
 };
 
+
+/* ---------- Succès ---------- */
+export const BADGES = [
+  ['first', 'Premier duel', 'Joue ton premier match', D => D.matches.length >= 1],
+  ['win1', 'Première victoire', 'Gagne un match', D => D.matches.some(m => m.result === 'W')],
+  ['win10', 'Duelliste confirmé', '10 victoires', D => D.matches.filter(m => m.result === 'W').length >= 10],
+  ['win50', 'Maître du jeu', '50 victoires', D => D.matches.filter(m => m.result === 'W').length >= 50],
+  ['streak3', 'En feu', '3 victoires d’affilée', D => bestStreak(D.matches) >= 3],
+  ['streak5', 'Invincible', '5 victoires d’affilée', D => bestStreak(D.matches) >= 5],
+  ['sweep', 'Sans appel', 'Gagner un BO3 2–0', D => D.matches.some(m => m.bo === 3 && m.result === 'W' && m.games.length === 2)],
+  ['comeback', 'Retour gagnant', 'Gagner un BO3 après avoir perdu la 1re manche', D => D.matches.some(m => m.result === 'W' && m.games[0] && !m.games[0].win)],
+  ['tag', 'Esprit d’équipe', 'Jouer un match en 2v2', D => D.matches.some(m => m.format === '2v2')],
+  ['decks3', 'Architecte', 'Créer 3 decks', D => D.decks.length >= 3],
+  ['coll100', 'Collectionneur', '100 cartes en collection', D => Object.values(D.collection).reduce((a, b) => a + b, 0) >= 100],
+  ['rivals5', 'Globe-trotter', 'Affronter 5 adversaires différents', D => new Set(D.matches.flatMap(m => m.opps.map(o => o.name))).size >= 5]
+];
+export function checkBadges() {
+  S.data.badges ||= {}; const got = [];
+  for (const [k, t, , f] of BADGES) if (!S.data.badges[k] && f(S.data)) { S.data.badges[k] = Date.now(); got.push(t); }
+  if (got.length) { save(); setTimeout(() => { sound('badge'); toast('🏅 Succès débloqué : ' + got.join(', ')); }, 900); }
+}
+const badgeIcon = k => `<svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><defs><linearGradient id="bg${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff1c4"/><stop offset=".5" stop-color="#d9a64e"/><stop offset="1" stop-color="#7a5218"/></linearGradient></defs><path d="M20 2 L35 10 V24 C35 31 28 36 20 38 C12 36 5 31 5 24 V10 Z" fill="url(#bg${k})"/><path d="M20 7 L30 12.5 V23.5 C30 28.5 25.5 32 20 33.5 C14.5 32 10 28.5 10 23.5 V12.5 Z" fill="#1a120a"/><path d="M20 12 l2.6 5.3 5.8.8 -4.2 4.1 1 5.8 -5.2-2.7 -5.2 2.7 1-5.8 -4.2-4.1 5.8-.8z" fill="url(#bg${k})"/></svg>`;
+function badgesHtml() {
+  const B = S.data.badges || {}; const n = BADGES.filter(b => B[b[0]]).length;
+  return sec('Succès', `<span class="lab" style="order:3">${n} / ${BADGES.length}</span>`) + `<div class="badges">${BADGES.map(([k, t, d]) => `<div class="badge-c ${B[k] ? 'on' : ''}" title="${esc(d)}">${badgeIcon(k)}<b>${esc(t)}</b><span>${esc(d)}</span></div>`).join('')}</div>`;
+}
+/* ---------- Bilan du mois ---------- */
+const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+function monthHtml() {
+  const now = new Date(); const y = now.getFullYear(), mo = now.getMonth();
+  const inM = (m, Y, Mo) => { const d = new Date(m.date); return d.getFullYear() === Y && d.getMonth() === Mo; };
+  const M = S.data.matches.filter(m => inM(m, y, mo)); const pm = mo ? [y, mo - 1] : [y - 1, 11]; const P = S.data.matches.filter(m => inM(m, ...pm));
+  if (!M.length) return sec('Bilan de ' + MOIS[mo]) + '<div class="pn empty">Pas encore de match ce mois-ci.</div>';
+  const st = mstats(M), ps = mstats(P); const diffR = P.length ? st.rate - ps.rate : null;
+  const byDeck = {}; M.forEach(m => { const k = m.deckName || '—'; (byDeck[k] ||= []).push(m); });
+  const best = Object.entries(byDeck).map(([k, l]) => [k, mstats(l)]).sort((a, b) => b[1].w - a[1].w || b[1].rate - a[1].rate)[0];
+  const opp = {}; M.forEach(m => m.opps.forEach(o => { (opp[o.name] ||= { w: 0, l: 0 }); m.result === 'W' ? opp[o.name].w++ : opp[o.name].l++; }));
+  const nem = Object.entries(opp).filter(o => o[1].l > o[1].w).sort((a, b) => (b[1].l - b[1].w) - (a[1].l - a[1].w))[0];
+  const od = {}; M.forEach(m => m.opps.forEach(o => { if (o.deck) od[o.deck] = (od[o.deck] || 0) + 1; })); const topOd = Object.entries(od).sort((a, b) => b[1] - a[1])[0];
+  return sec('Bilan de ' + MOIS[mo]) + `<div class="pn month">
+    <div class="row" style="align-items:baseline;gap:10px"><span class="gt num" style="font-size:40px">${st.rate}%</span><span class="sb">de victoires · ${st.w} V – ${st.l} D</span></div>
+    ${diffR != null ? `<div class="sb" style="margin:2px 0 10px">${diffR >= 0 ? '▲' : '▼'} <b class="${diffR >= 0 ? 'win' : 'loss'}">${Math.abs(diffR)} pts</b> par rapport à ${MOIS[pm[1]]}</div>` : '<div class="sp"></div>'}
+    <div class="mgrid"><div><span>Meilleur deck</span><b>${esc(best[0])}</b><i>${best[1].w} victoire${best[1].w > 1 ? 's' : ''}</i></div>
+    <div><span>Bête noire</span><b>${nem ? esc(nem[0]) : 'Aucune'}</b><i>${nem ? nem[1].w + ' – ' + nem[1].l : 'bravo'}</i></div>
+    <div><span>Deck le plus affronté</span><b>${topOd ? esc(topOd[0]) : '—'}</b><i>${topOd ? topOd[1] + ' fois' : ''}</i></div>
+    <div><span>Matchs joués</span><b class="num">${st.n}</b><i>${P.length ? P.length + ' le mois dernier' : ''}</i></div></div></div>`;
+}
+
 /* ---------- 12. Stats ---------- */
 let statP = 'all';
 R.stats = {
@@ -398,7 +505,7 @@ R.stats = {
     const now = Date.now(); const lim = { month: 30, year: 365, all: 1e6 }[statP] * 864e5;
     const M = S.data.matches.filter(m => now - m.date <= lim).sort((a, b) => a.date - b.date);
     const st = mstats(M);
-    if (!M.length) return `<div class="row"><h1 class="gt h1 grow" style="margin:6px 0 14px">Stats</h1></div>${seg('per', [['month', 'Mois'], ['year', 'Année'], ['all', 'Tout']], statP)}<div class="sp"></div><div class="pn empty"><b>Pas encore de stats</b>Tes graphiques apparaîtront après ton premier duel.</div>`;
+    if (!M.length) return `<div class="row"><h1 class="gt h1 grow" style="margin:6px 0 14px">Stats</h1></div>${seg('per', [['month', 'Mois'], ['year', 'Année'], ['all', 'Tout']], statP)}<div class="sp"></div><div class="pn empty"><b>Pas encore de stats</b>Tes graphiques apparaîtront après ton premier duel.</div>${badgesHtml()}`;
     // courbe : taux cumulé par mois
     const by = {}; M.forEach(m => { const d = new Date(m.date); const k = d.getFullYear() * 100 + d.getMonth(); (by[k] ||= []).push(m); });
     const keys = Object.keys(by).sort().slice(-6); const pts = keys.map(k => mstats(by[k]).rate);
@@ -427,7 +534,7 @@ R.stats = {
     ${myD.length && oppD.length ? `<div class="pn chart" style="margin-top:12px"><div class="gt h3" style="margin-bottom:8px">Matchups de mes decks</div><table class="mut-t"><tr><th></th>${oppD.map(o => `<th>${esc(o.toUpperCase().slice(0, 10))}</th>`).join('')}</tr>${myD.map(md => `<tr><td class="rl">${esc(md.toUpperCase().slice(0, 10))}</td>${oppD.map(od => { const r = cell(md, od); return `<td style="${heat(r)}">${r == null ? '·' : r + '%'}</td>`; }).join('')}</tr>`).join('')}</table></div>` : ''}
     <div class="row" style="gap:10px;margin-top:12px;align-items:stretch">${[['En commençant', r1, g1.length], ['En jouant second', r2, g2.length]].map(([l, r, n]) => `<div class="pn small grow" style="padding:14px"><div class="cz" style="font-size:10px;letter-spacing:1px;color:var(--gold2);text-transform:uppercase">${l}</div><div class="gt num" style="font-size:28px">${n ? r + ' %' : '—'}</div><div style="height:4px;border-radius:2px;background:#2a1d0e;margin:6px 0"><div style="height:100%;width:${r}%;border-radius:2px;background:linear-gradient(90deg,#c99540,#fbe7b1)"></div></div><div class="sb">${n} manche${n > 1 ? 's' : ''}</div></div>`).join('')}</div>
     ${opps.length ? `<div class="pn" style="margin-top:12px"><div class="gt h3" style="margin-bottom:6px">Adversaires</div>${opps.slice(0, 6).map(([n, s], i) => `<div class="row" style="padding:7px 0;${i ? 'border-top:1px solid rgba(212,166,81,.15)' : ''}">${medal(n, 30, toneOf(n))}<span class="grow cz" style="color:var(--cream)">${i + 1}. ${esc(n)}</span><b class="num">${s.w} – ${s.l}</b></div>`).join('')}${nemesis ? `<div class="sb" style="margin-top:8px">Bête noire : <b class="loss">${esc(nemesis[0])}</b> (${nemesis[1].w} – ${nemesis[1].l})</div>` : ''}</div>` : ''}
-    ${mates.length ? `<div class="pn" style="margin-top:12px"><div class="gt h3" style="margin-bottom:6px">Coéquipiers en 2v2</div>${mates.slice(0, 4).map(([n, s]) => `<div class="row" style="padding:6px 0">${medal(n, 28, toneOf(n))}<span class="grow">${esc(n)}</span><span class="sb">${s.n} match${s.n > 1 ? 's' : ''}</span><b class="num win" style="margin-left:8px">${s.rate}%</b></div>`).join('')}</div>` : ''}`;
+    ${mates.length ? `<div class="pn" style="margin-top:12px"><div class="gt h3" style="margin-bottom:6px">Coéquipiers en 2v2</div>${mates.slice(0, 4).map(([n, s]) => `<div class="row" style="padding:6px 0">${medal(n, 28, toneOf(n))}<span class="grow">${esc(n)}</span><span class="sb">${s.n} match${s.n > 1 ? 's' : ''}</span><b class="num win" style="margin-left:8px">${s.rate}%</b></div>`).join('')}</div>` : ''}${monthHtml()}${badgesHtml()}`;
   },
   seg: { per: v => { statP = v; render(); } }
 };
@@ -483,7 +590,7 @@ R.avatar = {
 
 /* ---------- Réglages ---------- */
 R.settings = {
-  html: () => hdr('Réglages') + `<div class="pn form" style="padding:20px"><div class="gt h3">Sauvegarde</div><p class="sb">Tes données sont sur ce téléphone. Exporte une sauvegarde de temps en temps (fichier à garder dans tes fichiers ou ton cloud).</p>
+  html: () => hdr('Réglages') + `<div class="pn form" style="padding:16px 20px;margin-bottom:14px"><div class="row" style="justify-content:space-between"><div><div class="gt h3">Sons</div><div class="sb">Appuis, dégâts, victoire, succès</div></div><button class="tgl ${S.data.settings?.sound !== false ? 'on' : ''}" data-act="snd" role="switch" aria-checked="${S.data.settings?.sound !== false}" aria-label="Sons"><i></i></button></div></div><div class="pn form" style="padding:20px"><div class="gt h3">Sauvegarde</div><p class="sb">Tes données sont sur ce téléphone. Exporte une sauvegarde de temps en temps (fichier à garder dans tes fichiers ou ton cloud).</p>
       <div class="col"><button class="pg md" data-act="exp">Exporter une sauvegarde</button><label class="pg dark md" style="cursor:pointer">Importer une sauvegarde<input type="file" accept=".json,application/json" id="imp" class="sr"></label></div></div>
     <div class="sp"></div><div class="pn"><div class="gt h3">À propos</div><p class="sb">Versus 1.0 · données de cartes : YGOPRODeck (noms français non officiels). Appli non affiliée à Konami.</p>
       <p class="sb">${S.data.decks.length} decks · ${S.data.matches.length} matchs · ${Object.keys(S.data.collection).length} cartes en collection</p></div>
@@ -495,6 +602,7 @@ R.settings = {
       S.data = Object.assign(S.data, d); save(); toast('Sauvegarde importée'); render(); } catch (err) { toast('Fichier de sauvegarde invalide'); }
   }),
   act: {
+    snd: () => { S.data.settings ||= {}; S.data.settings.sound = S.data.settings.sound === false; save(); render(); if (S.data.settings.sound) sound('badge'); },
     exp: () => shareText(`versus-sauvegarde-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(S.data)),
     reset: async () => { if (await confirmBox('Effacer tous tes decks, matchs et ta collection ? C’est définitif.', 'Tout effacer', true)) { await resetAll(); toast('Données effacées'); go('#/'); } }
   }

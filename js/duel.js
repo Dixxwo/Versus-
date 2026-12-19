@@ -9,6 +9,8 @@ const go = h => { location.hash = h; };
 let L = null; // duel en cours
 export async function loadLive() { try { L = await kvGet('live') || null; } catch (e) { L = null; } S.live = L; }
 const saveLive = () => { S.live = L; return kvSet('live', L).catch(() => {}); };
+export function cancelLive() { L = null; clearInterval(tick); return saveLive(); }
+async function askCancel() { closeSheet(); if (await confirmBox('Annuler ce duel ? Il ne comptera ni comme victoire ni comme défaite.', 'Annuler le duel', true, 'Continuer')) { await cancelLive(); toast('Duel annulé'); go('#/ygo'); } }
 
 /* ---------- préparation ---------- */
 let P = null;
@@ -195,11 +197,11 @@ function logSheet() {
   sheet(`<div class="gt h2 center" style="margin-bottom:10px">Historique de la manche</div><div class="hist">${rows || '<div class="empty">Aucun changement</div>'}</div>`);
 }
 async function freeEnd() {
-  const el = sheet(`<div class="gt h2 center" style="margin-bottom:14px">Duel libre</div><div class="col"><button class="pg md" data-x="reset">Remettre à ${L.start}</button><button class="pg dark md" data-x="save">Enregistrer ce duel dans mes stats</button><button class="pg dark md" data-x="quit">Quitter</button></div>`);
+  const el = sheet(`<div class="gt h2 center" style="margin-bottom:14px">Duel libre</div><div class="col"><button class="pg md" data-x="reset">Remettre à ${L.start}</button><button class="pg dark md" data-x="save">Enregistrer ce duel dans mes stats</button><button class="pg red md" data-x="quit">Annuler le duel</button></div><p class="center sb" style="margin-top:8px">Annuler : rien n’est enregistré.</p>`);
   el.addEventListener('click', e => {
     const x = e.target.closest('[data-x]')?.dataset.x; if (!x) return; closeSheet();
     if (x === 'reset') { L.lp = [L.start, L.start]; L.log = []; saveLive(); render(); }
-    if (x === 'quit') { L = null; saveLive(); go('#/ygo'); }
+    if (x === 'quit') { askCancel(); return; }
     if (x === 'save') { P = freshP(); P.start = L.start; L = null; go('#/new'); toast('Indique ton adversaire puis « Enregistrer un match déjà joué »'); }
   });
 }
@@ -213,12 +215,14 @@ function endGameSheet(iWon) {
     <div class="lab" style="margin:14px 0 6px">J’AI JOUÉ</div><div id="sg1">${seg('first', [['1', 'Premier'], ['0', 'Second']], first ? '1' : '0')}</div>
     <div class="row" style="justify-content:space-between;margin-top:14px"><span class="cz" style="font-size:13px">Side deck utilisé</span><button class="chk ${side ? 'on' : ''}" id="sd" aria-pressed="${side}">${side ? '✓' : ''}</button></div>
     <div class="sp"></div><button class="pg" id="vg" ${win == null ? 'disabled' : ''}>Valider la manche</button>
-    ${L.games.length ? '<button class="lnk" id="cancelg" style="display:block;margin:8px auto 0">Annuler la dernière manche</button>' : ''}`);
+    ${L.games.length ? '<button class="lnk" id="cancelg" style="display:block;margin:8px auto 0">Annuler la dernière manche</button>' : ''}
+    <button class="lnk danger" id="canceld" style="display:block;margin:10px auto 0">✕ Annuler le duel (ni victoire ni défaite)</button>`);
   el.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.w) { win = b.dataset.w === '1'; el.querySelectorAll('[data-w]').forEach(x => { x.className = 'pg md ' + ((x.dataset.w === '1') === win ? (win ? '' : 'red') : 'dark'); }); el.querySelector('#vg').disabled = false; }
     if (b.closest('[data-seg=first]')) { first = b.dataset.v === '1'; el.querySelector('#sg1').innerHTML = seg('first', [['1', 'Premier'], ['0', 'Second']], first ? '1' : '0'); }
     if (b.id === 'sd') { side = !side; b.classList.toggle('on', side); b.textContent = side ? '✓' : ''; b.setAttribute('aria-pressed', side); }
+    if (b.id === 'canceld') { askCancel(); return; }
     if (b.id === 'cancelg') { L.games.pop(); saveLive(); closeSheet(); render(); }
     if (b.id === 'vg' && win != null) {
       L.games.push({ win, first, side, lp: L.quick ? null : L.lp[0], dur: ckMs() > 0 ? ckMs() : null, turns: L.turn || null }); L.lp = [L.start, L.start]; L.log = []; L.ck = { on: false, acc: 0, at: 0 }; L.turn = 1; L.tokens = []; saveLive(); closeSheet();

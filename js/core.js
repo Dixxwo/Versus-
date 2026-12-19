@@ -80,10 +80,10 @@ function dragClose(sh) {
     else { sh.style.transition = 'transform .25s cubic-bezier(.2,.8,.2,1)'; sh.style.transform = ''; } });
 }
 export function closeSheet() { document.getElementById('sheet')?.remove(); }
-export function confirmBox(text, okLabel = 'Confirmer', danger = false) {
+export function confirmBox(text, okLabel = 'Confirmer', danger = false, noLabel = 'Annuler') {
   return new Promise(res => {
     const el = sheet(`<div class="center" style="padding:6px 0 14px"><div class="gt h3" style="margin-bottom:10px">${esc(text)}</div></div>
-      <div class="row"><button class="pg dark md" data-x="no">Annuler</button><button class="pg md ${danger ? 'red' : ''}" data-x="ok">${esc(okLabel)}</button></div>`);
+      <div class="row"><button class="pg dark md" data-x="no">${esc(noLabel)}</button><button class="pg md ${danger ? 'red' : ''}" data-x="ok">${esc(okLabel)}</button></div>`);
     el.addEventListener('click', e => { const b = e.target.closest('[data-x]'); if (!b) return; closeSheet(); res(b.dataset.x === 'ok'); });
   });
 }

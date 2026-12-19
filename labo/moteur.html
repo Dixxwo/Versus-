@@ -19,16 +19,19 @@ a{color:#f0cf7f}
 <p style="text-align:center;margin-top:18px"><a href="/">Retour à Versus</a></p>
 <script>window.addEventListener('error',function(e){var r=document.getElementById('res');r.className='res ko';r.innerHTML='<b>❌ Erreur</b><span>'+(e.message||'inconnue')+'</span>';});</script>
 <script type="module">
-import createCore, * as O from './dist/index.js';
+let createCore, O;
 const FR = { 88241506: 'Jeune Fille aux Yeux Bleus', 89631139: 'Dragon Blanc aux Yeux Bleus', 71039903: 'Pierre Blanche de l’Ancien', 79814787: 'Pierre Blanche de la Légende', 53129443: 'Trou Noir', 15025844: 'Elfe Mystique' };
 const box = document.getElementById('o'); const log = (s, cls = '') => { const d = document.createElement('div'); d.className = 'l ' + cls; d.textContent = s; box.appendChild(d); };
 const stat = (ok, t, sub) => { const r = document.getElementById('res'); r.className = 'res ' + (ok ? 'ok' : 'ko'); r.innerHTML = '<b>' + t + '</b><span>' + sub + '</span>'; };
 log('Appareil : ' + navigator.userAgent.replace(/^Mozilla\/5\.0 /, ''), 'dim');
 try {
+try { O = await import('./dist/index.js?v=2'); createCore = O.default; log('module index.js : OK', 'dim'); } catch (e) { log('module index.js : ' + (e && e.message), 'err'); throw e; }
 const B = await (await fetch('bundle.json?v=1')).json();
 const cards = new Map(), names = new Map();
 for (const r of B.cards) { const sc = BigInt(r.setcode), setcodes = []; for (let i = 0n; i < 4n; i++) { const v = Number((sc >> (i * 16n)) & 0xffffn); if (v) setcodes.push(v); } const lvl = Number(r.level);
   cards.set(+r.id, { code: +r.id, alias: +r.alias, setcodes, type: +r.type, level: lvl & 0xff, attribute: +r.attribute, race: BigInt(r.race), attack: +r.atk, defense: +r.def, lscale: (lvl >> 24) & 0xff, rscale: (lvl >> 16) & 0xff, link_marker: 0 }); names.set(+r.id, FR[+r.id] || r.name); }
+for (const f of ['index.js', 'chunk-6GYI7QPM.js', 'chunk-L5TW24SS.js', 'ocgcore.sync-VACWSK37.js', 'ocgcore.sync-QT457TNR.js', 'ocgcore.sync.wasm']) { try { const r = await fetch('./dist/' + f, { cache: 'no-store' }); const b = await r.arrayBuffer(); log('fichier ' + f + ' : ' + r.status + ' · ' + Math.round(b.byteLength / 1024) + ' Ko', r.ok ? 'dim' : 'err'); } catch (e) { log('fichier ' + f + ' : échec ' + e.message, 'err'); } }
+for (const f of ['ocgcore.sync-VACWSK37.js', 'ocgcore.sync-QT457TNR.js']) { try { await import('./dist/' + f); log('module ' + f + ' : OK', 'dim'); } catch (e) { log('module ' + f + ' : ' + (e && e.message), 'err'); } }
 const t0 = performance.now(); const lib = await createCore({ sync: true }); log('moteur chargé en ' + Math.round(performance.now() - t0) + ' ms');
 const h = lib.createDuel({ flags: O.OcgDuelMode.MODE_MR5, seed: [1n, 2n, 3n, 4n], team1: { drawCountPerTurn: 1, startingDrawCount: 5, startingLP: 8000 }, team2: { drawCountPerTurn: 1, startingDrawCount: 5, startingLP: 8000 },
   cardReader: c => cards.get(c) ?? null, scriptReader: s => B.scripts[s] ?? null, errorHandler: (t, x) => log('[moteur] ' + x, 'err') });

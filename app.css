@@ -336,3 +336,6 @@ body.with-nav #frame{bottom:calc(70px + var(--safe-b));border-bottom-width:24px;
 
 .sheet .pg{white-space:normal;line-height:1.15;min-width:0}
 .sheet .row{min-width:0}
+
+.ycw.res-vc{width:52px;max-width:none;margin:0;flex:none;border-radius:3px;box-shadow:0 3px 8px rgba(0,0,0,.6)}
+.res{cursor:pointer}

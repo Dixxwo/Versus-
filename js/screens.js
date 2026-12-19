@@ -94,7 +94,7 @@ R.enter = {
 // Choix de la carte fétiche : cartes du deck fétiche + recherche
 function pickFavCard() {
   const fav = favDeck(); const own = fav ? allIds(curVer(fav)) : [];
-  const row = c => `<div class="res"><img src="${img(c.id)}" alt="" loading="lazy" onerror="this.src='img/hero.webp'"><div class="grow"><div class="n ell">${esc(c.name)}</div><div class="s ell">${esc(typeLine(c))}</div></div><button class="pg sm" data-fc="${c.id}">Choisir</button></div>`;
+  const row = c => `<div class="res" data-act="card" data-v="${c.id}">${vcard(c.id, 'res-vc')}<div class="grow"><div class="n ell">${esc(c.name)}</div><div class="s ell">${esc(typeLine(c))}</div></div><button class="pg sm" data-fc="${c.id}">Choisir</button></div>`;
   const el = sheet(`<div class="gt h2 center" style="margin-bottom:12px">Ta carte fétiche</div><input class="inp" id="fcq" placeholder="Chercher une carte (ex. Albaz)"><div id="fcr" style="max-height:52dvh;overflow:auto;margin-top:10px">${own.length ? `<div class="lab" style="margin:4px 0 6px">DANS ${esc(fav.name.toUpperCase())}</div>` + own.map(id => row(S.cards.get(Number(id)) || { id, name: cname(id) })).join('') : '<p class="sb center">Tape au moins 2 lettres.</p>'}</div>
     ${P().favCard ? '<button class="lnk" id="fcx" style="display:block;margin:12px auto 0">Revenir à la couverture du deck</button>' : ''}`);
   el.addEventListener('click', e => { const b = e.target.closest('[data-fc]'); if (b) { P().favCard = +b.dataset.fc; save(); closeSheet(); toast('Carte fétiche choisie'); render(); } if (e.target.id === 'fcx') { P().favCard = null; save(); closeSheet(); render(); } });

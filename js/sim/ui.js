@@ -2,7 +2,7 @@
 import { S, esc, save, toast, sheet, closeSheet, confirmBox, uid, buzz } from '../core.js';
 import { R, render } from '../screens.js';
 import { hdr, seg, sec, avatar } from '../ui.js';
-import { ensure, cname, typeLine } from '../cards.js';
+import { ensure, cname, typeLine, refreshEnglish } from '../cards.js';
 import { sound } from '../fx.js';
 import { loadAll, Duel, getO, enName, descText, frDesc, hasCard, freePlaces, stat } from './engine.js';
 import { decide, safe } from './ai.js';
@@ -60,7 +60,7 @@ async function start() {
     const me = { main: expand(verOf(mine).main), extra: expand(verOf(mine).extra) };
     const miss = [...me.main, ...me.extra].filter(i => !hasCard(i));
     if (me.main.length - miss.length < 20) throw new Error('Ton deck doit contenir au moins 20 cartes reconnues par le simulateur');
-    txt('Préparation des cartes…'); await ensure([...new Set([...me.main, ...me.extra, ...ai.main, ...ai.extra])]).catch(() => {});
+    txt('Préparation des cartes…'); await refreshEnglish(); await ensure([...new Set([...me.main, ...me.extra, ...ai.main, ...ai.extra])]).catch(() => {});
     const humanFirst = SET.first === 'me' ? true : SET.first === 'ai' ? false : Math.random() < .5;
     const decksArr = humanFirst ? [me, ai] : [ai, me];
     const duel = new Duel({ seed: Math.floor(Math.random() * 2 ** 31), decks: decksArr });
@@ -166,6 +166,10 @@ function logEv(events) {
     if (m.type === t.CHAIN_NEGATED || m.type === t.CHAIN_DISABLED) (G.cq ||= []).push({ k: 'neg', n: m.chain_size });
     if (m.type === t.CHAIN_SOLVED) (G.cq ||= []).push({ k: 'done', n: m.chain_size });
     if (m.type === t.CHAIN_END) (G.cq ||= []).push({ k: 'end' });
+    if (m.type === t.DRAW) (G.mv ||= []).push({ draw: m.drawn.length, player: m.player });
+    if (m.type === t.MOVE && m.to && m.from && [L().MZONE, L().SZONE, L().HAND].includes(m.to.location) && [L().DECK, L().EXTRA, L().GRAVE, L().REMOVED].includes(m.from.location)) (G.mv ||= []).push({ to: key(m.to.controller, m.to.location, m.to.sequence), from: m.from.controller + ':' + m.from.location });
+    if (m.type === t.CHAINING && [L().MZONE, L().SZONE].includes(m.location)) G.glow = key(m.controller, m.location, m.sequence);
+    if (m.type === t.CHAIN_END) G.glow = null;
     if (m.type === t.CHAIN_END || m.type === t.NEW_PHASE) G.tgt = null;
     if (m.type === t.NEW_TURN) { (G.ban ||= []).push({ big: m.player === G.me ? 'À TOI DE JOUER' : 'TOUR ADVERSE', small: m.player === G.me ? 'Tour ' + G.duel.turn : 'Tour de ' + G.oppName, mine: m.player === G.me, turn: 1 }); if (G.mode === 'host') (G.rban ||= []).push({ big: m.player === G.ai ? 'À TOI DE JOUER' : 'TOUR ADVERSE', small: m.player === G.ai ? 'Tour ' + G.duel.turn : 'Tour de ' + G.myName, mine: m.player === G.ai, turn: 1 }); }
     if (m.type === t.NEW_PHASE) { const ph = PHN[m.phase]; if (ph) { const mine = G.duel.turnPlayer === G.me; (G.ban ||= []).push({ big: ph[0], small: ph[1], mine }); if (G.mode === 'host') (G.rban ||= []).push({ big: ph[0], small: ph[1], mine: !mine }); } }
@@ -214,7 +218,7 @@ function autoAnswer(m, events, acted) {
   if (m.type === t.SELECT_CHAIN && !m.forced && !m.selects.length) return { type: r.SELECT_CHAIN, index: null };
   if (m.type === t.SELECT_CHAIN && !m.forced && S.data.settings?.simAsk === 'opp') { const oppActed = acted ?? events.some(e => (e.type === t.CHAINING || e.type === t.SUMMONING || e.type === t.SPSUMMONING || e.type === t.ATTACK) && (e.controller ?? e.card?.controller) === G.ai); if (!oppActed) return { type: r.SELECT_CHAIN, index: null }; }
   if (m.type === t.SORT_CARD || m.type === t.SORT_CHAIN) return { type: r.SORT_CARD, order: null };
-  if (m.type === t.SELECT_PLACE) return { type: r.SELECT_PLACE, places: freePlaces(m).slice(0, m.count).map(({ player, location, sequence }) => ({ player, location, sequence })) };
+  if (m.type === t.SELECT_PLACE) { const fp = freePlaces(m).filter(x => x.mine); if (m.count !== 1 || fp.length <= 1 || m.player !== G.me) return { type: r.SELECT_PLACE, places: freePlaces(m).slice(0, m.count).map(({ player, location, sequence }) => ({ player, location, sequence })) }; return null; }
   if (m.type === t.SELECT_DISFIELD) return { type: r.SELECT_DISFIELD, places: freePlaces(m, false).filter(x => !x.mine).concat(freePlaces(m)).slice(0, m.count).map(({ player, location, sequence }) => ({ player, location, sequence })) };
   if (m.type === t.SELECT_COUNTER) return decide('novice', m, G.duel, G.me);
   if (m.type === t.SELECT_POSITION && !(m.positions & (m.positions - 1))) return { type: r.SELECT_POSITION, position: m.positions };
@@ -249,14 +253,14 @@ function cardEl(c, k, acts, opts = {}) {
   if (!c) return '';
   const pos = c.position || 0; const down = pos & P().FACEDOWN; const def = pos & P().DEFENSE; const mon = opts.mon;
   const hide = down && opts.opp; const code = c.code;
-  const changed = G.prev[k] !== (code + ':' + pos); const cls = `scd ${G.tgt?.includes(k) ? 'tgt' : ''} ${down ? 'down' : ''} ${def && mon ? 'def' : ''} ${acts ? 'can' : ''} ${changed ? 'pop' : ''} ${G.flash === code ? 'flash' : ''}`;
+  const changed = G.prev[k] !== (code + ':' + pos); const cls = `scd ${G.glow === k ? 'actg' : ''} ${G.tgt?.includes(k) ? 'tgt' : ''} ${down ? 'down' : ''} ${def && mon ? 'def' : ''} ${acts ? 'can' : ''} ${changed ? 'pop' : ''} ${G.flash === code ? 'flash' : ''}`;
   return `<button class="${cls}" data-k="${k}" data-code="${hide ? '' : code}" style="--d:${(code % 37) / 10}" aria-label="${hide ? 'Carte face cachée' : esc(nameOf(code))}">${hide || down && !opts.mine ? '' : `<img src="${img(code)}" alt="" loading="lazy">`}${down && opts.mine ? '<i class="peek">👁</i>' : ''}${mon && !down ? `<span class="sat num">${c.attack ?? ''}${def ? ' / ' + (c.defense ?? '') : ''}</span>` : ''}${(c.overlayCards || []).length ? `<span class="xyz">${c.overlayCards.length}</span>` : ''}</button>`;
 }
 function draw() {
   const el = document.getElementById('sim'); if (!el || !G) return;
   const d = G.duel, me = G.me, ai = G.ai; const sm = d.side(me), so = d.side(ai); const acts = actionsFor(G.ask && G.ask.player === me ? G.ask : null);
-  const z = (side, p, kind, seq, opts) => { const c = side[kind][seq]; const loc = kind === 'm' ? L().MZONE : L().SZONE; const k = key(p, loc, seq); return `<div class="sz ${opts.opp ? 'o' : ''}">${cardEl(c, k, acts[k], { ...opts, mon: kind === 'm' })}</div>`; };
-  const pile = (label, arr, p, loc, opts = {}) => { const top = Array.isArray(arr) ? arr.filter(Boolean).slice(-1)[0] : null; const n = typeof arr === 'number' ? arr : arr.filter(Boolean).length; const can = Object.keys(acts).some(k => k.startsWith(p + ':' + loc + ':')); return `<button class="sz pile ${opts.opp ? 'o' : ''} ${can ? 'can' : ''}" data-pile="${p}:${loc}" aria-label="${label} : ${n}">${opts.back ? (n ? '<span class="scd down"></span>' : '') : top ? `<span class="scd"><img src="${img(top.code)}" alt=""></span>` : ''}<b>${label}</b><em class="num">${n}</em></button>`; };
+  const z = (side, p, kind, seq, opts) => { const c = side[kind][seq]; const loc = kind === 'm' ? L().MZONE : L().SZONE; const k = key(p, loc, seq); return `<div class="sz ${opts.opp ? 'o' : ''} ${G.place?.includes(k) ? 'pickz' : ''}" data-zone="${k}">${cardEl(c, k, acts[k], { ...opts, mon: kind === 'm' })}</div>`; };
+  const pile = (label, arr, p, loc, opts = {}) => { const top = Array.isArray(arr) ? arr.filter(Boolean).slice(-1)[0] : null; const n = typeof arr === 'number' ? arr : arr.filter(Boolean).length; const can = Object.keys(acts).some(k => k.startsWith(p + ':' + loc + ':')); const th = Math.min(9, Math.ceil(n / 5)); return `<button class="sz pile ${opts.opp ? 'o' : ''} ${can ? 'can' : ''}" style="--th:${th}" data-pile="${p}:${loc}" aria-label="${label} : ${n}">${opts.back ? (n ? '<span class="scd down"></span>' : '') : top ? `<span class="scd"><img src="${img(top.code)}" alt=""></span>` : ''}<b>${label}</b><em class="num">${n}</em></button>`; };
   const rowO = arr => [4, 3, 2, 1, 0].map(i => arr(i)).join(''); const rowM = arr => [0, 1, 2, 3, 4].map(i => arr(i)).join('');
   const handActs = k => acts[k];
   const myHand = sm.hand.map((c, i) => { const k = key(me, L().HAND, i); const a = handActs(k); const n = sm.hand.length; const r = (i - (n - 1) / 2) * Math.min(7, 40 / n); return `<button class="hcd ${a ? 'can' : ''} ${G.menu === k ? 'up' : ''}" data-k="${k}" data-code="${c?.code}" style="--r:${r};--y:${Math.abs(r) * .9}"><img src="${img(c?.code)}" alt="${esc(nameOf(c?.code))}"></button>`; }).join('');
@@ -287,6 +291,7 @@ function draw() {
   const snap = {}; [[sm, me], [so, ai]].forEach(([s, p]) => { s.m.forEach((c, i) => { if (c) snap[key(p, L().MZONE, i)] = c.code + ':' + c.position; }); s.s.forEach((c, i) => { if (c) snap[key(p, L().SZONE, i)] = c.code + ':' + c.position; }); });
   G.prev = snap; G.flash = null; G.hit = null;
   if (G.atk) { const a = G.atk; G.atk = null; G.animAtk = true; requestAnimationFrame(() => animateAttack(a)); }
+  if (G.mv?.length) { const mv = G.mv; G.mv = []; G.animAtk = true; if (G.mode === 'host') G.rmv = [...(G.rmv || []), ...mv]; requestAnimationFrame(() => animateMoves(mv)); }
   if (G.mode === 'host') pushView();
 }
 // Bouton rond des phases : affiche la phase actuelle, s'ouvre sur la liste des phases
@@ -301,6 +306,24 @@ function phaseBtn(ph, myTurn, global) {
 // la carte qui attaque se lève, fonce sur sa cible et revient
 // qui doit décider maintenant : toi (aura bleue chez toi) ou l'adversaire (aura rouge chez lui)
 function aura() { if (!G || G.done) return ''; if (G.ask && G.ask.player === G.me) return 'pri-me'; if (G.rask || G.aiDeciding || (G.mode === 'guest' && G.waitHost && G.duel.turnPlayer === G.me)) return 'pri-op'; return G.duel.turnPlayer === G.me ? 'pri-me' : 'pri-op'; }
+// cartes qui partent du Deck, de l'Extra Deck, du Cimetière ou des bannies vers la main ou le terrain
+function animateMoves(list) {
+  const root = document.getElementById('sim'); if (!root || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const fly = (el, src, delay) => { if (!el || !src) return; const a = src.getBoundingClientRect(), b = el.getBoundingClientRect(); const dx = a.left + a.width / 2 - (b.left + b.width / 2), dy = a.top + a.height / 2 - (b.top + b.height / 2);
+    el.animate([{ transform: `translate(${dx}px,${dy}px) scale(.7) rotate(-8deg)`, opacity: .4 }, { transform: 'translate(0,0) scale(1.1)', opacity: 1, offset: .8 }, { transform: 'none', opacity: 1 }], { duration: 620, delay, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' }); };
+  let d = 0;
+  for (const m of list) {
+    if (m.draw) {
+      const src = root.querySelector(`[data-pile="${m.player}:${L().DECK}"]`);
+      if (m.player === G.me) { const hand = [...root.querySelectorAll('.shand .hcd')]; hand.slice(-m.draw).forEach((el, i) => fly(el, src, d + i * 140)); }
+      else { const oh = [...root.querySelectorAll('.ohand i')]; oh.slice(-m.draw).forEach((el, i) => fly(el, src, d + i * 140)); }
+      d += 120 * m.draw; sound('card');
+    } else {
+      const el = root.querySelector(`[data-k="${m.to}"]`); const src = root.querySelector(`[data-pile="${m.from}"]`);
+      fly(el?.closest('.sz') || el, src, d); d += 160;
+    }
+  }
+}
 function animateAttack(a) {
   const root = document.getElementById('sim'); if (!root) return;
   const card = root.querySelector(`[data-k="${a.from}"]`); const cell = card?.closest('.sz'); if (!cell) return;
@@ -322,12 +345,13 @@ function animateAttack(a) {
 }
 function menuHtml() {
   const acts = actionsFor(G.ask)[G.menu] || []; const code = G.menuCode || acts[0]?.code; const c = S.cards.get(+code);
-  return `<div class="smenu-pop" role="menu">${code ? `<div class="smenu-det"><button class="smenu-img" data-view="${code}" aria-label="Voir en grand"><img src="${img(code, true)}" alt=""></button><div class="smenu-txt"><b>${esc(nameOf(code))}</b><small>${esc(c ? typeLine(c) : '')}${c?.atk != null ? ` · ATK ${c.atk}${c.def != null ? ' / DEF ' + c.def : ''}` : ''}</small><p>${esc(c?.desc || '')}</p></div></div>` : ''}<div class="smenu-acts">${acts.map((a, i) => `<button class="pg sm" data-a="${i}">${esc(a.label)}${a.sub ? `<small>${esc(cut(a.sub, 150))}</small>` : ''}</button>`).join('')}<button class="pg sm dark" data-a="x">Fermer</button></div></div>`;
+  return `<div class="smenu-pop" role="menu">${code ? `<div class="smenu-det"><button class="smenu-img" data-view="${code}" aria-label="Voir en grand"><img src="${img(code, true)}" alt=""></button><div class="smenu-txt"><b>${esc(nameOf(code))}</b><small>${esc(c ? typeLine(c) : '')}${c?.atk != null ? ` · ATK ${c.atk}${c.def != null ? ' / DEF ' + c.def : ''}` : ''}</small><p>${esc(c?.desc || '')}</p></div></div>` : ''}<div class="smenu-acts">${acts.map((a, i) => a.sub ? `<div class="act-fx"><p>${esc(a.sub)}</p><button class="pg sm" data-a="${i}">${esc(a.label)}</button></div>` : `<button class="pg sm" data-a="${i}">${esc(a.label)}</button>`).join('')}<button class="pg sm dark" data-a="x">Fermer</button></div></div>`;
 }
 // Interactions sur le plateau
 document.addEventListener('click', async e => {
   const root = document.getElementById('sim'); if (!root || !G || !root.contains(e.target)) return;
   const pv = e.target.closest('[data-popv]'); if (pv) { viewCard(+pv.dataset.popv); return; }
+  if (G.place) { const zc = e.target.closest('.sz.pickz'); if (zc) { const [pl, lo, se] = zc.dataset.zone.split(':').map(Number); G.place = null; G.placeAsk = null; answer({ type: RT().SELECT_PLACE, places: [{ player: pl, location: lo, sequence: se }] }); } else toast('Touche une des zones qui brillent'); return; }
   if (G.pop) { G.pop = null; root.querySelector('.spop')?.remove(); }
   if (G.phaseOpen && !e.target.closest('[data-g]')) { G.phaseOpen = false; draw(); }
   const g = e.target.closest('[data-g]'); const O = getO(); const r = RT();
@@ -386,15 +410,15 @@ function openAsk(m) {
   const t = T(), r = RT(); const lastHint = G.duel.lastHint;
   if (m.type === t.SELECT_IDLECMD || m.type === t.SELECT_BATTLECMD) return; // le plateau suffit
   if (m.type === t.SELECT_CHAIN) {
-    const opts = m.selects.map((c, i) => `<button class="pick wide" data-i="${i}"><img src="${img(c.code)}" alt=""><span><b class="ell">${esc(nameOf(c.code))}</b><small>${esc(cut(fxText(c.description, c.code), 140) || frDesc(c.description) || (m.selects.filter(x => x.code === c.code).length > 1 ? 'Activer l’effet ' + (m.selects.filter((x, j) => x.code === c.code && j <= i).length) : 'Activer l’effet'))}</small></span></button>`).join('');
+    const opts = m.selects.map((c, i) => `<button class="pick wide" data-i="${i}"><img src="${img(c.code)}" alt=""><span><b class="ell">${esc(nameOf(c.code))}</b><small>${esc(fxText(c.description, c.code) || frDesc(c.description) || (m.selects.filter(x => x.code === c.code).length > 1 ? 'Activer l’effet ' + (m.selects.filter((x, j) => x.code === c.code && j <= i).length) : 'Activer l’effet'))}</small></span></button>`).join('');
     const cx = G.ctx || { text: G.log[G.log.length - 1] || '' }; const cd = cx.code ? S.cards.get(+cx.code) : null;
     const head = cx.code ? `<div class="ctx ${cx.who === 'opp' ? 'opp' : ''}"><button class="ctx-img" data-view="${cx.code}" aria-label="Voir la carte"><img src="${img(cx.code, true)}" alt=""></button><div class="ctx-t"><span class="lab">${cx.who === 'opp' ? 'L’ADVERSAIRE AGIT' : 'TU AS JOUÉ'}</span><b>${esc(cx.who === 'opp' && cx.tg?.length ? cx.text.replace(' active ', ' tente d’activer ') : cx.text)}</b>${cx.fx ? `<em class="ctx-fx">⚡ ${esc(cx.fx)}</em>` : ''}${cx.tg?.length ? `<em class="ctx-tg ${cx.tg.some(x => x.mine) ? 'mine' : ''}">🎯 Sur ${cx.tg.map(x => (x.mine ? 'ton ' : 'son ') + '« ' + esc(x.name) + ' »').join(', ')}</em>` : ''}${cd?.desc ? `<p>${esc(cd.desc)}</p>` : ''}</div></div>` : `<div class="gt h2 center" style="margin:4px 0">${esc(cx.text)}</div>`;
     return askSheet(`<div class="lab center">RÉPONDRE ?</div>${head}<p class="sb center" style="margin:8px 0 10px">Tes cartes que tu peux activer maintenant :</p><div class="pick-list">${opts}</div>${m.forced ? '' : '<button class="pg md dark" data-pass style="margin-top:10px">Laisser passer</button>'}`,
       el => el.addEventListener('click', e => { const v = e.target.closest('[data-view]'); if (v) return viewCard(+v.dataset.view); const b = e.target.closest('[data-i]'); if (b) answer({ type: r.SELECT_CHAIN, index: +b.dataset.i }); if (e.target.closest('[data-pass]')) answer({ type: r.SELECT_CHAIN, index: null }); }), !m.forced);
   }
   if (m.type === t.SELECT_EFFECTYN || m.type === t.SELECT_YESNO) {
-    const code = m.code || Number(BigInt(m.description || 0) >> 20n); const q = frDesc(m.description);
-    return askSheet(`${code ? `<div class="center"><img class="ask-img" src="${img(code)}" alt=""></div><div class="gt h2 center" style="margin:8px 0 2px">${esc(nameOf(code))}</div><p class="ask-desc">${esc(S.cards.get(+code)?.desc || '')}</p>` : ''}<p class="center" style="margin:6px 0 14px">${esc(q || (m.type === t.SELECT_EFFECTYN ? 'Activer cet effet ?' : 'Confirmer ?'))}</p><div class="row" style="gap:10px"><button class="pg md grow" data-y="1">Oui</button><button class="pg md dark grow" data-y="0">Non</button></div>`,
+    const code = m.code || Number(BigInt(m.description || 0) >> 20n); const q = frDesc(m.description); const fxq = fxText(m.description, code);
+    return askSheet(`${code ? `<div class="center"><img class="ask-img" src="${img(code)}" alt=""></div><div class="gt h2 center" style="margin:8px 0 2px">${esc(nameOf(code))}</div>${fxq ? `<div class="ctx-fx big">⚡ Effet proposé :<br>${esc(fxq)}</div>` : ''}<details class="ask-more"><summary>Texte complet de la carte</summary><p class="ask-desc">${esc(S.cards.get(+code)?.desc || '')}</p></details>` : ''}<p class="center" style="margin:6px 0 14px">${esc(q || (m.type === t.SELECT_EFFECTYN ? 'Activer cet effet ?' : 'Confirmer ?'))}</p><div class="row" style="gap:10px"><button class="pg md grow" data-y="1">Oui</button><button class="pg md dark grow" data-y="0">Non</button></div>`,
       el => el.addEventListener('click', e => { const b = e.target.closest('[data-y]'); if (b) answer({ type: m.type === t.SELECT_EFFECTYN ? r.SELECT_EFFECTYN : r.SELECT_YESNO, yes: b.dataset.y === '1' }); }));
   }
   if (m.type === t.SELECT_OPTION) {
@@ -407,6 +431,7 @@ function openAsk(m) {
     const P2 = P(); const ps = [[P2.FACEUP_ATTACK, 'Attaque'], [P2.FACEDOWN_ATTACK, 'Attaque face cachée'], [P2.FACEUP_DEFENSE, 'Défense'], [P2.FACEDOWN_DEFENSE, 'Défense face cachée']].filter(([v]) => m.positions & v);
     return askSheet(`<div class="center"><img class="ask-img" src="${img(m.code)}" alt=""></div><div class="gt h2 center" style="margin:8px 0 12px">Position de ${esc(nameOf(m.code))}</div><div class="col">${ps.map(([v, l]) => `<button class="pg md ${v === P2.FACEUP_ATTACK ? '' : 'dark'}" data-p="${v}">${l}</button>`).join('')}</div>`, el => el.addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (b) answer({ type: r.SELECT_POSITION, position: +b.dataset.p }); }));
   }
+  if (m.type === t.SELECT_PLACE) { G.place = freePlaces(m).filter(x => x.mine).map(x => key(x.player, x.location, x.sequence)); G.placeAsk = m; draw(); toast('Touche la zone où poser la carte'); return; }
   if (m.type === t.SELECT_CARD || m.type === t.SELECT_TRIBUTE || m.type === t.SELECT_SUM) return pickCards(m);
   if (m.type === t.SELECT_UNSELECT_CARD) {
     const list = [...m.select_cards.map((c, i) => ({ c, i, on: false })), ...m.unselect_cards.map((c, i) => ({ c, i: i + m.select_cards.length, on: true }))];
@@ -525,7 +550,7 @@ async function startTraining() {
     await loadAll(p => { const e = document.getElementById('sldb'); if (e) e.style.width = Math.round(p * 100) + '%'; txt('Chargement du moteur… ' + Math.round(p * 100) + ' %'); });
     const me = { main: expand(verOf(mine).main), extra: expand(verOf(mine).extra) };
     if (me.main.filter(hasCard).length < 20) throw new Error('Ton deck doit contenir au moins 20 cartes reconnues par le simulateur');
-    txt('Préparation des cartes…'); await ensure([...new Set([...me.main, ...me.extra, DUMMY, ...FIELDS.full.cards.map(c => c[0])])]).catch(() => {});
+    txt('Préparation des cartes…'); await refreshEnglish(); await ensure([...new Set([...me.main, ...me.extra, DUMMY, ...FIELDS.full.cards.map(c => c[0])])]).catch(() => {});
     TR.run = { me, mine };
     newTrainingDuel(); go('#/simplay');
   } catch (e) { toast(e.message || 'Impossible de lancer l’entraînement'); if (b) b.disabled = false; if (ld) ld.hidden = true; }
@@ -553,8 +578,8 @@ function viewFor(p) {
 }
 function pushView(force) {
   if (!G || G.mode !== 'host' || !G.net) return;
-  const body = { t: 'st', v: viewFor(G.ai), log: G.rlog.slice(-40), ask: G.rask ? { seq: G.rask.seq, ask: G.rask.ask, acted: G.rask.acted, retry: G.rask.retry } : null, flash: G.rflash || null, pop: G.rpop || null, tgt: G.tgt || null, hit: G.rhit ?? null, ban: G.rban || null, cq: G.rcq || null, ctx: G.rctx || null, atk: G.ratk || null, myName: G.myName, mineIdx: G.ai };
-  const msg = pack(body); if (!force && msg.d === G.lastSent) return; G.lastSent = msg.d; G.rflash = null; G.rhit = null; G.rpop = null; G.ratk = null; G.rban = null; G.rcq = null; G.net.send('m', msg);
+  const body = { t: 'st', v: viewFor(G.ai), log: G.rlog.slice(-40), ask: G.rask ? { seq: G.rask.seq, ask: G.rask.ask, acted: G.rask.acted, retry: G.rask.retry } : null, flash: G.rflash || null, pop: G.rpop || null, tgt: G.tgt || null, hit: G.rhit ?? null, ban: G.rban || null, cq: G.rcq || null, ctx: G.rctx || null, atk: G.ratk || null, mv: G.rmv || null, glow: G.glow || null, myName: G.myName, mineIdx: G.ai };
+  const msg = pack(body); if (!force && msg.d === G.lastSent) return; G.lastSent = msg.d; G.rflash = null; G.rhit = null; G.rpop = null; G.ratk = null; G.rban = null; G.rcq = null; G.rmv = null; G.net.send('m', msg);
 }
 // vue locale pour l'invité, avec la même forme que le vrai moteur
 function viewDuel() {
@@ -603,7 +628,7 @@ async function onlineStart() {
       clearInterval(timer); document.getElementById('coinov')?.remove();
       if (!G || G.mode !== 'guest') { G = { ...G0, mode: 'guest', view: x.v, askSeq: 0, sent: 0 }; G.duel = viewDuel(); }
       G.view = x.v; G.log = x.log; G.oppName = x.myName || G.oppName; G.me = x.mineIdx;
-      G.ai = 1 - G.me; G.flash = x.flash; G.hit = x.hit; if (x.pop) G.pop = x.pop; G.tgt = x.tgt; G.ctx = x.ctx; if (x.atk) G.atk = x.atk;
+      G.ai = 1 - G.me; G.flash = x.flash; G.hit = x.hit; if (x.pop) G.pop = x.pop; G.tgt = x.tgt; G.ctx = x.ctx; if (x.atk) G.atk = x.atk; if (x.mv) G.mv = x.mv; G.glow = x.glow;
       const fresh = x.ask && x.ask.seq !== G.askSeq;
       if (x.ask) { G.askSeq = x.ask.seq; if (G.sent === x.ask.seq) G.ask = null; else G.ask = x.ask.ask; } else G.ask = null;
       G.waitHost = !G.ask;

@@ -874,3 +874,21 @@ a.pn.row-p{text-decoration:none;color:inherit}
 @keyframes chLink{from{transform:scaleX(0)}to{transform:none}}
 @media (prefers-reduced-motion:reduce){.ch-card.new,.ch-link.grow{animation:none}}
 .ctx-tg{display:block;font-style:normal;font-weight:700;font-size:12.5px;color:#ffd0d6;padding:5px 8px;border-radius:8px;background:rgba(255,70,95,.14);border-left:2px solid #ff5a6e}.ctx-tg:not(.mine){color:#ffe3a0;background:rgba(212,166,81,.1);border-color:#f0cf7f}
+
+/* v40 : zones où poser une carte */
+.sz.pickz{box-shadow:0 0 0 2px #7fe3ff,0 0 18px rgba(110,220,255,.8);animation:pickz 1s ease-in-out infinite;cursor:pointer}
+@keyframes pickz{50%{box-shadow:0 0 0 2px #e6fbff,0 0 26px rgba(110,220,255,1)}}
+/* carte qui active son effet : aura blanche et lévitation plus forte */
+.scd.actg{box-shadow:0 0 0 2px #fff,0 0 22px rgba(255,255,255,.95),0 0 44px rgba(255,255,255,.55)!important;transform:translateY(-6px) scale(1.08)!important;z-index:5}
+/* piles en 3D : l'épaisseur suit le nombre de cartes */
+.sz.pile>.scd{box-shadow:0 1px 0 #3a2812,0 2px 0 #24180a,0 calc(var(--th,0) * 1px) 0 #1a1108,0 calc(var(--th,0) * 1px + 4px) 8px rgba(0,0,0,.7);transform:translateY(calc(var(--th,0) * -1px))}
+.sz.pile{--th:0}
+/* effet à lire en entier avant d'activer */
+.act-fx{display:flex;flex-direction:column;gap:6px;padding:8px;border-radius:10px;background:rgba(10,7,4,.6);border:1px solid rgba(212,166,81,.35)}
+.act-fx p{margin:0;max-height:150px;overflow:auto;font-size:12.5px;line-height:1.45;color:#ffe3a0;white-space:pre-line}
+.pick.wide small{white-space:normal;display:block;max-height:none}
+.pick-list{max-height:46vh;overflow:auto}
+.ctx-fx.big{margin:8px 0 6px;font-size:13.5px;line-height:1.45;padding:10px 12px;max-height:30vh;overflow:auto;color:#ffe3a0;background:rgba(212,166,81,.12);border-left:3px solid #f0cf7f;border-radius:8px}
+.ask-more{margin:4px 0}.ask-more summary{cursor:pointer;font-size:12px;color:var(--gold2)}
+@media (prefers-reduced-motion:reduce){.sz.pickz{animation:none}}
+.ask .pick.wide small{font-size:12.5px;line-height:1.4;color:#ffe3a0;margin-top:2px}

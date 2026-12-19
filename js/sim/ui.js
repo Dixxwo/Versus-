@@ -80,6 +80,19 @@ R.simplay = {
 const L = () => getO().OcgLocation, P = () => getO().OcgPosition, T = () => getO().OcgMessageType, RT = () => getO().OcgResponseType;
 const PH = { 1: 'PIOCHE', 2: 'STANDBY', 4: 'MAIN 1', 8: 'COMBAT', 16: 'COMBAT', 32: 'COMBAT', 64: 'COMBAT', 128: 'COMBAT', 256: 'MAIN 2', 512: 'FIN' };
 // Phrase du journal pour un joueur donné (« Tu … » pour lui, le nom de l'adversaire sinon)
+const PHN = { 1: ['DRAW PHASE', 'Phase de pioche'], 2: ['STANDBY PHASE', 'Phase de préparation'], 4: ['MAIN PHASE 1', 'Phase principale 1'], 8: ['BATTLE PHASE', 'Phase de combat'], 256: ['MAIN PHASE 2', 'Phase principale 2'], 512: ['END PHASE', 'Phase de fin'] };
+// grands bandeaux « À toi de jouer », « Draw Phase »… joués l'un après l'autre
+async function playBanners(list) {
+  const rm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  for (const b of list || []) {
+    const root = document.getElementById('sim'); if (!root) return;
+    root.querySelector('.sban')?.remove();
+    const el = document.createElement('div'); el.className = 'sban ' + (b.mine ? 'me' : 'op') + (b.turn ? ' turn' : ''); el.setAttribute('aria-live', 'polite');
+    el.innerHTML = `<div class="sban-in"><b>${esc(b.big)}</b><small>${esc(b.small || '')}</small></div>`;
+    root.appendChild(el); if (b.turn) { sound('coin'); buzz(15); }
+    await sleep(rm ? 500 : b.turn ? 1400 : 850); el.classList.add('out'); await sleep(rm ? 0 : 200); el.remove();
+  }
+}
 function lineOf(m, viewer, opp) {
   const t = T(); const vb = (p, tu, il) => p === viewer ? 'Tu ' + tu : opp + ' ' + il;
   if (m.type === t.NEW_TURN) return [`— Tour ${G.duel.turn} : ${m.player === viewer ? 'à toi' : 'à ' + opp} —`, 1];
@@ -105,6 +118,9 @@ function fxText(desc, fallbackCode) {
   if (desc == null) return ''; const d = BigInt(desc); const code = Number(d >> 20n) || fallbackCode; const i = Number(d & 0xfffffn);
   const parts = fxParts(S.cards.get(+code)?.desc); if (i >= 1000) return parts[0] || ''; return parts[i] || (parts.length === 1 ? parts[0] : '');
 }
+// traduction des petits textes de choix les plus courants du moteur
+const TRO = [[/^special summon( it| this card)?$/i, 'Invoquer Spécialement'], [/^add (it |this card )?to (the |your )?hand$/i, 'Ajouter à la main'], [/^add to hand$/i, 'Ajouter à la main'], [/^send (it |this card )?to (the )?(gy|graveyard)$/i, 'Envoyer au Cimetière'], [/^banish( it| this card)?$/i, 'Bannir'], [/^draw( 1 card)?$/i, 'Piocher'], [/^destroy( it)?$/i, 'Détruire'], [/^negate( the effect)?$/i, 'Annuler'], [/^set( it)?$/i, 'Poser'], [/^fusion summon$/i, 'Invoquer par Fusion'], [/^synchro summon$/i, 'Invoquer par Synchro'], [/^xyz summon$/i, 'Invoquer par Xyz'], [/^link summon$/i, 'Invoquer par Lien'], [/^ritual summon$/i, 'Invoquer Rituellement'], [/^return (it )?to (the )?(hand)$/i, 'Renvoyer à la main'], [/^return (it )?to (the )?deck$/i, 'Remettre dans le Deck'], [/^change (its )?battle position$/i, 'Changer de position'], [/^gain lp$/i, 'Gagner des PV'], [/^inflict damage$/i, 'Infliger des dommages'], [/^attach( as material)?$/i, 'Attacher comme Matériel'], [/^equip$/i, 'Équiper'], [/^place (it )?in (the )?(spell|pendulum).*$/i, 'Placer sur le Terrain'], [/^search$/i, 'Chercher dans le Deck']];
+function trOpt(en) { const t = String(en || '').trim().replace(/[.!]$/, ''); for (const [re, fr] of TRO) if (re.test(t)) return fr; return ''; }
 const cut = (t, n) => t && t.length > n ? t.slice(0, n - 1) + '…' : t;
 // ce qui vient de se passer, montré quand on te demande si tu veux répondre
 function ctxOf(m, viewer) {
@@ -122,8 +138,10 @@ function logEv(events) {
     if (G.mode === 'host') { const rc = ctxOf(m, G.ai); if (rc) G.rctx = rc; }
     const l = lineOf(m, G.me, G.oppName); if (l) { G.log.push(l[0]); if (l[1]) visible = true; if (l[2]) sound(l[2]); }
     if (m.type === t.ATTACK) { const a = m.card, d = m.target; G.atk = { from: key(a.controller, L().MZONE, a.sequence), to: d ? key(d.controller, L().MZONE, d.sequence) : 'lp' + d?.controller ?? '', side: a.controller }; G.slow = true; }
-    if (m.type === t.CHAINING) { G.flash = m.code; if (m.controller === G.ai) G.slow = true; }
+    if (m.type === t.CHAINING) { G.lastChain = m.code; G.flash = m.code; if (m.controller === G.ai) G.slow = true; }
     if (m.type === t.CHAIN_END || m.type === t.NEW_PHASE) G.tgt = null;
+    if (m.type === t.NEW_TURN) { (G.ban ||= []).push({ big: m.player === G.me ? 'À TOI DE JOUER' : 'TOUR ADVERSE', small: m.player === G.me ? 'Tour ' + G.duel.turn : 'Tour de ' + G.oppName, mine: m.player === G.me, turn: 1 }); if (G.mode === 'host') (G.rban ||= []).push({ big: m.player === G.ai ? 'À TOI DE JOUER' : 'TOUR ADVERSE', small: m.player === G.ai ? 'Tour ' + G.duel.turn : 'Tour de ' + G.myName, mine: m.player === G.ai, turn: 1 }); }
+    if (m.type === t.NEW_PHASE) { const ph = PHN[m.phase]; if (ph) { const mine = G.duel.turnPlayer === G.me; (G.ban ||= []).push({ big: ph[0], small: ph[1], mine }); if (G.mode === 'host') (G.rban ||= []).push({ big: ph[0], small: ph[1], mine: !mine }); } }
     if (m.type === t.BECOME_TARGET) { G.tgt = (m.cards || []).map(c => key(c.controller, c.location, c.sequence)); const n = (m.cards || []).map(c => G.duel.side(c.controller)?.[c.location === L().MZONE ? 'm' : 's']?.[c.sequence]?.code).filter(Boolean); if (n.length) G.log.push('🎯 Cible : ' + n.map(nameOf).join(', ')); visible = true; G.slow = true; }
     if (m.type === t.DAMAGE) { buzz(m.player === G.me ? 30 : 10); G.hit = m.player; }
     const shown = [t.SUMMONING, t.SPSUMMONING, t.FLIPSUMMONING, t.CHAINING].includes(m.type) && m.code;
@@ -139,6 +157,7 @@ async function pump() {
     for (let guard = 0; guard < 5000 && G && !G.done; guard++) {
       const { events, ask } = G.duel.step();
       const visible = logEv(events); const retry = events.some(e => e.type === T().RETRY);
+      if (G.ban?.length) { const b = G.ban; G.ban = []; if (G.mode === 'host') pushView(true); draw(); await playBanners(b); if (!G) return; }
       if (G.duel.ended) { draw(); finish(); break; }
       if (!ask) { draw(); break; }
       if (ask.player === G.ai && G.mode === 'host') { // c'est à l'ami de répondre : on lui envoie la question
@@ -146,9 +165,10 @@ async function pump() {
         G.rask = { seq: ++G.seq, ask, acted, retry }; draw(); break;
       }
       if (ask.player === G.ai) {
+        G.aiDeciding = true;
         if (visible && G.mode !== 'train') { draw(); await sleep(G.slow ? 1700 : 1100); G.slow = false; }
         let a; try { a = retry || G.mode === 'train' ? safe(ask) : decide(G.level, ask, G.duel, G.ai); } catch (e) { a = safe(ask); }
-        G.thinking = false; G.duel.respond(a); continue;
+        G.thinking = false; G.aiDeciding = false; G.duel.respond(a); continue;
       }
       if (visible) { draw(); await sleep(G.animAtk ? 1000 : 450); G.animAtk = false; }
       const auto = autoAnswer(ask, events); if (auto && !retry) { G.duel.respond(auto); continue; }
@@ -220,7 +240,7 @@ function draw() {
     <div class="sbar top">${G.oppAv || `<span class="medal" style="width:34px;height:34px;font-size:15px;background:radial-gradient(circle at 35% 30%,#f6c3c8,#a3323f 50%,#4a0f16)">${G.mode === 'train' ? '🎯' : 'IA'}</span>`}<div class="grow" style="min-width:0"><b class="ell">${esc(G.oppName)}</b><div class="mini"><span>Main ${so.hand.length}</span><span>Deck ${so.deck}</span></div></div><div class="slp o num ${G.hit === ai ? 'hit' : ''}">${d.lp[ai] >= 999999 ? '∞' : d.lp[ai]}</div></div>
     <div class="ohand">${so.hand.map((_, i) => `<i style="--r:${(i - (so.hand.length - 1) / 2) * 6}"></i>`).join('')}</div>
     <div class="slog" aria-live="polite">${G.rask || G.waitHost ? `<span class="spin"></span> ${esc(G.oppName)} réfléchit…` : esc(G.log[G.log.length - 1] || '')}</div>
-    <div class="sfield"><div class="sboard">
+    <div class="sfield"><div class="sboard ${aura()}"><i class="aura op" aria-hidden="true"></i><i class="aura me" aria-hidden="true"></i>
       <div class="srow">${pile('DECK', so.deck, ai, L().DECK, { opp: 1, back: 1 })}${rowO(i => z(so, ai, 's', i, { opp: 1 }))}${pile('EXTRA', so.extra.filter(Boolean).length, ai, L().EXTRA, { opp: 1, back: 1 })}</div>
       <div class="srow">${pile('CIM.', so.grave, ai, L().GRAVE, { opp: 1 })}${rowO(i => z(so, ai, 'm', i, { opp: 1 }))}<div class="sz o side">${cardEl(field, key(ai, L().SZONE, 5), null, { opp: 1 })}<b>TERRAIN</b></div></div>
       <div class="srow emz">${pile('BANNIES', so.banished, ai, L().REMOVED, { opp: 1 })}<div class="sz none"></div>${emzCell(5, 6)}<div class="sz none"></div>${emzCell(6, 5)}<div class="sz none"></div>${pile('BANNIES', sm.banished, me, L().REMOVED)}</div>
@@ -249,6 +269,8 @@ function phaseBtn(ph, myTurn, global) {
   return `<button class="sphb ${any ? 'live' : ''} ${myTurn ? '' : 'opp'}" data-g="phase" aria-label="Phase : ${cur[1]}${any ? ', toucher pour changer' : ''}" aria-expanded="${!!G.phaseOpen}"><b>${cur[2]}</b><small>${myTurn ? 'TON TOUR' : 'ADVERSE'}</small></button>${pop}`;
 }
 // la carte qui attaque se lève, fonce sur sa cible et revient
+// qui doit décider maintenant : toi (aura bleue chez toi) ou l'adversaire (aura rouge chez lui)
+function aura() { if (!G || G.done) return ''; if (G.ask && G.ask.player === G.me) return 'pri-me'; if (G.rask || G.aiDeciding || (G.mode === 'guest' && G.waitHost && G.duel.turnPlayer === G.me)) return 'pri-op'; return G.duel.turnPlayer === G.me ? 'pri-me' : 'pri-op'; }
 function animateAttack(a) {
   const root = document.getElementById('sim'); if (!root) return;
   const card = root.querySelector(`[data-k="${a.from}"]`); const cell = card?.closest('.sz'); if (!cell) return;
@@ -346,8 +368,10 @@ function openAsk(m) {
       el => el.addEventListener('click', e => { const b = e.target.closest('[data-y]'); if (b) answer({ type: m.type === t.SELECT_EFFECTYN ? r.SELECT_EFFECTYN : r.SELECT_YESNO, yes: b.dataset.y === '1' }); }));
   }
   if (m.type === t.SELECT_OPTION) {
-    const oc = Number(BigInt(m.options[0] || 0) >> 20n); const desc = oc ? S.cards.get(oc)?.desc : '';
-    return askSheet(`${oc ? `<div class="center"><img class="ask-img" src="${img(oc)}" alt=""></div><div class="gt h2 center" style="margin:8px 0 2px">${esc(nameOf(oc))}</div>${desc ? `<p class="ask-desc">${esc(desc)}</p>` : ''}` : ''}<div class="gt h2 center" style="margin:6px 0 12px;font-size:17px">Quel effet appliquer ?</div><div class="col">${m.options.map((o, i) => `<button class="pg md dark" data-o="${i}">${esc(frDesc(o) || 'Effet ' + (i + 1) + ' du texte')}</button>`).join('')}</div>`, el => el.addEventListener('click', e => { const b = e.target.closest('[data-o]'); if (b) answer({ type: r.SELECT_OPTION, index: +b.dataset.o }); }));
+    const oc = Number(BigInt(m.options[0] || 0) >> 20n) || G.lastChain || 0; const desc = oc ? S.cards.get(oc)?.desc : '';
+    const lab = (o, i) => frDesc(o) || trOpt(descText(o)) || 'Choix ' + (i + 1);
+    return askSheet(`${oc ? `<div class="ctx"><button class="ctx-img" data-view="${oc}" aria-label="Voir la carte"><img src="${img(oc, true)}" alt=""></button><div class="ctx-t"><span class="lab">EFFET EN COURS</span><b>${esc(nameOf(oc))}</b>${desc ? `<p>${esc(desc)}</p>` : ''}</div></div>` : ''}<div class="gt h2 center" style="margin:10px 0 12px;font-size:17px">Quel effet appliquer ?</div><div class="col">${m.options.map((o, i) => `<button class="pg md dark" data-o="${i}">${esc(lab(o, i))}</button>`).join('')}</div>`,
+      el => el.addEventListener('click', e => { const v = e.target.closest('[data-view]'); if (v) return viewCard(+v.dataset.view); const b = e.target.closest('[data-o]'); if (b) answer({ type: r.SELECT_OPTION, index: +b.dataset.o }); }));
   }
   if (m.type === t.SELECT_POSITION) {
     const P2 = P(); const ps = [[P2.FACEUP_ATTACK, 'Attaque'], [P2.FACEDOWN_ATTACK, 'Attaque face cachée'], [P2.FACEUP_DEFENSE, 'Défense'], [P2.FACEDOWN_DEFENSE, 'Défense face cachée']].filter(([v]) => m.positions & v);
@@ -498,8 +522,8 @@ function viewFor(p) {
 }
 function pushView(force) {
   if (!G || G.mode !== 'host' || !G.net) return;
-  const body = { t: 'st', v: viewFor(G.ai), log: G.rlog.slice(-40), ask: G.rask ? { seq: G.rask.seq, ask: G.rask.ask, acted: G.rask.acted, retry: G.rask.retry } : null, flash: G.rflash || null, pop: G.rpop || null, tgt: G.tgt || null, hit: G.rhit ?? null, ctx: G.rctx || null, atk: G.ratk || null, myName: G.myName, mineIdx: G.ai };
-  const msg = pack(body); if (!force && msg.d === G.lastSent) return; G.lastSent = msg.d; G.rflash = null; G.rhit = null; G.rpop = null; G.ratk = null; G.net.send('m', msg);
+  const body = { t: 'st', v: viewFor(G.ai), log: G.rlog.slice(-40), ask: G.rask ? { seq: G.rask.seq, ask: G.rask.ask, acted: G.rask.acted, retry: G.rask.retry } : null, flash: G.rflash || null, pop: G.rpop || null, tgt: G.tgt || null, hit: G.rhit ?? null, ban: G.rban || null, ctx: G.rctx || null, atk: G.ratk || null, myName: G.myName, mineIdx: G.ai };
+  const msg = pack(body); if (!force && msg.d === G.lastSent) return; G.lastSent = msg.d; G.rflash = null; G.rhit = null; G.rpop = null; G.ratk = null; G.rban = null; G.net.send('m', msg);
 }
 // vue locale pour l'invité, avec la même forme que le vrai moteur
 function viewDuel() {
@@ -524,7 +548,7 @@ async function onlineStart() {
   const myDeck = { main: expand(verOf(dk).main), extra: expand(verOf(dk).extra), name: dk.name };
   if (myDeck.main.filter(hasCard).length < 20) throw new Error('Ton deck doit contenir au moins 20 cartes reconnues');
   const base = { roomId: id, oppName: opp.pseudo, oppAv: pav(opp, 34), myName: me.pseudo, deckId: dk.id, deckName: dk.name, aiName: opp.deck || '', log: [], ask: null, prev: {}, done: false };
-  let oppDeck = null, first = null, timer = null;
+  let oppDeck = null, first = null, timer = null, gChain = Promise.resolve();
   const net = await api.channel('sim:' + id, { broadcast: { m: async p => {
     const x = unpack(p);
     if (host) {
@@ -535,7 +559,7 @@ async function onlineStart() {
       else if (x.t === 'ff' && G?.mode === 'host' && !G.done) { G.duel.winner = G.me; G.duel.ended = true; pushView(true); finish(); }
     } else {
       if (x.t === 'coin') { clearInterval(timer); coinShow(x.win === me.id, x.win === me.id ? choose : null); }
-      else if (x.t === 'st') guestState(x);
+      else if (x.t === 'st') gChain = gChain.then(() => guestState(x)).catch(() => {});
     }
   } } });
   const G0 = { ...base, net };
@@ -544,7 +568,7 @@ async function onlineStart() {
     const sendDeck = () => net.send('m', pack({ t: 'deck', deck: myDeck }));
     sendDeck(); timer = setInterval(sendDeck, 1500);
     var choose = f => net.send('m', pack({ t: 'first', me: f === 'me' }));
-    var guestState = x => {
+    var guestState = async x => {
       clearInterval(timer); document.getElementById('coinov')?.remove();
       if (!G || G.mode !== 'guest') { G = { ...G0, mode: 'guest', view: x.v, askSeq: 0, sent: 0 }; G.duel = viewDuel(); }
       G.view = x.v; G.log = x.log; G.oppName = x.myName || G.oppName; G.me = x.mineIdx;
@@ -554,6 +578,7 @@ async function onlineStart() {
       G.waitHost = !G.ask;
       if (!G.mounted) { G.mounted = true; R.simplay.mount(); }
       if (G.view.ended) { draw(); finish(); return; }
+      if (x.ban?.length) { draw(); await playBanners(x.ban); if (!G) return; }
       draw();
       if (fresh && G.ask) {
         if (x.ask.retry) toast('Ce choix n’est pas possible, choisis autre chose');

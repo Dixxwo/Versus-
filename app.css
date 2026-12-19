@@ -827,3 +827,24 @@ a.pn.row-p{text-decoration:none;color:inherit}
 .hitme{animation:hitMe .45s ease-out}
 @keyframes hitMe{0%{filter:brightness(2.2)}20%{transform:translateX(-5px)}40%{transform:translateX(5px)}60%{transform:translateX(-3px)}100%{transform:none;filter:none}}
 @media (prefers-reduced-motion:reduce){.hitme{animation:none;outline:2px solid #ff5a6e}}
+
+/* v39 : bandeaux de tour et de phase */
+.sban{position:absolute;left:0;right:0;top:40%;z-index:40;display:flex;justify-content:center;pointer-events:none;animation:sbanIn .32s cubic-bezier(.2,.8,.2,1) both}
+.sban-in{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 40px;width:100%;background:linear-gradient(90deg,transparent,rgba(8,5,3,.97) 14%,rgba(8,5,3,.97) 86%,transparent);box-shadow:0 0 40px rgba(0,0,0,.7);border-top:1px solid rgba(232,192,106,.6);border-bottom:1px solid rgba(232,192,106,.6)}
+.sban b{font:900 30px/1.05 Cinzel,serif;letter-spacing:2px;background:linear-gradient(180deg,#fff7dc,#f0c766 55%,#a8712a);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 14px rgba(240,207,127,.45))}
+.sban small{font:600 11px Inter,system-ui,sans-serif;letter-spacing:2px;text-transform:uppercase;color:rgba(255,235,190,.8)}
+.sban.op .sban-in{border-color:rgba(235,95,115,.65)}
+.sban.op b{background:linear-gradient(180deg,#ffe0e4,#ff7f90 55%,#a8283c);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 0 14px rgba(255,90,110,.45))}
+.sban.turn .sban-in{padding:16px 40px}.sban.turn b{font-size:36px}
+.sban.out{animation:sbanOut .2s ease-in forwards}
+@keyframes sbanIn{from{opacity:0;transform:scaleX(.6)}to{opacity:1;transform:none}}
+@keyframes sbanOut{to{opacity:0;transform:translateX(30px)}}
+/* aura : bleue chez celui qui décide, rouge chez l'adversaire quand c'est à lui */
+.sboard{position:relative}
+.aura{position:absolute;left:-8px;right:-8px;height:52%;pointer-events:none;border-radius:16px;opacity:0;transition:opacity .35s ease-out;z-index:0}
+.aura.op{top:-8px;box-shadow:0 0 0 2px rgba(255,90,110,.55),0 0 34px rgba(255,70,95,.55),inset 0 0 40px rgba(255,70,95,.25)}
+.aura.me{bottom:-8px;box-shadow:0 0 0 2px rgba(90,170,255,.6),0 0 34px rgba(70,150,255,.55),inset 0 0 40px rgba(70,150,255,.25)}
+.sboard.pri-me .aura.me,.sboard.pri-op .aura.op{opacity:1;animation:auraPulse 2s ease-in-out infinite}
+@keyframes auraPulse{50%{filter:brightness(1.35)}}
+.sboard>.srow{position:relative;z-index:1}
+@media (prefers-reduced-motion:reduce){.sban,.sban.out{animation:none}.sboard.pri-me .aura.me,.sboard.pri-op .aura.op{animation:none}}

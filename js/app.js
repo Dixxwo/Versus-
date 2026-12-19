@@ -3,6 +3,7 @@ import { S, load } from './core.js';
 import { R, setRender } from './screens.js';
 import { loadLive } from './duel.js';
 import './online.js';
+import './sim/ui.js';
 import { nav } from './ui.js';
 import { hydrate } from './frcard.js';
 import { particles, sound } from './fx.js';

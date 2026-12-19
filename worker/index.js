@@ -89,7 +89,7 @@ export default {
 
 // Fichiers de l'appli : lus dans le dépôt GitHub public, mis en cache par Cloudflare
 const SRC = 'https://raw.githubusercontent.com/Dixxwo/Versus-/main/';
-const CT = { html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8', webmanifest: 'application/manifest+json', webp: 'image/webp', png: 'image/png', woff2: 'font/woff2', json: 'application/json', txt: 'text/plain; charset=utf-8', wasm: 'application/wasm' };
+const CT = { html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8', webmanifest: 'application/manifest+json', webp: 'image/webp', png: 'image/png', woff2: 'font/woff2', json: 'application/json', txt: 'text/plain; charset=utf-8', wasm: 'application/wasm', gz: 'application/octet-stream' };
 const VERSION = '1';
 async function serveStatic(req, ctx, url) {
   let p = url.pathname.replace(/^\/+/, '');
@@ -97,7 +97,7 @@ async function serveStatic(req, ctx, url) {
   if (p.includes('..') || p.startsWith('.') || p.startsWith('worker/') || /(^|\/)(CLAUDE|README)\.md$/.test(p)) return new Response('Introuvable', { status: 404 });
   const ext = (p.split('.').pop() || '').toLowerCase();
   if (!CT[ext]) return new Response('Introuvable', { status: 404 });
-  const longCache = /^(img|fonts)\//.test(p) || ext === 'png';
+  const longCache = /^(img|fonts|sim)\//.test(p) || ext === 'png';
   const ttl = longCache ? 604800 : 60;
   const cache = caches.default; const key = new Request(('https://versus-cache/' + (VERSION) + '/' + (p)));
   let r = await cache.match(key);

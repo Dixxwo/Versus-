@@ -1,0 +1,110 @@
+// Simulateur Versus : moteur de règles (EDOPro ocgcore en WebAssembly) + données des cartes
+// Le moteur gère toutes les règles et les effets ; ce module charge les données et rejoue une partie à l'identique.
+let O = null, lib = null, DATA = null, loading = null;
+export const getO = () => O;
+
+async function gzJson(url, onBytes) {
+  const r = await fetch(url); if (!r.ok) throw new Error('Téléchargement impossible (' + r.status + ')');
+  const reader = r.body.getReader(); const parts = []; let got = 0;
+  for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); got += value.length; onBytes(value.length); }
+  const blob = new Blob(parts); const ds = blob.stream().pipeThrough(new DecompressionStream('gzip'));
+  return JSON.parse(await new Response(ds).text());
+}
+// Charge le moteur et les ~6 Mo de données (une seule fois, ensuite en cache)
+export function loadAll(onProgress = () => {}) {
+  if (DATA) return Promise.resolve(DATA);
+  if (loading) return loading;
+  const TOTAL = 6.6e6; let done = 0; const tick = n => { done += n; onProgress(Math.min(.99, done / TOTAL)); };
+  loading = (async () => {
+    if (typeof DecompressionStream === 'undefined') throw new Error('Ton navigateur est trop ancien pour le simulateur');
+    const V = '?v=1';
+    const [mod, cards, texts, scripts] = await Promise.all([
+      import('/sim/dist/index.js'), gzJson('/sim/cards.json.gz' + V, tick), gzJson('/sim/texts.json.gz' + V, tick), gzJson('/sim/scripts.json.gz' + V, tick)]);
+    O = mod; lib = await O.default({ sync: true });
+    const CARDS = new Map(); for (const c of cards) CARDS.set(c[0], c);
+    DATA = { CARDS, TEXTS: new Map(texts), SCRIPTS: scripts };
+    onProgress(1); return DATA;
+  })().catch(e => { loading = null; throw e; });
+  return loading;
+}
+export const hasCard = id => !!DATA?.CARDS.get(+id);
+export function stat(code) { const c = DATA?.CARDS.get(+code); if (!c) return { atk: 0, def: 0, level: 0, type: 0 }; return { atk: Math.max(0, c[7]), def: Math.max(0, c[8]), level: c[4] & 0xff, type: c[3] }; }
+export const enName = id => DATA?.TEXTS.get(+id)?.[0] || '';
+// Texte d'une option d'effet (description = code << 20 | index)
+export function descText(desc) {
+  if (desc == null) return '';
+  const d = BigInt(desc); const code = Number(d >> 20n), i = Number(d & 0xfffffn);
+  if (code) { const t = DATA?.TEXTS.get(code); return (t && t[i + 1]) || ''; }
+  return SYS[i] || '';
+}
+const SYS = { 1150: 'Activer', 1151: 'Invoquer Normalement', 1152: 'Invoquer Spécialement', 1153: 'Poser', 1154: 'Invocation Flip', 1155: 'Changer de position', 1157: 'Attaquer', 1160: 'Activer en Zone Pendule' };
+
+function cardData(code) {
+  const c = DATA.CARDS.get(code); if (!c) return null;
+  const [id, alias, setcodes, type, lvl, attribute, race, atk, def] = c; const link = (type & 0x4000000) !== 0;
+  return { code: id, alias, setcodes, type, level: lvl & 0xff, attribute, race: BigInt(race), attack: atk, defense: link ? 0 : def, lscale: (lvl >>> 24) & 0xff, rscale: (lvl >>> 16) & 0xff, link_marker: link ? def : 0 };
+}
+function rng(seed) { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
+
+// Une partie : opts = { seed, decks: [{main:[ids], extra:[ids]}, {…}], lp }
+export class Duel {
+  constructor(opts) {
+    this.opts = opts; this.history = []; this.lp = [opts.lp || 8000, opts.lp || 8000]; this.turn = 0; this.turnPlayer = 0; this.phase = 0; this.winner = null; this.ended = false; this.pending = null;
+    const S = BigInt(opts.seed);
+    this.h = lib.createDuel({ flags: O.OcgDuelMode.MODE_MR5, seed: [S, S ^ 0x9e3779b97f4a7c15n & 0xffffffffffffffffn, 7n, 11n],
+      team1: { drawCountPerTurn: 1, startingDrawCount: 5, startingLP: this.lp[0] }, team2: { drawCountPerTurn: 1, startingDrawCount: 5, startingLP: this.lp[1] },
+      cardReader: c => cardData(c), scriptReader: s => DATA.SCRIPTS[s] ?? null, errorHandler: () => {} });
+    for (const f of ['constant.lua', 'utility.lua']) lib.loadScript(this.h, f, DATA.SCRIPTS[f]);
+    const r = rng(Number(BigInt.asUintN(32, S)));
+    opts.decks.forEach((d, team) => {
+      const main = [...d.main]; for (let i = main.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [main[i], main[j]] = [main[j], main[i]]; }
+      for (const code of main) if (DATA.CARDS.has(code)) lib.duelNewCard(this.h, { team, duelist: 0, code, controller: team, location: O.OcgLocation.DECK, sequence: 0, position: O.OcgPosition.FACEDOWN_DEFENSE });
+      for (const code of d.extra) if (DATA.CARDS.has(code)) lib.duelNewCard(this.h, { team, duelist: 0, code, controller: team, location: O.OcgLocation.EXTRA, sequence: 0, position: O.OcgPosition.FACEDOWN_DEFENSE });
+    });
+    lib.startDuel(this.h);
+  }
+  // Fait avancer le moteur jusqu'à la prochaine question (ou la fin). Renvoie { events, ask }
+  step(maxLoops = 2000) {
+    const T = O.OcgMessageType, events = []; let ask = null;
+    for (let n = 0; n < maxLoops && !this.ended; n++) {
+      const st = lib.duelProcess(this.h);
+      for (const m of lib.duelGetMessage(this.h)) {
+        events.push(m);
+        if (m.type === T.NEW_TURN) { this.turn++; this.turnPlayer = m.player; }
+        else if (m.type === T.NEW_PHASE) this.phase = m.phase;
+        else if (m.type === T.DAMAGE || m.type === T.PAY_LPCOST) this.lp[m.player] = Math.max(0, this.lp[m.player] - m.amount);
+        else if (m.type === T.RECOVER) this.lp[m.player] += m.amount;
+        else if (m.type === T.LPUPDATE) this.lp[m.player] = m.lp;
+        else if (m.type === T.WIN) { this.winner = m.player; this.ended = true; }
+        if (isAsk(m)) ask = m;
+      }
+      if (st === O.OcgProcessResult.END) { this.ended = true; break; }
+      if (st === O.OcgProcessResult.WAITING && ask) break;
+    }
+    this.pending = this.ended ? null : ask;
+    return { events, ask: this.pending };
+  }
+  respond(r) { lib.duelSetResponse(this.h, r); this.history.push(r); this.pending = null; }
+  // Copie exacte de la partie (même graine, mêmes réponses) pour que l'IA Expert teste des coups
+  fork() { const d = new Duel(this.opts); for (const r of this.history) { d.step(); if (d.ended) break; d.respond(r); } d.step(); return d; }
+  destroy() { try { lib.destroyDuel(this.h); } catch (e) {} this.h = null; }
+  qloc(flags, loc, p = 0) { return lib.duelQueryLocation(this.h, { flags, controller: p, location: loc }); }
+  count(p, loc) { return lib.duelQueryCount(this.h, p, loc); }
+  // État du terrain d'un joueur
+  side(p) {
+    const L = O.OcgLocation, Q = O.OcgQueryFlags;
+    const flags = Q.CODE | Q.POSITION | Q.ATTACK | Q.DEFENSE | Q.LEVEL | Q.RANK | Q.LINK | Q.OVERLAY_CARD | Q.COUNTERS | Q.IS_PUBLIC | Q.ALIAS;
+    const q = loc => lib.duelQueryLocation(this.h, { flags, controller: p, location: loc });
+    return { m: q(L.MZONE), s: q(L.SZONE), hand: q(L.HAND), grave: q(L.GRAVE), banished: q(L.REMOVED), extra: q(L.EXTRA), deck: this.count(p, L.DECK) };
+  }
+}
+export function isAsk(m) {
+  const T = O.OcgMessageType;
+  return [T.SELECT_BATTLECMD, T.SELECT_IDLECMD, T.SELECT_EFFECTYN, T.SELECT_YESNO, T.SELECT_OPTION, T.SELECT_CARD, T.SELECT_CHAIN, T.SELECT_PLACE, T.SELECT_POSITION, T.SELECT_TRIBUTE, T.SORT_CHAIN, T.SELECT_COUNTER, T.SELECT_SUM, T.SELECT_DISFIELD, T.SORT_CARD, T.SELECT_UNSELECT_CARD, T.ROCK_PAPER_SCISSORS, T.ANNOUNCE_RACE, T.ANNOUNCE_ATTRIB, T.ANNOUNCE_CARD, T.ANNOUNCE_NUMBER].includes(m.type);
+}
+// Liste des zones libres d'un masque (SELECT_PLACE / DISFIELD) : bits à 0 = libres
+export function freePlaces(m, preferMine = true) {
+  const L = O.OcgLocation, out = [], mask = ~m.field_mask >>> 0;
+  for (let b = 0; b < 32; b++) if (mask & (1 << b)) { const player = b >= 16 ? 1 - m.player : m.player; const k = b % 16; const location = k < 8 ? L.MZONE : L.SZONE; out.push({ player, location, sequence: k % 8, mine: player === m.player }); }
+  return preferMine ? out.sort((a, b) => (b.mine - a.mine)) : out;
+}

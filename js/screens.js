@@ -142,6 +142,7 @@ R.ygo = {
     <div class="homeb enter">
       <a class="pg big" href="#/new"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3.5 3.5 L15 15 M13 17 L17 13 M15.5 15.5 L19.5 19.5 M20.5 3.5 L9 15 M7 13 L11 17 M8.5 15.5 L4.5 19.5"/></svg>Nouveau duel</a>
       <div class="row" style="gap:10px"><a class="pg dark big2" href="#/lp">Points de vie</a><button class="pg dark big2" data-act="newdeck">Créer un deck</button></div>
+      <a class="pg dark big2 sim-cta" href="#/sim">🤖 Duel contre l’IA<small>simulateur · effets automatiques</small></a>
     </div>
     ${st.n ? `<a href="#/stats" class="mini-st enter"><div><b class="gt num">${st.rate}%</b><span>victoires</span></div><i></i><div><b class="gt num">${st.n}</b><span>match${st.n > 1 ? 's' : ''}</span></div><i></i><div><b class="gt num">${streak(M)}</b><span>série</span></div><i></i><div class="bars" style="height:30px;flex:1.4">${last.map(m => `<i class="${m.result === 'W' ? '' : 'l'}" style="height:${m.result === 'W' ? 100 : 45}%"></i>`).join('')}</div></a>` : ''}
     ${D.length ? sec('Mes decks', '<a class="x" href="#/decks">TOUT VOIR</a>') + `<div class="hdecks">${D.map(d => `<a href="#/deck/${d.id}" class="hdeck">${deckCardHtml(d.name, coverOf(d) || sampleOf(d), 'hdk')}<span class="hdm">${dMini(d)}</span></a>`).join('')}<button class="hdeck add" data-act="newdeck" aria-label="Créer un deck"><span class="hplus">+</span><span class="sb">Nouveau deck</span></button></div>` : ''}

@@ -1,0 +1,319 @@
+// Simulateur Versus : écran de préparation, plateau jouable 1 contre 1 contre l'IA
+import { S, esc, save, toast, sheet, closeSheet, confirmBox, uid, buzz } from '../core.js';
+import { R, render } from '../screens.js';
+import { hdr, seg, sec, avatar } from '../ui.js';
+import { ensure, cname, typeLine } from '../cards.js';
+import { sound } from '../fx.js';
+import { loadAll, Duel, getO, enName, descText, hasCard, freePlaces, stat } from './engine.js';
+import { decide, safe } from './ai.js';
+
+const go = h => { location.hash = h; };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const LV = { facile: 'Facile', novice: 'Novice', expert: 'Expert' };
+const decks = () => S.data.decks.filter(d => !d.archived);
+const verOf = d => d.vers[d.vers.length - 1];
+const expand = o => Object.entries(o || {}).flatMap(([id, n]) => Array(n).fill(+id));
+const nameOf = code => S.cards.get(+code)?.name || enName(code) || 'Carte ' + code;
+const img = (code, big) => `/card-img/${big ? 'big' : 'small'}/${code}.jpg`;
+
+/* ---------- Préparation ---------- */
+const SET = { mine: null, aiDeck: 'gen', aiMine: null, level: 'novice', first: 'rand' };
+R.sim = {
+  nav: 'home',
+  html: () => {
+    const D = decks(); SET.mine ||= S.data.profile.favDeck && D.find(d => d.id === S.data.profile.favDeck) ? S.data.profile.favDeck : D[0]?.id || null;
+    const cnt = d => Object.values(verOf(d).main).reduce((a, b) => a + b, 0);
+    const opt = sel => D.map(d => `<option value="${d.id}" ${sel === d.id ? 'selected' : ''}>${esc(d.name)} · ${cnt(d)} cartes</option>`).join('');
+    return hdr('Duel contre l’IA', 'SIMULATEUR · EFFETS AUTOMATIQUES') + `
+    <div class="pn sim-hero enter"><div class="sim-bot" aria-hidden="true">🤖</div><div><div class="gt" style="font-size:19px">Toi contre l’ordinateur</div><div class="sb">Le moteur applique toutes les règles et les effets de plus de 13 000 cartes. Joue tes vrais decks.</div></div></div>
+    ${D.length ? `<label class="fld"><span>Ton deck</span><select class="inp" id="sm">${opt(SET.mine)}</select></label>` : `<div class="pn empty">Crée d’abord un deck (ou génère-en un) pour jouer.</div>`}
+    <div class="lab" style="margin:14px 0 6px">DECK DE L’IA</div>${seg('sad', [['gen', '✦ Généré'], ['same', 'Le même que moi'], ['pick', 'Un de mes decks']], SET.aiDeck)}
+    ${SET.aiDeck === 'pick' && D.length ? `<label class="fld" style="margin-top:10px"><span>Deck de l’IA</span><select class="inp" id="sa">${opt(SET.aiMine || D[0].id)}</select></label>` : `<p class="sb" style="margin:8px 0 0">${SET.aiDeck === 'gen' ? 'Un deck d’un archétype au hasard est construit pour l’IA.' : 'Duel miroir : même deck des deux côtés.'}</p>`}
+    <div class="lab" style="margin:16px 0 6px">NIVEAU DE L’IA</div>${seg('slv', [['facile', '🟢 Facile'], ['novice', '🟡 Novice'], ['expert', '🔴 Expert']], SET.level)}
+    <p class="sb" style="margin:8px 0 0">${{ facile: 'Joue simplement et fait des erreurs. Idéal pour découvrir.', novice: 'Joue proprement : invoque ses meilleurs monstres, attaque quand elle gagne, utilise ses Pièges.', expert: 'Teste plusieurs coups à l’avance avant de jouer. Réfléchit 1 à 3 secondes par décision.' }[SET.level]}</p>
+    <div class="lab" style="margin:16px 0 6px">QUI COMMENCE ?</div>${seg('sfi', [['rand', '🪙 Au hasard'], ['me', 'Moi'], ['ai', 'L’IA']], SET.first)}
+    <button class="pg big" id="sgo" style="margin-top:18px" ${D.length ? '' : 'disabled'}>⚔ Lancer le duel</button>
+    <div id="sld" class="sim-load" hidden><div class="sb center" id="sldt">Chargement du moteur…</div><div class="sim-bar"><i id="sldb"></i></div><div class="sb center" style="font-size:11px">Environ 6 Mo la première fois, ensuite instantané.</div></div>`;
+  },
+  mount: () => {
+    const el = document.getElementById('app');
+    ['sad', 'slv', 'sfi'].forEach(k => el.querySelector(`[data-seg=${k}]`)?.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (!v) return; if (k === 'sad') SET.aiDeck = v; if (k === 'slv') SET.level = v; if (k === 'sfi') SET.first = v; render(); }));
+    el.querySelector('#sm')?.addEventListener('change', e => { SET.mine = e.target.value; });
+    el.querySelector('#sa')?.addEventListener('change', e => { SET.aiMine = e.target.value; });
+    el.querySelector('#sgo')?.addEventListener('click', start);
+  }
+};
+
+let G = null; // partie en cours
+async function start() {
+  const b = document.getElementById('sgo'); const ld = document.getElementById('sld'); b.disabled = true; ld.hidden = false;
+  const txt = t => { const e = document.getElementById('sldt'); if (e) e.textContent = t; };
+  try {
+    const mine = decks().find(d => d.id === SET.mine) || decks()[0];
+    await loadAll(p => { const e = document.getElementById('sldb'); if (e) e.style.width = Math.round(p * 100) + '%'; txt('Chargement du moteur… ' + Math.round(p * 100) + ' %'); });
+    let ai, aiName;
+    if (SET.aiDeck === 'same') { ai = { main: expand(verOf(mine).main), extra: expand(verOf(mine).extra) }; aiName = mine.name; }
+    else if (SET.aiDeck === 'pick') { const d = decks().find(x => x.id === (SET.aiMine || decks()[0].id)); ai = { main: expand(verOf(d).main), extra: expand(verOf(d).extra) }; aiName = d.name; }
+    else { txt('Construction du deck de l’IA…'); const { generate } = await import('../gen.js'); const g = await generate({ size: 40, onStep: txt }); ai = { main: expand(g.main), extra: expand(g.extra) }; aiName = 'Deck ' + g.label; }
+    const me = { main: expand(verOf(mine).main), extra: expand(verOf(mine).extra) };
+    const miss = [...me.main, ...me.extra].filter(i => !hasCard(i));
+    if (me.main.length - miss.length < 20) throw new Error('Ton deck doit contenir au moins 20 cartes reconnues par le simulateur');
+    txt('Préparation des cartes…'); await ensure([...new Set([...me.main, ...me.extra, ...ai.main, ...ai.extra])]).catch(() => {});
+    const humanFirst = SET.first === 'me' ? true : SET.first === 'ai' ? false : Math.random() < .5;
+    const decksArr = humanFirst ? [me, ai] : [ai, me];
+    const duel = new Duel({ seed: Math.floor(Math.random() * 2 ** 31), decks: decksArr });
+    G = { duel, me: humanFirst ? 0 : 1, ai: humanFirst ? 1 : 0, level: SET.level, deckId: mine.id, deckName: mine.name, aiName, log: [], ask: null, prev: {}, miss: miss.length, done: false, thinking: false };
+    go('#/simplay'); if (miss.length) setTimeout(() => toast(miss.length + ' carte(s) inconnue(s) du simulateur retirée(s)'), 800);
+  } catch (e) { toast(e.message || 'Impossible de lancer le simulateur'); b.disabled = false; ld.hidden = true; }
+}
+
+/* ---------- Plateau ---------- */
+R.simplay = {
+  full: true,
+  html: () => G ? `<div class="sim" id="sim"></div>` : `<div class="sim"><div class="onl-load" style="margin:auto">Aucune partie en cours</div></div>`,
+  leave: () => { document.body.classList.remove('in-duel'); },
+  mount: () => { if (!G) { setTimeout(() => go('#/sim'), 300); return; } document.body.classList.add('in-duel'); draw(); pump(); }
+};
+
+const L = () => getO().OcgLocation, P = () => getO().OcgPosition, T = () => getO().OcgMessageType, RT = () => getO().OcgResponseType;
+const PH = { 1: 'PIOCHE', 2: 'STANDBY', 4: 'MAIN 1', 8: 'COMBAT', 16: 'COMBAT', 32: 'COMBAT', 64: 'COMBAT', 128: 'COMBAT', 256: 'MAIN 2', 512: 'FIN' };
+const who = p => p === G.me ? 'Tu' : 'L’IA';
+
+function logEv(events) {
+  const t = T(); let visible = false;
+  for (const m of events) {
+    let s = '';
+    if (m.type === t.NEW_TURN) { s = `— Tour ${G.duel.turn} : ${m.player === G.me ? 'à toi' : 'à l’IA'} —`; visible = true; }
+    else if (m.type === t.SUMMONING) { s = `${who(m.controller)} invoque ${nameOf(m.code)}`; visible = true; sound('card'); }
+    else if (m.type === t.SPSUMMONING) { s = `✦ ${who(m.controller)} invoque spécialement ${nameOf(m.code)}`; visible = true; sound('card'); }
+    else if (m.type === t.FLIPSUMMONING) { s = `${who(m.controller)} retourne ${nameOf(m.code)}`; visible = true; }
+    else if (m.type === t.SET) { s = `${who(m.controller)} pose une carte`; visible = true; }
+    else if (m.type === t.CHAINING) { s = `⚡ ${who(m.controller) === 'Tu' ? 'Tu actives' : 'L’IA active'} ${nameOf(m.code)}`; visible = true; G.flash = m.code; sound('coin'); }
+    else if (m.type === t.ATTACK) { const a = m.card, d = m.target; s = `⚔ ${nameOf(G.duel.side(a.controller).m[a.sequence]?.code)} attaque ${d ? nameOf(G.duel.side(d.controller).m[d.sequence]?.code) : 'directement'}`; visible = true; }
+    else if (m.type === t.DAMAGE) { s = `💥 ${m.player === G.me ? 'Tu perds' : 'L’IA perd'} ${m.amount} PV`; visible = true; sound('hit'); buzz(m.player === G.me ? 30 : 10); G.hit = m.player; }
+    else if (m.type === t.RECOVER) { s = `✚ ${m.player === G.me ? 'Tu gagnes' : 'L’IA gagne'} ${m.amount} PV`; sound('heal'); }
+    else if (m.type === t.WIN) { s = m.player === G.me ? '🏆 Victoire !' : 'Défaite'; }
+    if (s) G.log.push(s);
+  }
+  G.log = G.log.slice(-40); return visible;
+}
+
+async function pump() {
+  if (!G || G.busy) return; G.busy = true;
+  try {
+    for (let guard = 0; guard < 5000 && G && !G.done; guard++) {
+      const { events, ask } = G.duel.step();
+      const visible = logEv(events); const retry = events.some(e => e.type === T().RETRY);
+      if (G.duel.ended) { draw(); finish(); break; }
+      if (!ask) { draw(); break; }
+      if (ask.player === G.ai) {
+        if (visible) { draw(); await sleep(650); }
+        if (G.level === 'expert' && isBig(ask)) { G.thinking = true; draw(); await sleep(40); }
+        let a; try { a = retry ? safe(ask) : decide(G.level, ask, G.duel, G.ai); } catch (e) { a = safe(ask); }
+        G.thinking = false; G.duel.respond(a); continue;
+      }
+      if (visible) { draw(); await sleep(450); }
+      const auto = autoAnswer(ask, events); if (auto && !retry) { G.duel.respond(auto); continue; }
+      if (retry) toast('Ce choix n’est pas possible, choisis autre chose');
+      G.ask = ask; G.sel = []; draw(); openAsk(ask); break;
+    }
+  } finally { if (G) G.busy = false; }
+}
+const isBig = m => [T().SELECT_IDLECMD, T().SELECT_BATTLECMD, T().SELECT_CHAIN].includes(m.type);
+// Réponses automatiques côté joueur pour ce qui n'a pas besoin de lui
+function autoAnswer(m, events) {
+  const t = T(), r = RT();
+  if (m.type === t.SELECT_CHAIN && !m.forced && !m.selects.length) return { type: r.SELECT_CHAIN, index: null };
+  if (m.type === t.SELECT_CHAIN && !m.forced && S.data.settings?.simAsk === 'opp') { const oppActed = events.some(e => (e.type === t.CHAINING || e.type === t.SUMMONING || e.type === t.SPSUMMONING || e.type === t.ATTACK) && (e.controller ?? e.card?.controller) === G.ai); if (!oppActed) return { type: r.SELECT_CHAIN, index: null }; }
+  if (m.type === t.SORT_CARD || m.type === t.SORT_CHAIN) return { type: r.SORT_CARD, order: null };
+  if (m.type === t.SELECT_PLACE) return { type: r.SELECT_PLACE, places: freePlaces(m).slice(0, m.count).map(({ player, location, sequence }) => ({ player, location, sequence })) };
+  if (m.type === t.SELECT_DISFIELD) return { type: r.SELECT_DISFIELD, places: freePlaces(m, false).filter(x => !x.mine).concat(freePlaces(m)).slice(0, m.count).map(({ player, location, sequence }) => ({ player, location, sequence })) };
+  if (m.type === t.SELECT_COUNTER) return decide('novice', m, G.duel, G.me);
+  if (m.type === t.SELECT_POSITION && !(m.positions & (m.positions - 1))) return { type: r.SELECT_POSITION, position: m.positions };
+  return null;
+}
+function answer(resp) { if (!G || !G.ask) return; closeSheet(); G.ask = null; G.menu = null; G.duel.respond(resp); buzz(6); pump(); }
+
+/* ---------- Dessin du plateau ---------- */
+const key = (c, l, s) => c + ':' + l + ':' + s;
+function actionsFor(ask) {
+  const map = {}; if (!ask) return map; const t = T(), r = RT(), O = getO(); const add = (c, label, resp) => { const k = key(c.controller, c.location, c.sequence); (map[k] ||= []).push({ label, resp }); };
+  if (ask.type === t.SELECT_IDLECMD) {
+    ask.summons.forEach((c, i) => add(c, 'Invoquer', { type: r.SELECT_IDLECMD, action: O.SelectIdleCMDAction.SELECT_SUMMON, index: i }));
+    ask.special_summons.forEach((c, i) => add(c, 'Invocation Spéciale', { type: r.SELECT_IDLECMD, action: O.SelectIdleCMDAction.SELECT_SPECIAL_SUMMON, index: i }));
+    ask.monster_sets.forEach((c, i) => add(c, 'Poser', { type: r.SELECT_IDLECMD, action: O.SelectIdleCMDAction.SELECT_MONSTER_SET, index: i }));
+    ask.spell_sets.forEach((c, i) => add(c, 'Poser', { type: r.SELECT_IDLECMD, action: O.SelectIdleCMDAction.SELECT_SPELL_SET, index: i }));
+    ask.activates.forEach((c, i) => add(c, '⚡ ' + (descText(c.description) || 'Activer'), { type: r.SELECT_IDLECMD, action: O.SelectIdleCMDAction.SELECT_ACTIVATE, index: i }));
+    ask.pos_changes.forEach((c, i) => add(c, 'Changer de position', { type: r.SELECT_IDLECMD, action: O.SelectIdleCMDAction.SELECT_POS_CHANGE, index: i }));
+  } else if (ask.type === t.SELECT_BATTLECMD) {
+    ask.attacks.forEach((c, i) => add(c, c.can_direct ? '⚔ Attaquer directement' : '⚔ Attaquer', { type: r.SELECT_BATTLECMD, action: O.SelectBattleCMDAction.SELECT_BATTLE, index: i }));
+    ask.chains.forEach((c, i) => add(c, '⚡ ' + (descText(c.description) || 'Activer'), { type: r.SELECT_BATTLECMD, action: O.SelectBattleCMDAction.SELECT_CHAIN, index: i }));
+  }
+  return map;
+}
+function cardEl(c, k, acts, opts = {}) {
+  if (!c) return '';
+  const pos = c.position || 0; const down = pos & P().FACEDOWN; const def = pos & P().DEFENSE; const mon = opts.mon;
+  const hide = down && opts.opp; const code = c.code;
+  const changed = G.prev[k] !== (code + ':' + pos); const cls = `scd ${down ? 'down' : ''} ${def && mon ? 'def' : ''} ${acts ? 'can' : ''} ${changed ? 'pop' : ''} ${G.flash === code ? 'flash' : ''}`;
+  return `<button class="${cls}" data-k="${k}" data-code="${hide ? '' : code}" style="--d:${(code % 37) / 10}" aria-label="${hide ? 'Carte face cachée' : esc(nameOf(code))}">${hide || down && !opts.mine ? '' : `<img src="${img(code)}" alt="" loading="lazy">`}${down && opts.mine ? '<i class="peek">👁</i>' : ''}${mon && !down ? `<span class="sat num">${c.attack ?? ''}${def ? ' / ' + (c.defense ?? '') : ''}</span>` : ''}${(c.overlayCards || []).length ? `<span class="xyz">${c.overlayCards.length}</span>` : ''}</button>`;
+}
+function draw() {
+  const el = document.getElementById('sim'); if (!el || !G) return;
+  const d = G.duel, me = G.me, ai = G.ai; const sm = d.side(me), so = d.side(ai); const acts = actionsFor(G.ask && G.ask.player === me ? G.ask : null);
+  const z = (side, p, kind, seq, opts) => { const c = side[kind][seq]; const loc = kind === 'm' ? L().MZONE : L().SZONE; const k = key(p, loc, seq); return `<div class="sz ${opts.opp ? 'o' : ''}">${cardEl(c, k, acts[k], { ...opts, mon: kind === 'm' })}</div>`; };
+  const pile = (label, arr, p, loc, opts = {}) => { const top = Array.isArray(arr) ? arr.filter(Boolean).slice(-1)[0] : null; const k = key(p, loc, 'pile'); const n = typeof arr === 'number' ? arr : arr.filter(Boolean).length; return `<button class="sz pile ${opts.opp ? 'o' : ''}" data-pile="${p}:${loc}" aria-label="${label} : ${n}">${opts.back ? (n ? '<span class="scd down"></span>' : '') : top ? `<span class="scd"><img src="${img(top.code)}" alt=""></span>` : ''}<b>${label}</b><em class="num">${n}</em></button>`; };
+  const rowO = arr => [4, 3, 2, 1, 0].map(i => arr(i)).join(''); const rowM = arr => [0, 1, 2, 3, 4].map(i => arr(i)).join('');
+  const handActs = k => acts[k];
+  const myHand = sm.hand.map((c, i) => { const k = key(me, L().HAND, i); const a = handActs(k); const n = sm.hand.length; const r = (i - (n - 1) / 2) * Math.min(7, 40 / n); return `<button class="hcd ${a ? 'can' : ''} ${G.menu === k ? 'up' : ''}" data-k="${k}" data-code="${c?.code}" style="--r:${r};--y:${Math.abs(r) * .9}"><img src="${img(c?.code)}" alt="${esc(nameOf(c?.code))}"></button>`; }).join('');
+  const ph = PH[d.phase] || ''; const myTurn = d.turnPlayer === me;
+  const ask = G.ask; const global = [];
+  if (ask?.type === T().SELECT_IDLECMD) { if (ask.to_bp) global.push(['bp', '⚔ Combat']); if (ask.to_ep) global.push(['ep', 'Fin du tour']); }
+  if (ask?.type === T().SELECT_BATTLECMD) { if (ask.to_m2) global.push(['m2', 'Main 2']); if (ask.to_ep) global.push(['ep', 'Fin du tour']); }
+  const emzCell = (mySeq, oppSeq) => sm.m[mySeq] || !so.m[oppSeq] ? z(sm, me, 'm', mySeq, { mine: 1 }).replace('class="sz ', 'class="sz emzz ') : z(so, ai, 'm', oppSeq, { opp: 1 }).replace('class="sz ', 'class="sz emzz ');
+  const field = so.s[5], myField = sm.s[5];
+  el.innerHTML = `
+    <div class="sbar top"><span class="medal" style="width:34px;height:34px;font-size:15px;background:radial-gradient(circle at 35% 30%,#f6c3c8,#a3323f 50%,#4a0f16)">IA</span><div class="grow" style="min-width:0"><b class="ell">IA ${LV[G.level]}</b><div class="mini"><span>Main ${so.hand.length}</span><span>Deck ${so.deck}</span></div></div><div class="slp o num ${G.hit === ai ? 'hit' : ''}">${d.lp[ai]}</div></div>
+    <div class="ohand">${so.hand.map((_, i) => `<i style="--r:${(i - (so.hand.length - 1) / 2) * 6}"></i>`).join('')}</div>
+    <div class="slog" aria-live="polite">${G.thinking ? '<span class="spin"></span> L’IA réfléchit…' : esc(G.log[G.log.length - 1] || '')}</div>
+    <div class="sfield"><div class="sboard">
+      <div class="srow">${pile('DECK', so.deck, ai, L().DECK, { opp: 1, back: 1 })}${rowO(i => z(so, ai, 's', i, { opp: 1 }))}${pile('EXTRA', so.extra.filter(Boolean).length, ai, L().EXTRA, { opp: 1, back: 1 })}</div>
+      <div class="srow">${pile('CIM.', so.grave, ai, L().GRAVE, { opp: 1 })}${rowO(i => z(so, ai, 'm', i, { opp: 1 }))}<div class="sz o side">${cardEl(field, key(ai, L().SZONE, 5), null, { opp: 1 })}<b>TERRAIN</b></div></div>
+      <div class="srow emz">${pile('BANNIES', so.banished, ai, L().REMOVED, { opp: 1 })}<div class="sz none"></div>${emzCell(5, 6)}<div class="sz none"></div>${emzCell(6, 5)}<div class="sz none"></div>${pile('BANNIES', sm.banished, me, L().REMOVED)}</div>
+      <div class="srow"><div class="sz side">${cardEl(myField, key(me, L().SZONE, 5), acts[key(me, L().SZONE, 5)], { mine: 1 })}<b>TERRAIN</b></div>${rowM(i => z(sm, me, 'm', i, { mine: 1 }))}${pile('CIM.', sm.grave, me, L().GRAVE)}</div>
+      <div class="srow">${pile('EXTRA', sm.extra, me, L().EXTRA, { back: 1 })}${rowM(i => z(sm, me, 's', i, { mine: 1 }))}${pile('DECK', sm.deck, me, L().DECK, { back: 1 })}</div>
+    </div>
+    <div class="sphase">${['PIOCHE', 'STANDBY', 'MAIN 1', 'COMBAT', 'MAIN 2', 'FIN'].map(p => `<span class="${p === ph ? 'on' : ''}">${p}</span>`).join('')}</div></div>
+    <div class="sglob">${G.ask && ![T().SELECT_IDLECMD, T().SELECT_BATTLECMD].includes(G.ask.type) ? '<button class="pg sm" data-g="reopen">⚡ Répondre</button>' : ''}${global.map(([k, l]) => `<button class="pg sm ${k === 'ep' ? 'dark' : ''}" data-g="${k}">${l}</button>`).join('')}${!myTurn && !G.ask ? '<span class="sb">Tour de l’IA…</span>' : ''}</div>
+    <div class="shand">${myHand}</div>
+    <div class="sbar bot">${avatar(null, 34)}<div class="grow" style="min-width:0"><b class="ell">${esc(S.data.profile.pseudo || 'Toi')}</b><div class="mini"><span>Tour ${d.turn}</span><span>${myTurn ? 'à toi' : 'IA'}</span></div></div><div class="slp num ${G.hit === me ? 'hit' : ''}">${d.lp[me]}</div><button class="ib sm smenu" data-g="menu" aria-label="Menu du duel">☰</button></div>
+    ${G.menu ? menuHtml() : ''}`;
+  // mémorise l'état pour les animations
+  const snap = {}; [[sm, me], [so, ai]].forEach(([s, p]) => { s.m.forEach((c, i) => { if (c) snap[key(p, L().MZONE, i)] = c.code + ':' + c.position; }); s.s.forEach((c, i) => { if (c) snap[key(p, L().SZONE, i)] = c.code + ':' + c.position; }); });
+  G.prev = snap; G.flash = null; G.hit = null;
+}
+function menuHtml() {
+  const acts = actionsFor(G.ask)[G.menu] || []; const code = G.menuCode;
+  return `<div class="smenu-pop" role="menu">${code ? `<button class="smenu-c" data-view="${code}"><img src="${img(code)}" alt=""><span class="ell">${esc(nameOf(code))}</span></button>` : ''}${acts.map((a, i) => `<button class="pg sm" data-a="${i}">${esc(a.label.length > 46 ? a.label.slice(0, 44) + '…' : a.label)}</button>`).join('')}<button class="pg sm dark" data-a="x">Fermer</button></div>`;
+}
+
+// Interactions sur le plateau
+document.addEventListener('click', async e => {
+  const root = document.getElementById('sim'); if (!root || !G || !root.contains(e.target)) return;
+  const g = e.target.closest('[data-g]'); const O = getO(); const r = RT();
+  if (g) {
+    const k = g.dataset.g;
+    if (k === 'menu') return duelMenu();
+    if (k === 'reopen' && G.ask) return openAsk(G.ask);
+    if (!G.ask) return;
+    if (k === 'bp') answer({ type: r.SELECT_IDLECMD, action: O.SelectIdleCMDAction.TO_BP, index: null });
+    if (k === 'ep') answer(G.ask.type === T().SELECT_IDLECMD ? { type: r.SELECT_IDLECMD, action: O.SelectIdleCMDAction.TO_EP, index: null } : { type: r.SELECT_BATTLECMD, action: O.SelectBattleCMDAction.TO_EP, index: null });
+    if (k === 'm2') answer({ type: r.SELECT_BATTLECMD, action: O.SelectBattleCMDAction.TO_M2, index: null });
+    return;
+  }
+  const a = e.target.closest('[data-a]'); if (a) { if (a.dataset.a === 'x') { G.menu = null; draw(); return; } const act = actionsFor(G.ask)[G.menu]?.[+a.dataset.a]; G.menu = null; if (act) answer(act.resp); return; }
+  const v = e.target.closest('[data-view]'); if (v) return viewCard(+v.dataset.view);
+  const pl = e.target.closest('[data-pile]'); if (pl) { const [p, loc] = pl.dataset.pile.split(':').map(Number); return pileSheet(p, loc); }
+  const c = e.target.closest('[data-k]'); if (c) {
+    const k = c.dataset.k; const has = actionsFor(G.ask)[k];
+    if (has) { G.menu = G.menu === k ? null : k; G.menuCode = +c.dataset.code || null; draw(); buzz(5); }
+    else if (c.dataset.code) viewCard(+c.dataset.code);
+  }
+});
+function viewCard(code) {
+  const c = S.cards.get(+code);
+  sheet(`<div class="sim-view"><img src="${img(code, true)}" alt=""><div class="gt h2" style="margin:10px 0 2px">${esc(nameOf(code))}</div><div class="sb">${esc(c ? typeLine(c) : '')}</div><p class="sim-desc">${esc(c?.desc || '')}</p></div>`);
+}
+function pileSheet(p, loc) {
+  const s = G.duel.side(p); const arr = loc === L().GRAVE ? s.grave : loc === L().REMOVED ? s.banished : loc === L().EXTRA ? s.extra : [];
+  const vis = arr.filter(Boolean).filter(c => p === G.me || loc !== L().EXTRA || (c.position & P().FACEUP));
+  const title = { [L().GRAVE]: 'Cimetière', [L().REMOVED]: 'Cartes bannies', [L().EXTRA]: 'Extra Deck', [L().DECK]: 'Deck' }[loc] + (p === G.me ? '' : ' de l’IA');
+  sheet(`<div class="gt h2 center" style="margin-bottom:10px">${title}</div>${loc === L().DECK ? `<p class="center sb">${s.deck} cartes, face cachée</p>` : vis.length ? `<div class="pick-grid">${vis.map(c => `<button class="pick" data-view="${c.code}"><img src="${img(c.code)}" alt=""><span class="ell">${esc(nameOf(c.code))}</span></button>`).join('')}</div>` : '<div class="empty">Vide</div>'}`, el => el.addEventListener('click', ev => { const b = ev.target.closest('[data-view]'); if (b) viewCard(+b.dataset.view); }));
+}
+
+/* ---------- Questions du moteur ---------- */
+const RACE = ['Guerrier', 'Magicien', 'Elfe', 'Démon', 'Zombie', 'Machine', 'Aqua', 'Pyro', 'Rocher', 'Bête Ailée', 'Plante', 'Insecte', 'Tonnerre', 'Dragon', 'Bête', 'Bête-Guerrier', 'Dinosaure', 'Poisson', 'Serpent de Mer', 'Reptile', 'Psychique', 'Bête Divine', 'Créateur', 'Wyrm', 'Cyberse', 'Illusion'];
+const ATTR = ['Terre', 'Eau', 'Feu', 'Vent', 'Lumière', 'Ténèbres', 'Divin'];
+const locFr = l => ({ 1: 'Deck', 2: 'Main', 4: 'Terrain', 8: 'Terrain', 16: 'Cimetière', 32: 'Bannie', 64: 'Extra Deck', 128: 'Matériel' }[l] || '');
+function openAsk(m) {
+  const t = T(), r = RT(); const lastHint = G.duel.lastHint;
+  if (m.type === t.SELECT_IDLECMD || m.type === t.SELECT_BATTLECMD) return; // le plateau suffit
+  if (m.type === t.SELECT_CHAIN) {
+    const opts = m.selects.map((c, i) => `<button class="pick wide" data-i="${i}"><img src="${img(c.code)}" alt=""><span><b class="ell">${esc(nameOf(c.code))}</b><small>${esc(descText(c.description) || 'Activer l’effet')}</small></span></button>`).join('');
+    return askSheet(`<div class="lab center">RÉPONDRE ?</div><div class="gt h2 center" style="margin:4px 0 4px">${esc(G.log[G.log.length - 1] || 'Tu peux activer une carte')}</div><p class="sb center" style="margin:0 0 12px">Seules les cartes que tu as le droit d’activer maintenant sont proposées.</p><div class="pick-list">${opts}</div>${m.forced ? '' : '<button class="pg md dark" data-pass style="margin-top:10px">Laisser passer</button>'}`,
+      el => el.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) answer({ type: r.SELECT_CHAIN, index: +b.dataset.i }); if (e.target.closest('[data-pass]')) answer({ type: r.SELECT_CHAIN, index: null }); }), !m.forced);
+  }
+  if (m.type === t.SELECT_EFFECTYN || m.type === t.SELECT_YESNO) {
+    const code = m.code || Number(BigInt(m.description || 0) >> 20n); const q = descText(m.description);
+    return askSheet(`${code ? `<div class="center"><img class="ask-img" src="${img(code)}" alt=""></div><div class="gt h2 center" style="margin:8px 0 2px">${esc(nameOf(code))}</div>` : ''}<p class="center" style="margin:6px 0 14px">${esc(q || (m.type === t.SELECT_EFFECTYN ? 'Activer cet effet ?' : 'Confirmer ?'))}</p><div class="row" style="gap:10px"><button class="pg md grow" data-y="1">Oui</button><button class="pg md dark grow" data-y="0">Non</button></div>`,
+      el => el.addEventListener('click', e => { const b = e.target.closest('[data-y]'); if (b) answer({ type: m.type === t.SELECT_EFFECTYN ? r.SELECT_EFFECTYN : r.SELECT_YESNO, yes: b.dataset.y === '1' }); }));
+  }
+  if (m.type === t.SELECT_OPTION) {
+    return askSheet(`<div class="gt h2 center" style="margin-bottom:12px">Choisis une option</div><div class="col">${m.options.map((o, i) => `<button class="pg md dark" data-o="${i}">${esc(descText(o) || 'Option ' + (i + 1))}</button>`).join('')}</div>`, el => el.addEventListener('click', e => { const b = e.target.closest('[data-o]'); if (b) answer({ type: r.SELECT_OPTION, index: +b.dataset.o }); }));
+  }
+  if (m.type === t.SELECT_POSITION) {
+    const P2 = P(); const ps = [[P2.FACEUP_ATTACK, 'Attaque'], [P2.FACEDOWN_ATTACK, 'Attaque face cachée'], [P2.FACEUP_DEFENSE, 'Défense'], [P2.FACEDOWN_DEFENSE, 'Défense face cachée']].filter(([v]) => m.positions & v);
+    return askSheet(`<div class="center"><img class="ask-img" src="${img(m.code)}" alt=""></div><div class="gt h2 center" style="margin:8px 0 12px">Position de ${esc(nameOf(m.code))}</div><div class="col">${ps.map(([v, l]) => `<button class="pg md ${v === P2.FACEUP_ATTACK ? '' : 'dark'}" data-p="${v}">${l}</button>`).join('')}</div>`, el => el.addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (b) answer({ type: r.SELECT_POSITION, position: +b.dataset.p }); }));
+  }
+  if (m.type === t.SELECT_CARD || m.type === t.SELECT_TRIBUTE || m.type === t.SELECT_SUM) return pickCards(m);
+  if (m.type === t.SELECT_UNSELECT_CARD) {
+    const list = [...m.select_cards.map((c, i) => ({ c, i, on: false })), ...m.unselect_cards.map((c, i) => ({ c, i: i + m.select_cards.length, on: true }))];
+    return askSheet(`<div class="gt h2 center" style="margin-bottom:4px">Choisis des cartes</div><p class="sb center" style="margin:0 0 10px">${m.min === m.max ? m.min : m.min + ' à ' + m.max} carte(s) · touche pour ajouter ou retirer</p><div class="pick-grid">${list.map(x => `<button class="pick ${x.on ? 'on' : ''}" data-i="${x.i}"><img src="${img(x.c.code)}" alt=""><span class="ell">${esc(nameOf(x.c.code))}</span><small>${locFr(x.c.location)}</small></button>`).join('')}</div>${m.can_finish ? '<button class="pg md" data-fin style="margin-top:10px">Valider</button>' : ''}${m.can_cancel ? '<button class="lnk" data-cancel style="display:block;margin:10px auto 0">Annuler</button>' : ''}`,
+      el => el.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) answer({ type: r.SELECT_UNSELECT_CARD, index: +b.dataset.i }); if (e.target.closest('[data-fin]') || e.target.closest('[data-cancel]')) answer({ type: r.SELECT_UNSELECT_CARD, index: null }); }));
+  }
+  if (m.type === t.ANNOUNCE_RACE || m.type === t.ANNOUNCE_ATTRIB) {
+    const names = m.type === t.ANNOUNCE_RACE ? RACE : ATTR; const av = []; for (let b = 0; b < names.length; b++) if (Number(m.available) & (1 << b)) av.push([1 << b, names[b]]); let chosen = [];
+    return askSheet(`<div class="gt h2 center" style="margin-bottom:10px">Déclare ${m.count > 1 ? m.count + ' ' : 'un'} ${m.type === t.ANNOUNCE_RACE ? 'Type' : 'Attribut'}</div><div class="chips-w">${av.map(([v, n]) => `<button class="chip" data-v="${v}">${n}</button>`).join('')}</div><button class="pg md" data-ok style="margin-top:12px">Valider</button>`,
+      el => el.addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) { const v = +b.dataset.v; chosen = chosen.includes(v) ? chosen.filter(x => x !== v) : [...chosen, v].slice(-m.count); el.querySelectorAll('[data-v]').forEach(x => x.classList.toggle('on', chosen.includes(+x.dataset.v))); } if (e.target.closest('[data-ok]') && chosen.length === m.count) answer(m.type === t.ANNOUNCE_RACE ? { type: r.ANNOUNCE_RACE, races: chosen } : { type: r.ANNOUNCE_ATTRIB, attributes: chosen }); }));
+  }
+  if (m.type === t.ANNOUNCE_NUMBER) return askSheet(`<div class="gt h2 center" style="margin-bottom:10px">Déclare un nombre</div><div class="chips-w">${m.options.map((o, i) => `<button class="chip" data-n="${i}">${Number(o)}</button>`).join('')}</div>`, el => el.addEventListener('click', e => { const b = e.target.closest('[data-n]'); if (b) answer({ type: r.ANNOUNCE_NUMBER, value: +b.dataset.n }); }));
+  if (m.type === t.ANNOUNCE_CARD) {
+    return askSheet(`<div class="gt h2 center" style="margin-bottom:10px">Déclare le nom d’une carte</div><div class="pn srch"><input class="inp" id="anq" placeholder="Nom de la carte (FR ou EN)" autocomplete="off"><button class="pg sm" data-s>Chercher</button></div><div id="anr" class="pick-list" style="margin-top:8px"></div>`,
+      el => { const run = () => { const q = el.querySelector('#anq').value.trim().toLowerCase(); if (q.length < 2) return; const res = []; for (const [id, c] of S.cards) if ((c.name || '').toLowerCase().includes(q) || (c.en || '').toLowerCase().includes(q)) res.push(id); el.querySelector('#anr').innerHTML = res.slice(0, 20).map(id => `<button class="pick wide" data-c="${id}"><img src="${img(id)}" alt=""><span><b class="ell">${esc(nameOf(id))}</b></span></button>`).join('') || '<div class="empty">Aucune carte connue ; essaie le nom anglais.</div>'; };
+        el.querySelector('[data-s]').onclick = run; el.querySelector('#anq').onkeydown = e => { if (e.key === 'Enter') run(); };
+        el.addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (b) answer({ type: r.ANNOUNCE_CARD, card: +b.dataset.c }); }); });
+  }
+  if (m.type === t.ROCK_PAPER_SCISSORS) return askSheet(`<div class="gt h2 center" style="margin-bottom:12px">Pierre, feuille, ciseaux</div><div class="row" style="gap:8px">${[[1, '✂️ Ciseaux'], [2, '✊ Pierre'], [3, '✋ Feuille']].map(([v, l]) => `<button class="pg md grow dark" data-r="${v}">${l}</button>`).join('')}</div>`, el => el.addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (b) answer({ type: r.ROCK_PAPER_SCISSORS, value: +b.dataset.r }); }));
+  answer(safe(m)); // question inconnue : réponse par défaut
+}
+function askSheet(html, onMount) { const el = sheet(`<div class="ask">${html}</div>`); if (onMount) onMount(el); return el; }
+function pickCards(m) {
+  const t = T(), r = RT(); const list = m.type === t.SELECT_SUM ? [...m.selects_must.map(c => ({ ...c, must: true })), ...m.selects] : m.selects;
+  let chosen = m.type === t.SELECT_SUM ? m.selects_must.map((_, i) => i) : [];
+  const min = m.type === t.SELECT_SUM ? 1 : m.min, max = m.type === t.SELECT_SUM ? list.length : m.max;
+  const hint = m.type === t.SELECT_TRIBUTE ? 'Choisis les monstres à Sacrifier' : m.type === t.SELECT_SUM ? `Choisis des cartes pour un total de ${m.amount}` : 'Choisis ' + (min === max ? min : min + ' à ' + max) + ' carte' + (max > 1 ? 's' : '');
+  const el = askSheet(`<div class="gt h2 center" style="margin-bottom:4px">${hint}</div><p class="sb center" style="margin:0 0 10px" id="pkc">0 / ${max}</p><div class="pick-grid">${list.map((c, i) => `<button class="pick ${chosen.includes(i) ? 'on' : ''}" data-i="${i}" ${c.must ? 'disabled' : ''}><img src="${img(c.code)}" alt=""><span class="ell">${esc(nameOf(c.code))}</span><small>${c.controller === G.me ? '' : 'IA · '}${locFr(c.location)}</small></button>`).join('')}</div><button class="pg md" data-ok style="margin-top:10px">Valider</button>${m.can_cancel ? '<button class="lnk" data-cancel style="display:block;margin:10px auto 0">Annuler</button>' : ''}`);
+  const upd = () => { el.querySelectorAll('[data-i]').forEach(b => b.classList.toggle('on', chosen.includes(+b.dataset.i))); el.querySelector('#pkc').textContent = chosen.length + ' / ' + max; el.querySelector('[data-ok]').disabled = chosen.length < min; };
+  upd();
+  el.addEventListener('click', e => {
+    const b = e.target.closest('[data-i]'); if (b && !b.disabled) { const i = +b.dataset.i; chosen = chosen.includes(i) ? chosen.filter(x => x !== i) : max === 1 ? [i] : chosen.length < max ? [...chosen, i] : chosen; upd(); if (max === 1 && min === 1) setTimeout(() => answer({ type: m.type === t.SELECT_TRIBUTE ? r.SELECT_TRIBUTE : r.SELECT_CARD, indicies: [i] }), 150); return; }
+    if (e.target.closest('[data-ok]') && chosen.length >= min) answer({ type: m.type === t.SELECT_TRIBUTE ? r.SELECT_TRIBUTE : m.type === t.SELECT_SUM ? r.SELECT_SUM : r.SELECT_CARD, indicies: chosen });
+    if (e.target.closest('[data-cancel]')) answer({ type: m.type === t.SELECT_TRIBUTE ? r.SELECT_TRIBUTE : r.SELECT_CARD, indicies: null });
+  });
+}
+
+/* ---------- Menu, fin de partie ---------- */
+function duelMenu() {
+  const ask = S.data.settings?.simAsk || 'all';
+  const el = sheet(`<div class="gt h2 center" style="margin-bottom:12px">Duel contre l’IA ${LV[G.level]}</div>
+    <div class="lab" style="margin-bottom:6px">ME PROPOSER DE RÉPONDRE</div>${seg('sak', [['all', 'Dès que possible'], ['opp', 'Quand l’IA agit']], ask)}
+    <button class="pg md dark" data-log style="margin-top:14px">📜 Journal du duel</button>
+    <button class="lnk danger" data-ff style="display:block;margin:16px auto 0">Abandonner le duel</button>`);
+  el.querySelector('[data-seg=sak]').addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) { S.data.settings ||= {}; S.data.settings.simAsk = v; save(); el.querySelectorAll('[data-seg=sak] button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); } });
+  el.querySelector('[data-log]').onclick = () => sheet(`<div class="gt h2 center" style="margin-bottom:10px">Journal du duel</div><div class="hist">${[...G.log].reverse().map(l => `<div style="padding:6px 0;border-bottom:1px solid rgba(212,166,81,.12)">${esc(l)}</div>`).join('')}</div>`);
+  el.querySelector('[data-ff]').onclick = async () => { closeSheet(); if (await confirmBox('Abandonner ? Ça compte comme une défaite.', 'Abandonner', true, 'Continuer')) { G.duel.winner = G.ai; G.duel.ended = true; finish(); } };
+}
+function finish() {
+  if (!G || G.done) return; G.done = true; const win = G.duel.winner === G.me;
+  const dk = decks().find(d => d.id === G.deckId);
+  const m = { id: uid(), date: Date.now(), format: '1v1', bo: 1, deckId: G.deckId, deckName: G.deckName, deckVer: dk ? dk.vers.length : 1, opps: [{ name: 'IA ' + LV[G.level], deck: G.aiName }], mate: null, games: [{ win, first: G.me === 0, side: false, lp: G.duel.lp[G.me] }], result: win ? 'W' : 'L', note: 'Simulateur contre l’IA ' + LV[G.level], sim: true };
+  S.data.matches.push(m); save(); sound(win ? 'win' : 'lose'); import('../screens.js').then(x => x.checkBadges && x.checkBadges());
+  const el = document.getElementById('sim'); if (!el) return;
+  const ov = document.createElement('div'); ov.className = 'sim-end ' + (win ? 'w' : 'l');
+  ov.innerHTML = `<div class="sim-end-c"><div class="lab">${G.duel.turn} tours · IA ${LV[G.level]}</div><div class="gt" style="font-size:44px;margin:6px 0">${win ? 'Victoire !' : 'Défaite'}</div><div class="sb">${win ? 'Bien joué, tu as battu l’ordinateur.' : 'L’IA a gagné cette fois.'} Résultat ajouté à tes stats.</div><div class="col" style="margin-top:18px"><button class="pg big" data-again>⚔ Rejouer</button><button class="pg md dark" data-out>Retour</button></div></div>`;
+  el.appendChild(ov);
+  ov.querySelector('[data-again]').onclick = () => { G = null; go('#/sim'); setTimeout(() => document.getElementById('sgo')?.click(), 400); };
+  ov.querySelector('[data-out]').onclick = () => { G = null; go('#/ygo'); };
+}
+// outils de test locaux (jamais actifs en ligne)
+if (/^(127\.0\.0\.1|localhost)$/.test(location.hostname)) { window.__sim = { G: () => G, answer: r => answer(r), decide: (m) => decide('novice', m, G.duel, G.me), openAsk: m => openAsk(m) }; }

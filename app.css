@@ -503,3 +503,12 @@ body[data-page="splash"] #dust,body.in-duel #dust{z-index:60;opacity:.85}
 .res-x{position:relative;z-index:2;flex:none;width:34px;height:34px;margin-left:2px;border-radius:50%;border:1px solid rgba(212,166,81,.45);background:rgba(10,7,4,.75);color:var(--muted);font:600 14px Inter,sans-serif;padding:0;display:flex;align-items:center;justify-content:center}
 .res-x:active{transform:scale(.92)}
 .lnk.danger{color:var(--ruby)}
+
+.badge.o{background:linear-gradient(180deg,#ffd9a0,#b9761f);color:#2a1606}
+.dbadges{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.dm{display:block;font:700 10px Cinzel,serif;letter-spacing:.8px;text-transform:uppercase;white-space:nowrap;text-align:right;line-height:1.5}
+.dm.o{color:#f0b15e}.dm.r{color:var(--ruby)}.dm.ok{color:var(--gold)}
+.dc-st{display:flex;flex-direction:column;align-items:flex-end}
+.hdm{display:flex;flex-direction:column;gap:1px}.hdm .dm{text-align:left;font-size:9px}
+.badge{white-space:nowrap}
+.hdm .dm{text-shadow:0 1px 3px #000,0 0 6px #000}

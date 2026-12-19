@@ -130,16 +130,24 @@ R.ygo = {
     const M = [...S.data.matches].sort((a, b) => b.date - a.date); const st = mstats(M); const last = M.slice(0, 10).reverse(); const fav = favDeck();
     const lw = last.filter(m => m.result === 'W').length;
     const fs = fav ? mstats(S.data.matches.filter(m => m.deckId === fav.id)) : null;
-    return `<div class="row" style="margin-bottom:12px"><a href="#/profile">${avatar(null, 44)}</a><div class="grow"><div class="nm ell">${esc(pseudo())}</div><div class="lab">YU-GI-OH! · CARTES PHYSIQUES</div></div><a href="#/hub" class="ib" style="width:36px;color:var(--gold);display:flex;align-items:center;justify-content:center" aria-label="Changer d’arène"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg></a></div>
-    <img src="img/field.webp" alt="" style="width:100%;border-radius:8px;display:block;margin-bottom:6px;mask:linear-gradient(#000 75%,transparent);-webkit-mask:linear-gradient(#000 75%,transparent)">
-    ${S.live && (S.live.free || S.live.games) ? `<a href="#/${S.live.free ? 'lp' : 'duel'}" class="pn row-p resume enter"><span class="medal" style="width:38px;height:38px">⚔</span><div class="grow"><div class="lab" style="color:var(--gold2)">DUEL EN COURS</div><div class="nm ell" style="font-size:14px">${S.live.free ? 'Duel libre' : 'contre ' + esc(S.live.opps.map(o => o.name).join(' & '))}</div><div class="sb num">${S.live.lp[0]} – ${S.live.lp[1]} PV${S.live.free ? '' : ' · manche ' + (S.live.games.length + 1)}</div></div><span class="pg sm">Reprendre</span></a>` : ''}
-    ${st.n ? `<a href="#/stats" class="mini-st enter"><div><b class="gt num">${st.rate}%</b><span>victoires</span></div><i></i><div><b class="gt num">${st.n}</b><span>match${st.n > 1 ? 's' : ''}</span></div><i></i><div><b class="gt num">${streak(M)}</b><span>série</span></div><i></i><div class="bars" style="height:30px;flex:1.4">${last.map(m => `<i class="${m.result === 'W' ? '' : 'l'}" style="height:${m.result === 'W' ? 100 : 45}%"></i>`).join('')}</div></a>` : ''}
+    const D = S.data.decks.filter(d => !d.archived);
+    const B = S.data.badges || {}; const next = BADGES.find(x => !B[x[0]]); const nb = BADGES.filter(x => B[x[0]]).length;
+    const hour = new Date().getHours(); const hello = hour < 6 ? 'Bonne nuit' : hour < 18 ? 'Bonjour' : 'Bonsoir';
+    return `<section class="hhero">
+      <div class="hhero-bg" aria-hidden="true"></div>
+      <div class="row hhero-top"><a href="#/profile">${avatar(null, 46)}</a><div class="grow"><div class="lab" style="color:var(--gold2)">${hello},</div><div class="nm ell" style="font-size:18px">${esc(pseudo())}</div></div><a href="#/hub" class="ib" aria-label="Changer d’arène"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg></a></div>
+      <div class="hhero-t"><div class="lab" style="letter-spacing:4px">ARÈNE</div><h1 class="gt">Yu-Gi-Oh!</h1><div class="hhero-sub">${st.n ? `${st.rate} % de victoires · série de ${streak(M)}` : 'Prêt pour ton premier duel ?'}</div></div>
+    </section>
+    ${S.live && (S.live.free || S.live.games) ? `<a href="#/${S.live.free ? 'lp' : 'duel'}" class="pn row-p resume enter"><span class="medal" style="width:38px;height:38px">⚔</span><div class="grow"><div class="lab" style="color:var(--gold2)">DUEL EN COURS</div><div class="nm ell" style="font-size:14px">${S.live.free ? 'Duel libre' : 'contre ' + esc(S.live.opps.map(o => o.name).join(' & '))}</div><div class="sb num">${S.live.lp[0]} – ${S.live.lp[1]} PV</div></div><span class="pg sm">Reprendre</span></a>` : ''}
     <div class="homeb enter">
       <a class="pg big" href="#/new"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3.5 3.5 L15 15 M13 17 L17 13 M15.5 15.5 L19.5 19.5 M20.5 3.5 L9 15 M7 13 L11 17 M8.5 15.5 L4.5 19.5"/></svg>Nouveau duel</a>
       <div class="row" style="gap:10px"><a class="pg dark big2" href="#/lp">Points de vie</a><button class="pg dark big2" data-act="newdeck">Créer un deck</button></div>
     </div>
+    ${st.n ? `<a href="#/stats" class="mini-st enter"><div><b class="gt num">${st.rate}%</b><span>victoires</span></div><i></i><div><b class="gt num">${st.n}</b><span>match${st.n > 1 ? 's' : ''}</span></div><i></i><div><b class="gt num">${streak(M)}</b><span>série</span></div><i></i><div class="bars" style="height:30px;flex:1.4">${last.map(m => `<i class="${m.result === 'W' ? '' : 'l'}" style="height:${m.result === 'W' ? 100 : 45}%"></i>`).join('')}</div></a>` : ''}
+    ${D.length ? sec('Mes decks', '<a class="x" href="#/decks">TOUT VOIR</a>') + `<div class="hdecks">${D.map(d => `<a href="#/deck/${d.id}" class="hdeck">${deckCardHtml(d.name, coverOf(d) || sampleOf(d), 'hdk')}<span class="sb">${missing(d) ? `<b class="loss">manque ${missing(d)}</b>` : '<b class="win">complet</b>'} · v${d.vers.length}</span></a>`).join('')}<button class="hdeck add" data-act="newdeck" aria-label="Créer un deck"><span class="hplus">+</span><span class="sb">Nouveau deck</span></button></div>` : ''}
     ${sec('Derniers duels', M.length ? '<a class="x" href="#/history">TOUT VOIR</a>' : '')}
-    ${M.length ? `<div class="pn list">${M.slice(0, 4).map(matchRow).join('')}</div>` : `<div class="pn empty">Tes 4 derniers duels apparaîtront ici.</div>`}`;
+    ${M.length ? `<div class="pn list">${M.slice(0, 4).map(matchRow).join('')}</div>` : `<div class="pn hempty"><span class="medal" style="width:44px;height:44px;font-size:20px">⚔</span><div><b class="cz">Aucun duel enregistré</b><div class="sb">Lance un duel : il apparaîtra ici avec le score.</div></div></div>`}
+    ${next ? sec('Prochain succès', `<span class="lab" style="order:3">${nb} / ${BADGES.length}</span>`) + `<a href="#/stats" class="pn row-p nextb"><span class="nb-ic">🏅</span><div class="grow"><div class="nm" style="font-size:14px">${esc(next[1])}</div><div class="sb">${esc(next[2])}</div><div class="nbar"><i style="width:${Math.round(nb / BADGES.length * 100)}%"></i></div></div></a>` : ''}`;
   },
   act: { newdeck: () => newDeck() }
 };
@@ -181,23 +189,39 @@ R.decks = {
   nav: 'decks',
   html: () => {
     const D = S.data.decks.filter(d => !d.archived); const fav = favDeck();
-    const others = D.filter(d => d !== fav);
-    const row = d => { const st = mstats(S.data.matches.filter(m => m.deckId === d.id)); const c = deckCounts(curVer(d)); const mi = missing(d); const empty = !c.main;
-      return `<a href="#/deck/${d.id}" class="pn row-p" style="min-height:72px"><img src="${deckArt(d)}" alt="" style="width:40px;height:56px;object-fit:cover;border-radius:3px"><div class="grow"><div class="nm ell">${esc(d.name)} <span class="sb" style="font-family:Inter">v${d.vers.length}</span></div><div class="sb num">${st.n ? st.rate + ' % · ' : ''}${c.main}/40 cartes</div></div><span class="cz" style="font-size:11px;letter-spacing:1px;color:${mi || empty ? 'var(--ruby)' : 'var(--gold)'}">${empty ? '● VIDE' : mi ? '● MANQUE ' + mi : '✓ COMPLET'}</span></a>`; };
+    const others = D.filter(d => d !== fav); const arch = S.data.decks.filter(d => d.archived);
     return `<div class="row" style="margin-bottom:14px"><div class="grow"><div class="lab">COLLECTION · ${D.length} DECK${D.length > 1 ? 'S' : ''}</div><h1 class="gt h1" style="margin:4px 0 0">Mes decks</h1></div><button class="ib plus" data-act="new" aria-label="Créer un deck">${ICON.plus}</button></div>
-    ${fav ? heroDeck(fav) : `<div class="pn hero empty" style="padding:30px 20px"><b>Aucun deck</b>Crée ton premier deck et ajoute tes cartes.<div class="sp"></div><button class="pg md" data-act="new">Créer un deck</button></div>`}
-    ${others.length ? sec('Autres decks') + `<div class="list">${others.map(row).join('')}</div>` : ''}
-    ${S.data.decks.some(d => d.archived) ? sec('Archivés') + `<div class="list">${S.data.decks.filter(d => d.archived).map(row).join('')}</div>` : ''}`;
+    ${fav ? `<div class="list">${deckCard(fav, true)}</div>` : `<div class="pn hero empty" style="padding:30px 20px"><b>Aucun deck</b>Crée ton premier deck et ajoute tes cartes.<div class="sp"></div><button class="pg md" data-act="new">Créer un deck</button></div>`}
+    ${others.length ? sec('Autres decks') + `<div class="list">${others.map(d => deckCard(d)).join('')}</div>` : ''}
+    ${arch.length ? sec('Archivés') + `<div class="list">${arch.map(d => deckCard(d)).join('')}</div>` : ''}`;
   },
-  act: { new: newDeck }
+  act: {
+    new: newDeck,
+    tg: (e, b) => {
+      const card = b.closest('.dcard'); const id = card.dataset.id; const open = !card.classList.contains('open');
+      card.classList.toggle('open', open); b.closest('.dcard').querySelectorAll('[data-act="tg"]').forEach(x => x.setAttribute('aria-expanded', open));
+      const st = S.data.settings || (S.data.settings = {}); st.openDecks = { ...openDecks(), [id]: open }; save(); sound('tap');
+      if (open) card.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    }
+  }
 };
-function heroDeck(d) {
-  const st = mstats(S.data.matches.filter(m => m.deckId === d.id)); const c = deckCounts(curVer(d)); const mi = missing(d); const empty = !c.main;
-  return `<div class="pn hero enter" style="display:flex;gap:16px;padding:20px 18px;min-height:240px">${deckCardHtml(d.name, coverOf(d) || sampleOf(d), 'hero-vc')}
-    <div class="grow" style="display:flex;flex-direction:column"><div class="nm" style="font-size:21px">${esc(d.name)} <span style="color:var(--gold)">★</span></div><div style="margin-top:6px"><span class="badge ${mi || empty ? 'r' : ''}">${empty ? 'DECK VIDE' : mi ? 'MANQUE ' + mi : '✓ COMPLET'}</span></div>
-    <div class="row" style="align-items:baseline;gap:6px;margin-top:12px"><span class="gt num" style="font-size:36px">${st.n ? st.rate + '%' : '—'}</span><span class="cz" style="font-size:12px;color:var(--gold2)">victoires</span></div>
-    <div class="sb num">${st.w} V – ${st.l} D · ${c.main} CARTES · v${d.vers.length}</div>
-    <div class="hbtn"><a href="#/deck/${d.id}" class="pg sm dark">Modifier</a><a href="#/new?deck=${d.id}" class="pg sm">⚔ Duel</a></div></div></div>`;
+function openDecks() { const o = S.data.settings?.openDecks; if (o) return o; const f = favDeck(); return f ? { [f.id]: true } : {}; }
+function deckCard(d, isFav) {
+  const M = S.data.matches.filter(m => m.deckId === d.id).sort((a, b) => a.date - b.date); const st = mstats(M); const c = deckCounts(curVer(d)); const mi = missing(d); const empty = !c.main;
+  const open = !!openDecks()[d.id]; const last = M.slice(-8);
+  const stat = empty ? 'DECK VIDE' : mi ? 'MANQUE ' + mi : '✓ COMPLET'; const bad = mi || empty;
+  const chev = `<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>`;
+  return `<div class="dcard${open ? ' open' : ''}" data-id="${d.id}">
+    <button class="pn dc-row" data-act="tg" aria-expanded="${open}"><span class="dthumb"><img src="${deckArt(d)}" alt=""></span><span class="grow" style="min-width:0;text-align:left"><span class="nm ell" style="display:block">${esc(d.name)}${isFav ? ' <span style="color:var(--gold)">★</span>' : ''}</span><span class="sb num" style="display:block">${st.n ? `<b class="win">${st.w} V</b> – <b class="loss">${st.l} D</b> · ${st.rate} %` : 'Aucun duel'} · ${c.main}/40</span></span><span class="cz dc-st${bad ? ' r' : ''}">${empty ? '● VIDE' : mi ? '● ' + mi : '✓'}</span>${chev}</button>
+    <div class="pn dc-big">
+      <button class="dc-x" data-act="tg" aria-label="Réduire" aria-expanded="${open}">${chev}</button>
+      <div class="dc-top"><div class="dframe">${deckCardHtml(d.name, coverOf(d) || sampleOf(d), 'hero-vc')}</div>
+      <div class="grow" style="display:flex;flex-direction:column;min-width:0"><div class="nm" style="font-size:20px;padding-right:30px">${esc(d.name)}${isFav ? ' <span style="color:var(--gold)">★</span>' : ''}</div><div style="margin-top:6px"><span class="badge ${bad ? 'r' : ''}">${stat}</span></div>
+      <div class="sb num" style="margin-top:10px">${c.main} cartes · v${d.vers.length}</div>
+      <div class="hbtn"><a href="#/deck/${d.id}" class="pg sm dark">Modifier</a><a href="#/new?deck=${d.id}" class="pg sm">⚔ Duel</a></div></div></div>
+      <div class="dc-stats"><div><b class="gt num">${st.n ? st.rate + '%' : '—'}</b><span>taux</span></div><i></i><div><b class="num win">${st.w}</b><span>vict.</span></div><i></i><div><b class="num loss">${st.l}</b><span>déf.</span></div><i></i><div><b class="num">${st.n}</b><span>match${st.n > 1 ? 's' : ''}</span></div>
+      ${last.length ? `<i></i><div class="bars" style="height:28px">${last.map(m => `<i class="${m.result === 'W' ? '' : 'l'}" style="height:${m.result === 'W' ? 100 : 45}%"></i>`).join('')}</div>` : ''}</div>
+    </div></div>`;
 }
 function newDeck() {
   const el = sheet(`<div class="gt h2 center" style="margin-bottom:14px">Nouveau deck</div><label class="fld"><span>Nom du deck</span><input class="inp" id="dn" maxlength="30" placeholder="ex. Branded"></label>

@@ -94,9 +94,20 @@ function lineOf(m, viewer, opp) {
   if (m.type === t.WIN) return [m.player === viewer ? '🏆 Victoire !' : 'Défaite', 0];
   return null;
 }
+// ce qui vient de se passer, montré quand on te demande si tu veux répondre
+function ctxOf(m, viewer) {
+  const t = T(); const opp = viewer === G.me ? G.oppName : G.myName; const mine = p => p === viewer;
+  if (m.type === t.CHAINING) return { code: m.code, who: mine(m.controller) ? 'me' : 'opp', text: (mine(m.controller) ? 'Tu actives ' : opp + ' active ') + nameOf(m.code) };
+  if (m.type === t.SUMMONING || m.type === t.SPSUMMONING) return { code: m.code, who: mine(m.controller) ? 'me' : 'opp', text: (mine(m.controller) ? 'Tu invoques ' : opp + ' invoque ') + nameOf(m.code) };
+  if (m.type === t.ATTACK) { const a = m.card, d = m.target; const ac = G.duel.side(a.controller).m[a.sequence]?.code; return { code: ac, who: mine(a.controller) ? 'me' : 'opp', text: nameOf(ac) + ' attaque ' + (d ? nameOf(G.duel.side(d.controller).m[d.sequence]?.code) : 'directement') }; }
+  if (m.type === t.NEW_PHASE) return { code: 0, who: 'phase', text: 'Début de la phase : ' + ({ 1: 'Pioche', 2: 'Standby', 4: 'Main 1', 8: 'Combat', 256: 'Main 2', 512: 'Fin' }[m.phase] || 'Combat') + (G.duel.turnPlayer === viewer ? ' (ton tour)' : ' (tour adverse)') };
+  return null;
+}
 function logEv(events) {
   const t = T(); let visible = false;
   for (const m of events) {
+    const cx = ctxOf(m, G.me); if (cx) G.ctx = cx;
+    if (G.mode === 'host') { const rc = ctxOf(m, G.ai); if (rc) G.rctx = rc; }
     const l = lineOf(m, G.me, G.oppName); if (!l) continue;
     G.log.push(l[0]); if (l[1]) visible = true; if (l[2]) sound(l[2]);
     if (m.type === t.CHAINING) { G.flash = m.code; if (m.controller === G.ai) G.slow = true; }
@@ -291,8 +302,10 @@ function openAsk(m) {
   if (m.type === t.SELECT_IDLECMD || m.type === t.SELECT_BATTLECMD) return; // le plateau suffit
   if (m.type === t.SELECT_CHAIN) {
     const opts = m.selects.map((c, i) => `<button class="pick wide" data-i="${i}"><img src="${img(c.code)}" alt=""><span><b class="ell">${esc(nameOf(c.code))}</b><small>${esc(frDesc(c.description) || (m.selects.filter(x => x.code === c.code).length > 1 ? 'Activer l’effet ' + (m.selects.filter((x, j) => x.code === c.code && j <= i).length) : 'Activer l’effet'))}</small></span></button>`).join('');
-    return askSheet(`<div class="lab center">RÉPONDRE ?</div><div class="gt h2 center" style="margin:4px 0 4px">${esc(G.log[G.log.length - 1] || 'Tu peux activer une carte')}</div><p class="sb center" style="margin:0 0 12px">Seules les cartes que tu as le droit d’activer maintenant sont proposées.</p><div class="pick-list">${opts}</div>${m.forced ? '' : '<button class="pg md dark" data-pass style="margin-top:10px">Laisser passer</button>'}`,
-      el => el.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) answer({ type: r.SELECT_CHAIN, index: +b.dataset.i }); if (e.target.closest('[data-pass]')) answer({ type: r.SELECT_CHAIN, index: null }); }), !m.forced);
+    const cx = G.ctx || { text: G.log[G.log.length - 1] || '' }; const cd = cx.code ? S.cards.get(+cx.code) : null;
+    const head = cx.code ? `<div class="ctx ${cx.who === 'opp' ? 'opp' : ''}"><button class="ctx-img" data-view="${cx.code}" aria-label="Voir la carte"><img src="${img(cx.code, true)}" alt=""></button><div class="ctx-t"><span class="lab">${cx.who === 'opp' ? 'L’ADVERSAIRE AGIT' : 'TU AS JOUÉ'}</span><b>${esc(cx.text)}</b>${cd?.desc ? `<p>${esc(cd.desc)}</p>` : ''}</div></div>` : `<div class="gt h2 center" style="margin:4px 0">${esc(cx.text)}</div>`;
+    return askSheet(`<div class="lab center">RÉPONDRE ?</div>${head}<p class="sb center" style="margin:8px 0 10px">Tes cartes que tu peux activer maintenant :</p><div class="pick-list">${opts}</div>${m.forced ? '' : '<button class="pg md dark" data-pass style="margin-top:10px">Laisser passer</button>'}`,
+      el => el.addEventListener('click', e => { const v = e.target.closest('[data-view]'); if (v) return viewCard(+v.dataset.view); const b = e.target.closest('[data-i]'); if (b) answer({ type: r.SELECT_CHAIN, index: +b.dataset.i }); if (e.target.closest('[data-pass]')) answer({ type: r.SELECT_CHAIN, index: null }); }), !m.forced);
   }
   if (m.type === t.SELECT_EFFECTYN || m.type === t.SELECT_YESNO) {
     const code = m.code || Number(BigInt(m.description || 0) >> 20n); const q = frDesc(m.description);
@@ -452,7 +465,7 @@ function viewFor(p) {
 }
 function pushView(force) {
   if (!G || G.mode !== 'host' || !G.net) return;
-  const body = { t: 'st', v: viewFor(G.ai), log: G.rlog.slice(-40), ask: G.rask ? { seq: G.rask.seq, ask: G.rask.ask, acted: G.rask.acted, retry: G.rask.retry } : null, flash: G.rflash || null, pop: G.rpop || null, tgt: G.tgt || null, hit: G.rhit ?? null, myName: G.myName, mineIdx: G.ai };
+  const body = { t: 'st', v: viewFor(G.ai), log: G.rlog.slice(-40), ask: G.rask ? { seq: G.rask.seq, ask: G.rask.ask, acted: G.rask.acted, retry: G.rask.retry } : null, flash: G.rflash || null, pop: G.rpop || null, tgt: G.tgt || null, hit: G.rhit ?? null, ctx: G.rctx || null, myName: G.myName, mineIdx: G.ai };
   const msg = pack(body); if (!force && msg.d === G.lastSent) return; G.lastSent = msg.d; G.rflash = null; G.rhit = null; G.rpop = null; G.net.send('m', msg);
 }
 // vue locale pour l'invité, avec la même forme que le vrai moteur
@@ -502,7 +515,7 @@ async function onlineStart() {
       clearInterval(timer); document.getElementById('coinov')?.remove();
       if (!G || G.mode !== 'guest') { G = { ...G0, mode: 'guest', view: x.v, askSeq: 0, sent: 0 }; G.duel = viewDuel(); }
       G.view = x.v; G.log = x.log; G.oppName = x.myName || G.oppName; G.me = x.mineIdx;
-      G.ai = 1 - G.me; G.flash = x.flash; G.hit = x.hit; if (x.pop) G.pop = x.pop; G.tgt = x.tgt;
+      G.ai = 1 - G.me; G.flash = x.flash; G.hit = x.hit; if (x.pop) G.pop = x.pop; G.tgt = x.tgt; G.ctx = x.ctx;
       const fresh = x.ask && x.ask.seq !== G.askSeq;
       if (x.ask) { G.askSeq = x.ask.seq; if (G.sent === x.ask.seq) G.ask = null; else G.ask = x.ask.ask; } else G.ask = null;
       G.waitHost = !G.ask;

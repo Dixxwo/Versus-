@@ -13,7 +13,7 @@ async function poolFor(seed) {
   return { pool: l, label: seed.race };
 }
 
-export async function generate({ seed = null, size = 40, onStep = () => {} }) {
+export async function generate({ seed = null, size = 40, base = null, onStep = () => {} }) {
   size = Math.max(20, Math.min(60, size | 0));
   let pool = [], label = '';
   if (seed) { onStep('Recherche des cartes liées…'); ({ pool, label } = await poolFor(seed)); }
@@ -25,7 +25,8 @@ export async function generate({ seed = null, size = 40, onStep = () => {} }) {
   }
   onStep('Construction du deck…');
   { const seen = new Set(); pool = pool.filter(c => playable(c) && !seen.has(c.name) && seen.add(c.name)); }
-  const main = {}, extra = {}; let count = 0;
+  const main = { ...(base?.main || {}) }, extra = { ...(base?.extra || {}) }; let count = Object.values(main).reduce((a, b) => a + b, 0);
+  if (base) await ensure(Object.keys(main));
   const put = (c, k) => { const have = main[c.id] || 0; const n = Math.min(k, maxCopies(c) - have, size - count); if (n > 0) { main[c.id] = have + n; count += n; } return n; };
   const mons = pool.filter(c => !isExtra(c) && kind(c) === 'monster'), sp = pool.filter(c => kind(c) === 'spell'), tr = pool.filter(c => kind(c) === 'trap'), ex = pool.filter(isExtra);
   // monstres : ceux à effet et de niveau 4 ou moins d'abord (plus faciles à invoquer), le monstre choisi en tête
@@ -48,7 +49,7 @@ export async function generate({ seed = null, size = 40, onStep = () => {} }) {
     for (const c of mons) { if (count >= size) break; put(c, 3); }
   }
   // Extra Deck : jusqu'à 15 cartes de l'archétype, le monstre choisi en premier s'il en fait partie
-  let ec = 0; const exs = seed && isExtra(seed) ? [seed, ...ex.filter(c => c.id !== seed.id)] : ex;
-  for (const c of exs) { if (ec >= 15) break; const n = Math.min(c === seed ? 2 : 1, maxCopies(c), 15 - ec); if (n > 0) { extra[c.id] = n; ec += n; } }
-  return { main, extra, label, count, extraCount: ec };
+  let ec = Object.values(extra).reduce((a, b) => a + b, 0); const exs = seed && isExtra(seed) ? [seed, ...ex.filter(c => c.id !== seed.id)] : ex;
+  for (const c of exs) { if (ec >= 15) break; const have = extra[c.id] || 0; const n = Math.min((c === seed ? 2 : 1) - have, maxCopies(c) - have, 15 - ec); if (n > 0) { extra[c.id] = have + n; ec += n; } }
+  return { main, extra, label, count: Object.values(main).reduce((a, b) => a + b, 0), extraCount: ec };
 }

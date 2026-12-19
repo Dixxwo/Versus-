@@ -307,6 +307,56 @@ async function importInto(d, txt) {
   }
 }
 
+/* ---------- Générer dans un deck existant ---------- */
+function genSheet(d) {
+  if (!d) return; const v = B.dirty.v;
+  const mine = Object.keys(v.main).map(i => S.cards.get(+i)).filter(Boolean);
+  const cnt = {}; mine.forEach(c => { if (c.arch) cnt[c.arch] = (cnt[c.arch] || 0) + (v.main[c.id] || 0); });
+  const arch = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0]?.[0] || '';
+  const auto = mine.filter(c => kind(c) === 'monster' && (!arch || c.arch === arch)).sort((a, b) => (v.main[b.id] || 0) - (v.main[a.id] || 0))[0] || (d.cover && S.cards.get(+d.cover)) || null;
+  const have = Object.values(v.main).reduce((a, b) => a + b, 0);
+  let mode = have ? 'fill' : 'new', src = auto ? 'deck' : 'rand', seed = auto, size = Math.max(40, Math.min(60, have)), busy = false;
+  const el = sheet('<div id="gn"></div>'); const box = el.querySelector('#gn');
+  const draw = () => {
+    box.innerHTML = `<div class="gt h2 center" style="margin-bottom:4px">Générer le deck</div><p class="sb center" style="margin:0 0 12px">${esc(d.name)} · ${have} carte${have > 1 ? 's' : ''} actuellement</p>
+      ${have ? seg('gmo', [['fill', 'Compléter mes cartes'], ['new', 'Tout refaire']], mode) : ''}
+      <p class="sb center" style="margin:8px 0 12px">${mode === 'fill' ? 'Tes cartes restent, l’appli ajoute ce qui manque jusqu’au maximum choisi.' : 'Le Main et l’Extra Deck sont reconstruits en entier (le Side ne bouge pas).'}</p>
+      <div class="lab" style="margin-bottom:6px">BASÉ SUR</div>${seg('gsrc', [...(auto ? [['deck', 'Ce deck']] : []), ['mon', 'Un monstre'], ['rand', '🎲 Hasard']], src)}
+      ${src === 'deck' && auto ? `<div class="pn row-p gen-seed">${vcard(auto.id, 'res-vc')}<div class="grow" style="min-width:0"><div class="nm ell">${esc(auto.name)}</div><div class="sb ell">${arch ? 'Archétype ' + esc(arch) + ', d’après tes cartes' : 'd’après tes cartes'}</div></div></div>` : ''}
+      ${src === 'mon' ? (seed && seed !== auto ? `<div class="pn row-p gen-seed">${vcard(seed.id, 'res-vc')}<div class="grow" style="min-width:0"><div class="nm ell">${esc(seed.name)}</div><div class="sb ell">${seed.arch ? 'Archétype ' + esc(seed.arch) : esc(seed.race || '')}</div></div><button class="ib2 sm" data-x="unseed" aria-label="Changer de monstre">✕</button></div>` : `<div class="pn srch" style="margin-top:12px"><input class="inp" id="gq" placeholder="ex. Dragon Blanc aux Yeux Bleus" autocomplete="off" enterkeyhint="search"><button class="pg sm" data-x="gs">Chercher</button></div><div id="gres"></div>`) : ''}
+      <div class="gen-size"><div class="row"><span class="lab grow">CARTES MAXIMUM DANS LE DECK</span><b class="gt num" id="gsz">${size}</b></div><input type="range" id="gsr" min="40" max="60" step="1" value="${size}" aria-label="Nombre de cartes maximum"><div class="row sb"><span>40</span><span class="grow"></span><span>60</span></div></div>
+      <button class="pg big" data-x="go" ${src === 'mon' && (!seed || seed === auto) ? 'disabled' : ''}>✦ Générer</button><div id="gst" class="sb center" style="margin-top:8px" aria-live="polite">Rien n’est enregistré tant que tu n’as pas validé la nouvelle version.</div>`;
+    box.querySelector('[data-seg=gmo]')?.addEventListener('click', e => { const x = e.target.closest('button')?.dataset.v; if (x && !busy) { mode = x; draw(); } });
+    box.querySelector('[data-seg=gsrc]').addEventListener('click', e => { const x = e.target.closest('button')?.dataset.v; if (x && !busy) { src = x; seed = x === 'deck' ? auto : x === 'mon' ? null : null; draw(); } });
+    const r = box.querySelector('#gsr'); r.oninput = () => { size = +r.value; box.querySelector('#gsz').textContent = size; };
+    const q = box.querySelector('#gq'); if (q) q.onkeydown = e => { if (e.key === 'Enter') doSearch(); };
+  };
+  const doSearch = async () => {
+    const q = box.querySelector('#gq').value.trim(); const res = box.querySelector('#gres'); if (q.length < 2) return;
+    res.innerHTML = '<div class="onl-load"><span class="spin"></span>Recherche…</div>';
+    try { const l = (await search(q)).filter(c => kind(c) === 'monster').slice(0, 12);
+      res.innerHTML = l.length ? `<div class="list" style="margin-top:8px">${l.map(c => `<button class="pn row-p" data-seed="${c.id}" style="width:100%">${vcard(c.id, 'res-vc')}<div class="grow" style="min-width:0;text-align:left"><div class="nm ell">${esc(c.name)}</div><div class="sb ell">${c.arch ? 'Archétype ' + esc(c.arch) : esc(c.race || '')}</div></div></button>`).join('')}</div>` : '<div class="pn empty" style="margin-top:8px">Aucun monstre trouvé</div>';
+    } catch (e) { res.innerHTML = '<div class="pn empty" style="margin-top:8px">Recherche impossible (hors ligne ?)</div>'; }
+  };
+  box.addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b || busy) return;
+    if (b.dataset.seed) { seed = S.cards.get(+b.dataset.seed); draw(); return; }
+    if (b.dataset.x === 'gs') doSearch();
+    if (b.dataset.x === 'unseed') { seed = null; draw(); }
+    if (b.dataset.x === 'go') {
+      busy = true; b.disabled = true; const st = box.querySelector('#gst');
+      try {
+        const { generate } = await import('./gen.js');
+        const g = await generate({ seed: src === 'rand' ? null : seed, size, base: mode === 'fill' ? { main: v.main, extra: v.extra } : null, onStep: t => { st.textContent = t; } });
+        B.dirty.v.main = g.main; B.dirty.v.extra = g.extra; B.zone = 'main';
+        closeSheet(); sound('badge'); toast(`${g.count} cartes + ${g.extraCount} Extra · enregistre la version pour garder`); render();
+        setTimeout(() => document.querySelector('[data-act=savever]')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 400);
+      } catch (er) { st.textContent = er.message || 'Génération impossible (hors ligne ?)'; busy = false; b.disabled = false; }
+    }
+  });
+  draw();
+}
+
 /* ---------- 10. Constructeur ---------- */
 const B = { zone: 'main', q: '', res: [], kind: '', loading: false, dirty: null };
 R.deck = {
@@ -318,7 +368,7 @@ R.deck = {
     const ids = Object.keys(z).sort((a, b) => { const A = S.cards.get(+a), Bc = S.cards.get(+b); return (kind(A) > kind(Bc) ? 1 : kind(A) < kind(Bc) ? -1 : 0) || cname(a).localeCompare(cname(b)); });
     const ch = diff(curVer(d), v); const iss = deckIssues(v); const tot = c.monster + c.spell + c.trap || 1;
     return hdr(d.name, `VERSION ${d.vers.length} · CONSTRUCTEUR`, 'back', `<button class="ib opts" data-act="menu" aria-label="Options du deck">${ICON.opts}</button>`) + `
-    <div class="row dtools"><button class="pg dark sm" data-act="hand">🃏 Tester une main</button><button class="pg dark sm" data-act="anal">📊 Analyse</button></div>
+    <div class="row dtools"><button class="pg dark sm" data-act="hand">🃏 Tester</button><button class="pg dark sm" data-act="anal">📊 Analyse</button><button class="pg sm" data-act="gen">✦ Générer</button></div>
     <label class="search"><span class="sr">Chercher une carte</span><input id="cs" type="search" enterkeyhint="search" placeholder="Chercher une carte (FR ou EN)…" value="${esc(B.q)}" autocomplete="off"></label>
     <div style="margin:8px 0 10px">${['', 'monster', 'spell', 'trap'].map(k => `<button class="chip ${B.kind === k ? 'on' : ''}" data-act="kind" data-v="${k}">${k ? KIND_FR[k] : 'Tout'}</button>`).join('')}</div>
     <div id="results">${resultsHtml(v)}</div>
@@ -329,7 +379,7 @@ R.deck = {
     <div class="pn bottom" style="margin-top:16px;text-align:center;padding:18px 18px 16px">
       <div class="cz" style="font-size:11px;letter-spacing:1.5px;color:var(--gold2)">CHANGEMENTS DEPUIS LA V${d.vers.length}</div>
       <div style="font-size:13px;margin:6px 0 12px;font-weight:600">${esc(changesTxt(ch))}</div>
-      <button class="pg" data-act="savever" ${ch.length ? '' : 'disabled'}>Enregistrer la version ${d.vers.length + 1}</button>
+      <button class="pg" data-act="savever" ${ch.length ? '' : 'disabled'}>${ch.length ? 'Enregistrer la version ' + (d.vers.length + 1) : '✓ Version ' + d.vers.length + ' enregistrée'}</button>
       <div class="sb" style="margin-top:8px;color:${iss.length ? 'var(--ruby)' : 'var(--ok)'}">${iss.length ? '● ' + esc(iss.slice(0, 2).join(' · ')) : '● DECK VALIDE · PRÊT POUR LE DUEL'}</div></div>`;
   },
   mount: id => {
@@ -345,7 +395,7 @@ R.deck = {
     add: (e, b) => addCard(+b.dataset.v, 1),
     card: (e, b) => cardSheet(+b.dataset.v),
     savever: saveVersion, menu: deckMenu,
-    hand: () => handSheet(B.dirty.v), anal: () => analysisSheet(B.dirty.v)
+    hand: () => handSheet(B.dirty.v), anal: () => analysisSheet(B.dirty.v), gen: () => genSheet(deckById(B.dirty.id))
   }
 };
 function resultsHtml(v) {

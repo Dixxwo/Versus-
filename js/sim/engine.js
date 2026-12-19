@@ -81,12 +81,10 @@ export class Duel {
       if (st === O.OcgProcessResult.END) { this.ended = true; break; }
       if (st === O.OcgProcessResult.WAITING && ask) break;
     }
-    this.pending = this.ended ? null : ask;
+    this.pending = this.ended ? null : ask; this.lastEvents = events;
     return { events, ask: this.pending };
   }
   respond(r) { lib.duelSetResponse(this.h, r); this.history.push(r); this.pending = null; }
-  // Copie exacte de la partie (même graine, mêmes réponses) pour que l'IA Expert teste des coups
-  fork() { const d = new Duel(this.opts); for (const r of this.history) { d.step(); if (d.ended) break; d.respond(r); } d.step(); return d; }
   destroy() { try { lib.destroyDuel(this.h); } catch (e) {} this.h = null; }
   qloc(flags, loc, p = 0) { return lib.duelQueryLocation(this.h, { flags, controller: p, location: loc }); }
   count(p, loc) { return lib.duelQueryCount(this.h, p, loc); }

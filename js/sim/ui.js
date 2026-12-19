@@ -30,7 +30,7 @@ R.sim = {
     <div class="lab" style="margin:14px 0 6px">DECK DE L’IA</div>${seg('sad', [['gen', '✦ Généré'], ['same', 'Le même que moi'], ['pick', 'Un de mes decks']], SET.aiDeck)}
     ${SET.aiDeck === 'pick' && D.length ? `<label class="fld" style="margin-top:10px"><span>Deck de l’IA</span><select class="inp" id="sa">${opt(SET.aiMine || D[0].id)}</select></label>` : `<p class="sb" style="margin:8px 0 0">${SET.aiDeck === 'gen' ? 'Un deck d’un archétype au hasard est construit pour l’IA.' : 'Duel miroir : même deck des deux côtés.'}</p>`}
     <div class="lab" style="margin:16px 0 6px">NIVEAU DE L’IA</div>${seg('slv', [['facile', '🟢 Facile'], ['novice', '🟡 Novice'], ['expert', '🔴 Expert']], SET.level)}
-    <p class="sb" style="margin:8px 0 0">${{ facile: 'Joue simplement et fait des erreurs. Idéal pour découvrir.', novice: 'Joue proprement : invoque ses meilleurs monstres, attaque quand elle gagne, utilise ses Pièges.', expert: 'Teste plusieurs coups à l’avance avant de jouer. Réfléchit 1 à 3 secondes par décision.' }[SET.level]}</p>
+    <p class="sb" style="margin:8px 0 0">${{ facile: 'Joue simplement et fait des erreurs. Idéal pour découvrir.', novice: 'Joue proprement : invoque ses meilleurs monstres, attaque quand elle gagne, utilise ses Pièges.', expert: 'Joue comme un joueur expérimenté : garde ses contres pour tes meilleurs coups, cherche le K.O., protège ses monstres. Ne voit jamais tes cartes cachées.' }[SET.level]}</p>
     <div class="lab" style="margin:16px 0 6px">QUI COMMENCE ?</div>${seg('sfi', [['rand', '🪙 Au hasard'], ['me', 'Moi'], ['ai', 'L’IA']], SET.first)}
     <button class="pg big" id="sgo" style="margin-top:18px" ${D.length ? '' : 'disabled'}>⚔ Lancer le duel</button>
     <div id="sld" class="sim-load" hidden><div class="sb center" id="sldt">Chargement du moteur…</div><div class="sim-bar"><i id="sldb"></i></div><div class="sb center" style="font-size:11px">Environ 6 Mo la première fois, ensuite instantané.</div></div>`;
@@ -108,7 +108,6 @@ async function pump() {
       if (!ask) { draw(); break; }
       if (ask.player === G.ai) {
         if (visible) { draw(); await sleep(650); }
-        if (G.level === 'expert' && isBig(ask)) { G.thinking = true; draw(); await sleep(40); }
         let a; try { a = retry ? safe(ask) : decide(G.level, ask, G.duel, G.ai); } catch (e) { a = safe(ask); }
         G.thinking = false; G.duel.respond(a); continue;
       }

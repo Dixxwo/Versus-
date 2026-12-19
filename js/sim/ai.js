@@ -4,11 +4,13 @@ import { getO, freePlaces, stat } from './engine.js';
 
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const R = () => getO().OcgResponseType, T = () => getO().OcgMessageType, L = () => getO().OcgLocation, P = () => getO().OcgPosition;
-const atkOf = (duel, c) => { if (c.location !== 4) return stat(c.code).atk; try { const s = duel.side(c.controller); const z = c.location === L().MZONE ? s.m : null; return z?.[c.sequence]?.attack ?? 0; } catch (e) { return 0; } };
+const atkOf = (duel, c) => { if (c.location !== 4) return c.code ? stat(c.code).atk : 1500; try { const z = duel.side(c.controller).m[c.sequence]; if (!z) return 0; if (z.position & P().FACEDOWN) return 1500; return z.attack ?? 0; } catch (e) { return 0; } };
+// Ce que l'IA a le droit de voir des monstres adverses : face cachée = inconnu (1500 supposé)
+const seenMon = (duel, p) => duel.side(p).m.filter(Boolean).map(c => (c.position & P().FACEDOWN) ? { ...c, attack: 1500, defense: 1500, hidden: true } : c);
 const firstN = n => Array.from({ length: n }, (_, i) => i);
 
 // Mémoire par partie : évite de réactiver sans fin le même effet dans un tour
-function mem(duel) { duel._ai ||= { turn: -1, used: {} }; if (duel._ai.turn !== duel.turn) duel._ai = { turn: duel.turn, used: {} }; return duel._ai; }
+function mem(duel) { duel._ai ||= { turn: -1, used: {} }; if (duel._ai.turn !== duel.turn) duel._ai = { turn: duel.turn, used: {}, summoned: false }; return duel._ai; }
 
 // Réponses possibles à une question (pour l'Expert et pour les autres niveaux)
 export function options(m, duel) {
@@ -52,7 +54,7 @@ function novice(m, duel, me) {
     }
     case t.SELECT_BATTLECMD: {
       if (m.attacks.length) {
-        const opp = duel.side(1 - me).m.filter(Boolean); const oppMax = Math.max(0, ...opp.filter(c => c.position & P().ATTACK).map(c => c.attack || 0), ...opp.filter(c => c.position & P().DEFENSE).map(c => c.defense || 0));
+        const opp = seenMon(duel, 1 - me); const oppMax = Math.max(0, ...opp.filter(c => c.position & P().ATTACK).map(c => c.attack || 0), ...opp.filter(c => c.position & P().DEFENSE).map(c => c.defense || 0));
         const mine = m.attacks.map((c, i) => [i, c, atkOf(duel, c)]).sort((a, b) => b[2] - a[2]);
         const ok = mine.find(([, c, a]) => c.can_direct || !opp.length || a > oppMax || a >= 2400);
         if (ok && (M.used['atk' + key(ok[1])] = (M.used['atk' + key(ok[1])] || 0) + 1) <= 1) return { type: r.SELECT_BATTLECMD, action: O.SelectBattleCMDAction.SELECT_BATTLE, index: ok[0] };
@@ -107,41 +109,46 @@ function easy(m, duel, me) {
   return novice(m, duel, me);
 }
 
-// Évaluation d'une position pour le joueur `me`
-export function evaluate(duel, me) {
-  if (duel.ended) return duel.winner === me ? 1e6 : -1e6;
-  const s = [duel.side(0), duel.side(1)]; const v = p => {
-    const mon = s[p].m.filter(Boolean); const st = s[p].s.filter(Boolean);
-    return duel.lp[p] + mon.reduce((a, c) => a + 500 + ((c.position & P().FACEUP_ATTACK) ? (c.attack || 0) : (c.defense || 0) * .6), 0) + st.length * 300 + s[p].hand.length * 350 + s[p].grave.length * 20;
-  };
-  return v(me) - v(1 - me);
-}
-// Joue avec la politique Novice jusqu'à la fin du tour en cours (ou une limite)
-function rollout(d, me, maxSteps = 120) {
-  const start = d.turn;
-  for (let i = 0; i < maxSteps && !d.ended; i++) {
-    const { ask } = d.pending ? { ask: d.pending } : d.step(); if (d.ended || !ask) break;
-    if (d.turn > start + (d.turnPlayer === me ? 0 : 1)) break;
-    const a = novice(ask, d, ask.player); if (!a) break; d.respond(a);
-  }
-  return evaluate(d, me);
-}
+// Expert loyal : mêmes informations qu'un joueur humain (rien de caché n'est lu), mais un meilleur jeu
+function oppActed(duel, me) { const t = T(); return (duel.lastEvents || []).some(e => [t.CHAINING, t.SUMMONING, t.SPSUMMONING, t.FLIPSUMMONING, t.ATTACK].includes(e.type) && (e.controller ?? e.card?.controller) === 1 - me); }
 function expert(m, duel, me) {
-  const t = T();
-  const decisive = m.type === t.SELECT_IDLECMD || m.type === t.SELECT_BATTLECMD || (m.type === t.SELECT_CHAIN && m.selects.length);
-  if (!decisive) return novice(m, duel, me);
-  let opts = options(m, duel);
-  const M = mem(duel); opts = opts.filter(o => o._k !== 'act' || (M.used['x' + o._c.code + ':' + o._c.description] || 0) < 2);
-  if (opts.length <= 1) return opts.length ? clean(opts[0]) : novice(m, duel, me);
-  const cand = opts.slice(0, 9); let best = null, bestV = -Infinity; const t0 = performance.now();
-  for (const o of cand) {
-    if (performance.now() - t0 > 2500) break;
-    let v; try { const d = duel.fork(); d.respond(clean(o)); v = rollout(d, me); d.destroy(); } catch (e) { v = -Infinity; }
-    if (o._k === 'ep' || o._k === 'pass') v -= 50; // préfère agir à égalité
-    if (v > bestV) { bestV = v; best = o; }
+  const t = T(), r = R(), O = getO(); const M = mem(duel);
+  if (m.type === t.SELECT_CHAIN) {
+    if (m.forced) return { type: r.SELECT_CHAIN, index: 0 };
+    // garde ses contres pour répondre à l'adversaire, ne les gaspille pas
+    if (!m.selects.length) return { type: r.SELECT_CHAIN, index: null };
+    return { type: r.SELECT_CHAIN, index: oppActed(duel, me) || duel.turnPlayer === me ? 0 : null };
   }
-  if (best?._k === 'act') M.used['x' + best._c.code + ':' + best._c.description] = (M.used['x' + best._c.code + ':' + best._c.description] || 0) + 1;
-  return best ? clean(best) : novice(m, duel, me);
+  if (m.type === t.SELECT_IDLECMD) {
+    const tries = k => (M.used[k] = (M.used[k] || 0) + 1) <= 2; const k = c => c.code + ':' + c.location + ':' + c.sequence;
+    const sp = m.special_summons.findIndex(c => tries('sp' + k(c)));
+    if (sp >= 0) return { type: r.SELECT_IDLECMD, action: O.SelectIdleCMDAction.SELECT_SPECIAL_SUMMON, index: sp };
+    const act = m.activates.findIndex(c => c.location !== L().HAND || stat(c.code).type & 2 ? tries('a' + k(c) + ':' + c.description) : false);
+    if (act >= 0) return { type: r.SELECT_IDLECMD, action: O.SelectIdleCMDAction.SELECT_ACTIVATE, index: act };
+    if (m.summons.length && !M.summoned) { M.summoned = true; const best = m.summons.map((c, i) => [i, stat(c.code).atk]).sort((a, b) => b[1] - a[1])[0][0]; return { type: r.SELECT_IDLECMD, action: O.SelectIdleCMDAction.SELECT_SUMMON, index: best }; }
+    // monstres trop faibles face aux attaquants adverses visibles : passer en défense
+    const oppMax = Math.max(0, ...seenMon(duel, 1 - me).filter(c => !c.hidden && (c.position & P().ATTACK)).map(c => c.attack || 0));
+    const weak = m.pos_changes.findIndex(c => { const z = duel.side(me).m[c.sequence]; return z && (z.position & P().FACEUP_ATTACK) && (z.attack || 0) < oppMax && tries('pos' + k(c)); });
+    if (weak >= 0 && duel.phase >= 256) return { type: r.SELECT_IDLECMD, action: O.SelectIdleCMDAction.SELECT_POS_CHANGE, index: weak };
+    if (m.spell_sets.length && tries('ss' + m.spell_sets.length)) { const i = m.spell_sets.findIndex(c => stat(c.code).type & 4); return { type: r.SELECT_IDLECMD, action: O.SelectIdleCMDAction.SELECT_SPELL_SET, index: i >= 0 ? i : 0 }; }
+    if (m.to_bp && duel.turn > 1 && duel.phase < 256) return { type: r.SELECT_IDLECMD, action: O.SelectIdleCMDAction.TO_BP, index: null };
+    return { type: r.SELECT_IDLECMD, action: O.SelectIdleCMDAction.TO_EP, index: null };
+  }
+  if (m.type === t.SELECT_BATTLECMD && m.attacks.length) {
+    const opp = seenMon(duel, 1 - me); const lp = duel.lp[1 - me];
+    const mine = m.attacks.map((c, i) => [i, c, atkOf(duel, c)]).sort((a, b) => b[2] - a[2]);
+    const lethal = !opp.length && mine.reduce((s, x) => s + x[2], 0) >= lp; // K.O. possible : on attaque avec tout
+    const weakest = opp.length ? Math.min(...opp.map(c => (c.position & P().ATTACK) ? c.attack : c.defense)) : 0;
+    const ok = mine.find(([, c, a]) => lethal || c.can_direct || !opp.length || a > weakest);
+    if (ok && (M.used['atk' + ok[1].code + ok[1].sequence] = (M.used['atk' + ok[1].code + ok[1].sequence] || 0) + 1) <= 1) return { type: r.SELECT_BATTLECMD, action: O.SelectBattleCMDAction.SELECT_BATTLE, index: ok[0] };
+    return { type: r.SELECT_BATTLECMD, action: m.to_m2 ? O.SelectBattleCMDAction.TO_M2 : O.SelectBattleCMDAction.TO_EP, index: null };
+  }
+  if (m.type === t.SELECT_CARD && m.selects.some(c => c.controller !== me) && m.selects.some(c => c.controller === me)) {
+    // vise d'abord les cartes adverses visibles les plus fortes
+    const idx = m.selects.map((c, i) => [i, c]).sort((a, b) => score(duel, me, b[1]) - score(duel, me, a[1])).map(x => x[0]);
+    return { type: r.SELECT_CARD, indicies: idx.slice(0, Math.max(1, m.min)) };
+  }
+  return novice(m, duel, me);
 }
 
 export function decide(level, m, duel, me) {

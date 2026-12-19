@@ -65,9 +65,19 @@ export function sheet(html, onMount) {
   ov.innerHTML = `<div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${html}</div>`;
   ov.addEventListener('click', e => { if (e.target === ov) closeSheet(); });
   document.body.appendChild(ov);
+  dragClose(ov.firstElementChild);
   onMount && onMount(ov.firstElementChild);
   const f = ov.querySelector('input,select,textarea'); f && setTimeout(() => f.focus(), 250);
   return ov.firstElementChild;
+}
+// Glisser la fiche vers le bas (depuis la poignée ou quand elle est en haut) pour la fermer
+function dragClose(sh) {
+  let y0 = null, dy = 0;
+  sh.addEventListener('touchstart', e => { const onGrab = e.target.closest('.grab'); if (!onGrab && sh.scrollTop > 0) return; if (e.target.closest('input,textarea,select,button,.stepper')) return; y0 = e.touches[0].clientY; dy = 0; }, { passive: true });
+  sh.addEventListener('touchmove', e => { if (y0 == null) return; dy = e.touches[0].clientY - y0; if (dy <= 0) { sh.style.transform = ''; return; } if (e.cancelable) e.preventDefault(); sh.classList.add('drag'); sh.style.transform = `translateY(${dy}px)`; }, { passive: false });
+  sh.addEventListener('touchend', () => { if (y0 == null) return; y0 = null; sh.classList.remove('drag');
+    if (dy > 110) { sh.style.transition = 'transform .2s ease-in'; sh.style.transform = 'translateY(110%)'; setTimeout(closeSheet, 190); }
+    else { sh.style.transition = 'transform .25s cubic-bezier(.2,.8,.2,1)'; sh.style.transform = ''; } });
 }
 export function closeSheet() { document.getElementById('sheet')?.remove(); }
 export function confirmBox(text, okLabel = 'Confirmer', danger = false) {

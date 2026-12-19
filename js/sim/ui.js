@@ -77,18 +77,18 @@ R.simplay = {
 
 const L = () => getO().OcgLocation, P = () => getO().OcgPosition, T = () => getO().OcgMessageType, RT = () => getO().OcgResponseType;
 const PH = { 1: 'PIOCHE', 2: 'STANDBY', 4: 'MAIN 1', 8: 'COMBAT', 16: 'COMBAT', 32: 'COMBAT', 64: 'COMBAT', 128: 'COMBAT', 256: 'MAIN 2', 512: 'FIN' };
-const who = p => p === G.me ? 'Tu' : 'L’IA';
+const who = p => p === G.me ? 'Tu' : 'L’IA'; const vb = (p, tu, ia) => p === G.me ? 'Tu ' + tu : 'L’IA ' + ia;
 
 function logEv(events) {
   const t = T(); let visible = false;
   for (const m of events) {
     let s = '';
     if (m.type === t.NEW_TURN) { s = `— Tour ${G.duel.turn} : ${m.player === G.me ? 'à toi' : 'à l’IA'} —`; visible = true; }
-    else if (m.type === t.SUMMONING) { s = `${who(m.controller)} invoque ${nameOf(m.code)}`; visible = true; sound('card'); }
-    else if (m.type === t.SPSUMMONING) { s = `✦ ${who(m.controller)} invoque spécialement ${nameOf(m.code)}`; visible = true; sound('card'); }
-    else if (m.type === t.FLIPSUMMONING) { s = `${who(m.controller)} retourne ${nameOf(m.code)}`; visible = true; }
-    else if (m.type === t.SET) { s = `${who(m.controller)} pose une carte`; visible = true; }
-    else if (m.type === t.CHAINING) { s = `⚡ ${who(m.controller) === 'Tu' ? 'Tu actives' : 'L’IA active'} ${nameOf(m.code)}`; visible = true; G.flash = m.code; sound('coin'); }
+    else if (m.type === t.SUMMONING) { s = `${vb(m.controller, 'invoques', 'invoque')} ${nameOf(m.code)}`; visible = true; sound('card'); }
+    else if (m.type === t.SPSUMMONING) { s = `✦ ${vb(m.controller, 'invoques spécialement', 'invoque spécialement')} ${nameOf(m.code)}`; visible = true; sound('card'); }
+    else if (m.type === t.FLIPSUMMONING) { s = `${vb(m.controller, 'retournes', 'retourne')} ${nameOf(m.code)}`; visible = true; }
+    else if (m.type === t.SET) { s = `${vb(m.controller, 'poses', 'pose')} une carte`; visible = true; }
+    else if (m.type === t.CHAINING) { s = `⚡ ${vb(m.controller, 'actives', 'active')} ${nameOf(m.code)}`; visible = true; G.flash = m.code; sound('coin'); }
     else if (m.type === t.ATTACK) { const a = m.card, d = m.target; s = `⚔ ${nameOf(G.duel.side(a.controller).m[a.sequence]?.code)} attaque ${d ? nameOf(G.duel.side(d.controller).m[d.sequence]?.code) : 'directement'}`; visible = true; }
     else if (m.type === t.DAMAGE) { s = `💥 ${m.player === G.me ? 'Tu perds' : 'L’IA perd'} ${m.amount} PV`; visible = true; sound('hit'); buzz(m.player === G.me ? 30 : 10); G.hit = m.player; }
     else if (m.type === t.RECOVER) { s = `✚ ${m.player === G.me ? 'Tu gagnes' : 'L’IA gagne'} ${m.amount} PV`; sound('heal'); }

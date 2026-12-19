@@ -643,7 +643,7 @@ R.profile = {
     ${S.data.decks.filter(d => !d.archived).length > 1 ? `<div style="margin:8px 0 4px">${S.data.decks.filter(d => !d.archived).map(d => `<button class="chip ${fav && fav.id === d.id ? 'on' : ''}" data-act="fdeck" data-v="${d.id}">${esc(d.name)}</button>`).join('')}</div>` : ''}
     <button class="pn row-p" data-act="intro" style="margin-top:8px;width:100%;text-align:left"><div class="grow"><div class="nm" style="font-size:14px">Écran « C’est l’heure du duel »</div><div class="sb">Afficher à chaque entrée dans Yu-Gi-Oh!</div></div><span class="chk ${P().showIntro ? 'on' : ''}">${P().showIntro ? '✓' : ''}</span></button>
 
-    ${sec('Social')}<div class="list">${[['Mes amis', 'Ajoute tes amis par pseudo', 'K'], ['Mon équipe', 'Duo ou club, invitations', 'E'], ['Salle de duel', 'Défie une autre équipe', 'S']].map(([t, s, l], i) => `<button class="pn row-p" data-act="soon">${medal(l, 32, i + 1)}<div class="grow"><div class="nm" style="font-size:14px">${t}</div><div class="sb">${s}</div></div><span class="badge">BIENTÔT</span></button>`).join('')}</div>`; },
+    ${sec('Social')}<div class="list">${[['#/compte', 'Mon compte en ligne', 'Pseudo et mot de passe, sans e-mail', 'C'], ['#/amis', 'Mes amis', 'Ajoute tes amis par pseudo', 'A'], ['#/salle', 'Salle de duel', 'Duel en direct, 1 contre 1 ou 2 contre 2', 'S']].map(([h, t, s, l], i) => `<a class="pn row-p" href="${h}">${medal(l, 32, i + 1)}<div class="grow"><div class="nm" style="font-size:14px">${t}</div><div class="sb">${s}</div></div><span class="chev2">›</span></a>`).join('')}<button class="pn row-p" data-act="soon">${medal('E', 32, 0)}<div class="grow"><div class="nm" style="font-size:14px">Mon équipe</div><div class="sb">Duo ou club, invitations</div></div><span class="badge">BIENTÔT</span></button></div>`; },
   act: {
     ps: () => { const el = sheet(`<div class="gt h2 center" style="margin-bottom:12px">Ton pseudo</div><input class="inp" id="np" maxlength="20" value="${esc(S.data.profile.pseudo)}"><div class="sp"></div><button class="pg" id="ok">Enregistrer</button>`); el.querySelector('#ok').onclick = () => { const v = el.querySelector('#np').value.trim(); if (v.length < 3) return toast('3 caractères minimum'); S.data.profile.pseudo = v; save(); closeSheet(); render(); }; },
     soon: () => toast('Les comptes en ligne arrivent dans la prochaine version'),
@@ -674,7 +674,7 @@ R.avatar = {
   act: {
     pick: (e, b) => { avDraft = { kind: b.dataset.k, id: b.dataset.v, ring: avDraft.ring }; render(); },
     ring: (e, b) => { avDraft.ring = +b.dataset.v; render(); },
-    ok: () => { S.data.profile.avatar = avDraft; avDraft = null; save(); toast('Avatar enregistré'); history.back(); }
+    ok: () => { S.data.profile.avatar = avDraft; avDraft = null; save(); toast('Avatar enregistré'); import('./online.js').then(o => o.syncAvatar()); history.back(); }
   },
   leave: () => { avDraft = null; }
 };

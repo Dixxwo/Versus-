@@ -50,6 +50,7 @@ addEventListener('resize', setNW); setNW();
 addEventListener('hashchange', () => render());
 document.addEventListener('click', e => { if (e.target.closest('.pg,#nav a,.ib,.chip,.tabsB button,.seg button')) sound('tap'); }, true);
 new MutationObserver(() => hydrate()).observe(document.body, { childList: true, subtree: true });
+setTimeout(() => import('./cards.js').then(c => c.refreshEnglish()), 6000);
 addEventListener('cards-loaded', () => { if (!document.getElementById('sheet')) render(true); });
 
 // Écran de chargement : barre qui avance avec les vraies étapes, 1,8 s minimum

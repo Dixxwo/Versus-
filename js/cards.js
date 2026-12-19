@@ -64,3 +64,17 @@ export function archetypes() {
   archP ||= fetch('/api/archetypes').then(r => r.ok ? r.json() : []).then(a => a.map(x => x.archetype_name).filter(Boolean)).catch(() => []);
   return archP;
 }
+
+// Cartes gardées en mémoire sous leur nom anglais : on redemande leur version française (une fois par version de l'appli)
+export async function refreshEnglish() {
+  try {
+    if (localStorage.getItem('frFix') === '2') return;
+    const used = new Set(S.data.decks.flatMap(d => d.vers.flatMap(v => ['main', 'extra', 'side'].flatMap(z => Object.keys(v[z] || {}).map(Number)))));
+    const ids = [...used].filter(id => { const c = S.cards.get(id); return c && (c.untr || (!('untr' in c) && c.name === c.en)); });
+    for (let i = 0; i < ids.length; i += 40) {
+      const list = (await api('/api/cards?ids=' + ids.slice(i, i + 40).join(','))).map(slim);
+      await cardsPut(list); list.forEach(c => S.cards.set(c.id, c));
+    }
+    localStorage.setItem('frFix', '2');
+  } catch (e) {}
+}

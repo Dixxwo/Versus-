@@ -13,6 +13,20 @@ async function cached(req, ctx, key, ttl, fetcher) {
 const json = (o, s = 200, ttl = 3600) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': ('public, max-age=' + (ttl)) } });
 async function ygo(q) { const r = await fetch(API + q, { headers: UA, cf: { cacheTtl: 86400, cacheEverything: true } }); if (r.status === 400) return { data: [] }; if (!r.ok) throw new Error('ygo ' + r.status); return r.json(); }
 
+// Cartes sans texte français sur YGOPRODeck : on va chercher le nom et le texte officiels français sur Yugipedia
+const clean = t => String(t || '').replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, '$1').replace(/<br\s*\/?>/gi, '\n').replace(/'{2,3}/g, '').replace(/<[^>]+>/g, '').trim();
+async function frYugi(cards) {
+  const need = cards.filter(c => c && c.untr).slice(0, 40); if (!need.length) return cards;
+  const q = '[[Password::' + need.map(c => String(c.id).padStart(8, '0')).join('||') + ']]|?Password|?French name|?French lore|limit=50';
+  try {
+    const r = await fetch('https://yugipedia.com/api.php?action=ask&format=json&query=' + encodeURIComponent(q), { headers: UA, cf: { cacheTtl: 604800, cacheEverything: true } });
+    if (!r.ok) return cards; const j = await r.json(); const res = (j.query && j.query.results) || {}; const by = new Map();
+    Object.values(res).forEach(x => { const pr = x.printouts || {}; (pr.Password || []).forEach(pw => by.set(Number(pw), pr)); });
+    need.forEach(c => { const pr = by.get(Number(c.id)); if (!pr) return; const n = (pr['French name'] || [])[0], l = (pr['French lore'] || [])[0];
+      if (n) { c.name = clean(n); c.untr = false; } if (l) c.desc = clean(l); });
+  } catch (e) {}
+  return cards;
+}
 async function search(url) {
   const q = (url.searchParams.get('q') || '').trim().slice(0, 60);
   if (q.length < 2) return json({ data: [] });
@@ -37,6 +51,7 @@ async function search(url) {
   }
   const ql = q.toLowerCase();
   const list = [...byId.values()].sort((a, b) => score(b, ql) - score(a, ql)).slice(0, 50);
+  await frYugi(list);
   return json({ data: list }, 200, 86400);
 }
 async function lookup(q) {
@@ -61,11 +76,12 @@ export default {
       if (p === '/api/cards') {
         const ids = (url.searchParams.get('ids') || '').split(',').filter(x => /^\d+$/.test(x)).slice(0, 50);
         if (!ids.length) return json({ data: [] });
-        return await cached(req, ctx, '/__c/c?ids=' + ids.join(','), 86400, async () => {
+        return await cached(req, ctx, '/__c/c2?ids=' + ids.join(','), 86400, async () => {
           const fr = await ygo(('cardinfo.php?id=' + (ids.join(',')) + '&language=fr')).catch(() => ({ data: [] }));
           const got = new Set((fr.data || []).map(c => String(c.id))); const rest = ids.filter(i => !got.has(i));
           const en = rest.length ? await ygo(('cardinfo.php?id=' + (rest.join(',')))).catch(() => ({ data: [] })) : { data: [] };
-          return json({ data: [...(fr.data || []), ...(en.data || []).map(c => Object.assign(c, { name_en: c.name }))] }, 200, 86400);
+          const ens = (en.data || []).map(c => Object.assign(c, { name_en: c.name, untr: true })); await frYugi(ens);
+          return json({ data: [...(fr.data || []), ...ens] }, 200, 86400);
         });
       }
       if (p === '/api/deck') {

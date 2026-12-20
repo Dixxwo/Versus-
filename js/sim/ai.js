@@ -59,7 +59,7 @@ function novice(m, duel, me) {
         const ok = mine.find(([, c, a]) => c.can_direct || !opp.length || a > oppMax || a >= 2400);
         if (ok && (M.used['atk' + key(ok[1])] = (M.used['atk' + key(ok[1])] || 0) + 1) <= 1) return { type: r.SELECT_BATTLECMD, action: O.SelectBattleCMDAction.SELECT_BATTLE, index: ok[0] };
       }
-      return { type: r.SELECT_BATTLECMD, action: m.to_m2 ? O.SelectBattleCMDAction.TO_M2 : O.SelectBattleCMDAction.TO_EP, index: null };
+      return endBattle(m, r, O);
     }
     case t.SELECT_CHAIN: if (m.forced) return { type: r.SELECT_CHAIN, index: 0 }; return { type: r.SELECT_CHAIN, index: m.selects.length && Math.random() < .85 ? 0 : null };
     case t.SELECT_EFFECTYN: return { type: r.SELECT_EFFECTYN, yes: true };
@@ -77,7 +77,7 @@ function novice(m, duel, me) {
     case t.SELECT_DISFIELD: return { type: r.SELECT_DISFIELD, places: freePlaces(m, false).filter(x => !x.mine).concat(freePlaces(m)).slice(0, m.count).map(({ player, location, sequence }) => ({ player, location, sequence })) };
     case t.SELECT_COUNTER: { const out = m.cards.map(() => 0); let left = m.count; m.cards.forEach((c, i) => { const n = Math.min(left, c.count); out[i] = n; left -= n; }); return { type: r.SELECT_COUNTER, counters: out }; }
     case t.SORT_CARD: case t.SORT_CHAIN: return { type: r.SORT_CARD, order: null };
-    case t.ANNOUNCE_RACE: return { type: r.ANNOUNCE_RACE, races: bits(m.available).slice(0, m.count) };
+    case t.ANNOUNCE_RACE: return { type: r.ANNOUNCE_RACE, races: bits(m.available).slice(0, m.count).map(v => BigInt(v)) }; // le moteur attend des BigInt
     case t.ANNOUNCE_ATTRIB: return { type: r.ANNOUNCE_ATTRIB, attributes: bits(m.available).slice(0, m.count) };
     case t.ANNOUNCE_NUMBER: return { type: r.ANNOUNCE_NUMBER, value: 0 };
     case t.ANNOUNCE_CARD: return { type: r.ANNOUNCE_CARD, card: 14558127 };
@@ -85,7 +85,7 @@ function novice(m, duel, me) {
   }
   return null;
 }
-const bits = v => { const o = []; for (let b = 0; b < 32; b++) if (Number(v) & (1 << b)) o.push(1 << b); return o; };
+const bits = v => { const o = []; for (let b = 0; b < 32; b++) if (Number(v) & (1 << b)) o.push((1 << b) >>> 0); return o; };
 function sumAnswer(m) {
   const r = R(); const all = [...m.selects_must.map((c, i) => ({ i, a: c.amount, must: true })), ...m.selects.map((c, i) => ({ i: i + m.selects_must.length, a: c.amount }))];
   const need = m.amount; const picked = all.filter(x => x.must); let tot = picked.reduce((s, x) => s + (x.a & 0xffff), 0);
@@ -103,7 +103,7 @@ function easy(m, duel, me) {
     if (acts.length && Math.random() < .7) return clean(pick(acts));
     return { type: r.SELECT_IDLECMD, action: m.to_bp && duel.turn > 1 && Math.random() < .8 ? O.SelectIdleCMDAction.TO_BP : O.SelectIdleCMDAction.TO_EP, index: null };
   }
-  if (m.type === t.SELECT_BATTLECMD) { const M = mem(duel); if (m.attacks.length && Math.random() < .8) { const i = Math.floor(Math.random() * m.attacks.length); const k = 'ea' + m.attacks[i].code + m.attacks[i].sequence; if ((M.used[k] = (M.used[k] || 0) + 1) <= 1) return { type: r.SELECT_BATTLECMD, action: O.SelectBattleCMDAction.SELECT_BATTLE, index: i }; } return { type: r.SELECT_BATTLECMD, action: m.to_m2 ? O.SelectBattleCMDAction.TO_M2 : O.SelectBattleCMDAction.TO_EP, index: null }; }
+  if (m.type === t.SELECT_BATTLECMD) { const M = mem(duel); if (m.attacks.length && Math.random() < .8) { const i = Math.floor(Math.random() * m.attacks.length); const k = 'ea' + m.attacks[i].code + m.attacks[i].sequence; if ((M.used[k] = (M.used[k] || 0) + 1) <= 1) return { type: r.SELECT_BATTLECMD, action: O.SelectBattleCMDAction.SELECT_BATTLE, index: i }; } return endBattle(m, r, O); }
   if (m.type === t.SELECT_CHAIN && !m.forced) return { type: r.SELECT_CHAIN, index: m.selects.length && Math.random() < .25 ? 0 : null };
   if (m.type === t.SELECT_CARD) { const idx = firstN(m.selects.length).sort(() => Math.random() - .5); return { type: r.SELECT_CARD, indicies: idx.slice(0, Math.max(1, m.min)) }; }
   return novice(m, duel, me);
@@ -141,7 +141,7 @@ function expert(m, duel, me) {
     const weakest = opp.length ? Math.min(...opp.map(c => (c.position & P().ATTACK) ? c.attack : c.defense)) : 0;
     const ok = mine.find(([, c, a]) => lethal || c.can_direct || !opp.length || a > weakest);
     if (ok && (M.used['atk' + ok[1].code + ok[1].sequence] = (M.used['atk' + ok[1].code + ok[1].sequence] || 0) + 1) <= 1) return { type: r.SELECT_BATTLECMD, action: O.SelectBattleCMDAction.SELECT_BATTLE, index: ok[0] };
-    return { type: r.SELECT_BATTLECMD, action: m.to_m2 ? O.SelectBattleCMDAction.TO_M2 : O.SelectBattleCMDAction.TO_EP, index: null };
+    return endBattle(m, r, O);
   }
   if (m.type === t.SELECT_CARD && m.selects.some(c => c.controller !== me) && m.selects.some(c => c.controller === me)) {
     // vise d'abord les cartes adverses visibles les plus fortes
@@ -151,6 +151,14 @@ function expert(m, duel, me) {
   return novice(m, duel, me);
 }
 
+// Fin de la Battle Phase ; si aucune sortie n'est permise (monstre obligé d'attaquer), on attaque avec le premier
+function endBattle(m, r, O) {
+  const A = O.SelectBattleCMDAction;
+  if (m.to_m2) return { type: r.SELECT_BATTLECMD, action: A.TO_M2, index: null };
+  if (m.to_ep) return { type: r.SELECT_BATTLECMD, action: A.TO_EP, index: null };
+  if (m.attacks.length) return { type: r.SELECT_BATTLECMD, action: A.SELECT_BATTLE, index: 0 };
+  return { type: r.SELECT_BATTLECMD, action: A.SELECT_CHAIN, index: 0 };
+}
 export function decide(level, m, duel, me) {
   const a = level === 'expert' ? expert(m, duel, me) : level === 'facile' ? easy(m, duel, me) : novice(m, duel, me);
   return a || safe(m);
@@ -160,7 +168,7 @@ export function safe(m) {
   const t = T(), r = R(), O = getO();
   switch (m.type) {
     case t.SELECT_IDLECMD: return { type: r.SELECT_IDLECMD, action: m.to_ep ? O.SelectIdleCMDAction.TO_EP : O.SelectIdleCMDAction.TO_BP, index: null };
-    case t.SELECT_BATTLECMD: return { type: r.SELECT_BATTLECMD, action: m.to_ep ? O.SelectBattleCMDAction.TO_EP : O.SelectBattleCMDAction.TO_M2, index: null };
+    case t.SELECT_BATTLECMD: return endBattle(m, r, O);
     case t.SELECT_CHAIN: return { type: r.SELECT_CHAIN, index: m.forced ? 0 : null };
     case t.SELECT_CARD: return { type: r.SELECT_CARD, indicies: firstN(Math.max(1, m.min)) };
     case t.SELECT_TRIBUTE: return { type: r.SELECT_TRIBUTE, indicies: firstN(m.min) };

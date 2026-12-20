@@ -1,0 +1,92 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="/app.css">
+<style>
+body{background:#070504;overflow:hidden}
+.bd{position:fixed;inset:0;display:flex;flex-direction:column;background:radial-gradient(90% 35% at 50% 52%,rgba(240,207,127,.10),transparent 70%),linear-gradient(180deg,rgba(7,5,4,.55),rgba(7,5,4,.2) 40%,rgba(7,5,4,.2) 60%,rgba(7,5,4,.7)),url(/img/smoke.webp) center/cover,#070504}
+.bd::before{content:'';position:absolute;inset:8px;border:1px solid rgba(212,166,81,.35);border-radius:14px;pointer-events:none;box-shadow:inset 0 0 0 4px rgba(7,5,4,.6),inset 0 0 0 5px rgba(212,166,81,.18)}
+.top,.bot{display:flex;align-items:center;gap:10px;padding:10px 14px}
+.top{padding-top:48px}
+.pinfo{display:flex;align-items:center;gap:8px;flex:1;min-width:0}
+.pinfo b{font:700 14px Cinzel,serif;color:var(--cream)}
+.lpb{font:800 26px Cinzel,serif;background:linear-gradient(180deg,#fff3cf,#f0cf7f 45%,#a8761f 60%,#f5dc9c);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lpb.o{background:linear-gradient(180deg,#fffaf0,#e9dcc0 45%,#8f7a55 60%,#f2e6c8);-webkit-background-clip:text;background-clip:text}
+.mini{display:flex;gap:6px;font:600 10px Inter,sans-serif;color:var(--muted)}
+.mini span{padding:3px 7px;border-radius:8px;border:1px solid rgba(212,166,81,.3);background:rgba(10,7,4,.6)}
+.ohand{display:flex;justify-content:center;gap:-10px;margin-top:-4px}
+.ohand i{width:26px;height:38px;margin:0 -5px;border-radius:3px;background:repeating-linear-gradient(45deg,rgba(240,207,127,.08) 0 3px,transparent 3px 7px),radial-gradient(circle at 50% 50%,#7a4a14 0 18%,#2a1a0a 19% 34%,#5b3a12 35% 37%,#1a0f06 38%);border:1px solid #c99540;box-shadow:0 3px 8px #000;transform:rotate(calc(var(--r)*1deg))}
+.field{flex:1;display:flex;flex-direction:column;justify-content:center;perspective:900px;padding:0 6px}
+.board{transform:rotateX(24deg);transform-origin:50% 60%;display:flex;flex-direction:column;gap:5px}
+.row5{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;align-items:center}
+.z{aspect-ratio:.69;border-radius:4px;border:1px solid rgba(240,207,127,.55);outline:1px solid rgba(212,166,81,.18);outline-offset:2px;background:radial-gradient(circle at 50% 50%,rgba(240,207,127,.10),transparent 60%),linear-gradient(180deg,rgba(30,21,10,.85),rgba(8,6,4,.9));box-shadow:inset 0 0 10px rgba(0,0,0,.8);position:relative;display:flex;align-items:center;justify-content:center;font:600 7px Inter,sans-serif;color:rgba(201,180,138,.55);text-align:center}
+.z.o{border-color:rgba(240,207,127,.38)}
+.z.side{border-color:rgba(240,207,127,.75);background:radial-gradient(circle at 50% 45%,rgba(240,207,127,.18),transparent 65%),linear-gradient(180deg,#22180b,#0b0805);color:#f6dc95!important;font:700 7px Cinzel,serif!important;letter-spacing:.3px}
+.z.none{border:0;outline:0;background:none;box-shadow:none}
+.cd{position:absolute;inset:2px;border-radius:4px;overflow:hidden;box-shadow:0 10px 14px rgba(0,0,0,.55);animation:lev 3.6s ease-in-out infinite;animation-delay:calc(var(--d,0)*-1s)}
+.z:has(.cd)::after{content:'';position:absolute;left:12%;right:12%;bottom:-3px;height:6px;border-radius:50%;background:rgba(0,0,0,.55);filter:blur(3px);animation:levs 3.6s ease-in-out infinite;animation-delay:calc(var(--d,0)*-1s)}
+@keyframes lev{0%,100%{transform:translateY(-3px) translateZ(8px)}50%{transform:translateY(-6px) translateZ(12px)}}
+@keyframes levs{0%,100%{opacity:.75;transform:scale(1)}50%{opacity:.45;transform:scale(.85)}}
+.cd.def{animation-name:levd}@keyframes levd{0%,100%{transform:rotate(90deg) scale(.86) translateX(3px)}50%{transform:rotate(90deg) scale(.86) translateX(6px)}}
+@media (prefers-reduced-motion:reduce){.cd,.z::after{animation:none!important}}
+.cd.back{background:repeating-linear-gradient(45deg,rgba(240,207,127,.08) 0 3px,transparent 3px 7px),radial-gradient(circle at 50% 50%,#7a4a14 0 18%,#2a1a0a 19% 34%,#5b3a12 35% 37%,#1a0f06 38%);border:1px solid #c99540}
+.cd.def{transform:rotate(90deg) scale(.86)}
+.cd .art{position:absolute;inset:0;background:var(--g)}
+.cd .atk{position:absolute;left:0;right:0;bottom:0;font:800 8px Inter,sans-serif;color:#fff;background:linear-gradient(0deg,rgba(0,0,0,.85),transparent);padding:6px 2px 2px;text-align:center;letter-spacing:.2px}
+.z.sel{box-shadow:0 0 0 2px #f0cf7f,0 0 18px rgba(240,207,127,.8)}
+.z.tgt{box-shadow:0 0 0 2px #e06a76,0 0 18px rgba(224,106,118,.8);animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 2px #e06a76,0 0 30px rgba(224,106,118,1)}}
+.emz{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.emz .z{grid-column:span 1}
+.phase{display:flex;justify-content:center;gap:4px;margin:2px 0}
+.phase span{font:700 9px Cinzel,serif;letter-spacing:1px;padding:5px 7px;border-radius:7px;color:var(--muted);border:1px solid rgba(212,166,81,.25);background:rgba(10,7,4,.7)}
+.phase span.on{color:#2a1606;background:linear-gradient(180deg,#f6dc95,#b9862b);border-color:transparent}
+.hand{display:flex;justify-content:center;align-items:flex-end;height:118px;padding:0 10px 2px}
+.hcard{width:66px;height:96px;margin:0 -9px;border-radius:6px;position:relative;overflow:hidden;box-shadow:0 8px 18px rgba(0,0,0,.7);border:1.5px solid #c99540;transform:translateY(calc(var(--y)*1px)) rotate(calc(var(--r)*1deg));background:var(--g)}
+.hcard b{position:absolute;left:0;right:0;top:0;font:700 6.5px Cinzel,serif;color:#1a1006;background:linear-gradient(180deg,#f2e3c4,#d8c095);padding:3px 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hcard em{position:absolute;left:0;right:0;bottom:0;font:800 8px Inter,sans-serif;color:#fff;background:rgba(0,0,0,.65);text-align:center;padding:2px;font-style:normal}
+.hcard.up{transform:translateY(-26px) scale(1.12);z-index:3;box-shadow:0 0 0 2px #f0cf7f,0 16px 30px rgba(0,0,0,.8),0 0 30px rgba(240,207,127,.5)}
+.acts{position:absolute;left:50%;transform:translateX(-50%);bottom:184px;display:flex;gap:6px;z-index:5}
+.acts button{border:0;border-radius:10px;padding:9px 11px;font:700 11px Cinzel,serif;letter-spacing:.5px;color:#2a1606;background:linear-gradient(180deg,#fff1c4,#e3b45a 55%,#a8761f);box-shadow:0 6px 16px rgba(0,0,0,.7)}
+.acts button.d{color:var(--cream);background:linear-gradient(180deg,#3a2a14,#140d06);border:1px solid rgba(212,166,81,.6)}
+.nextp{position:absolute;right:12px;bottom:186px;border-radius:50%;width:54px;height:54px;border:1px solid rgba(212,166,81,.6);background:radial-gradient(circle at 35% 30%,#3a2a14,#0b0805);color:var(--gold);font:700 9px Cinzel,serif;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.1}
+.log{position:absolute;left:0;right:0;text-align:center;top:205px;font-size:12px!important;color:#f6dc95!important;max-width:none!important;font:600 10px Inter,sans-serif;color:var(--muted);max-width:150px}
+.prompt{position:absolute;left:12px;right:12px;bottom:130px;z-index:9;border-radius:16px;padding:14px;background:linear-gradient(180deg,rgba(34,24,12,.97),rgba(10,7,4,.98));border:1px solid rgba(240,207,127,.7);box-shadow:0 20px 50px rgba(0,0,0,.8),0 0 30px rgba(240,207,127,.25)}
+.prompt .t{font:700 15px Cinzel,serif;color:var(--cream);text-align:center}
+.prompt .s{font:500 12px Inter,sans-serif;color:var(--muted);text-align:center;margin:4px 0 12px}
+.prompt .row{gap:8px}
+.chain{display:flex;align-items:center;gap:8px;justify-content:center;margin:0 0 10px}
+.chain .lk{width:44px;height:62px;border-radius:5px;background:var(--g);border:1.5px solid #c99540;position:relative}
+.chain .lk i{position:absolute;top:-8px;left:-8px;width:20px;height:20px;border-radius:50%;background:#e06a76;color:#fff;font:800 11px Inter,sans-serif;display:flex;align-items:center;justify-content:center;font-style:normal}
+.arrow{position:absolute;z-index:4;pointer-events:none}
+.dim{position:absolute;inset:0;background:rgba(5,3,8,.45);z-index:8}
+.lab2{font:700 9px Inter,sans-serif;letter-spacing:1.5px;color:var(--muted);text-transform:uppercase}
+</style></head><body>
+<div class="bd" id="bd"></div>
+<script>
+const G = { be:'linear-gradient(160deg,#cfe8ff,#5a8fd6 40%,#1c2f55)', ma:'linear-gradient(160deg,#ffe2f1,#c56fb0 45%,#3d1840)', st:'linear-gradient(160deg,#f6f6e8,#b9c98f 45%,#3c4a22)', sp:'linear-gradient(160deg,#d7fff2,#3fb39a 45%,#0d3c33)', tr:'linear-gradient(160deg,#ffd7f0,#c0418f 45%,#3d0f2c)', dr:'linear-gradient(160deg,#ffd6c2,#d4552f 45%,#3d1308)' };
+const mode = new URLSearchParams(location.search).get('m') || 'main';
+const z = (cls, inner = '', lab = '') => `<div class="z ${cls}">${inner || lab}</div>`;
+let dd = 0; const card = (g, atk, def) => `<div class="cd ${def ? 'def' : ''}" style="--d:${(dd++ * .9) % 3.6}"><div class="art" style="--g:${G[g]}"></div>${atk ? `<div class="atk">${atk}</div>` : ''}</div>`;
+const back = (def) => `<div class="cd back ${def ? 'def' : ''}" style="--d:${(dd++ * .9) % 3.6}"></div>`;
+const oppST = ['', back(), back(), '', ''], oppM = ['', card('dr', '2500'), '', back(true), ''];
+const myM = ['', card('be', '3000', 0), card('ma', '0', 0), '', ''], myST = ['', back(), '', '', ''];
+const row = (side, arr, o, kind) => `<div class="row5">${z((o ? 'o ' : '') + 'side', '', side[0])}${arr.map((x, i) => z((o ? 'o ' : '') + (mode === 'attack' && o && kind === 'm' && i === 1 ? 'tgt' : '') + (mode !== 'prompt' && !o && kind === 'm' && i === 1 && mode === 'attack' ? ' sel' : ''), x, kind === 'm' ? 'MONSTRE' : 'MAGIE / PIÈGE')).join('')}${z((o ? 'o ' : '') + 'side', '', side[1])}</div>`;
+const hand = [['Pierre Blanche de l’Ancien', 'st', '600', -12, 10], ['Dragon Blanc aux Yeux Bleus', 'be', '3000', -6, 3], ['Flot Rugissant de Destruction', 'sp', '', 0, 0], ['Jeune Fille aux Yeux Bleus', 'ma', '0', 6, 3], ['Véritable Lumière', 'tr', '', 12, 10]];
+document.getElementById('bd').innerHTML = `
+ <div class="top"><div class="pinfo"><span class="medal" style="width:36px;height:36px;font-size:15px;background:radial-gradient(circle at 35% 30%,#f6c3c8,#a3323f 50%,#4a0f16)">K</span><div><b>Karim</b><div class="mini"><span>Main 4</span><span>Deck 31</span><span>Cim. 2</span></div></div></div><div class="lpb o">8000</div></div>
+ <div class="ohand">${[-9, -4, 0, 4, 9].slice(0, 4).map(r => `<i style="--r:${r}"></i>`).join('')}</div>
+ <div class="field"><div class="board">
+   ${row(['DECK', 'EXTRA'], oppST, 1, 's')}
+   ${row(['CIM.', 'TERRAIN'], oppM, 1, 'm')}
+   <div class="emz">${z('o side', '', 'BANNIES')}${z('none')}${z('', '', 'EXTRA')}${z('none')}${z('', '', 'EXTRA')}${z('none')}${z('side', '', 'BANNIES')}</div>
+   ${row(['TERRAIN', 'CIM.'], myM, 0, 'm')}
+   ${row(['EXTRA DECK', 'DECK'], myST, 0, 's')}
+ </div>
+ <div class="phase">${['PIOCHE', 'STANDBY', 'MAIN 1', 'COMBAT', 'MAIN 2', 'FIN'].map(p => `<span class="${(mode === 'main' && p === 'MAIN 1') || (mode !== 'main' && p === 'COMBAT') ? 'on' : ''}">${p}</span>`).join('')}</div></div>
+ <div class="hand">${hand.map(([n, g, a, r, y], i) => `<div class="hcard ${mode === 'main' && i === 1 ? 'up' : ''}" style="--g:${G[g]};--r:${r};--y:${y}"><b>${n}</b>${a ? `<em>ATK ${a}</em>` : ''}</div>`).join('')}</div>
+ <div class="bot"><div class="pinfo"><img src="/img/avatar.webp" style="width:36px;height:36px;border-radius:50%;border:1.5px solid #c99540;object-fit:cover"><div><b>Dixxwo</b><div class="mini"><span>Deck 33</span><span>Cim. 1</span><span>Tour 3</span></div></div></div><div class="lpb">8000</div></div>
+ ${mode === 'main' ? `<div class="acts"><button>Invoquer</button><button class="d">Poser</button><button class="d">Effet</button></div><div class="log">⚡ Jeune Fille aux Yeux Bleus invoquée normalement</div><div class="nextp">PHASE<br>SUIVANTE</div>` : ''}
+ ${mode === 'attack' ? `<div class="acts" style="bottom:182px"><button>⚔ Attaquer le Dragon</button><button class="d">Annuler</button></div><div class="log">Choisis la cible de Dragon Blanc aux Yeux Bleus</div>` : ''}
+ ${mode === 'prompt' ? `<div class="dim"></div><div class="prompt"><div class="lab2" style="text-align:center;color:var(--gold2)">VUE DE KARIM · FENÊTRE DE RÉPONSE</div><div class="t" style="margin-top:6px">Dixxwo attaque ton Dragon Lave</div><div class="s">avec Dragon Blanc aux Yeux Bleus (ATK 3000 contre 2500)</div>
+    <div class="chain"><div class="lk" style="--g:${G.be}"><i>1</i></div><span class="lab2">Attaque</span></div>
+    <div class="row"><button class="pg md grow">⚡ Activer « Force de Miroir »</button></div><div class="row" style="margin-top:8px"><button class="pg md dark grow">Laisser passer</button></div><div class="s" style="margin:8px 0 0">Seules les cartes que tu as le droit d’activer sont proposées. Dixxwo ne voit rien tant que tu n’actives pas.</div></div>` : ''}`;
+</script></body></html>

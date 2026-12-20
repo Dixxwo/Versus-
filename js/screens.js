@@ -195,6 +195,7 @@ R.decks = {
     new: newDeck,
     fav: (e, b) => { const id = b.dataset.v; if (P().favDeck === id && favDeck()?.id === id) return toast('C’est déjà ton deck favori'); P().favDeck = id; save(); sound('badge'); toast('★ Nouveau deck favori'); render(); scrollTo({ top: 0, behavior: 'smooth' }); },
     duel: (e, b) => duelChoice(b.dataset.v),
+    share: (e, b) => import('./chat.js').then(c => c.shareDeck(b.dataset.v)),
     tg: (e, b) => {
       const card = b.closest('.dcard'); const id = card.dataset.id; const open = !card.classList.contains('open');
       card.classList.toggle('open', open); b.closest('.dcard').querySelectorAll('[data-act="tg"]').forEach(x => x.setAttribute('aria-expanded', open));
@@ -224,7 +225,7 @@ function deckCard(d, isFav) {
       <div class="grow" style="display:flex;flex-direction:column;min-width:0"><div class="nm dc-title" style="font-size:${fitName(d.name, 20, 112)}px">${esc(d.name)}</div><div class="dbadges">${dBadges(d)}</div>
       <div class="sb num" style="margin-top:10px">${c.main} / 40 cartes · v${d.vers.length}</div>
       <button class="favb${isFav ? ' on' : ''}" data-act="fav" data-v="${d.id}" aria-pressed="${!!isFav}">${isFav ? '★ Deck favori' : '☆ Mettre en favori'}</button>
-      <div class="hbtn"><a href="#/deck/${d.id}" class="pg sm dark">Modifier</a><button class="pg sm" data-act="duel" data-v="${d.id}">⚔ Duel</button></div></div></div>
+      <div class="hbtn"><a href="#/deck/${d.id}" class="pg sm dark">Modifier</a><button class="pg sm" data-act="duel" data-v="${d.id}">⚔ Duel</button></div><button class="pg sm dark dshare" data-act="share" data-v="${d.id}">📤 Partager</button></div></div>
       <div class="dc-stats"><div><b class="gt num">${st.n ? st.rate + '%' : '—'}</b><span>taux</span></div><i></i><div><b class="num win">${st.w}</b><span>vict.</span></div><i></i><div><b class="num loss">${st.l}</b><span>déf.</span></div><i></i><div><b class="num">${st.n}</b><span>match${st.n > 1 ? 's' : ''}</span></div>
       ${last.length ? `<i></i><div class="bars" style="height:28px">${last.map(m => `<i class="${m.result === 'W' ? '' : 'l'}" style="height:${m.result === 'W' ? 100 : 45}%"></i>`).join('')}</div>` : ''}</div>
     </div></div>`;
@@ -852,10 +853,19 @@ R.avatar = {
 };
 
 /* ---------- Réglages ---------- */
+// Réglages : masquer le contenu de certains decks (tes amis voient le nom, l'illustration et le nombre de cartes, pas les cartes)
+let hideT = 0;
+function hideBox() {
+  const D = S.data.decks.filter(d => !d.archived); const n = D.filter(d => d.hidden).length;
+  const tg = (v, on, lab) => `<button class="tgl ${on ? 'on' : ''}" data-act="hide" data-v="${esc(v)}" role="switch" aria-checked="${!!on}" aria-label="${esc(lab)}"><i></i></button>`;
+  return `<div class="pn form"><div class="row" style="gap:12px"><div class="grow"><div class="gt h3">Masquer mes decks</div><p class="sb" style="margin:4px 0 0">Tes amis voient toujours le nom de chaque deck, mais pas les cartes d’un deck masqué. Ils peuvent te demander l’accès : tu acceptes ou tu refuses. Un deck masqué n’est jamais joué par l’IA chez tes amis.</p></div></div>
+    ${D.length ? `<div class="row hide-all"><span class="grow sb" id="hidn">${n ? n + ' masqué' + (n > 1 ? 's' : '') : 'aucun masqué'}</span><span class="sb">Tout masquer</span>${tg('*', D.every(d => d.hidden), 'Masquer tous mes decks')}</div>
+    <div class="hide-list">${D.map(d => `<div class="row hide-it"><span class="grow nm ell">${esc(d.name)}</span>${tg(d.id, d.hidden, 'Masquer le deck ' + d.name)}</div>`).join('')}</div>` : '<p class="sb">Tu n’as pas encore de deck.</p>'}</div>`;
+}
 R.settings = {
   html: () => hdr('Réglages') + `<a class="pn form arow" href="#/audio" style="padding:16px 20px;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;text-decoration:none;color:inherit"><div><div class="gt h3">🔊 Paramètres audio</div><div class="sb">${prefs().on.master ? 'Son activé' : 'Son coupé'} · musique, bruitages, volumes</div></div><span class="gt" aria-hidden="true">›</span></a><div class="pn form" style="padding:20px"><div class="gt h3">Sauvegarde</div><p class="sb">Tes données sont sur ce téléphone. Exporte une sauvegarde de temps en temps (fichier à garder dans tes fichiers ou ton cloud).</p>
       <div class="col"><button class="pg md" data-act="exp">Exporter une sauvegarde</button><label class="pg dark md" style="cursor:pointer">Importer une sauvegarde<input type="file" accept=".json,application/json" id="imp" class="sr"></label></div></div>
-    <div class="sp"></div><div class="pn form"><div class="row" style="gap:12px"><div class="grow"><div class="gt h3">Partager mes decks</div><p class="sb" style="margin:4px 0 0">Tes amis peuvent faire jouer tes decks valides par l’IA, dans « Duel contre l’IA ».</p></div><button class="tgl ${S.data.settings?.shareDecks === false ? '' : 'on'}" data-act="share" role="switch" aria-checked="${S.data.settings?.shareDecks !== false}" aria-label="Partager mes decks avec mes amis"><i></i></button></div></div>
+    <div class="sp"></div>${hideBox()}
     <div class="sp"></div><div class="pn"><div class="gt h3">À propos</div><p class="sb">Versus 1.0 · données de cartes : YGOPRODeck (noms français non officiels). Appli non affiliée à Konami.</p>
       <p class="sb">${S.data.decks.length} decks · ${S.data.matches.length} matchs · ${Object.keys(S.data.collection).length} cartes en collection</p></div>
     <div class="sp"></div><button class="pg red md" data-act="reset">Tout effacer</button>`,
@@ -866,7 +876,10 @@ R.settings = {
       S.data = Object.assign(S.data, d); save(); toast('Sauvegarde importée'); render(); } catch (err) { toast('Fichier de sauvegarde invalide'); }
   }),
   act: {
-    share: (e, b) => { S.data.settings ||= {}; S.data.settings.shareDecks = S.data.settings.shareDecks === false; save(); b.classList.toggle('on', S.data.settings.shareDecks); b.setAttribute('aria-checked', S.data.settings.shareDecks); import('./online.js').then(o => o.syncDecks()).catch(() => {}); toast(S.data.settings.shareDecks ? 'Tes decks valides sont visibles par tes amis' : 'Tes decks ne sont plus partagés'); },
+    hide: (e, b) => { const all = b.dataset.v === '*'; const D = S.data.decks.filter(d => !d.archived); if (all) { const on = !D.every(d => d.hidden); D.forEach(d => { d.hidden = on; }); } else { const d = S.data.decks.find(x => x.id === b.dataset.v); if (d) d.hidden = !d.hidden; }
+      save(); document.querySelectorAll('[data-act=hide]').forEach(t => { const d = S.data.decks.find(x => x.id === t.dataset.v); const on = t.dataset.v === '*' ? D.length && D.every(x => x.hidden) : !!d?.hidden; t.classList.toggle('on', !!on); t.setAttribute('aria-checked', !!on); });
+      const n = D.filter(d => d.hidden).length; const s2 = document.getElementById('hidn'); if (s2) s2.textContent = n ? n + ' masqué' + (n > 1 ? 's' : '') : 'aucun masqué';
+      clearTimeout(hideT); hideT = setTimeout(() => import('./online.js').then(o => o.syncDecks()).catch(() => {}), 900); },
     exp: () => shareText(`versus-sauvegarde-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(S.data)),
     reset: async () => { if (await confirmBox('Effacer tous tes decks, matchs et ta collection ? C’est définitif.', 'Tout effacer', true)) { await resetAll(); toast('Données effacées'); go('#/'); } }
   }

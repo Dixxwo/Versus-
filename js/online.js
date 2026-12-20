@@ -41,11 +41,30 @@ const real = {
   async saveAvatar(id, av) { const c = await sb(); await c.from('profiles').update({ avatar: av }).eq('id', id); },
   async loadAudio(id) { const c = await sb(); const { data } = await c.from('user_settings').select('audio').eq('id', id).maybeSingle(); return data?.audio || null; },
   async saveAudio(id, audio) { const c = await sb(); await c.from('user_settings').upsert({ id, audio, updated_at: new Date().toISOString() }); },
+  // ——— messagerie ———
+  async chats() { const c = await sb(); const { data, error } = await c.rpc('my_chats'); if (error) fail(error); return data || []; },
+  async openDm(other) { const c = await sb(); const { data, error } = await c.rpc('open_dm', { other }); if (error) fail(error); return data; },
+  async teamChat(t) { const c = await sb(); const { data, error } = await c.rpc('team_chat', { t }); if (error) fail(error); return data; },
+  async markRead(chat) { const c = await sb(); await c.rpc('mark_read', { c: chat }); },
+  async chatInfo(id) { const c = await sb(); const { data, error } = await c.from('chats').select('id,kind,name,team_id,created_by,chat_members(user_id,last_read,p:profiles(' + PROF + '))').eq('id', id).single(); if (error) fail(error); return data; },
+  async messages(chat, before) { const c = await sb(); let q = c.from('messages').select('id,sender,kind,body,data,created_at').eq('chat_id', chat).order('created_at', { ascending: false }).limit(40); if (before) q = q.lt('created_at', before); const { data, error } = await q; if (error) fail(error); return (data || []).reverse(); },
+  async send(chat, kind, body, data) { const c = await sb(); const { data: m, error } = await c.from('messages').insert({ chat_id: chat, kind, body: body || null, data: data || null }).select('id,sender,kind,body,data,created_at').single(); if (error) fail(error); return m; },
+  async createGroup(me, name, ids) { const c = await sb(); const { data, error } = await c.from('chats').insert({ kind: 'group', name, created_by: me }).select('id').single(); if (error) fail(error);
+    const { error: e2 } = await c.from('chat_members').insert([me, ...ids].map(user_id => ({ chat_id: data.id, user_id }))); if (e2) fail(e2); return data.id; },
+  async addMembers(chat, ids) { const c = await sb(); const { error } = await c.from('chat_members').insert(ids.map(user_id => ({ chat_id: chat, user_id }))); if (error) fail(error); },
+  async renameChat(chat, name) { const c = await sb(); const { error } = await c.from('chats').update({ name }).eq('id', chat); if (error) fail(error); },
+  async leaveChat(chat, me) { const c = await sb(); await c.from('chat_members').delete().eq('chat_id', chat).eq('user_id', me); },
+  // ——— demandes d'accès aux decks ———
+  async deckReqs() { const c = await sb(); const { data, error } = await c.from('deck_requests').select('id,owner,deck_id,deck_name,requester,status,created_at'); if (error) fail(error); return data || []; },
+  async requestDeck(owner, deckId, deckName) { const c = await sb(); await c.from('deck_requests').delete().eq('owner', owner).eq('deck_id', deckId).eq('requester', ON.me.id).eq('status', 'pending');
+    const { data, error } = await c.from('deck_requests').insert({ owner, deck_id: deckId, deck_name: deckName.slice(0, 40) }).select('id').single(); if (error) fail({ message: error.code === '23505' ? 'Tu as déjà demandé ce deck' : '' }); return data.id; },
+  async answerDeck(id, ok) { const c = await sb(); const { error } = await c.from('deck_requests').update({ status: ok ? 'accepted' : 'refused', answered_at: new Date().toISOString() }).eq('id', id); if (error) fail(error); },
+  async friendShared(owner) { const c = await sb(); const { data, error } = await c.from('shared_decks').select('id,name,cover,cards,hidden,valid,main,extra,side,updated_at').eq('owner', owner).order('updated_at', { ascending: false }); if (error) fail(error); return data || []; },
   // decks partagés avec les amis (seulement les decks valides)
   async myShared(me) { const c = await sb(); const { data, error } = await c.from('shared_decks').select('id,updated_at').eq('owner', me); if (error) fail(error); return data || []; },
   async putDecks(rows) { if (!rows.length) return; const c = await sb(); const { error } = await c.from('shared_decks').upsert(rows, { onConflict: 'owner,id' }); if (error) fail(error); },
   async dropDecks(me, ids) { if (!ids.length) return; const c = await sb(); await c.from('shared_decks').delete().eq('owner', me).in('id', ids); },
-  async friendDecks(ids) { if (!ids.length) return []; const c = await sb(); const { data, error } = await c.from('shared_decks').select('owner,id,name,cover,main,extra,side,updated_at').in('owner', ids).order('updated_at', { ascending: false }).limit(200); if (error) fail(error); return data || []; },
+  async friendDecks(ids) { if (!ids.length) return []; const c = await sb(); const { data, error } = await c.from('shared_decks').select('owner,id,name,cover,main,extra,side,updated_at').eq('hidden', false).eq('valid', true).in('owner', ids).order('updated_at', { ascending: false }).limit(200); if (error) fail(error); return data || []; },
   async pseudoFree(p) { const c = await sb(); const { data, error } = await c.rpc('pseudo_free', { p }); if (error) fail(error); return !!data; },
   async search(q, me) { const c = await sb(); const { data, error } = await c.from('profiles').select(PROF).ilike('pseudo', '%' + q.replace(/[%_\\]/g, m => '\\' + m) + '%').neq('id', me).limit(12); if (error) fail(error); return data; },
   async friends(me) {
@@ -108,7 +127,7 @@ const real = {
   async channel(name, handlers) {
     const c = await sb(); const ch = c.channel(name, { config: { broadcast: { self: false } } });
     Object.entries(handlers.broadcast || {}).forEach(([ev, fn]) => ch.on('broadcast', { event: ev }, ({ payload }) => fn(payload)));
-    (handlers.db || []).forEach(([table, filter, fn]) => ch.on('postgres_changes', { event: '*', schema: 'public', table, filter }, fn));
+    (handlers.db || []).forEach(([table, filter, fn]) => ch.on('postgres_changes', filter ? { event: '*', schema: 'public', table, filter } : { event: '*', schema: 'public', table }, fn));
     ch.subscribe(); return { send: (event, payload) => ch.send({ type: 'broadcast', event, payload }), close: () => c.removeChannel(ch) };
   }
 };
@@ -136,15 +155,18 @@ R.social = {
     el.onclick = e => onInvClick(e, me);
     if (!me) { repaint(el).innerHTML = `<div class="pn soc-hero enter">${avatar(null, 76)}<div class="gt" style="font-size:20px;margin-top:10px">Joue avec tes amis</div><p class="sb" style="margin:6px 0 14px">Crée ton compte gratuit en 10 secondes : pseudo et mot de passe, sans e-mail. Ajoute tes potes et lance des duels en direct, PV partagés sur tous les téléphones.</p><a class="pg big" href="#/compte?next=social">Créer mon compte</a><a class="lnk" href="#/compte?next=social" style="display:block;margin-top:12px">J’ai déjà un compte</a></div>`; return; }
     const fr = await api.friends(me.id).catch(() => []); const acc = fr.filter(f => f.status === 'accepted'), inc = fr.filter(f => f.status === 'pending' && !f.mine);
-    const [rooms, invs, teams] = await Promise.all([api.friendRooms(acc.map(f => f.who.id)).catch(() => []), api.invites(me.id).catch(() => []), api.myTeams(me.id).catch(() => [])]);
+    const [rooms, invs, teams, chats] = await Promise.all([api.friendRooms(acc.map(f => f.who.id)).catch(() => []), api.invites(me.id).catch(() => []), api.myTeams(me.id).catch(() => []), api.chats().catch(() => [])]);
+    const { chatRow } = await import('./chat.js');
     repaint(el).innerHTML = `${invs.length ? sec('Invitations', `<span class="lab" style="order:3">${invs.length}</span>`) + `<div class="list">${invs.map(invRow).join('')}</div>` : ''}<a class="pn row-p soc-me enter" href="#/compte">${avatar(null, 52)}<div class="grow"><div class="nm" style="font-size:17px">${esc(me.pseudo)}</div><div class="sb"><span class="live-dot" aria-hidden="true" style="background:#7fc982;box-shadow:0 0 8px #7fc982"></span>connecté</div></div><span class="chev2">›</span></a>
       <a class="pg big enter" href="#/salle" style="margin-top:14px">⚔ Salle de duel</a>
+      ${sec('Messages', `<a class="x" href="#/chats">${chats.length ? 'TOUT VOIR' : 'OUVRIR'}</a>`)}
+      ${chats.length ? `<div class="list">${chats.slice(0, 3).map(c => chatRow(c, me)).join('')}</div>` : `<a class="pn hempty" href="#/chats" style="text-decoration:none;color:inherit"><span class="medal" style="width:44px;height:44px;font-size:20px">💬</span><div><b>Aucune discussion</b><span class="sb" style="display:block">Touche un ami pour lui écrire, ou crée un groupe.</span></div></a>`}
       ${rooms.length ? sec('Tes amis t’attendent') + `<div class="list">${rooms.map(r => { const f = acc.find(x => x.who.id === r.host); return `<a class="pn row-p" href="#/room/${r.id}">${pav(f?.who, 44)}<div class="grow"><div class="nm">${esc(f?.who.pseudo || '?')}</div><div class="sb">${r.format === '2v2' ? '2 contre 2' : '1 contre 1'} · code ${esc(r.code)}</div></div><span class="pg sm">Rejoindre</span></a>`; }).join('')}</div>` : ''}
       ${sec('Mes équipes', '<a class="x" href="#/equipes">GÉRER</a>')}
       ${teams.length ? `<div class="list">${teams.map(t => `<a class="pn row-p" href="#/equipes">${crest(t.crest, 38)}<div class="grow" style="min-width:0"><div class="nm ell">${esc(t.name)}</div><div class="sb ell">${esc(t.members.map(m => m.pseudo + (m.status === 'pending' ? ' (invité)' : '')).join(' & '))}</div></div><span class="chev2">›</span></a>`).join('')}</div>` : `<a class="pn hempty" href="#/equipes" style="text-decoration:none;color:inherit"><span class="medal" style="width:44px;height:44px;font-size:20px">⚑</span><div><b class="cz">Crée ton équipe</b><div class="sb">Un nom et un coéquipier pour les 2 contre 2.</div></div></a>`}
       ${sec('Mes amis', '<a class="x" href="#/amis">GÉRER</a>')}
       ${inc.length ? `<a class="pn row-p soc-req" href="#/amis"><span class="nb-ic">✉</span><div class="grow"><div class="nm">${inc.length} demande${inc.length > 1 ? 's' : ''} d’ami</div><div class="sb">${esc(inc.map(f => f.who.pseudo).join(', '))}</div></div><span class="pg sm">Voir</span></a>` : ''}
-      ${acc.length ? `<div class="soc-fr">${acc.map(f => `<a class="soc-f" href="#/amis">${pav(f.who, 54)}<span class="ell">${esc(f.who.pseudo)}</span></a>`).join('')}<a class="soc-f add" href="#/amis"><span class="soc-plus">+</span><span>Ajouter</span></a></div>` : `<a class="pn hempty" href="#/amis" style="text-decoration:none;color:inherit"><span class="medal" style="width:44px;height:44px;font-size:20px">+</span><div><b class="cz">Ajoute tes premiers amis</b><div class="sb">Cherche leur pseudo Versus.</div></div></a>`}`;
+      ${acc.length ? `<div class="soc-fr">${acc.map(f => `<a class="soc-f" href="#/ami/${f.who.id}">${pav(f.who, 54)}<span class="ell">${esc(f.who.pseudo)}</span></a>`).join('')}<a class="soc-f add" href="#/amis"><span class="soc-plus">+</span><span>Ajouter</span></a></div>` : `<a class="pn hempty" href="#/amis" style="text-decoration:none;color:inherit"><span class="medal" style="width:44px;height:44px;font-size:20px">+</span><div><b class="cz">Ajoute tes premiers amis</b><div class="sb">Cherche leur pseudo Versus.</div></div></a>`}`;
   })
 };
 
@@ -178,20 +200,20 @@ export async function watchInvites() {
   const pull = async ev => { INV = await api.invites(me.id).catch(() => INV); const fresh = INV.find(x => x.id === ev?.new?.id); if (fresh) invBanner(fresh, me); refreshNotif(); };
   // demande d'ami reçue : petit message, la pastille se met à jour
   const fr = async ev => { if (ev?.eventType === 'INSERT' && ev.new?.status === 'pending') { const l = await api.friends(me.id).catch(() => []); const f = l.find(x => x.id === ev.new.id); if (f) { sound('badge'); toast('👥 ' + f.who.pseudo + ' t’a demandé en ami'); } } refreshNotif(); };
-  invCh = await api.channel('inv:' + me.id, { db: [['invites', 'to_user=eq.' + me.id, pull], ['friendships', 'addressee=eq.' + me.id, fr], ['team_members', 'user_id=eq.' + me.id, () => refreshNotif()]] }).catch(() => null);
+  invCh = await api.channel('inv:' + me.id, { db: [['invites', 'to_user=eq.' + me.id, pull], ['friendships', 'addressee=eq.' + me.id, fr], ['team_members', 'user_id=eq.' + me.id, () => refreshNotif()], ['messages', null, ev => { if (ev?.eventType === 'INSERT') dispatchEvent(new CustomEvent('versus-msg', { detail: ev.new })); refreshNotif(); }], ['chat_members', 'user_id=eq.' + me.id, () => refreshNotif()]] }).catch(() => null);
   INV = await api.invites(me.id).catch(() => []); invBusy = false; refreshNotif(); setTimeout(syncDecks, 1500);
 }
-// mes decks valides sont visibles par mes amis (pour jouer contre eux avec l'IA) ; réglage « Partager mes decks »
+// mes decks sont visibles par mes amis (nom, illustration, nombre de cartes ; contenu seulement s'il n'est pas masqué)
 let syncT = 0;
 export async function syncDecks() {
   const me = ON.me; if (!me) return; const t = ++syncT;
   try {
     const { curVer, deckIssues, allIds } = await import('./ui.js'); const { ensure } = await import('./cards.js');
-    const share = S.data.settings?.shareDecks !== false;
-    const live = share ? S.data.decks.filter(d => !d.archived) : [];
+    const live = S.data.decks.filter(d => !d.archived);
     await ensure([...new Set(live.flatMap(d => allIds(curVer(d))))]).catch(() => {}); if (t !== syncT) return;
-    const ok = live.filter(d => !deckIssues(curVer(d)).length);
-    const rows = ok.map(d => { const v = curVer(d); return { owner: me.id, id: String(d.id).slice(0, 40), name: String(d.name || 'Deck').slice(0, 40), cover: d.cover ? +d.cover : null, main: v.main, extra: v.extra, side: v.side, updated_at: new Date(v.date || Date.now()).toISOString() }; });
+    // un deck masqué : tes amis voient son nom, son illustration et son nombre de cartes, jamais son contenu (il n'est pas envoyé)
+    const rows = live.map(d => { const v = curVer(d); const h = !!d.hidden; const n = Object.values(v.main).reduce((a, b) => a + b, 0);
+      return { owner: me.id, id: String(d.id).slice(0, 40), name: String(d.name || 'Deck').slice(0, 40), cover: d.cover ? +d.cover : null, hidden: h, valid: !deckIssues(v).length, cards: n, main: h ? {} : v.main, extra: h ? {} : v.extra, side: h ? {} : v.side, updated_at: new Date(v.date || Date.now()).toISOString() }; });
     const have = await api.myShared(me.id); const keep = new Set(rows.map(r => r.id));
     await api.putDecks(rows); await api.dropDecks(me.id, have.map(h => h.id).filter(id => !keep.has(id)));
   } catch (e) {}
@@ -201,9 +223,10 @@ let nfT = 0;
 export async function refreshNotif() {
   const me = ON.me; if (!me) return setNB(0); const t = ++nfT;
   try {
-    const [fr, inv, tm] = await Promise.all([api.friends(me.id), api.invites(me.id), api.pendingTeams(me.id)]); if (t !== nfT) return;
-    const tinv = new Set(inv.filter(i => i.kind === 'team').map(i => i.team_id));
-    setNB(fr.filter(f => f.status === 'pending' && !f.mine).length + inv.length + tm.filter(id => !tinv.has(id)).length);
+    const [fr, inv, tm, ch] = await Promise.all([api.friends(me.id), api.invites(me.id), api.pendingTeams(me.id), api.chats().catch(() => [])]); if (t !== nfT) return;
+    const tinv = new Set(inv.filter(i => i.kind === 'team').map(i => i.team_id)); ON.unread = ch.reduce((a, c) => a + (c.unread || 0), 0);
+    setNB(fr.filter(f => f.status === 'pending' && !f.mine).length + inv.length + tm.filter(id => !tinv.has(id)).length + ON.unread);
+    dispatchEvent(new CustomEvent('versus-notif', { detail: { chats: ch } }));
   } catch (e) {}
 }
 setInterval(() => { if (ON.me && document.visibilityState === 'visible') refreshNotif(); }, 60000);
@@ -241,10 +264,11 @@ R.equipes = {
       ${mine.map(t => { const owner = t.owner === me.id; const mates = t.members.filter(m => m.id !== me.id); const full = t.members.length >= 2;
         return `<div class="pn team-c enter" data-team="${t.id}">${banner(t.crest, t.name, t.tag)}
         <div class="row" style="gap:10px;margin-top:12px"><span class="duo">${t.members.map(m => pav(m, 40)).join('')}</span><div class="grow sb ell">${esc(t.members.map(m => m.pseudo + (m.status === 'pending' ? ' · invité' : '')).join(' & '))}</div>${owner ? `<button class="chip" data-tedit="${t.id}">Modifier</button>` : ''}</div>
+        ${mates.some(m => m.status === 'accepted') ? `<button class="pg dark sm" data-tchat="${t.id}" style="margin-top:10px">💬 Discussion de l’équipe</button>` : ''}
         ${!full && owner ? `<div class="lab" style="margin:12px 0 6px">INVITER UN COÉQUIPIER</div>${friends.length ? `<div class="chips-w">${friends.map(f => `<button class="chip" data-tinv="${t.id}" data-u="${f.id}">${esc(f.pseudo)}</button>`).join('')}</div>` : '<p class="sb">Ajoute d’abord des amis dans Social.</p>'}` : ''}
         ${owner && mates.length ? `<div class="row" style="gap:8px;margin-top:10px">${mates.map(m => `<button class="lnk" data-tkick="${t.id}" data-u="${m.id}">Retirer ${esc(m.pseudo)}</button>`).join('')}</div>` : ''}
         <button class="lnk danger" style="display:block;margin:10px 0 0" ${owner ? `data-tdel="${t.id}">Supprimer l’équipe` : `data-tquit="${t.id}">Quitter l’équipe`}</button></div>`; }).join('')}`;
-    const draw = () => { el.innerHTML = st ? forge(st, editId) : list(); };
+    const draw = () => { repaint(el).innerHTML = st ? forge(st, editId) : list(); };
     const open = t => { editId = t?.id || null; st = { name: t?.name || '', tag: t?.tag || '', tagAuto: !t?.tag, crest: { ...DEF, ...(t?.crest || {}) }, cancel: !!mine.length }; draw(); el.querySelector('#tn')?.focus({ preventScroll: true }); };
     const prev = () => { const p = el.querySelector('.forge-prev'); if (p) p.innerHTML = banner(st.crest, st.name, st.tag); };
     if (!mine.length) open(); else draw();
@@ -256,6 +280,7 @@ R.equipes = {
       const b = e.target.closest('button'); if (!b) return;
       try {
         if (st && (b.dataset.fs || b.dataset.ff || b.dataset.fc)) { if (b.dataset.fs) st.crest.s = b.dataset.fs; if (b.dataset.ff) st.crest.f = b.dataset.ff; if (b.dataset.fc) st.crest.c = b.dataset.fc; const y = scrollY; draw(); scrollTo(0, y); el.querySelector('.forge-prev .crest')?.animate([{ transform: 'scale(.82) rotate(-6deg)' }, { transform: 'scale(1.06)' }, { transform: 'none' }], { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 380, easing: 'cubic-bezier(.2,.8,.3,1.2)' }); return; }
+        if (b.dataset.tchat) { b.disabled = true; return go('#/chat/' + await api.teamChat(b.dataset.tchat)); }
         if (b.id === 'tnew') return open();
         if (b.dataset.tedit) return open(mine.find(t => t.id === b.dataset.tedit));
         if (b.id === 'tcancel') { st = null; return draw(); }
@@ -333,7 +358,7 @@ R.amis = {
       ${rooms.length ? sec('Salles de tes amis') + `<div class="list">${rooms.map(r => { const f = acc.find(x => x.who.id === r.host); return `<a class="pn row-p" href="#/room/${r.id}" data-join="${esc(r.code)}">${av(f?.who)}<div class="grow"><div class="nm">${esc(f?.who.pseudo || '?')}</div><div class="sb">attend en ${r.format === '2v2' ? '2 contre 2' : '1 contre 1'} · code ${esc(r.code)}</div></div><span class="pg sm">Rejoindre</span></a>`; }).join('')}</div>` : ''}
       ${inc.length ? sec('Demandes reçues', `<span class="lab" style="order:3">${inc.length}</span>`) + `<div class="list">${inc.map(f => `<div class="pn row-p">${av(f.who)}<div class="grow"><div class="nm ell">${esc(f.who.pseudo)}</div><div class="sb">veut t’ajouter</div></div><button class="pg sm" data-acc="${f.id}">Accepter</button><button class="ib2 sm" data-del="${f.id}" aria-label="Refuser">✕</button></div>`).join('')}</div>` : ''}
       ${sec('Amis', acc.length ? `<span class="lab" style="order:3">${acc.length}</span>` : '')}
-      ${acc.length ? `<div class="list">${acc.map(f => `<div class="pn row-p">${av(f.who)}<div class="grow"><div class="nm ell">${esc(f.who.pseudo)}</div><div class="sb">ami</div></div><button class="ib2 sm" data-del="${f.id}" data-n="${esc(f.who.pseudo)}" aria-label="Retirer ${esc(f.who.pseudo)}">✕</button></div>`).join('')}</div>` : `<div class="pn hempty"><span class="medal" style="width:44px;height:44px;font-size:20px">✦</span><div><b class="cz">Pas encore d’amis</b><div class="sb">Cherche le pseudo de tes potes juste au-dessus.</div></div></div>`}
+      ${acc.length ? `<div class="list">${acc.map(f => `<div class="pn row-p">${av(f.who)}<a class="grow" href="#/ami/${f.who.id}" style="text-decoration:none;color:inherit;min-width:0"><div class="nm ell">${esc(f.who.pseudo)}</div><div class="sb">voir ses decks · écrire ›</div></a><button class="ib2 sm" data-del="${f.id}" data-n="${esc(f.who.pseudo)}" aria-label="Retirer ${esc(f.who.pseudo)}">✕</button></div>`).join('')}</div>` : `<div class="pn hempty"><span class="medal" style="width:44px;height:44px;font-size:20px">✦</span><div><b class="cz">Pas encore d’amis</b><div class="sb">Cherche le pseudo de tes potes juste au-dessus.</div></div></div>`}
       ${out.length ? sec('Demandes envoyées') + `<div class="list">${out.map(f => `<div class="pn row-p">${av(f.who)}<div class="grow"><div class="nm ell">${esc(f.who.pseudo)}</div><div class="sb">en attente</div></div><button class="lnk" data-del="${f.id}">Annuler</button></div>`).join('')}</div>` : ''}`;
     const doSearch = async () => {
       const q = el.querySelector('#fq').value.trim(); const res = el.querySelector('#fres'); if (q.length < 2) { res.innerHTML = ''; return; }

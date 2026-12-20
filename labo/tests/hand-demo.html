@@ -1,0 +1,94 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Versus · mains en 2 contre 2</title>
+<style>
+@font-face{font-family:Cinzel;font-weight:700;src:url(/fonts/cinzel-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:Inter;font-weight:400;src:url(/fonts/inter-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:Inter;font-weight:600;src:url(/fonts/inter-latin-600-normal.woff2) format('woff2')}
+:root{--gold:#f0cf7f;--muted:#c9b48a;--txt:#f1e7d2;--bg:#070504;--zh:38px}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:radial-gradient(ellipse at 50% 45%,#1d150b,#070504 72%);color:var(--txt);font:11px/1.25 Inter,system-ui,sans-serif;overflow:hidden}
+#app{position:fixed;inset:0;padding:6px 12px}
+.strip{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;height:30px}
+.lpbox{display:inline-flex;align-items:center;gap:7px;padding:2px 11px 2px 4px;border-radius:11px;background:linear-gradient(180deg,rgba(40,29,14,.92),rgba(12,9,5,.92));box-shadow:0 0 0 1px #5e4116,0 0 0 2px rgba(229,191,104,.4)}
+.crest{width:20px;height:24px;border-radius:5px 5px 10px 10px;display:grid;place-items:center;font:700 10px Cinzel,serif;color:#fff6dc;box-shadow:0 0 0 1.5px #d9a64a}
+.t1 .crest{background:linear-gradient(#3a7cdf,#173a73)}.t2 .crest{background:linear-gradient(#d8434f,#6d1820)}
+.tn{font:700 10.5px Cinzel,serif;color:#fff6dc}.lp{font:700 16px Cinzel,serif;color:var(--gold);font-variant-numeric:tabular-nums}
+.ohand{display:flex;align-items:center;gap:6px;justify-content:center}.ohand .nm{font:700 10px Cinzel,serif;color:var(--muted)}
+.bk{width:13px;height:19px;border-radius:2px;margin-left:-5px;background:repeating-linear-gradient(45deg,#3a2810 0 3px,#24180a 3px 6px);box-shadow:0 0 0 1px #c99540}
+.boards{display:flex;justify-content:center;gap:16px;margin-top:6px}
+.bd{position:relative;padding:5px;border-radius:13px;background:linear-gradient(180deg,rgba(26,19,10,.88),rgba(10,8,5,.88));box-shadow:0 0 0 1px #4a3313}
+.bd.on{box-shadow:0 0 0 1.5px rgba(240,207,127,.75),0 0 20px rgba(240,207,127,.18)}
+.grid{display:grid;grid-template-columns:repeat(7,calc(var(--zh)*.72));grid-auto-rows:var(--zh);gap:3px}
+.z{border-radius:4px;box-shadow:inset 0 0 0 1px rgba(229,191,104,.26);background:rgba(0,0,0,.35);display:grid;place-items:center;position:relative}
+.z.emz{box-shadow:inset 0 0 0 1px rgba(111,168,255,.55)}.z.pile{background:rgba(229,191,104,.06)}.gap{visibility:hidden}
+.z .pl{position:absolute;bottom:2px;left:0;right:0;text-align:center;font:700 5.5px Cinzel,serif;color:var(--muted)}
+.tag{position:absolute;left:-2px;padding:1px 7px;border-radius:999px;font:700 9px Cinzel,serif;letter-spacing:1px;background:#140e07;box-shadow:0 0 0 1px #5e4116;color:var(--muted);z-index:2}
+.tag.up{top:-8px}.tag.dn{bottom:-8px}.tag.on{color:#2a1a08;background:linear-gradient(#f6dc95,#c99540)}
+/* carte : cadre façon vraie carte (les vraies images remplaceront ce dessin) */
+.k{position:relative;border-radius:4px;overflow:hidden;background:var(--f1);box-shadow:0 0 0 1px #6b4a1a,0 6px 14px rgba(0,0,0,.7);display:flex;flex-direction:column;padding:6%;gap:4%}
+.k .n{background:rgba(255,255,255,.82);color:#1b120a;font:700 calc(var(--w)*.085)/1.1 Inter;padding:2% 4%;border-radius:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.k .a{flex:1;border-radius:2px;background:var(--art);box-shadow:inset 0 0 0 1px rgba(0,0,0,.4)}
+.k .t{height:22%;background:rgba(255,248,230,.85);border-radius:2px;color:#2a1a08;font:600 calc(var(--w)*.065)/1.15 Inter;padding:3% 4%;overflow:hidden}
+.k .s{position:absolute;right:7%;bottom:5%;font:700 calc(var(--w)*.075) Inter;color:#1b120a}
+.mon{--f1:linear-gradient(160deg,#d9883e,#8a4314)}.spl{--f1:linear-gradient(160deg,#2aa38a,#0f4a3f)}.trp{--f1:linear-gradient(160deg,#bb4e88,#521838)}
+.fz .k{width:calc(var(--zh)*.7);height:calc(var(--zh)*.97);--w:calc(var(--zh)*.7);padding:5%}
+.fz .k .t,.fz .k .s{display:none}
+/* mains en éventail, comme en 1 contre 1 */
+.hands{position:absolute;left:12px;right:12px;bottom:6px;display:flex;justify-content:space-between;align-items:flex-end;pointer-events:none}
+.hzone{position:relative;width:38%;display:flex;flex-direction:column;align-items:center;pointer-events:auto}
+.hlab{position:relative;z-index:7;display:flex;align-items:center;gap:8px;margin-bottom:10px;padding:3px 4px 3px 10px;border-radius:999px;background:rgba(7,5,4,.85);font:700 10px Cinzel,serif;color:var(--muted)}
+.eye{border:0;border-radius:999px;padding:4px 10px;min-height:28px;font:600 10px Inter;color:var(--gold);background:#140e07;box-shadow:0 0 0 1px #c99540}
+.fan{display:flex;justify-content:center;align-items:flex-end;height:92px;padding-bottom:6px}
+.hc{--w:58px;width:58px;height:84px;margin:0 -8px;transform:translateY(calc(var(--y)*1px)) rotate(calc(var(--r)*1deg));transform-origin:50% 120%;transition:transform .18s ease-out}
+.hc.can .k{box-shadow:0 0 0 1.5px #f0cf7f,0 0 16px rgba(240,207,127,.65),0 6px 14px rgba(0,0,0,.7)}
+.hc.up{transform:translateY(-16px) scale(1.08);z-index:5}
+.mate .hc{--w:48px;width:48px;height:70px;margin:0 -6px}
+.mate .fan{height:78px}
+.ro{font:600 9.5px Inter;color:var(--muted)}
+.menu{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);width:200px;padding:9px;border-radius:13px;background:linear-gradient(180deg,rgba(34,24,12,.98),rgba(10,7,4,.98));box-shadow:0 0 0 1px #c99540,0 14px 30px rgba(0,0,0,.8);display:flex;flex-direction:column;gap:6px;z-index:9}
+.menu .hd{display:flex;gap:8px;align-items:center}.menu .hd .mini{width:36px;height:52px;flex:none;--w:36px}.menu .hd .k{padding:5%}.menu .hd .k .t,.menu .hd .k .s{display:none}
+.menu b{font:700 11.5px Cinzel,serif;color:#fff3cf}.menu small{display:block;color:var(--muted);font-size:9.5px;margin-top:2px}
+.pg{border:0;border-radius:9px;min-height:32px;font:700 10.5px Cinzel,serif;letter-spacing:2px;color:#2a1a08;background:linear-gradient(#f6dc95,#c99540)}.pg.d{color:var(--gold);background:#140e07;box-shadow:0 0 0 1px #c99540}
+.ban{position:absolute;left:50%;top:118px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:7px 14px 7px 8px;border-radius:13px;background:linear-gradient(180deg,rgba(60,14,20,.96),rgba(20,6,8,.96));box-shadow:0 0 0 1px #e06a76,0 0 24px rgba(224,106,118,.35);z-index:8}
+.ban .mini{width:32px;height:46px;flex:none;--w:32px}.ban .k{padding:5%}.ban .k .t,.ban .k .s{display:none}
+.ban b{font:700 12px Cinzel,serif;color:#fff3cf;display:block}.ban span{color:#f3c3c8;font-size:10px}
+.timer{margin-left:6px;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font:700 12px Cinzel;color:var(--gold);box-shadow:inset 0 0 0 2px #c99540}
+</style>
+<div id="app"></div>
+<script>
+const M = new URLSearchParams(location.search).get('m') || '1';
+const C = { // cartes d'exemple (les vraies images remplaceront ces cadres)
+  dragon: ['mon', 'Dragon Blanc aux Yeux Bleus', 'Dragon / Normal', '3000/2500', '#4b6fb8,#cfe0ff'],
+  kitt: ['mon', 'Kitt Tri-Brigade', 'Bête / Effet', '700/1000', '#e58b5a,#ffd2a8'],
+  ash: ['mon', 'Ash Blossom & Joyous Spring', 'Zombie / Syntoniseur', '0/1800', '#d77ca6,#fff0f6'],
+  veiler: ['mon', 'Effect Veiler', 'Magicien / Syntoniseur', '0/0', '#6ec0d8,#e9fbff'],
+  raigeki: ['spl', 'Raigeki', 'Magie Normale', '', '#2e6f9e,#b8e2ff'],
+  pot: ['spl', 'Pot de la Prospérité', 'Magie Normale', '', '#3c8b5e,#d4f5de'],
+  cyclone: ['spl', 'Typhon d’Espace Mystique', 'Magie Jeu-Rapide', '', '#2a7a7a,#c9fff7'],
+  mirror: ['trp', 'Force de Miroir', 'Piège Normal', '', '#7a3f7a,#f0d0ff'],
+  saronir: ['mon', 'Bystial Saronir', 'Dragon / Effet', '2500/2000', '#4a2a6a,#c8a8ff'],
+  skull: ['mon', 'Crâne Invoqué', 'Démon / Normal', '2500/1200', '#5a3a2a,#e0c0a0']
+};
+const K = id => { const [f, n, t, s, art] = C[id]; return `<div class="k ${f}" style="height:100%"><span class="n">${n}</span><span class="a" style="--art:linear-gradient(150deg,${art})"></span><span class="t">${t}</span>${s ? `<span class="s">${s}</span>` : ''}</div>`; };
+const Zc = (id, cls = '') => `<div class="z fz ${cls}">${id ? K(id) : ''}</div>`;
+const P = l => `<div class="z pile"><span class="pl">${l}</span></div>`;
+const board = (me, op, on, mine, theirs) => `<div class="bd ${on ? 'on' : ''}"><span class="tag up">${op}</span><span class="tag dn ${on === 'me' ? 'on' : ''}">${me}</span><div class="grid">
+  ${P('DECK')}${(theirs.s || [0,0,0,0,0]).map(x => Zc(x)).join('')}${P('EXTRA')}${P('CIM.')}${(theirs.m || [0,0,0,0,0]).map(x => Zc(x)).join('')}${P('TERRAIN')}
+  <div class="z gap"></div><div class="z gap"></div>${Zc(0, 'emz')}<div class="z gap"></div>${Zc(0, 'emz')}<div class="z gap"></div><div class="z gap"></div>
+  ${P('TERRAIN')}${(mine.m || [0,0,0,0,0]).map(x => Zc(x)).join('')}${P('CIM.')}${P('EXTRA')}${(mine.s || [0,0,0,0,0]).map(x => Zc(x)).join('')}${P('DECK')}</div></div>`;
+const fan = (ids, can = [], up = null) => { const n = ids.length; return `<div class="fan">${ids.map((id, i) => { const r = (i - (n - 1) / 2) * Math.min(7, 40 / n);
+  return `<div class="hc ${can.includes(id) ? 'can' : ''} ${up === id ? 'up' : ''}" style="--r:${up === id ? 0 : r};--y:${Math.abs(r) * .9}">${K(id)}</div>`; }).join('')}</div>`; };
+const menu = (id, title, sub, acts) => `<div class="menu"><div class="hd"><div class="mini">${K(id)}</div><div><b>${title}</b><small>${sub}</small></div></div>${acts.map((a, i) => `<button class="pg ${i === acts.length - 1 ? 'd' : ''}">${a}</button>`).join('')}</div>`;
+const topStrip = `<div class="strip"><div class="ohand"><span class="nm">2B</span><span style="display:flex;padding-left:5px">${'<i class="bk"></i>'.repeat(4)}</span></div><div style="display:flex;gap:8px"><div class="lpbox t1"><span class="crest">1</span><span class="tn">Équipe 1</span><span class="lp">16000</span></div><div class="lpbox t2"><span class="crest">2</span><span class="tn">Équipe 2</span><span class="lp">16000</span></div></div><div class="ohand"><span class="nm">2A</span><span style="display:flex;padding-left:5px">${'<i class="bk"></i>'.repeat(5)}</span></div></div>`;
+let html;
+if (M === '1') { // pendant mon tour : ma main jouable, la main de 1B en consultation
+  html = topStrip + `<div class="boards">${board('1A', '2B', 'me', { m: ['skull', 0, 0, 0, 0] }, { m: [0, 'saronir', 0, 0, 0] })}${board('1B', '2A', null, { s: [0, 0, 'mirror', 0, 0] }, {})}</div>
+  <div class="hands"><div class="hzone">${menu('dragon', 'Dragon Blanc aux Yeux Bleus', 'Sacrifie 2 monstres · tu peux prendre ceux de 1B', ['Invocation Sacrifice', 'Poser', 'Fermer'])}<div class="hlab">MA MAIN · 1A · À TOI DE JOUER <button class="eye">Masquer</button></div>${fan(['dragon', 'kitt', 'raigeki', 'pot', 'ash'], ['dragon', 'kitt', 'raigeki', 'pot'], 'dragon')}</div>
+  <div class="hzone mate"><div class="hlab">MAIN DE 1B <span class="ro">consultation seulement</span> <button class="eye">Masquer</button></div>${fan(['veiler', 'cyclone', 'kitt', 'pot'])}</div></div>`;
+} else { // l'adversaire active un effet : ma main s'ouvre seule avec ce que je peux activer
+  html = topStrip + `<div class="ban"><div class="mini">${K('raigeki')}</div><div><b>2B active Raigeki</b><span>Détruit tous les monstres de ton équipe · Répondre ?</span></div><span class="timer">9</span></div>
+  <div class="boards">${board('1A', '2B', null, { m: ['skull', 0, 0, 0, 0] }, { m: [0, 'saronir', 0, 0, 0], s: [0, 0, 'raigeki', 0, 0] })}${board('1B', '2A', null, { m: [0, 0, 'kitt', 0, 0], s: [0, 0, 'mirror', 0, 0] }, {})}</div>
+  <div class="hands"><div class="hzone">${menu('ash', 'Ash Blossom & Joyous Spring', 'Effet Rapide · nie l’effet de Raigeki ?', ['Activer', 'Ne pas répondre'])}<div class="hlab">MA MAIN · 1A · TU PEUX RÉPONDRE <button class="eye">Masquer</button></div>${fan(['dragon', 'kitt', 'pot', 'ash'], ['ash'], 'ash')}</div>
+  <div class="hzone mate"><div class="hlab">MAIN DE 1B <span class="ro">1B peut aussi répondre</span> <button class="eye">Masquer</button></div>${fan(['veiler', 'cyclone', 'kitt', 'pot'], ['veiler', 'cyclone'])}</div></div>`;
+}
+document.getElementById('app').innerHTML = html;
+</script></html>

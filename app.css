@@ -1239,7 +1239,8 @@ body[data-page=ygo] #bg::after,body.in-duel #bg::after{display:none}
   .tagm.noh .tboards{bottom:8px}
   .tagm .ohand{display:flex;height:22px;margin:0}.tagm .ohand i{width:15px;height:22px;margin:0 -3px}
   .tagm .sboard{width:min(100%,calc(100dvh - 210px),330px)}
-  .tagm.noh .sboard{width:min(100%,calc(100dvh - 116px),440px)}
+  .tagm.noh .sboard{width:min(100%,calc(95dvh - 150px),440px)}
+  .tagm.noh .tb{justify-content:center}.tagm.noh .tb .sfield{flex:0 1 auto}
   .tagm .shand{left:0;right:50%;transform:none;height:92px}.tagm.meR .shand{left:50%;right:0}
   .tagm .shand .hcd{transform:scale(.68)}
   .tagm .tb{position:relative}

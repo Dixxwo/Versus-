@@ -48,7 +48,7 @@ async function frYugiPart(need) {
   if (!need.length) return;
   const q = '[[Password::' + need.map(c => String(c.id).padStart(8, '0')).join('||') + ']]|?Password|?French name|?French lore|limit=50';
   try {
-    const r = await fetch('https://yugipedia.com/api.php?action=ask&format=json&query=' + encodeURIComponent(q), { headers: UA, cf: { cacheTtl: 604800, cacheEverything: true } });
+    const r = await fetch('https://yugipedia.com/api.php?action=ask&format=json&query=' + encodeURIComponent(q), { headers: UA, cf: { cacheTtlByStatus: { '200-299': 604800, '300-599': 0 }, cacheEverything: true } });
     if (!r.ok) return; const j = await r.json(); const res = (j.query && j.query.results) || {}; const by = new Map();
     Object.values(res).forEach(x => { const pr = x.printouts || {}; (pr.Password || []).forEach(pw => by.set(Number(pw), pr)); });
     need.forEach(c => { const pr = by.get(Number(c.id)); if (!pr) return; const n = (pr['French name'] || [])[0], l = (pr['French lore'] || [])[0];
@@ -107,7 +107,7 @@ async function yugiSearch(q) {
   // Yugipedia distingue majuscules et minuscules : chaque mot est cherché sous les deux formes (couronne / Couronne)
   const query = ws.map(w => '[[French name::~*' + w + '*||~*' + w[0].toUpperCase() + w.slice(1) + '*]]').join('') + '|?Password|?French name|limit=30';
   try {
-    const r = await fetch('https://yugipedia.com/api.php?action=ask&format=json&query=' + encodeURIComponent(query), { headers: UA, cf: { cacheTtl: 86400, cacheEverything: true } });
+    const r = await fetch('https://yugipedia.com/api.php?action=ask&format=json&query=' + encodeURIComponent(query), { headers: UA, cf: { cacheTtlByStatus: { '200-299': 86400, '300-599': 0 }, cacheEverything: true } });
     if (!r.ok) return []; const j = await r.json(); const ids = new Set();
     Object.values((j.query && j.query.results) || {}).forEach(x => ((x.printouts || {}).Password || []).forEach(pw => { const n = Number(pw); if (n) ids.add(n); }));
     if (!ids.size) return [];

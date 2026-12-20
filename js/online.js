@@ -38,6 +38,8 @@ const real = {
   async signin(pseudo, password) { const c = await sb(); const { error } = await c.auth.signInWithPassword({ email: await loginEmail(pseudo), password }); if (error) fail({ message: /invalid/i.test(error.message) ? 'Pseudo ou mot de passe incorrect' : '' }); return real.session(); },
   async signout() { const c = await sb(); await c.auth.signOut(); },
   async saveAvatar(id, av) { const c = await sb(); await c.from('profiles').update({ avatar: av }).eq('id', id); },
+  async loadAudio(id) { const c = await sb(); const { data } = await c.from('user_settings').select('audio').eq('id', id).maybeSingle(); return data?.audio || null; },
+  async saveAudio(id, audio) { const c = await sb(); await c.from('user_settings').upsert({ id, audio, updated_at: new Date().toISOString() }); },
   async search(q, me) { const c = await sb(); const { data, error } = await c.from('profiles').select(PROF).ilike('pseudo', '%' + q.replace(/[%_\\]/g, m => '\\' + m) + '%').neq('id', me).limit(12); if (error) fail(error); return data; },
   async friends(me) {
     const c = await sb(); const { data, error } = await c.from('friendships').select('id,status,requester,addressee,a:profiles!friendships_requester_fkey(' + PROF + '),b:profiles!friendships_addressee_fkey(' + PROF + ')'); if (error) fail(error);
@@ -105,7 +107,10 @@ export const api = window.__VERSUS_API || real;
 
 // ——— état du compte ———
 export const ON = { me: null, checked: false };
-export async function whoami(force) { if (ON.checked && !force) return ON.me; try { ON.me = await api.session(); } catch (e) { ON.me = ON.me || null; } ON.checked = true; if (ON.me) setTimeout(() => watchInvites(), 0); return ON.me; }
+export async function whoami(force) { if (ON.checked && !force) return ON.me; try { ON.me = await api.session(); } catch (e) { ON.me = ON.me || null; } ON.checked = true; if (ON.me) setTimeout(() => { watchInvites(); syncAudio(ON.me); }, 0); return ON.me; }
+// réglages audio : suivent le compte en ligne (le plus récent gagne)
+addEventListener('audio-prefs', async e => { try { const me = ON.me || await whoami(); if (me && api.saveAudio) await api.saveAudio(me.id, e.detail); } catch (err) {} });
+async function syncAudio(me) { try { if (!me || !api.loadAudio) return; const r = await api.loadAudio(me.id); const { mergeRemote, prefs } = await import('./audio.js'); if (r) mergeRemote(r); if (!r || (prefs().t || 0) > (r.t || 0)) await api.saveAudio(me.id, prefs()); } catch (err) {} }
 const needMe = async () => { const m = await whoami(); if (!m) { go('#/compte?next=' + encodeURIComponent(location.hash.slice(1))); return null; } return m; };
 const mountAsync = (fn) => () => { fn().catch(e => toast(e.message || 'Erreur réseau')); };
 const box = () => document.getElementById('onl');
@@ -155,7 +160,7 @@ function invBanner(i, me) {
   document.getElementById('invban')?.remove(); if (/^#\/(room|live|simon|simplay)/.test(location.hash)) return;
   const d = document.createElement('div'); d.id = 'invban'; d.className = 'inv-ban'; d.setAttribute('role', 'alert'); d.innerHTML = invRow(i);
   d.addEventListener('click', e => { if (e.target.closest('[data-invno]') && false) return; onInvClick(e, me); });
-  document.body.appendChild(d); sound('badge'); buzz(20); setTimeout(() => d.remove(), 20000);
+  document.body.appendChild(d); sound('coin'); buzz(20); setTimeout(() => d.remove(), 20000);
 }
 let invCh = null;
 let invBusy = false;
@@ -324,7 +329,7 @@ export async function showVS(top, bottom, label) {
       ${side(top, 'top')}
       <div class="vs-mid"><span class="vs-blade" aria-hidden="true"></span><span class="vs-ring" aria-hidden="true"></span><span class="vs-gem"><b>VS</b></span><small class="vs-lab">${esc(label || '')}</small></div>
       ${side(bottom, 'bot')}<div class="vs-flash"></div>`;
-    document.body.appendChild(ov); sound('coin'); setTimeout(() => { sound('hit'); buzz(30); }, 700);
+    document.body.appendChild(ov); import('./audio.js').then(a => a.play('duel_start')); setTimeout(() => buzz(30), 700);
     const rm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     setTimeout(() => ov.classList.add('out'), rm ? 1200 : 2500);
     setTimeout(() => { ov.remove(); ok(); }, rm ? 1450 : 3000);
@@ -454,7 +459,7 @@ R.room = {
         const sg = b.closest('[data-seg=rlp]'); if (sg && b.dataset.v) { await api.updateRoom(id, { state: { ...(rm.state || {}), start: +b.dataset.v } }); roomCh?.send('ping', {}); refresh(); return; }
         if (b.dataset.who) { const p = rm.players.find(x => x.id === b.dataset.who); if (p) playerSheet(me, p); return; }
         if (b.dataset.seat) { const t = +b.dataset.seat[0], s = b.dataset.seat[1]; if (rm.players.some(p => p.team === t && p.slot === s)) return; await api.setSeat(id, me.id, { team: t, slot: s, ready: false }); buzz(8); roomCh?.send('ping', {}); refresh(); }
-        if (b.id === 'rdy') { const mine = rm.players.find(p => p.id === me.id); if (!mine.ready && !mine.deck) return toast('Choisis d’abord ton deck'); await api.setSeat(id, me.id, { ready: !mine.ready }); sound('tap'); roomCh?.send('ping', {}); refresh(); }
+        if (b.id === 'rdy') { const mine = rm.players.find(p => p.id === me.id); if (!mine.ready && !mine.deck) return toast('Choisis d’abord ton deck'); await api.setSeat(id, me.id, { ready: !mine.ready }); roomCh?.send('ping', {}); refresh(); }
         if (b.id === 'inv') inviteSheet(me, rm, freeSeats);
         if (b.id === 'share') { const t = `Rejoins mon duel Versus ! Code : ${rm.code}`; if (navigator.share) navigator.share({ text: t, url: location.origin + '/#/room/' + id }).catch(() => {}); else { await navigator.clipboard?.writeText(t); toast('Invitation copiée'); } }
         if (b.id === 'quit') { if (!await confirmBox(host ? 'Fermer la salle pour tout le monde ?' : 'Quitter la salle ?', host ? 'Fermer' : 'Quitter', true)) return; if (host) await api.closeRoom(id); else await api.leave(id, me.id); roomCh?.send('ping', {}); closeCh(); go('#/salle'); }

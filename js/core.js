@@ -62,7 +62,7 @@ export function toast(msg) {
   document.body.appendChild(t); setTimeout(() => t.remove(), 2600);
 }
 export function sheet(html, onMount) {
-  closeSheet();
+  const had = !!document.getElementById('sheet'); document.getElementById('sheet')?.remove(); if (!had) dispatchEvent(new Event('sheet-open'));
   const ov = document.createElement('div'); ov.className = 'ov'; ov.id = 'sheet';
   ov.innerHTML = `<div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${html}</div>`;
   ov.addEventListener('click', e => { if (e.target === ov) closeSheet(); });
@@ -81,11 +81,11 @@ function dragClose(sh) {
     if (dy > 110) { sh.style.transition = 'transform .2s ease-in'; sh.style.transform = 'translateY(110%)'; setTimeout(closeSheet, 190); }
     else { sh.style.transition = 'transform .25s cubic-bezier(.2,.8,.2,1)'; sh.style.transform = ''; } });
 }
-export function closeSheet() { document.getElementById('sheet')?.remove(); }
+export function closeSheet() { const el = document.getElementById('sheet'); if (el) { el.remove(); dispatchEvent(new Event('sheet-close')); } }
 export function confirmBox(text, okLabel = 'Confirmer', danger = false, noLabel = 'Annuler') {
   return new Promise(res => {
     const el = sheet(`<div class="center" style="padding:6px 0 14px"><div class="gt h3" style="margin-bottom:10px">${esc(text)}</div></div>
-      <div class="row"><button class="pg dark md" data-x="no">${esc(noLabel)}</button><button class="pg md ${danger ? 'red' : ''}" data-x="ok">${esc(okLabel)}</button></div>`);
+      <div class="row"><button class="pg dark md" data-x="no" data-sfx="ui_back">${esc(noLabel)}</button><button class="pg md ${danger ? 'red' : ''}" data-x="ok" data-sfx="ui_confirm">${esc(okLabel)}</button></div>`);
     el.addEventListener('click', e => { const b = e.target.closest('[data-x]'); if (!b) return; closeSheet(); res(b.dataset.x === 'ok'); });
   });
 }

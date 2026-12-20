@@ -3,11 +3,11 @@
 // 2) capture() note où se trouvaient les cartes AVANT que le plateau soit redessiné
 // 3) play() fait voler des copies des cartes dans un calque au-dessus du plateau, puis rend la main au duel
 import { S } from '../core.js';
-import { sound } from '../fx.js';
+import { play as sfx } from '../audio.js';
 
 const LOC = { DECK: 1, HAND: 2, MZONE: 4, SZONE: 8, GRAVE: 16, REMOVED: 32, EXTRA: 64 };
 const FACEDOWN = 10, DEFENSE = 12;
-const R = { DESTROY: 0x1, RELEASE: 0x2, MATERIAL: 0x8, SUMMON: 0x10, BATTLE: 0x20, SPSUMMON: 0x800, FUSION: 0x40000, SYNCHRO: 0x80000, RITUAL: 0x100000, XYZ: 0x200000, LINK: 0x10000000 };
+const R = { BATTLE_: 0x20, DESTROY: 0x1, RELEASE: 0x2, MATERIAL: 0x8, SUMMON: 0x10, BATTLE: 0x20, SPSUMMON: 0x800, FUSION: 0x40000, SYNCHRO: 0x80000, RITUAL: 0x100000, XYZ: 0x200000, LINK: 0x10000000 };
 const T = { MOVE: 50, POS_CHANGE: 53, SET: 54, SUMMONING: 60, SPSUMMONING: 62, FLIPSUMMONING: 64, CHAINING: 70, DRAW: 90, ATTACK: 110, CONFIRM_CARDS: 31, SHUFFLE_DECK: 32, SHUFFLE_EXTRA: 39 };
 const key = (c, l, s) => c + ':' + l + ':' + s;
 const rm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -42,7 +42,7 @@ export function collect(events, v) {
       const code = seen(m, v) ? m.card : 0;
       const it = { k: 'move', code, from: [f.controller, f.location, fromOv ? -1 : f.sequence], to: [t.controller, t.location, t.sequence], down: !!(t.position & FACEDOWN), def: !!(t.position & DEFENSE), fdown: isField(f.location) && !!(f.position & FACEDOWN), fdef: f.location === LOC.MZONE && !!(f.position & DEFENSE) };
       if (it.fdown && !seenFrom(m, v)) it.fcode = 0; else it.fcode = m.card;
-      if (m.reason & R.DESTROY) it.destroy = 1;
+      if (m.reason & R.DESTROY) it.destroy = 1; if (m.reason & R.BATTLE_) it.battle = 1;
       if (ov) it.to = [t.controller, LOC.MZONE, t.sequence], it.overlay = 1;
       if (m.reason & R.MATERIAL || (m.reason & R.RELEASE && (m.reason & R.SUMMON || m.reason & R.SPSUMMON))) {
         const s = summonAt.find(([j]) => j > i); if (s) it.conv = s[1]; else if (m.reason & R.RELEASE) it.tribute = 1;
@@ -58,6 +58,7 @@ export function collect(events, v) {
     else if (m.type === T.POS_CHANGE && isField(m.location)) {
       const k = key(m.controller, m.location, m.sequence);
       if ((m.prev_position & FACEDOWN) && !(m.position & FACEDOWN)) out.push({ k: 'flip', at: k });
+      else if (!(m.prev_position & FACEDOWN) && (m.position & FACEDOWN)) out.push({ k: 'pos', at: k, def: !!(m.position & DEFENSE), down: 1 });
       else if (!!(m.prev_position & DEFENSE) !== !!(m.position & DEFENSE)) out.push({ k: 'pos', at: k, def: !!(m.position & DEFENSE) });
     }
     else if (m.type === T.FLIPSUMMONING && isField(m.location)) out.push({ k: 'flip', at: key(m.controller, m.location, m.sequence) });
@@ -65,6 +66,8 @@ export function collect(events, v) {
     else if (m.type === T.ATTACK) { const a = m.card, d = m.target; out.push({ k: 'atk', from: key(a.controller, LOC.MZONE, a.sequence), to: d ? key(d.controller, LOC.MZONE, d.sequence) : null, side: a.controller }); }
     else if (m.type === T.CONFIRM_CARDS && m.cards?.length) out.push({ k: 'reveal', codes: m.cards.map(c => c.code).slice(0, 5) });
     else if (m.type === T.SHUFFLE_DECK) out.push({ k: 'shuffle', pile: m.player + ':' + LOC.DECK });
+    else if (m.type === 93) out.push({ k: 'sfx', id: 'card_equip' });
+    else if (m.type === 112) out.push({ k: 'sfx', id: 'atk_negate' });
     else if (m.type === T.SHUFFLE_EXTRA) out.push({ k: 'shuffle', pile: m.player + ':' + LOC.EXTRA });
   });
   return [...out]; // tableau neuf : le marquage automatique des index ne doit pas toucher aux scènes ajoutées ensuite
@@ -125,6 +128,31 @@ function burst(at, color, big) {
   getLayer().appendChild(b); const a = anim(b, [{ transform: 'translate(-50%,-50%) scale(.3)', opacity: .95 }, { transform: `translate(-50%,-50%) scale(${big ? 2.6 : 1.8})`, opacity: 0 }], { duration: big ? 700 : 520, easing: 'cubic-bezier(.2,.7,.3,1)' }); a.finished.then(() => b.remove(), () => b.remove());
 }
 
+// quel son pour ce déplacement de carte (et à quel moment de son vol se trouve l'impact)
+const IMPACT = { sum_normal: .11, sum_special: .33, sum_big: .88, sum_fusion: .98, sum_synchro: .8, sum_xyz: 1.08, sum_link: .62, sum_ritual: .65, monster_appear: .35, card_place: .09, card_gy: .25 };
+function moveSfx(it) {
+  const tl = it.to[1], fl = it.from[1];
+  if (it.conv || it.overlay) return 'card_move';
+  const c = S.cards.get(+it.code); const big = c && ((c.level || 0) >= 7 || (c.atk || 0) >= 2500);
+  if (it.sum) {
+    if (it.sum === 'set') return 'card_place'; if (it.sum === 'spell') return 'card_activate';
+    if (['ritual', 'fusion', 'synchro', 'xyz', 'link'].includes(it.sum)) return 'sum_' + it.sum;
+    if (it.sum === 'normal') return big ? 'sum_big' : 'sum_normal';
+    return big ? 'sum_big' : (fl === LOC.GRAVE || fl === LOC.REMOVED) ? 'monster_appear' : 'sum_special';
+  }
+  if (tl === LOC.GRAVE) return it.destroy ? (it.battle ? 'atk_destroy' : (c && (c.atk || 0) >= 3000 ? 'destroy_epic' : 'card_destroy')) : 'card_gy';
+  if (tl === LOC.REMOVED) return 'card_banish';
+  if (tl === LOC.HAND) return isField(fl) ? 'card_remove' : 'card_to_hand';
+  if (tl === LOC.DECK || tl === LOC.EXTRA) return isField(fl) ? 'card_remove' : 'card_to_deck';
+  return 'card_move';
+}
+// sons quand les animations sont réduites (réglage du téléphone) : les sons restent
+function soundOnly(it) {
+  if (it.k === 'draw') sfx('card_draw'); else if (it.k === 'move') { const e = moveSfx(it); if (e) sfx(e); }
+  else if (it.k === 'act') { const fr = frame(it.code); sfx(/spell/.test(fr) ? 'act_spell' : /trap/.test(fr) ? 'act_trap' : 'act_effect'); }
+  else if (it.k === 'atk') sfx(it.to ? 'atk_clash' : 'atk_direct'); else if (it.k === 'reveal') sfx('card_reveal'); else if (it.k === 'shuffle') sfx('card_shuffle');
+  else if (it.k === 'flip') sfx('card_flip_up'); else if (it.k === 'pos') sfx(it.down ? 'card_flip_down' : 'card_move');
+}
 // un vol de carte : départ a, arrivée b, avec un arc vers le haut (la carte se soulève)
 function fly(a, b, o) {
   if (!a || !b) return 0;
@@ -150,10 +178,10 @@ function attack(root, it, me) {
   let tgt = it.to ? root.querySelector(`[data-zone="${it.to}"]`) : null; if (!tgt) tgt = root.querySelector(it.side === me ? '.slp.o' : '.slp:not(.o)'); if (!tgt) return 0;
   const r1 = cell.getBoundingClientRect(), r2 = tgt.getBoundingClientRect();
   const dx = (r2.left + r2.width / 2) - (r1.left + r1.width / 2), dy = (r2.top + r2.height / 2) - (r1.top + r1.height / 2);
-  cell.style.zIndex = 30;
+  cell.style.zIndex = 30; sfx('atk_declare'); const ac_ = S.cards.get(+(cell.querySelector('.scd')?.dataset.code || 0)); setTimeout(() => { sfx('atk_launch'); if ((ac_?.atk || 0) >= 2500) sfx('atk_energy'); }, hurried ? 70 : 270);
   const a = anim(cell, [{ transform: 'none' }, { transform: `translate(0,${dy > 0 ? -10 : 10}px) scale(1.2)`, offset: .3 }, { transform: `translate(${dx * .85}px,${dy * .85}px) scale(1.12)`, offset: .58, easing: 'cubic-bezier(.5,0,.75,0)' }, { transform: `translate(${dx * .72}px,${dy * .72}px) scale(1.08)`, offset: .66 }, { transform: 'none' }], { duration: 900, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'none' });
   a.finished.then(() => { cell.style.zIndex = ''; }, () => { cell.style.zIndex = ''; });
-  setTimeout(() => { burst(box(tgt), '#ffb86b', true); tgt.classList.add('hitme'); sound('hit'); setTimeout(() => tgt.classList.remove('hitme'), 450); const sc = tgt.querySelector('.scd'); if (sc) anim(sc, [{ transform: 'translateX(0)' }, { transform: 'translateX(-4px) rotate(-2deg)' }, { transform: 'translateX(4px) rotate(2deg)' }, { transform: 'translateX(0)' }], { duration: 260, fill: 'none' }); }, hurried ? 130 : 520);
+  setTimeout(() => { burst(box(tgt), '#ffb86b', true); tgt.classList.add('hitme'); sfx(it.to ? 'atk_clash' : 'atk_direct'); setTimeout(() => tgt.classList.remove('hitme'), 450); const sc = tgt.querySelector('.scd'); if (sc) anim(sc, [{ transform: 'translateX(0)' }, { transform: 'translateX(-4px) rotate(-2deg)' }, { transform: 'translateX(4px) rotate(2deg)' }, { transform: 'translateX(0)' }], { duration: 260, fill: 'none' }); }, hurried ? 130 : 520);
   return 900;
 }
 
@@ -163,13 +191,14 @@ export function play(list, pre, root, me, speed = 1) {
   const reduce = rm(); let t = 0, end = 0; const sp = reduce ? 0 : speed * (hurried ? .25 : 1);
   const at = (ms, fn) => { const d = t; setTimeout(() => { if (root.isConnected) fn(); }, d * sp); return d; };
   const conv = new Set(list.filter(x => x.conv).map(x => x.conv));
+  const massDestroy = list.filter(x => x.k === 'move' && x.destroy).length >= 3; if (massDestroy && !reduce) sfx('mass_destroy');
   let matEnd = 0;
   list.forEach((it, i) => {
     const a = pre[i];
-    if (reduce) { if (it.k === 'atk') { const el = root.querySelector(it.to ? `[data-zone="${it.to}"]` : (it.side === me ? '.slp.o' : '.slp:not(.o)')); el?.classList.add('hitme'); setTimeout(() => el?.classList.remove('hitme'), 400); } return; }
+    if (reduce) { soundOnly(it); if (it.k === 'atk') { const el = root.querySelector(it.to ? `[data-zone="${it.to}"]` : (it.side === me ? '.slp.o' : '.slp:not(.o)')); el?.classList.add('hitme'); setTimeout(() => el?.classList.remove('hitme'), 400); } return; }
     if (it.k === 'draw') {
       const els = it.p === me ? [...root.querySelectorAll('.shand .hcd')].slice(-it.codes.length) : [...root.querySelectorAll('.ohand i')].slice(-it.codes.length);
-      els.forEach((el, j) => { const b = box(el); const d = t + j * 160; hide(el, (d + 680) * sp); setTimeout(() => { sound('card'); fly(a, b, { code: it.codes[j], back: !it.codes[j], flip: !!it.codes[j], dur: 640, lift: 1.3 }); }, d * sp); });
+      els.forEach((el, j) => { const b = box(el); const d = t + j * 160; hide(el, (d + 680) * sp); setTimeout(() => { sfx('card_draw'); fly(a, b, { code: it.codes[j], back: !it.codes[j], flip: !!it.codes[j], dur: 640, lift: 1.3 }); }, d * sp); });
       t += 160 * els.length + 200; end = Math.max(end, t + 500);
     } else if (it.k === 'move') {
       const [tc, tl, ts] = it.to; let dest = isField(tl) ? root.querySelector(`[data-zone="${key(tc, tl, ts)}"]`) : spot(root, me, tc, tl, ts);
@@ -185,27 +214,30 @@ export function play(list, pre, root, me, speed = 1) {
       const pileTop = (toGy || toBan) ? dest.querySelector(':scope > .scd') : null; if (pileTop) hide(pileTop, (start + dur) * sp + 30);
       if (tl === LOC.MZONE && it.def && !it.conv && !it.overlay) { o.rot = 90; o.shrink = .86; }
       if (it.fdef) o.fromRot = 90;
-      setTimeout(() => { unstand(it); sound(isSum ? 'card' : toGy || it.destroy ? 'hit' : 'card'); fly(a, b, o); }, start * sp);
+      const ev = massDestroy && it.destroy ? null : moveSfx(it); if (ev) { const imp = IMPACT[ev]; const when = imp != null ? Math.max(0, start + dur - imp * 1000) : start; setTimeout(() => sfx(ev), when * sp); }
+      setTimeout(() => { unstand(it); fly(a, b, o); }, start * sp);
       if (isSum) setTimeout(() => { burst(b, SUMC[it.sum] || '#f0cf7f', ['ritual', 'fusion', 'synchro', 'xyz', 'link'].includes(it.sum)); if (real) { const base = tl === LOC.MZONE && it.def ? 'rotate(90deg) scale(.86)' : ''; anim(real, [{ transform: `${base} translateZ(30px) scale(1.18)` }, { transform: `${base} translateZ(0) scale(.96)`, offset: .7 }, { transform: base || 'none' }], { duration: 380, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'none' }); } }, (start + dur) * sp);
       if (it.conv) matEnd = Math.max(matEnd, start + dur);
       t = start + (it.conv ? 90 : 220); end = Math.max(end, start + dur + (isSum ? 400 : 0));
     } else if (it.k === 'pos' || it.k === 'flip') {
-      at(0, () => { const c = root.querySelector(`[data-zone="${it.at}"] .scd`); if (!c) return; sound('card');
+      at(0, () => { const c = root.querySelector(`[data-zone="${it.at}"] .scd`); sfx(it.k === 'flip' ? 'card_flip_up' : it.down ? 'card_flip_down' : 'card_move'); if (!c) return;
         if (it.k === 'flip') anim(c, [{ transform: 'rotateY(180deg) translateZ(20px)' }, { transform: 'rotateY(90deg) translateZ(30px) scale(1.15)' }, { transform: 'none' }], { duration: 520, easing: 'ease-out', fill: 'none' });
         else anim(c, [{ transform: `rotate(${it.def ? 0 : 90}deg) translateZ(14px)` }, { transform: `rotate(${it.def ? 90 : 0}deg) scale(${it.def ? .86 : 1})` }], { duration: 420, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'none' }); });
       t += 260; end = Math.max(end, t + 300);
     } else if (it.k === 'act') {
+      { const fr = frame(it.code); sfx(/spell/.test(fr) ? 'act_spell' : /trap/.test(fr) ? 'act_trap' : 'act_effect'); }
       if (it.hand) { at(0, () => { const b = box(root.querySelector('.sboard')); if (!a || !b) return; const w = b.w * .3; const g = { x: b.x, y: b.y, w, h: w / .69 }; fly(a, g, { code: it.code, dur: 700, lift: 1.2, fade: false }); setTimeout(() => burst(g, '#ffffff', true), 650 * sp); }); t += 900; }
       else at(0, () => { const c = root.querySelector(`[data-zone="${it.at}"] .scd`); if (!c) return; c.classList.add('lifting'); anim(c, [{ transform: 'translateZ(0)' }, { transform: 'translateY(-12px) translateZ(34px) scale(1.16)', offset: .35 }, { transform: 'translateY(-14px) translateZ(36px) scale(1.16)', offset: .7 }, { transform: 'none' }], { duration: 1000, easing: 'ease-in-out', fill: 'none' }).finished.then(() => c.classList.remove('lifting'), () => c.classList.remove('lifting')); }), t += 700;
       end = Math.max(end, t + 300);
     } else if (it.k === 'atk') { const d = at(0, () => attack(root, it, me)); t = d + 950; end = Math.max(end, t); }
     else if (it.k === 'reveal') {
+      sfx('card_reveal');
       at(0, () => { const ov = document.createElement('div'); ov.className = 'reveal'; ov.innerHTML = it.codes.filter(Boolean).map(c => `<i class="fly rv"><i class="ff"><img src="${img(c, true)}" alt=""></i><i class="fb"></i></i>`).join(''); getLayer().appendChild(ov);
         ov.querySelectorAll('.rv').forEach((c, j) => anim(c, [{ transform: 'rotateY(180deg) scale(.6)', opacity: 0 }, { transform: 'rotateY(0) scale(1)', opacity: 1, offset: .35 }, { transform: 'rotateY(0) scale(1)', opacity: 1, offset: .85 }, { transform: 'scale(.9)', opacity: 0 }], { duration: 1500, delay: j * 90 }));
         setTimeout(() => ov.remove(), 1700 * sp + 200); });
       t += 1500; end = Math.max(end, t);
     } else if (it.k === 'shuffle') {
-      at(0, () => { const p = root.querySelector(`[data-pile="${it.pile}"] .scd`); if (!p) return; sound('card'); anim(p, [{ transform: 'none' }, { transform: 'translateX(-6px) rotate(-6deg)' }, { transform: 'translateX(6px) rotate(6deg)' }, { transform: 'translateX(-4px) rotate(-3deg)' }, { transform: 'none' }], { duration: 480, fill: 'none' }); });
+      at(0, () => { const p = root.querySelector(`[data-pile="${it.pile}"] .scd`); sfx('card_shuffle'); if (!p) return; anim(p, [{ transform: 'none' }, { transform: 'translateX(-6px) rotate(-6deg)' }, { transform: 'translateX(6px) rotate(6deg)' }, { transform: 'translateX(-4px) rotate(-3deg)' }, { transform: 'none' }], { duration: 480, fill: 'none' }); });
       t += 300; end = Math.max(end, t + 200);
     }
   });
@@ -241,9 +273,10 @@ export async function direct(list, pre, root, me, speed, hooks) {
       if (it.k === 'ban') await hooks.ban(it);
       else if (it.k === 'chain') await hooks.chain(it);
       else if (it.k === 'present') await hooks.present(it);
+      else if (it.k === 'sfx') { sfx(it.id); await wait(250); }
       else if (it.k === 'lp') {
         const el = root.querySelector(it.p === me ? '.slp:not(.o)' : '.slp.o'); const from = mine.lp ? mine.lp[it.p] : it.to;
-        if (el && from !== it.to) { el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); lpRoll(el, from, it.to); sound('hit'); await wait(650); }
+        if (el && from !== it.to) { el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); lpRoll(el, from, it.to); const dlt = it.to - from; if (dlt < 0) { sfx(-dlt >= 2000 ? 'dmg_big' : 'dmg_small'); sfx('lp_down', { delay: .15 }); } else sfx('lp_up'); await wait(650); }
         if (mine.lp) mine.lp[it.p] = it.to;
       } else await play([it], [pre[i]], root, me, speed);
       i++;

@@ -7,6 +7,7 @@ import './sim/ui.js';
 import { nav } from './ui.js';
 import { hydrate } from './frcard.js';
 import { particles, sound } from './fx.js';
+import { play as sfx } from './audio.js';
 
 const app = document.getElementById('app');
 let cur = null; let prevName = '';
@@ -19,7 +20,7 @@ function render(keepScroll) {
   const { name, arg } = parse();
   const r = R[name] || R.splash;
   if (cur && cur !== r && cur.leave) cur.leave();
-  const changed = cur !== r; cur = r;
+  const changed = cur !== r; cur = r; if (changed && ['simplay', 'simon', 'room', 'salle', 'sim', 'train'].includes(name)) sfx('transition');
   const y = window.scrollY;
   document.body.classList.remove('in-duel'); document.body.dataset.page = r === R.splash ? 'splash' : name; document.body.classList.toggle('with-nav', !!r.nav && !r.full);
   const body = r.html(arg);
@@ -48,7 +49,6 @@ app.addEventListener('click', e => {
 const setNW = () => document.documentElement.style.setProperty('--nw', Math.min(innerWidth, 480) + 'px');
 addEventListener('resize', setNW); setNW();
 addEventListener('hashchange', () => render());
-document.addEventListener('click', e => { if (e.target.closest('.pg,#nav a,.ib,.chip,.tabsB button,.seg button')) sound('tap'); }, true);
 new MutationObserver(() => hydrate()).observe(document.body, { childList: true, subtree: true });
 setTimeout(() => import('./cards.js').then(c => c.refreshEnglish()), 6000);
 addEventListener('cards-loaded', () => { if (!document.getElementById('sheet')) render(true); });
@@ -60,7 +60,7 @@ const pre = src => new Promise(r => { const i = new Image(); i.onload = i.onerro
 (async () => {
   const t0 = performance.now(); step(8);
   const imgs = ['img/splash.webp', 'img/smoke.webp', 'img/hub_card.webp', 'img/field.webp'];
-  const tasks = [load().then(() => step(prog + 22)), loadLive().then(() => step(prog + 10)), document.fonts?.ready?.then(() => step(prog + 15)), ...imgs.map(s => pre(s).then(() => step(prog + 10)))];
+  const tasks = [load().then(() => { step(prog + 22); sfx('logo', { late: true }); }), loadLive().then(() => step(prog + 10)), document.fonts?.ready?.then(() => step(prog + 15)), ...imgs.map(s => pre(s).then(() => step(prog + 10)))];
   await Promise.all(tasks.filter(Boolean));
   const left = 1800 - (performance.now() - t0); if (left > 0) { step(90); await new Promise(r => setTimeout(r, left)); }
   step(100);
@@ -72,6 +72,7 @@ const pre = src => new Promise(r => { const i = new Image(); i.onload = i.onerro
 
 // Fin du chargement : le logo recule, puis glisse se poser à la place du logo de l'écran d'ouverture
 async function handoff() {
+  if (boot) sfx('logo_whoosh', { late: true }); // le navigateur ne joue un son qu'après un premier toucher : souvent muet au tout premier lancement
   if (!boot) { document.body.classList.remove('booting'); return; }
   const from = boot.querySelector('.lg img'); const to = document.querySelector('.splash .logo');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;

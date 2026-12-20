@@ -7,6 +7,7 @@ import { sound } from '../fx.js';
 import { loadAll, Duel, getO, enName, descText, frDesc, hasCard, freePlaces, stat } from './engine.js';
 import { decide, safe } from './ai.js';
 import { collect, capture, hurry, lpRoll, conceal, direct, afterRender, wait, busy } from './anim.js';
+import { play as sfx, playMusic, stopMusic, preload } from '../audio.js';
 import { api, whoami, pav } from '../online.js';
 
 const go = h => { location.hash = h; };
@@ -48,11 +49,13 @@ R.sim = {
 };
 
 let G = null; // partie en cours
+let loadedOnce = false;
 async function start() {
   const b = document.getElementById('sgo'); const ld = document.getElementById('sld'); b.disabled = true; ld.hidden = false;
   const txt = t => { const e = document.getElementById('sldt'); if (e) e.textContent = t; };
   try {
     const mine = decks().find(d => d.id === SET.mine) || decks()[0];
+    if (!loadedOnce) { loadedOnce = true; sfx('loading'); }
     await loadAll(p => { const e = document.getElementById('sldb'); if (e) e.style.width = Math.round(p * 100) + '%'; txt('Chargement du moteur… ' + Math.round(p * 100) + ' %'); });
     let ai, aiName;
     if (SET.aiDeck === 'same') { ai = { main: expand(verOf(mine).main), extra: expand(verOf(mine).extra) }; aiName = mine.name; }
@@ -74,8 +77,8 @@ async function start() {
 R.simplay = {
   full: true,
   html: () => G ? `<div class="sim" id="sim"></div>` : `<div class="sim"><div class="onl-load" style="margin:auto">Aucune partie en cours</div></div>`,
-  leave: () => { document.body.classList.remove('in-duel'); document.getElementById('chainov')?.remove(); },
-  mount: () => { if (!G) { setTimeout(() => go('#/sim'), 300); return; } document.body.classList.add('in-duel'); const el = document.getElementById('sim') || document.getElementById('app').appendChild(Object.assign(document.createElement('div'), { className: 'sim', id: 'sim' })); el.innerHTML = ''; draw(); if (G.mode !== 'guest') pump(); }
+  leave: () => { document.body.classList.remove('in-duel'); document.getElementById('chainov')?.remove(); stopMusic(1.2, true); },
+  mount: () => { if (!G) { setTimeout(() => go('#/sim'), 300); return; } document.body.classList.add('in-duel'); preload(['cards', 'combat', 'effects', 'summons']); if (!G.started) { G.started = true; G.startLp = Math.max(...[0, 1].map(p => G.duel.lp[p] < 999999 ? G.duel.lp[p] : 0)) || 8000; if (G.mode === 'ai' || G.mode === 'train') sfx('duel_start'); } setTimeout(() => duelMusic(), 400); const el = document.getElementById('sim') || document.getElementById('app').appendChild(Object.assign(document.createElement('div'), { className: 'sim', id: 'sim' })); el.innerHTML = ''; draw(); if (G.mode !== 'guest') pump(); }
 };
 
 const L = () => getO().OcgLocation, P = () => getO().OcgPosition, T = () => getO().OcgMessageType, RT = () => getO().OcgResponseType;
@@ -84,13 +87,19 @@ const PH = { 1: 'PIOCHE', 2: 'STANDBY', 4: 'MAIN 1', 8: 'COMBAT', 16: 'COMBAT', 
 const PHN = { 1: ['DRAW PHASE', 'Phase de pioche'], 2: ['STANDBY PHASE', 'Phase de préparation'], 4: ['MAIN PHASE 1', 'Phase principale 1'], 8: ['BATTLE PHASE', 'Phase de combat'], 256: ['MAIN PHASE 2', 'Phase principale 2'], 512: ['END PHASE', 'Phase de fin'] };
 // La chaîne, comme dans Master Duel : chaque maillon est une carte reliée par une chaîne en métal,
 // puis la résolution se fait du dernier maillon au premier
+// musique du duel : calme, intense en combat, tendue quand mes PV sont bas
+function duelMusic(phaseBig) {
+  if (!G || G.done) return; if (phaseBig) G.inBattle = /BATTLE/.test(phaseBig);
+  const lp = G.duel.lp[G.me]; const danger = lp < 999999 && lp <= Math.max(2000, (G.startLp || 8000) * .25);
+  playMusic(danger ? 'danger' : G.inBattle ? 'intense' : 'calm');
+}
 const animSpeed = () => ({ slow: 1.5, fast: .6 })[S.data.settings?.animSpeed] || 1;
 // une étape de la chaîne (ajout d'un maillon, résolution, annulation, fin)
 async function chainStep(st) {
   if (!G) return; G.chain ||= [];
-  if (st.s === 'add') { G.chain.push({ code: st.code, ctrl: st.ctrl, fx: st.fx, st: 'wait' }); renderChain(true); sound('card'); buzz(12); await wait(G.chain.length > 1 ? 700 : 350); }
-  else if (st.s === 'solve') { const l = G.chain[st.n - 1]; if (!l) return; l.st = 'solving'; renderChain(); await wait(1000); }
-  else if (st.s === 'neg') { const l = G.chain[st.n - 1]; if (!l) return; l.st = 'neg'; renderChain(); sound('hit'); buzz(20); await wait(1000); }
+  if (st.s === 'add') { G.chain.push({ code: st.code, ctrl: st.ctrl, fx: st.fx, st: 'wait' }); renderChain(true); if (G.chain.length > 1) sfx('chain_link'); buzz(12); await wait(G.chain.length > 1 ? 700 : 350); }
+  else if (st.s === 'solve') { const l = G.chain[st.n - 1]; if (!l) return; l.st = 'solving'; renderChain(); sfx('chain_resolve'); await wait(1000); }
+  else if (st.s === 'neg') { const l = G.chain[st.n - 1]; if (!l) return; l.st = 'neg'; renderChain(); sfx('negate'); buzz(20); await wait(1000); }
   else if (st.s === 'done') { const l = G.chain[st.n - 1]; if (l && l.st !== 'neg') l.st = 'done'; renderChain(); await wait(350); }
   else if (st.s === 'end') { renderChain(); await wait(300); G.chain = []; renderChain(); }
 }
@@ -102,7 +111,7 @@ async function present(it) {
   const el = document.createElement('div'); el.id = 'presov'; el.className = 'pres ' + (mine ? 'me' : 'op'); el.setAttribute('aria-live', 'assertive');
   el.innerHTML = `<div class="pres-in"><div class="pres-card"><img src="${img(it.code, true)}" alt=""></div><div class="pres-t"><span class="lab">${mine ? 'TU ACTIVES' : esc((G.oppName || 'L’adversaire').toUpperCase()) + ' ACTIVE'} · MAILLON ${it.n || 1}</span><b>${esc(nameOf(it.code))}</b>${it.fx ? `<em>⚡ ${esc(cut(it.fx, 220))}</em>` : ''}${tg.length ? `<i>🎯 Sur ${esc(tg.join(', '))}</i>` : ''}</div></div>`;
   el.addEventListener('pointerdown', () => hurry());
-  document.body.appendChild(el); sound('card'); buzz(mine ? 8 : 18);
+  document.body.appendChild(el); buzz(mine ? 8 : 18);
   await wait(mine ? 1200 : 1900);
   el.classList.add('out'); await wait(220); el.remove();
 }
@@ -112,7 +121,8 @@ async function showBanner(b) {
   root.querySelector('.sban')?.remove();
   const el = document.createElement('div'); el.className = 'sban ' + (b.mine ? 'me' : 'op') + (b.turn ? ' turn' : ''); el.setAttribute('aria-live', 'polite');
   el.innerHTML = `<div class="sban-in"><b>${esc(b.big)}</b><small>${esc(b.small || '')}</small></div>`;
-  root.appendChild(el); if (b.turn) { sound('coin'); buzz(15); }
+  root.appendChild(el); if (b.turn) { sfx('transition'); buzz(15); } else if (/MAIN PHASE 2|END PHASE/.test(b.big) && G.wasBattle) { sfx('battle_end'); G.wasBattle = false; }
+  if (/BATTLE/.test(b.big)) G.wasBattle = true; duelMusic(b.big);
   await wait(b.turn ? 1500 : 1150); el.classList.add('out'); await wait(200); el.remove();
 }
 function renderChain(fresh) {
@@ -174,6 +184,7 @@ function logEv(events) {
     if (m.type === t.CHAINING) {
       let tg = []; for (let j = i + 1; j < events.length && events[j].type !== t.CHAINING; j++) if (events[j].type === t.BECOME_TARGET) tg = (events[j].cards || []).map(c => ({ code: G.duel.side(c.controller)?.[c.location === L().MZONE ? 'm' : 's']?.[c.sequence]?.code, ctrl: c.controller })).filter(x => x.code);
       const fx = fxText(m.description, m.code);
+      if (G.duel.phase >= 8 && G.duel.phase <= 128) addAll(i, { k: 'sfx', id: 'atk_effect' }); // effet activé pendant le combat
       addAll(i, { k: 'present', code: m.code, ctrl: m.controller, fx, n: m.chain_size, tg }); addAll(i, { k: 'chain', s: 'add', code: m.code, ctrl: m.controller, fx });
     }
     if (m.type === t.CHAIN_SOLVING) addAll(i, { k: 'chain', s: 'solve', n: m.chain_size });
@@ -191,7 +202,7 @@ function logEv(events) {
   for (const m of events) {
     const cx = ctxOf(m, G.me); if (cx) G.ctx = cx;
     if (G.mode === 'host') { const rc = ctxOf(m, G.ai); if (rc) G.rctx = rc; }
-    const l = lineOf(m, G.me, G.oppName); if (l) { G.log.push(l[0]); if (l[1]) visible = true; if (l[2]) sound(l[2]); }
+    const l = lineOf(m, G.me, G.oppName); if (l) { G.log.push(l[0]); if (l[1]) visible = true; }
     if (m.type === t.ATTACK) G.slow = true;
     if (m.type === t.CHAINING) { G.lastChain = m.code; G.flash = m.code; if (m.controller === G.ai) G.slow = true; }
     if (m.type === t.CHAINING && [L().MZONE, L().SZONE].includes(m.location)) G.glow = key(m.controller, m.location, m.sequence);
@@ -230,7 +241,7 @@ async function pump() {
       }
       if (G.anim?.length) { draw(); await G.animP; if (!G) return; }
       const auto = autoAnswer(ask, events); if (auto && !retry) { G.duel.respond(auto); continue; }
-      if (retry) toast('Ce choix n’est pas possible, choisis autre chose');
+      if (retry) { toast('Ce choix n’est pas possible, choisis autre chose'); sfx('ui_error'); }
       G.ask = ask; G.sel = []; draw(); openAsk(ask); break;
     }
   } finally { if (G) G.busy = false; }
@@ -331,7 +342,7 @@ function draw() {
     conceal(an, el, me, pre); const lpd = v => v >= 999999 ? '∞' : v;
     if (an.some(x => x.k === 'lp')) { const a = el.querySelector('.slp:not(.o)'), b = el.querySelector('.slp.o'); if (a) a.textContent = lpd(lp0[me]); if (b) b.textContent = lpd(lp0[ai]); }
     const g = G; const prev = G.animP || Promise.resolve();
-    G.animP = prev.then(() => g === G && direct(an, pre, document.getElementById('sim') || el, me, animSpeed(), { lp0, ban: showBanner, chain: chainStep, present, end: () => { if (g !== G) return; g.lpShown = [...g.duel.lp]; const r = document.getElementById('sim'); if (r && !busy()) { const a = r.querySelector('.slp:not(.o)'), b = r.querySelector('.slp.o'); if (a) a.textContent = lpd(g.duel.lp[me]); if (b) b.textContent = lpd(g.duel.lp[ai]); } } })).catch(e => console.warn(e));
+    G.animP = prev.then(() => g === G && direct(an, pre, document.getElementById('sim') || el, me, animSpeed(), { lp0, ban: showBanner, chain: chainStep, present, end: () => { if (g !== G) return; g.lpShown = [...g.duel.lp]; duelMusic(); const r = document.getElementById('sim'); if (r && !busy()) { const a = r.querySelector('.slp:not(.o)'), b = r.querySelector('.slp.o'); if (a) a.textContent = lpd(g.duel.lp[me]); if (b) b.textContent = lpd(g.duel.lp[ai]); } } })).catch(e => console.warn(e));
   } else {
     afterRender(el);
     if (!busy()) { if (lp0[ai] !== d.lp[ai]) lpRoll(el.querySelector('.slp.o'), lp0[ai], d.lp[ai]); if (lp0[me] !== d.lp[me]) lpRoll(el.querySelector('.slp:not(.o)'), lp0[me], d.lp[me]); G.lpShown = [...d.lp]; }
@@ -506,8 +517,9 @@ function duelMenu() {
 function finish() {
   if (!G || G.done) return; G.done = true; const win = G.duel.winner === G.me;
   const el = document.getElementById('sim');
+  stopMusic(1, true);
   if (G.mode === 'train') {
-    sound('win'); if (!el) return;
+    sfx(win ? 'victory' : 'draw_game'); if (!el) return;
     const ov = document.createElement('div'); ov.className = 'sim-end w';
     ov.innerHTML = `<div class="sim-end-c"><div class="lab">${G.duel.turn} tours</div><div class="gt" style="font-size:40px;margin:6px 0">${win ? 'Mannequin battu !' : 'Fin de l’entraînement'}</div><div class="sb">Les entraînements ne comptent pas dans tes stats.</div><div class="col" style="margin-top:18px"><button class="pg big" data-again>🔄 Nouvelle main</button><button class="pg md dark" data-out>Retour</button></div></div>`;
     el.appendChild(ov); ov.querySelector('[data-again]').onclick = resetTraining; ov.querySelector('[data-out]').onclick = () => { G = null; go('#/ygo'); }; return;
@@ -516,7 +528,7 @@ function finish() {
   const m = { id: online ? 'sim-' + G.roomId : uid(), date: Date.now(), format: '1v1', bo: 1, deckId: G.deckId, deckName: G.deckName, deckVer: dk ? dk.vers.length : 1, opps: [{ name: online ? G.oppName : 'IA ' + LV[G.level], deck: G.aiName }], mate: null, games: [{ win, first: G.me === 0, side: false, lp: G.duel.lp[G.me] }], result: win ? 'W' : 'L', note: online ? 'Simulateur en ligne' : 'Simulateur contre l’IA ' + LV[G.level], sim: true, online };
   // seuls les duels en ligne contre un ami comptent dans les stats (pas l'IA, pas l'entraînement)
   if (online && !S.data.matches.some(x => x.id === m.id)) { S.data.matches.push(m); save(); import('../screens.js').then(x => x.checkBadges && x.checkBadges()); }
-  sound(win ? 'win' : 'lose');
+  sfx(G.duel.winner == null || G.duel.winner > 1 ? 'draw_game' : win ? 'victory' : 'defeat');
   if (online && G.mode === 'host') api.updateRoom(G.roomId, { status: 'done' }).catch(() => {});
   if (!el) return;
   const ov = document.createElement('div'); ov.className = 'sim-end ' + (win ? 'w' : 'l');
@@ -576,7 +588,7 @@ function newTrainingDuel() {
   G?.duel?.destroy?.();
   G = { mode: 'train', oppName: 'Mannequin', duel, me: 0, ai: 1, level: 'facile', deckId: mine.id, deckName: mine.name, aiName: 'Mannequin', log: [], ask: null, prev: {}, done: false };
 }
-function resetTraining() { if (!TR.run) return; closeSheet(); newTrainingDuel(); sound('card'); toast('🔄 Deck rebattu : nouvelle main'); if (location.hash === '#/simplay') { draw(); pump(); } else go('#/simplay'); }
+function resetTraining() { if (!TR.run) return; closeSheet(); newTrainingDuel(); sound('card_shuffle'); toast('🔄 Deck rebattu : nouvelle main'); if (location.hash === '#/simplay') { draw(); pump(); } else go('#/simplay'); }
 
 /* ---------- En ligne : l'hôte fait tourner le moteur, l'ami reçoit le plateau vu de son côté ---------- */
 // les messages du moteur contiennent des BigInt : on les encode en texte
@@ -681,4 +693,4 @@ function coinShow(won, onChoose) {
 }
 
 // outils de test locaux (jamais actifs en ligne)
-if (/^(127\.0\.0\.1|localhost)$/.test(location.hostname)) { window.__sim = { present: it => present(it), chainStep: st => chainStep(st), G: () => G, answer: r => answer(r), decide: (m) => decide('novice', m, G.duel, G.me), safe: m => safe(m), openAsk: m => openAsk(m) }; }
+if (/^(127\.0\.0\.1|localhost)$/.test(location.hostname)) { window.__sim = { finish: () => finish(), present: it => present(it), chainStep: st => chainStep(st), G: () => G, answer: r => answer(r), decide: (m) => decide('novice', m, G.duel, G.me), safe: m => safe(m), openAsk: m => openAsk(m) }; }

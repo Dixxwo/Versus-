@@ -1,34 +1,9 @@
 // Effets : sons synthétisés (désactivables), particules dorées, transitions
 import { S } from './core.js';
 
-/* ---------- sons : générés en direct, aucun fichier à télécharger ---------- */
-let ac;
-const on = () => S.data.settings?.sound !== false;
-function ctx() { if (!ac) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return null; ac = new A(); } if (ac.state === 'suspended') ac.resume(); return ac; }
-function tone(f, t0, dur, type = 'sine', vol = .12, f2) {
-  const a = ctx(); if (!a) return; const o = a.createOscillator(), g = a.createGain(); const t = a.currentTime + t0;
-  o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
-  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
-  o.connect(g).connect(a.destination); o.start(t); o.stop(t + dur + .02);
-}
-function noise(t0, dur, vol = .08, hp = 1200) {
-  const a = ctx(); if (!a) return; const n = a.createBuffer(1, Math.ceil(a.sampleRate * dur), a.sampleRate); const d = n.getChannelData(0);
-  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
-  const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain(); f.type = 'highpass'; f.frequency.value = hp; g.gain.value = vol;
-  s.buffer = n; s.connect(f).connect(g).connect(a.destination); s.start(a.currentTime + t0);
-}
-export function sound(kind) {
-  if (!on()) return; try {
-    if (kind === 'tap') tone(880, 0, .06, 'triangle', .05);
-    else if (kind === 'card') { noise(0, .12, .06, 2500); tone(520, .02, .08, 'triangle', .04); }
-    else if (kind === 'hit') { tone(180, 0, .25, 'sawtooth', .08, 60); noise(0, .15, .07, 600); }
-    else if (kind === 'heal') { tone(660, 0, .18, 'sine', .07); tone(990, .08, .22, 'sine', .06); }
-    else if (kind === 'win') [523, 659, 784, 1047].forEach((f, i) => tone(f, i * .12, .5, 'triangle', .08));
-    else if (kind === 'lose') [392, 330, 262].forEach((f, i) => tone(f, i * .18, .55, 'sine', .07));
-    else if (kind === 'coin') { tone(1400, 0, .08, 'square', .03); tone(2100, .07, .2, 'triangle', .05); }
-    else if (kind === 'badge') [784, 988, 1319].forEach((f, i) => tone(f, i * .09, .35, 'triangle', .07));
-  } catch (e) {}
-}
+/* ---------- sons : tout passe par le gestionnaire audio central (js/audio.js) ---------- */
+import { play } from './audio.js';
+export function sound(kind) { play(kind); }
 
 /* ---------- particules dorées : canvas léger, en pause en duel et en arrière-plan ---------- */
 export function particles() {

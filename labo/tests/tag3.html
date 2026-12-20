@@ -1,0 +1,42 @@
+<!doctype html><meta charset=utf-8><body><pre id=o></pre><script type=module>
+globalThis.__SIM_DIST = '/sim/dist2/index.js';
+let s = 1; Math.random = () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
+const E = await import('/js/sim/engine.js'); const A = await import('/js/sim/ai.js');
+await E.loadAll(); const O = E.getO(), T = O.OcgMessageType, L = O.OcgLocation, Q = O.OcgQueryFlags;
+const ids = (await (await fetch('/sim/playable.txt')).text()).split(',').map(Number).filter(E.hasCard);
+const EXTRA = 0x40 | 0x2000 | 0x800000 | 0x4000000;
+const mons = ids.filter(i => { const t = E.stat(i).type; return t & 1 && !(t & EXTRA) && !(t & 0x4000); }), spl = ids.filter(i => E.stat(i).type & 2), trp = ids.filter(i => E.stat(i).type & 4), ext = ids.filter(i => { const t = E.stat(i).type; return t & 1 && t & EXTRA; });
+const HT = [14558127, 59438930, 73642296, 97268402, 94145021, 52038441]; // cartes « main » courantes (Ash Blossom, Ghost Ogre, Ghost Belle, Effect Veiler, Droll, …)
+let r = 9; const rnd = () => { r ^= r << 13; r >>>= 0; r ^= r >>> 17; r ^= r << 5; r >>>= 0; return r / 4294967296; }; const pick = (a, n) => Array.from({ length: n }, () => a[Math.floor(rnd() * a.length)]);
+const deck = () => ({ main: [...pick(mons, 16), ...pick(HT.filter(E.hasCard), 6), ...pick(spl, 12), ...pick(trp, 6)], extra: pick(ext, 10) });
+const du = t => Math.floor((t - 1) / 2) % 2;
+const tot = { duels: 0, finis: 0, erreurs: 0, idleVerifies: 0, idleAvecCoequipier: 0, fenetresReponse: 0, optionsDuCoequipierInactif: 0, activationsDuCoequipierInactif: 0, mainMaxParDuelliste: 0, ordreOk: true, messages: [] };
+for (let g = 0; g < +(new URLSearchParams(location.search).get('n') || 10); g++) {
+  s = 50 + g; const d = new E.Duel({ seed: 500 + g, tag: true, lp: 16000, decks: [[deck(), deck()], [deck(), deck()]] }); tot.duels++;
+  let turn = 0, prev = null;
+  try {
+    for (let i = 0; i < 6000 && !d.ended && turn <= 40; i++) {
+      const { events, ask } = d.step(); let retry = false;
+      for (const m of events) { if (m.type === T.NEW_TURN) turn++; if (m.type === T.RETRY) retry = true; }
+      const a = ask || (retry ? prev : null); if (!a) break; prev = a;
+      const tp = (turn - 1) % 2; const active = p => p === tp ? du(turn) : du(Math.max(1, turn - 1));
+      const own = (p, loc, seq) => { const c = d.qloc(Q.OWNER, loc, p)[seq]; return c ? c.owner >> 1 : -1; };
+      if (a.type === T.SELECT_IDLECMD) {
+        const all = [...a.summons, ...a.special_summons, ...a.monster_sets, ...a.spell_sets, ...a.activates, ...a.pos_changes].filter(c => c.controller === a.player);
+        for (const c of all) { tot.idleVerifies++; if (own(c.controller, c.location, c.sequence) !== active(a.player) && c.location === L.HAND) tot.idleAvecCoequipier++; }
+        const h = d.qloc(Q.OWNER, L.HAND, a.player).filter(Boolean); const cnt = [0, 0]; h.forEach(c => cnt[c.owner >> 1]++); tot.mainMaxParDuelliste = Math.max(tot.mainMaxParDuelliste, ...cnt);
+      }
+      let resp = retry ? A.safe(a) : A.decide('novice', a, d, a.player);
+      if (a.type === T.SELECT_CHAIN && a.player !== tp) {
+        tot.fenetresReponse++;
+        const idx = a.selects.map((c, i) => [c, i]).filter(([c]) => c.location === L.HAND && own(c.controller, c.location, c.sequence) !== active(a.player));
+        if (idx.length) { tot.optionsDuCoequipierInactif++; if (!retry) { resp = { type: O.OcgResponseType.SELECT_CHAIN, index: idx[0][1] }; tot.activationsDuCoequipierInactif++; } }
+      }
+      d.respond(resp);
+    }
+    if (d.ended) tot.finis++;
+  } catch (e) { tot.erreurs++; tot.messages.push(String(e.message).slice(0, 120)); }
+  d.destroy();
+}
+document.getElementById('o').textContent = JSON.stringify(tot); window.__done = tot;
+</script>

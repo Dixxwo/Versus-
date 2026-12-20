@@ -32,14 +32,17 @@ const out = {};
 // 3) ordre réel des tours et face-à-face, lus sur les propriétaires des cartes
 {
   const mk = code => ({ main: Array(40).fill(code), extra: [] });
-  const decks = [[mk(69140098), mk(15025844)], [mk(70781052), mk(46986414)]];
+  const ids = (await (await fetch('/sim/playable.txt')).text()).split(',').map(Number).filter(E.hasCard);
+  const low = ids.filter(i => { const st = E.stat(i); return (st.type & 0x11) === 0x11 && !(st.type & 0x4020) && (st.level || 9) <= 4; }).slice(0, 4);
+  const decks = [[mk(low[0]), mk(low[1])], [mk(low[2]), mk(low[3])]];
   const d = new E.Duel({ seed: 5, tag: true, lp: 16000, decks }); const nm = o => (o % 2 + 1) + (o >= 2 ? 'B' : 'A');
   const face = { 0: 3, 3: 0, 2: 1, 1: 2 }; let turn = 0, last = 0; const order = []; let zoneBad = 0, zoneChecked = 0;
   for (let i = 0; i < 3000 && !d.ended; i++) {
     const { events, ask } = d.step(); for (const m of events) if (m.type === T.NEW_TURN) turn++;
     if (!ask) break;
     if (turn !== last && ask.type === T.SELECT_IDLECMD && ask.player === (turn - 1) % 2) {
-      last = turn; const tp = ask.player; const h = d.qloc(Q.CODE | Q.OWNER, L.HAND, tp).filter(Boolean); const act = h.length ? h[0].owner : -1; order.push(nm(act));
+      const tp = ask.player; const opts = [...ask.summons, ...ask.monster_sets, ...ask.spell_sets].filter(c => c.location === L.HAND); if (!opts.length) { d.respond(A.decide('novice', ask, d, ask.player)); continue; } last = turn;
+      const hh = d.qloc(Q.CODE | Q.OWNER, L.HAND, tp); const act = hh[opts[0].sequence].owner; order.push(nm(act));
       for (const p of [0, 1]) { const m = d.qloc(Q.CODE | Q.OWNER, L.MZONE, p);
         m.forEach((c, i) => { if (!c || !c.code) return; zoneChecked++; const normal = i < 7; const expect = p === tp ? act : face[act]; if ((c.owner === expect) !== normal) zoneBad++; }); }
     }

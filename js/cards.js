@@ -32,6 +32,13 @@ function slim(c) {
   };
 }
 
+// Une carte déjà connue en français ne doit jamais repasser en anglais (réponse incomplète du serveur)
+const isFr = c => c && !c.untr && /[éèàùâêîôûç]|\b(le|la|les|du|des|de|aux|vous|votre|cette)\b/i.test(c.desc || '');
+async function store(list) {
+  const out = list.map(c => { const o = S.cards.get(c.id); return isFr(o) && !isFr(c) ? { ...c, name: o.name, desc: o.desc, untr: false, fr5: o.fr5 } : c; });
+  await cardsPut(out); out.forEach(c => S.cards.set(c.id, c)); return out;
+}
+
 async function api(path) {
   const r = await fetch(path, { headers: { accept: 'application/json' } });
   if (r.status === 400 || r.status === 404) return [];
@@ -43,19 +50,16 @@ async function api(path) {
 export async function search(q, filter = {}) {
   const p = new URLSearchParams({ q });
   if (filter.kind) p.set('kind', filter.kind);
-  const list = (await api('/api/search?' + p)).map(slim);
-  await cardsPut(list); list.forEach(c => S.cards.set(c.id, c));
-  return list;
+  return store((await api('/api/search?' + p)).map(slim));
 }
 // Cartes d'un archétype, ou d'un type + attribut (pour le générateur de deck)
-export async function archetype(name) { const l = (await api('/api/arch?name=' + encodeURIComponent(name))).map(slim); await cardsPut(l); l.forEach(c => S.cards.set(c.id, c)); return l; }
-export async function racePool(race, attr) { const l = (await api('/api/pool?race=' + encodeURIComponent(race) + (attr ? '&attr=' + encodeURIComponent(attr) : ''))).map(slim); await cardsPut(l); l.forEach(c => S.cards.set(c.id, c)); return l; }
+export async function archetype(name) { return store((await api('/api/arch?name=' + encodeURIComponent(name))).map(slim)); }
+export async function racePool(race, attr) { const l = (await api('/api/pool?race=' + encodeURIComponent(race) + (attr ? '&attr=' + encodeURIComponent(attr) : ''))).map(slim); return store(l); }
 export async function ensure(ids) {
   const miss = [...new Set(ids.map(Number))].filter(i => !S.cards.has(i));
   for (let i = 0; i < miss.length; i += 40) {
     try {
-      const list = (await api('/api/cards?ids=' + miss.slice(i, i + 40).join(',') + '&v=4')).map(slim);
-      await cardsPut(list); list.forEach(c => S.cards.set(c.id, c));
+      await store((await api('/api/cards?ids=' + miss.slice(i, i + 40).join(',') + '&v=5')).map(slim));
     } catch (e) { break; }
   }
 }
@@ -72,10 +76,9 @@ export async function refreshEnglish(extra = []) {
     for (const id of Object.keys(S.data.collection || {})) used.add(+id);
     extra.forEach(id => used.add(+id));
     // cartes encore en anglais : on redemande le français (YGOPRODeck, sinon Yugipedia) ; une carte jamais sortie en France sera retentée plus tard
-    const ids = [...used].filter(id => { const c = S.cards.get(id); return c && c.fr4 !== 1 && (c.untr || c.name === c.en || !/[éèàùâêîôûç]|\b(le|la|les|du|des|de|aux)\b/i.test(c.desc || '')); });
+    const ids = [...used].filter(id => { const c = S.cards.get(id); return c && c.fr5 !== 1 && (c.untr || c.name === c.en || !/[éèàùâêîôûç]|\b(le|la|les|du|des|de|aux)\b/i.test(c.desc || '')); });
     for (let i = 0; i < ids.length; i += 40) {
-      const list = (await api('/api/cards?ids=' + ids.slice(i, i + 40).join(',') + '&v=4')).map(slim).map(c => Object.assign(c, { fr4: c.untr ? 0 : 1 }));
-      await cardsPut(list); list.forEach(c => S.cards.set(c.id, c));
+      await store((await api('/api/cards?ids=' + ids.slice(i, i + 40).join(',') + '&v=5')).map(slim).map(c => Object.assign(c, { fr5: c.untr ? 0 : 1 })));
     }
     if (ids.length) dispatchEvent(new Event('cards-loaded'));
   } catch (e) {}

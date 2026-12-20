@@ -5,6 +5,13 @@ import { ensure, kind, typeLine } from './cards.js';
 
 const done = new Map();   // id -> URL de l'image française
 const busy = new Map();   // id -> Promise
+const made = new Map();   // id -> texte utilisé pour fabriquer l'image
+// Le français d'une carte est arrivé après coup : on refait son image et on remplace celles déjà affichées
+addEventListener('cards-loaded', () => {
+  for (const [id, d] of made) { const c = S.cards.get(id); if (c && c.desc !== d) { done.delete(id); made.delete(id);
+    document.querySelectorAll('img[data-yc="' + id + '"]').forEach(el => el.removeAttribute('data-ok')); } }
+  hydrate();
+});
 const WHITE_NAME = /xyz|link|spell|trap/;
 const ST_FR = { 'Continuous': 'CONTINUE', 'Quick-Play': 'JEU-RAPIDE', 'Field': 'TERRAIN', 'Equip': 'ÉQUIPEMENT', 'Ritual': 'RITUELLE', 'Counter': 'CONTRE' };
 
@@ -70,7 +77,7 @@ function drawDesc(ctx, txt, x, y, w, h, italic, H) {
 }
 
 async function build(id) {
-  await ensure([id]); const c = S.cards.get(Number(id));
+  await ensure([id]); const c = S.cards.get(Number(id)); made.set(Number(id), c?.desc);
   const im = await loadImg(`/card-img/big/${id}.jpg`);
   if (!c || !c.name) return `/card-img/big/${id}.jpg`;
   try { await document.fonts.load('700 20px Cinzel'); } catch (e) {}

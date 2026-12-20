@@ -100,11 +100,11 @@ const route = async (req, env, ctx) => {
   {
     const url = new URL(req.url); const p = url.pathname;
     try {
-      if (p === '/api/search') return await cached(req, ctx, '/__c/s4?q=' + encodeURIComponent((url.searchParams.get('q') || '').toLowerCase().trim()), 86400, () => search(url));
+      if (p === '/api/search') return await cached(req, ctx, '/__c/s5?q=' + encodeURIComponent((url.searchParams.get('q') || '').toLowerCase().trim()), 86400, () => search(url));
       if (p === '/api/cards') {
         const ids = (url.searchParams.get('ids') || '').split(',').filter(x => /^\d+$/.test(x)).slice(0, 50);
         if (!ids.length) return json({ data: [] });
-        return await cached(req, ctx, '/__c/c3?ids=' + ids.join(','), 86400, async () => {
+        return await cached(req, ctx, '/__c/c4?ids=' + ids.join(','), 86400, async () => {
           const frm = await frIds(ids); const fr = { data: [...frm.values()] };
           const got = new Set((fr.data || []).map(c => String(c.id))); const rest = ids.filter(i => !got.has(i));
           const en = rest.length ? await ygo(('cardinfo.php?id=' + (rest.join(',')))).catch(() => ({ data: [] })) : { data: [] };
@@ -134,7 +134,7 @@ const route = async (req, env, ctx) => {
         const nm = (url.searchParams.get('name') || '').slice(0, 60), race = (url.searchParams.get('race') || '').slice(0, 30), at = (url.searchParams.get('attr') || '').slice(0, 10);
         const q = p === '/api/arch' ? 'archetype=' + encodeURIComponent(nm) : 'race=' + encodeURIComponent(race) + (at ? '&attribute=' + encodeURIComponent(at) : '') + '&num=150&offset=0&sort=new';
         if (p === '/api/arch' ? !nm : !race) return json({ data: [] });
-        return await cached(req, ctx, '/__c/' + p.slice(5) + '2?' + q.toLowerCase(), 86400, async () => {
+        return await cached(req, ctx, '/__c/' + p.slice(5) + '3?' + q.toLowerCase(), 86400, async () => {
           const en = await ygo('cardinfo.php?' + q).catch(() => ({ data: [] }));
           const list = (en.data || []).slice(0, 150); const fr = await frIds(list.map(c => c.id));
           const out = list.map(c => fr.get(c.id) || Object.assign(c, { name_en: c.name, untr: true })); await frYugi(out);

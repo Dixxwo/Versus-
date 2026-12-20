@@ -61,7 +61,7 @@ async function start() {
     const me = { main: expand(verOf(mine).main), extra: expand(verOf(mine).extra) };
     const miss = [...me.main, ...me.extra].filter(i => !hasCard(i));
     if (me.main.length - miss.length < 20) throw new Error('Ton deck doit contenir au moins 20 cartes reconnues par le simulateur');
-    txt('Préparation des cartes…'); await refreshEnglish(); await ensure([...new Set([...me.main, ...me.extra, ...ai.main, ...ai.extra])]).catch(() => {});
+    txt('Préparation des cartes…'); const all = [...new Set([...me.main, ...me.extra, ...ai.main, ...ai.extra])]; await ensure(all).catch(() => {}); await refreshEnglish(all);
     const humanFirst = SET.first === 'me' ? true : SET.first === 'ai' ? false : Math.random() < .5;
     const decksArr = humanFirst ? [me, ai] : [ai, me];
     const duel = new Duel({ seed: Math.floor(Math.random() * 2 ** 31), decks: decksArr });
@@ -113,7 +113,7 @@ async function showBanner(b) {
   const el = document.createElement('div'); el.className = 'sban ' + (b.mine ? 'me' : 'op') + (b.turn ? ' turn' : ''); el.setAttribute('aria-live', 'polite');
   el.innerHTML = `<div class="sban-in"><b>${esc(b.big)}</b><small>${esc(b.small || '')}</small></div>`;
   root.appendChild(el); if (b.turn) { sound('coin'); buzz(15); }
-  await wait(b.turn ? 1300 : 750); el.classList.add('out'); await wait(200); el.remove();
+  await wait(b.turn ? 1500 : 1150); el.classList.add('out'); await wait(200); el.remove();
 }
 function renderChain(fresh) {
   let el = document.getElementById('chainov'); const ch = G?.chain || [];
@@ -302,13 +302,14 @@ function draw() {
   if (ask?.type === T().SELECT_BATTLECMD) { if (ask.to_m2) global.push(['m2', 'Main 2']); if (ask.to_ep) global.push(['ep', 'Fin du tour']); }
   const emzCell = (mySeq, oppSeq) => sm.m[mySeq] || !so.m[oppSeq] ? z(sm, me, 'm', mySeq, { mine: 1 }).replace('class="sz ', 'class="sz emzz ') : z(so, ai, 'm', oppSeq, { opp: 1 }).replace('class="sz ', 'class="sz emzz ');
   const field = so.s[5], myField = sm.s[5];
+  const lastLine = G.log[G.log.length - 1] || ''; const lastMine = /^\W*Tu\s/u.test(lastLine); // ce que je fais s'affiche de mon côté, au-dessus de ma main
   // scènes à jouer : positions de départ notées AVANT de redessiner le plateau
   const an = G.anim?.length ? G.anim : null; const pre = an ? capture(an, el, me) : null; if (an) G.anim = []; const lp0 = G.lpShown || [...d.lp];
   el.innerHTML = `
     <div class="sbar top">${G.oppAv || `<span class="medal" style="width:34px;height:34px;font-size:15px;background:radial-gradient(circle at 35% 30%,#f6c3c8,#a3323f 50%,#4a0f16)">${G.mode === 'train' ? '🎯' : 'IA'}</span>`}<div class="grow" style="min-width:0"><b class="ell">${esc(G.oppName)}</b><div class="mini"><span>Main ${so.hand.length}</span><span>Deck ${so.deck}</span></div></div><div class="slp o num ${G.hit === ai ? 'hit' : ''}">${d.lp[ai] >= 999999 ? '∞' : d.lp[ai]}</div></div>
     <div class="ohand">${so.hand.map((_, i) => `<i style="--r:${(i - (so.hand.length - 1) / 2) * 6}"></i>`).join('')}</div>
-    <div class="slog" aria-live="polite">${G.rask || G.waitHost || G.thinking ? `<span class="spin"></span> ${esc(G.oppName)} réfléchit…` : esc(G.log[G.log.length - 1] || '')}</div>
-    <div class="sfield"><div class="sboard ${aura()}"><i class="sslab" aria-hidden="true"><i class="sedge"></i><i class="aura op"></i><i class="aura me"></i></i>
+    <div class="slog" aria-live="polite">${G.rask || G.waitHost || G.thinking ? `<span class="spin"></span> ${esc(G.oppName)} réfléchit…` : lastMine ? '' : esc(lastLine)}</div>
+    <div class="sfield"><div class="sboard ${aura()}"><i class="sslab" aria-hidden="true">${SLAB}<i class="aura op"></i><i class="aura me"></i></i>
       <div class="srow">${pile('DECK', so.deck, ai, L().DECK, { opp: 1, back: 1 })}${rowO(i => z(so, ai, 's', i, { opp: 1 }))}${pile('EXTRA', so.extra.filter(Boolean).length, ai, L().EXTRA, { opp: 1, back: 1 })}</div>
       <div class="srow">${pile('CIM.', so.grave, ai, L().GRAVE, { opp: 1 })}${rowO(i => z(so, ai, 'm', i, { opp: 1 }))}<div class="sz o side" data-zone="${key(ai, L().SZONE, 5)}">${cardEl(field, key(ai, L().SZONE, 5), null, { opp: 1 })}<b>TERRAIN</b></div></div>
       <div class="srow emz">${pile('BANNIES', so.banished, ai, L().REMOVED, { opp: 1 })}<div class="sz none"></div>${emzCell(5, 6)}<div class="sz none"></div>${emzCell(6, 5)}<div class="sz none"></div>${pile('BANNIES', sm.banished, me, L().REMOVED)}</div>
@@ -316,6 +317,7 @@ function draw() {
       <div class="srow">${pile('EXTRA', sm.extra, me, L().EXTRA, { back: 1 })}${rowM(i => z(sm, me, 's', i, { mine: 1 }))}${pile('DECK', sm.deck, me, L().DECK, { back: 1 })}</div>
     </div>
     <div class="sphase">${['PIOCHE', 'STANDBY', 'MAIN 1', 'COMBAT', 'MAIN 2', 'FIN'].map(p => `<span class="${p === ph ? 'on' : ''}">${p}</span>`).join('')}</div></div>
+    <div class="slog me" aria-live="polite">${lastMine && !(G.rask || G.waitHost || G.thinking) ? esc(lastLine) : ''}</div>
     <div class="sglob">${G.ask && ![T().SELECT_IDLECMD, T().SELECT_BATTLECMD].includes(G.ask.type) ? '<button class="pg sm" data-g="reopen">⚡ Répondre</button>' : ''}${G.mode === 'train' ? '<button class="pg sm dark" data-g="reset">🔄 Nouvelle main</button>' : ''}${!myTurn && !G.ask ? `<span class="sb">Tour de ${esc(G.oppName)}…</span>` : ''}</div>
     ${phaseBtn(ph, myTurn, global)}
     <div class="shand">${myHand}</div>
@@ -325,7 +327,8 @@ function draw() {
   const snap = {}; [[sm, me], [so, ai]].forEach(([s, p]) => { s.m.forEach((c, i) => { if (c) snap[key(p, L().MZONE, i)] = c.code + ':' + c.position; }); s.s.forEach((c, i) => { if (c) snap[key(p, L().SZONE, i)] = c.code + ':' + c.position; }); });
   G.prev = snap; G.flash = null; G.hit = null;
   if (an) {
-    conceal(an, el, me); const lpd = v => v >= 999999 ? '∞' : v;
+    (G.scenesLog ||= []).push(an.map(x => x.k + (x.k === 'ban' ? ':' + x.big : '')).join(', ')); if (G.scenesLog.length > 30) G.scenesLog.shift();
+    conceal(an, el, me, pre); const lpd = v => v >= 999999 ? '∞' : v;
     if (an.some(x => x.k === 'lp')) { const a = el.querySelector('.slp:not(.o)'), b = el.querySelector('.slp.o'); if (a) a.textContent = lpd(lp0[me]); if (b) b.textContent = lpd(lp0[ai]); }
     const g = G; const prev = G.animP || Promise.resolve();
     G.animP = prev.then(() => g === G && direct(an, pre, document.getElementById('sim') || el, me, animSpeed(), { lp0, ban: showBanner, chain: chainStep, present, end: () => { if (g !== G) return; g.lpShown = [...g.duel.lp]; const r = document.getElementById('sim'); if (r && !busy()) { const a = r.querySelector('.slp:not(.o)'), b = r.querySelector('.slp.o'); if (a) a.textContent = lpd(g.duel.lp[me]); if (b) b.textContent = lpd(g.duel.lp[ai]); } } })).catch(e => console.warn(e));
@@ -337,6 +340,8 @@ function draw() {
   if (G.mode === 'host') pushView();
 }
 // Bouton rond des phases : affiche la phase actuelle, s'ouvre sur la liste des phases
+// épaisseur du plateau : plusieurs couches empilées en profondeur (vrai volume 3D, la tranche fait partie du plateau)
+const SLAB = Array.from({ length: 12 }, (_, k) => `<i class="sx" style="--k:${k + 1}"></i>`).join('');
 const PHASES = [['PIOCHE', 'Draw Phase', 'DP'], ['STANDBY', 'Standby Phase', 'SP'], ['MAIN 1', 'Main Phase 1', 'M1'], ['COMBAT', 'Battle Phase', 'BP'], ['MAIN 2', 'Main Phase 2', 'M2'], ['FIN', 'End Phase', 'EP']];
 const PH_GO = { 'COMBAT': 'bp', 'MAIN 2': 'm2', 'FIN': 'ep' };
 function phaseBtn(ph, myTurn, global) {
@@ -424,7 +429,7 @@ function openAsk(m) {
   }
   if (m.type === t.SELECT_EFFECTYN || m.type === t.SELECT_YESNO) {
     const code = m.code || Number(BigInt(m.description || 0) >> 20n); const q = frDesc(m.description); const fxq = fxText(m.description, code);
-    return askSheet(`${code ? `<div class="center"><img class="ask-img" src="${img(code)}" alt=""></div><div class="gt h2 center" style="margin:8px 0 2px">${esc(nameOf(code))}</div>${fxq ? `<div class="ctx-fx big">⚡ Effet proposé :<br>${esc(fxq)}</div>` : ''}<details class="ask-more"><summary>Texte complet de la carte</summary><p class="ask-desc">${esc(S.cards.get(+code)?.desc || '')}</p></details>` : ''}<p class="center" style="margin:6px 0 14px">${esc(q || (m.type === t.SELECT_EFFECTYN ? 'Activer cet effet ?' : 'Confirmer ?'))}</p><div class="row" style="gap:10px"><button class="pg md grow" data-y="1">Oui</button><button class="pg md dark grow" data-y="0">Non</button></div>`,
+    return askSheet(`${code ? `<div class="center"><img class="ask-img" src="${img(code)}" alt=""></div><div class="gt h2 center" style="margin:8px 0 2px">${esc(nameOf(code))}</div>${S.cards.get(+code)?.untr ? '<div class="nofr center">Pas encore sortie en France · texte original</div>' : ''}${fxq ? `<div class="ctx-fx big">⚡ Effet proposé :<br>${esc(fxq)}</div><details class="ask-more"><summary>Texte complet de la carte</summary><p class="ask-desc">${esc(S.cards.get(+code)?.desc || '')}</p></details>` : `<div class="ctx-fx big ask-scroll">⚡ Effet de la carte :<br>${esc(S.cards.get(+code)?.desc || '')}</div>`}` : ''}<p class="center" style="margin:6px 0 14px">${esc(q || (m.type === t.SELECT_EFFECTYN ? 'Activer cet effet ?' : 'Confirmer ?'))}</p><div class="row" style="gap:10px"><button class="pg md grow" data-y="1">Oui</button><button class="pg md dark grow" data-y="0">Non</button></div>`,
       el => el.addEventListener('click', e => { const b = e.target.closest('[data-y]'); if (b) answer({ type: m.type === t.SELECT_EFFECTYN ? r.SELECT_EFFECTYN : r.SELECT_YESNO, yes: b.dataset.y === '1' }); }));
   }
   if (m.type === t.SELECT_OPTION) {
@@ -559,7 +564,7 @@ async function startTraining() {
     await loadAll(p => { const e = document.getElementById('sldb'); if (e) e.style.width = Math.round(p * 100) + '%'; txt('Chargement du moteur… ' + Math.round(p * 100) + ' %'); });
     const me = { main: expand(verOf(mine).main), extra: expand(verOf(mine).extra) };
     if (me.main.filter(hasCard).length < 20) throw new Error('Ton deck doit contenir au moins 20 cartes reconnues par le simulateur');
-    txt('Préparation des cartes…'); await refreshEnglish(); await ensure([...new Set([...me.main, ...me.extra, DUMMY, ...FIELDS.full.cards.map(c => c[0])])]).catch(() => {});
+    txt('Préparation des cartes…'); const all = [...new Set([...me.main, ...me.extra, DUMMY, ...FIELDS.full.cards.map(c => c[0])])]; await ensure(all).catch(() => {}); await refreshEnglish(all);
     TR.run = { me, mine };
     newTrainingDuel(); go('#/simplay');
   } catch (e) { toast(e.message || 'Impossible de lancer l’entraînement'); if (b) b.disabled = false; if (ld) ld.hidden = true; }
@@ -658,7 +663,7 @@ async function onlineStart() {
     var coin = () => { const win = Math.random() < .5 ? me.id : opp.id; net.send('m', pack({ t: 'coin', win })); coinShow(win === me.id, win === me.id ? f => begin(f) : null); if (win !== me.id) wt(opp.pseudo + ' choisit qui commence…'); };
     var begin = async f => {
       if (first != null) return; first = f; document.getElementById('coinov')?.remove(); wt('Mélange des decks…');
-      await ensure([...new Set([...myDeck.main, ...myDeck.extra, ...oppDeck.main, ...oppDeck.extra])]).catch(() => {});
+      { const all = [...new Set([...myDeck.main, ...myDeck.extra, ...oppDeck.main, ...oppDeck.extra])]; await ensure(all).catch(() => {}); await refreshEnglish(all); }
       const meFirst = f === 'me'; const duel = new Duel({ seed: Math.floor(Math.random() * 2 ** 31), decks: meFirst ? [myDeck, oppDeck] : [oppDeck, myDeck], lp });
       G = { ...G0, mode: 'host', duel, me: meFirst ? 0 : 1, ai: meFirst ? 1 : 0, rlog: [], seq: 0, rask: null, mounted: true };
       R.simplay.mount();

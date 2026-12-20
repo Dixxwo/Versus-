@@ -54,7 +54,7 @@ export async function ensure(ids) {
   const miss = [...new Set(ids.map(Number))].filter(i => !S.cards.has(i));
   for (let i = 0; i < miss.length; i += 40) {
     try {
-      const list = (await api('/api/cards?ids=' + miss.slice(i, i + 40).join(',') + '&v=3')).map(slim);
+      const list = (await api('/api/cards?ids=' + miss.slice(i, i + 40).join(',') + '&v=4')).map(slim);
       await cardsPut(list); list.forEach(c => S.cards.set(c.id, c));
     } catch (e) { break; }
   }
@@ -66,13 +66,15 @@ export function archetypes() {
 }
 
 // Cartes gardées en mémoire sous leur nom anglais : on redemande leur version française (au démarrage)
-export async function refreshEnglish() {
+export async function refreshEnglish(extra = []) {
   try {
     const used = new Set(S.data.decks.flatMap(d => d.vers.flatMap(v => ['main', 'extra', 'side'].flatMap(z => Object.keys(v[z] || {}).map(Number)))));
     for (const id of Object.keys(S.data.collection || {})) used.add(+id);
-    const ids = [...used].filter(id => { const c = S.cards.get(id); return c && c.fr3 !== 1 && (c.untr || c.name === c.en || !/[éèàùâêîôûç]|\b(le|la|les|du|des|de|aux)\b/i.test(c.desc || '')); });
+    extra.forEach(id => used.add(+id));
+    // cartes encore en anglais : on redemande le français (YGOPRODeck, sinon Yugipedia) ; une carte jamais sortie en France sera retentée plus tard
+    const ids = [...used].filter(id => { const c = S.cards.get(id); return c && c.fr4 !== 1 && (c.untr || c.name === c.en || !/[éèàùâêîôûç]|\b(le|la|les|du|des|de|aux)\b/i.test(c.desc || '')); });
     for (let i = 0; i < ids.length; i += 40) {
-      const list = (await api('/api/cards?ids=' + ids.slice(i, i + 40).join(',') + '&v=3')).map(slim).map(c => Object.assign(c, { fr3: 1 }));
+      const list = (await api('/api/cards?ids=' + ids.slice(i, i + 40).join(',') + '&v=4')).map(slim).map(c => Object.assign(c, { fr4: c.untr ? 0 : 1 }));
       await cardsPut(list); list.forEach(c => S.cards.set(c.id, c));
     }
     if (ids.length) dispatchEvent(new Event('cards-loaded'));

@@ -24,6 +24,8 @@ function seen(m, v) {
   return wasPublic || to.controller === v; // main, Deck, Extra Deck face cachée
 }
 
+// la carte était-elle visible pour ce joueur à son départ ?
+function seenFrom(m, v) { const f = m.from; if (f.location === LOC.HAND || f.location === LOC.DECK) return f.controller === v; if (isField(f.location) || f.location === LOC.REMOVED || f.location === LOC.EXTRA) return !(f.position & FACEDOWN) || f.controller === v; return true; }
 // messages du moteur -> événements d'animation pour le joueur v
 export function collect(events, v) {
   const out = [];
@@ -38,7 +40,8 @@ export function collect(events, v) {
       const f = m.from, t = m.to; if (!f.location && !t.location) return;
       const ov = t.overlay_sequence != null; const fromOv = f.overlay_sequence != null;
       const code = seen(m, v) ? m.card : 0;
-      const it = { k: 'move', code, from: [f.controller, f.location, fromOv ? -1 : f.sequence], to: [t.controller, t.location, t.sequence], down: !!(t.position & FACEDOWN), def: !!(t.position & DEFENSE) };
+      const it = { k: 'move', code, from: [f.controller, f.location, fromOv ? -1 : f.sequence], to: [t.controller, t.location, t.sequence], down: !!(t.position & FACEDOWN), def: !!(t.position & DEFENSE), fdown: isField(f.location) && !!(f.position & FACEDOWN), fdef: f.location === LOC.MZONE && !!(f.position & DEFENSE) };
+      if (it.fdown && !seenFrom(m, v)) it.fcode = 0; else it.fcode = m.card;
       if (m.reason & R.DESTROY) it.destroy = 1;
       if (ov) it.to = [t.controller, LOC.MZONE, t.sequence], it.overlay = 1;
       if (m.reason & R.MATERIAL || (m.reason & R.RELEASE && (m.reason & R.SUMMON || m.reason & R.SPSUMMON))) {
@@ -64,7 +67,7 @@ export function collect(events, v) {
     else if (m.type === T.SHUFFLE_DECK) out.push({ k: 'shuffle', pile: m.player + ':' + LOC.DECK });
     else if (m.type === T.SHUFFLE_EXTRA) out.push({ k: 'shuffle', pile: m.player + ':' + LOC.EXTRA });
   });
-  return out;
+  return [...out]; // tableau neuf : le marquage automatique des index ne doit pas toucher aux scènes ajoutées ensuite
 }
 
 // élément qui représente un emplacement à l'écran
@@ -86,12 +89,24 @@ export function capture(list, root, me) {
 }
 
 // pendant les bandeaux de tour/phase : on cache les cartes qui vont arriver, pour ne pas les montrer avant leur animation
-export function conceal(list, root, me) {
-  for (const it of list) {
+const STAND = new WeakMap();
+export function conceal(list, root, me, pre) {
+  list.forEach((it, i) => {
     if (it.k === 'draw') (it.p === me ? [...root.querySelectorAll('.shand .hcd')] : [...root.querySelectorAll('.ohand i')]).slice(-it.codes.length).forEach(e => { e.style.visibility = 'hidden'; });
-    else if (it.k === 'move' && !it.conv && !it.overlay) { const [c, l, s] = it.to; const e = isField(l) ? root.querySelector(`[data-zone="${key(c, l, s)}"] .scd`) : l === LOC.HAND ? spot(root, me, c, l, s) : null; if (e && e !== root.querySelector('.shand') && e !== root.querySelector('.ohand')) e.style.visibility = 'hidden'; }
-  }
+    else if (it.k === 'move') {
+      const [c, l, s] = it.to;
+      if (!it.conv && !it.overlay) { const e = isField(l) ? root.querySelector(`[data-zone="${key(c, l, s)}"] .scd`) : l === LOC.HAND ? spot(root, me, c, l, s) : null; if (e && e !== root.querySelector('.shand') && e !== root.querySelector('.ohand')) e.style.visibility = 'hidden'; }
+      if (l === LOC.GRAVE || l === LOC.REMOVED) { const t = root.querySelector(`[data-pile="${c}:${l}"] > .scd`); if (t) t.style.visibility = 'hidden'; }
+      // la carte reste visible à son point de départ (terrain ou main) jusqu'à son animation : pas de « doublure »
+      const a = pre && pre[i]; const fl = it.from[1];
+      if (a && (isField(fl) || fl === LOC.HAND) && !STAND.has(it)) {
+        const g = ghost(it.fcode ?? it.code, a.w, a.h, it.fdown || !(it.fcode ?? it.code)); g.classList.add('stand');
+        g.style.transform = `translate(${a.x - a.w / 2}px,${a.y - a.h / 2}px)${it.fdef ? ' rotate(90deg) scale(.86)' : ''}`; STAND.set(it, g);
+      }
+    }
+  });
 }
+const unstand = it => { const g = STAND.get(it); if (g) { g.remove(); STAND.delete(it); } };
 let layer = null; const running = []; const pending = new Set(); let hurried = false;
 function getLayer() { if (!layer || !layer.isConnected) { layer = document.createElement('div'); layer.className = 'flyl'; layer.setAttribute('aria-hidden', 'true'); document.body.appendChild(layer); } return layer; }
 const img = (code, big) => `/card-img/${big ? 'big' : 'small'}/${code}.jpg`;
@@ -120,7 +135,7 @@ function fly(a, b, o) {
   const mx = (x0 + x1) / 2, my = Math.min(y0, y1) - 26 * lift;
   const kf = [];
   if (o.destroy) kf.push({ transform: `translate(${x0}px,${y0}px) scale(${s0})`, offset: 0 }, { transform: `translate(${x0 - 3}px,${y0}px) scale(${s0}) rotate(-3deg)`, offset: .08 }, { transform: `translate(${x0 + 3}px,${y0}px) scale(${s0}) rotate(3deg)`, offset: .16 }, { transform: `translate(${x0}px,${y0}px) scale(${s0})`, offset: .24 });
-  else kf.push({ transform: `translate(${x0}px,${y0}px) scale(${s0}) ${flipFrom}`, offset: 0 });
+  else kf.push({ transform: `translate(${x0}px,${y0}px) scale(${s0}) rotate(${o.fromRot || 0}deg) ${flipFrom}`, offset: 0 });
   kf.push({ transform: `translate(${mx}px,${my}px) scale(${lift}) rotate(${rot / 2}deg) ${o.flip ? 'rotateY(90deg)' : ''}`, offset: o.destroy ? .6 : .45 });
   kf.push({ transform: `translate(${x1}px,${y1}px) scale(${o.shrink ?? 1}) rotate(${rot}deg) ${flipTo}`, opacity: o.fade ? 0 : 1, offset: 1 });
   const an = anim(g, kf, { duration: dur, delay: o.delay || 0, easing: 'cubic-bezier(.3,.6,.2,1)' });
@@ -167,8 +182,11 @@ export function play(list, pre, root, me, speed = 1) {
       const dur = it.conv ? 560 : toGy || toBan ? 640 : isSum ? 560 : 600;
       const o = { code: it.code, back: it.down || !it.code, dur, rot: toGy ? 14 : toBan ? -10 : 0, destroy: !!it.destroy, banish: toBan, fade: !!it.conv || toBan, shrink: it.conv ? .35 : toBan ? .7 : 1, lift: isSum ? 1.45 : 1.2, delay: 0 };
       if (real) hide(real, (start + dur + (it.destroy ? 260 : 0)) * sp + 30);
-      setTimeout(() => { sound(isSum ? 'card' : toGy || it.destroy ? 'hit' : 'card'); fly(a, b, o); }, start * sp);
-      if (isSum) setTimeout(() => { burst(b, SUMC[it.sum] || '#f0cf7f', ['ritual', 'fusion', 'synchro', 'xyz', 'link'].includes(it.sum)); if (real) anim(real, [{ transform: 'translateZ(30px) scale(1.18)' }, { transform: 'translateZ(0) scale(.96)', offset: .7 }, { transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'none' }); }, (start + dur) * sp);
+      const pileTop = (toGy || toBan) ? dest.querySelector(':scope > .scd') : null; if (pileTop) hide(pileTop, (start + dur) * sp + 30);
+      if (tl === LOC.MZONE && it.def && !it.conv && !it.overlay) { o.rot = 90; o.shrink = .86; }
+      if (it.fdef) o.fromRot = 90;
+      setTimeout(() => { unstand(it); sound(isSum ? 'card' : toGy || it.destroy ? 'hit' : 'card'); fly(a, b, o); }, start * sp);
+      if (isSum) setTimeout(() => { burst(b, SUMC[it.sum] || '#f0cf7f', ['ritual', 'fusion', 'synchro', 'xyz', 'link'].includes(it.sum)); if (real) { const base = tl === LOC.MZONE && it.def ? 'rotate(90deg) scale(.86)' : ''; anim(real, [{ transform: `${base} translateZ(30px) scale(1.18)` }, { transform: `${base} translateZ(0) scale(.96)`, offset: .7 }, { transform: base || 'none' }], { duration: 380, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'none' }); } }, (start + dur) * sp);
       if (it.conv) matEnd = Math.max(matEnd, start + dur);
       t = start + (it.conv ? 90 : 220); end = Math.max(end, start + dur + (isSum ? 400 : 0));
     } else if (it.k === 'pos' || it.k === 'flip') {
@@ -230,11 +248,11 @@ export async function direct(list, pre, root, me, speed, hooks) {
       } else await play([it], [pre[i]], root, me, speed);
       i++;
     }
-  } finally { if (cur === mine) { cur = null; hurried = false; } hooks.end?.(); }
+  } finally { list.forEach(unstand); if (cur === mine) { cur = null; hurried = false; } hooks.end?.(); }
 }
 // le plateau a été redessiné pendant une scène : on recache ce qui n'est pas encore arrivé
 export function afterRender(root) {
-  if (!cur) return; cur.root = root; conceal(cur.list.slice(cur.idx), root, cur.me);
+  if (!cur) return; cur.root = root; conceal(cur.list.slice(cur.idx), root, cur.me, null);
   if (cur.lp) { const mineEl = root.querySelector('.slp:not(.o)'), oppEl = root.querySelector('.slp.o'); if (mineEl) mineEl.textContent = cur.lp[cur.me] >= 999999 ? '∞' : cur.lp[cur.me]; if (oppEl) oppEl.textContent = cur.lp[1 - cur.me] >= 999999 ? '∞' : cur.lp[1 - cur.me]; }
 }
 // points de vie qui défilent

@@ -918,3 +918,19 @@ a.pn.row-p{text-decoration:none;color:inherit}
 .aura.me{box-shadow:0 0 0 2px rgba(90,170,255,.65),0 0 30px rgba(70,150,255,.6)}
 .sedge{height:22px}
 .sslab{box-shadow:inset 0 0 0 1px #3d2a10,inset 0 0 0 2px #e9c46f,inset 0 0 0 3px #7a5420,inset 0 1px 0 4px rgba(255,240,200,.25),inset 0 0 26px rgba(0,0,0,.85),0 3px 0 #c99a48,0 6px 0 #6b4a1c,0 9px 0 #2a1a08,0 30px 34px -6px rgba(0,0,0,.9)}
+/* v41 : animations (cartes volantes au-dessus du plateau) */
+.flyl{position:fixed;inset:0;z-index:35;pointer-events:none;perspective:900px;overflow:hidden}
+.fly{position:absolute;left:0;top:0;transform-style:preserve-3d;will-change:transform}
+.fly>i{position:absolute;inset:0;border-radius:4px;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden;box-shadow:0 1px 0 #e8c574,0 3px 0 #8a6224,0 18px 26px rgba(0,0,0,.6)}
+.fly .ff{background:#120c06}.fly .ff img{width:100%;height:100%;object-fit:cover;display:block}
+.fly .fb{transform:rotateY(180deg);border:1px solid #c99540;background:repeating-linear-gradient(45deg,rgba(240,207,127,.08) 0 3px,transparent 3px 7px),radial-gradient(circle at 50% 50%,#7a4a14 0 18%,#2a1a0a 19% 34%,#5b3a12 35% 37%,#1a0f06 38%)}
+.fly.back .ff{display:none}.fly.back .fb{transform:none}
+.fly .flash-red{position:absolute;inset:0;border-radius:4px;background:radial-gradient(circle,rgba(255,90,90,.75),rgba(180,20,40,.35));animation:flashRed .45s ease-out 2;opacity:0;backface-visibility:visible}
+@keyframes flashRed{30%{opacity:1}100%{opacity:0}}
+.fly.banish::after{content:"";position:absolute;inset:-2px;border-radius:5px;background:radial-gradient(circle,#fff,rgba(190,220,255,.6) 60%,transparent);animation:banishGlow .6s ease-in forwards;opacity:0}
+@keyframes banishGlow{to{opacity:1}}
+.burst{position:absolute;width:64px;height:64px;border-radius:50%;border:3px solid var(--c);box-shadow:0 0 18px var(--c),inset 0 0 14px var(--c)}
+.burst.big{width:90px;height:90px;border-width:4px;box-shadow:0 0 26px var(--c),0 0 60px var(--c),inset 0 0 22px var(--c)}
+.reveal{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;gap:10px;perspective:900px;background:radial-gradient(circle,rgba(0,0,0,.55),transparent 70%)}
+.reveal .fly.rv{position:relative;width:min(34vw,170px);aspect-ratio:.69;height:auto}
+.scd.lifting{box-shadow:0 0 0 2px #fff,0 0 24px rgba(255,255,255,.9),0 22px 26px rgba(0,0,0,.6)!important;z-index:6}

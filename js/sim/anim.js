@@ -1,0 +1,211 @@
+// Animations du plateau : le moteur décide, les animations racontent.
+// 1) collect() traduit les messages du moteur en événements simples (sans jamais révéler une carte cachée au joueur qui regarde)
+// 2) capture() note où se trouvaient les cartes AVANT que le plateau soit redessiné
+// 3) play() fait voler des copies des cartes dans un calque au-dessus du plateau, puis rend la main au duel
+import { S } from '../core.js';
+import { sound } from '../fx.js';
+
+const LOC = { DECK: 1, HAND: 2, MZONE: 4, SZONE: 8, GRAVE: 16, REMOVED: 32, EXTRA: 64 };
+const FACEDOWN = 10, DEFENSE = 12;
+const R = { DESTROY: 0x1, RELEASE: 0x2, MATERIAL: 0x8, SUMMON: 0x10, BATTLE: 0x20, SPSUMMON: 0x800, FUSION: 0x40000, SYNCHRO: 0x80000, RITUAL: 0x100000, XYZ: 0x200000, LINK: 0x10000000 };
+const T = { MOVE: 50, POS_CHANGE: 53, SET: 54, SUMMONING: 60, SPSUMMONING: 62, FLIPSUMMONING: 64, CHAINING: 70, DRAW: 90, ATTACK: 110, CONFIRM_CARDS: 31, SHUFFLE_DECK: 32, SHUFFLE_EXTRA: 39 };
+const key = (c, l, s) => c + ':' + l + ':' + s;
+const rm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const isField = l => l === LOC.MZONE || l === LOC.SZONE;
+const frame = code => String(S.cards.get(+code)?.frameType || '');
+
+// la carte est-elle visible pour ce joueur à son arrivée ?
+function seen(m, v) {
+  const to = m.to, from = m.from;
+  const wasPublic = from.location === LOC.GRAVE || (from.location === LOC.REMOVED && !(from.position & FACEDOWN)) || (isField(from.location) && !(from.position & FACEDOWN));
+  if (to.location === LOC.GRAVE) return true;
+  if (to.location === LOC.REMOVED || isField(to.location)) return !(to.position & FACEDOWN) || to.controller === v;
+  if (to.location === LOC.EXTRA && !(to.position & FACEDOWN)) return true;
+  return wasPublic || to.controller === v; // main, Deck, Extra Deck face cachée
+}
+
+// messages du moteur -> événements d'animation pour le joueur v
+export function collect(events, v) {
+  const out = [];
+  // d'abord : où va chaque monstre invoqué depuis l'Extra Deck ou par Rituel (pour faire converger ses matériaux)
+  const summonAt = [];
+  events.forEach((m, i) => { if (m.type === T.MOVE && m.to && m.to.location === LOC.MZONE && m.to.overlay_sequence == null && (m.from.location === LOC.EXTRA || /ritual/.test(frame(m.card)))) summonAt.push([i, key(m.to.controller, LOC.MZONE, m.to.sequence)]); });
+  events.forEach((m, i) => {
+    if (m.type === T.DRAW) out.push({ k: 'draw', p: m.player, codes: m.player === v ? m.drawn.map(d => d.code) : m.drawn.map(() => 0) });
+    else if (m.type === T.MOVE && m.from && m.to) {
+      const f = m.from, t = m.to; if (!f.location && !t.location) return;
+      const ov = t.overlay_sequence != null; const fromOv = f.overlay_sequence != null;
+      const code = seen(m, v) ? m.card : 0;
+      const it = { k: 'move', code, from: [f.controller, f.location, fromOv ? -1 : f.sequence], to: [t.controller, t.location, t.sequence], down: !!(t.position & FACEDOWN), def: !!(t.position & DEFENSE) };
+      if (m.reason & R.DESTROY) it.destroy = 1;
+      if (ov) it.to = [t.controller, LOC.MZONE, t.sequence], it.overlay = 1;
+      if (m.reason & R.MATERIAL || (m.reason & R.RELEASE && (m.reason & R.SUMMON || m.reason & R.SPSUMMON))) {
+        const s = summonAt.find(([j]) => j > i); if (s) it.conv = s[1]; else if (m.reason & R.RELEASE) it.tribute = 1;
+      }
+      if (t.location === LOC.MZONE && !ov) {
+        const fr = frame(m.card);
+        it.sum = f.location === LOC.EXTRA ? (/fusion/.test(fr) ? 'fusion' : /synchro/.test(fr) ? 'synchro' : /xyz/.test(fr) ? 'xyz' : /link/.test(fr) ? 'link' : 'special')
+          : /ritual/.test(fr) && f.location === LOC.HAND && (m.reason & R.SPSUMMON) ? 'ritual'
+          : (m.reason & R.SPSUMMON) || f.location !== LOC.HAND ? 'special' : it.down ? 'set' : 'normal';
+      } else if (t.location === LOC.SZONE && f.location === LOC.HAND) it.sum = it.down ? 'set' : 'spell';
+      out.push(it);
+    }
+    else if (m.type === T.POS_CHANGE && isField(m.location)) {
+      const k = key(m.controller, m.location, m.sequence);
+      if ((m.prev_position & FACEDOWN) && !(m.position & FACEDOWN)) out.push({ k: 'flip', at: k });
+      else if (!!(m.prev_position & DEFENSE) !== !!(m.position & DEFENSE)) out.push({ k: 'pos', at: k, def: !!(m.position & DEFENSE) });
+    }
+    else if (m.type === T.FLIPSUMMONING && isField(m.location)) out.push({ k: 'flip', at: key(m.controller, m.location, m.sequence) });
+    else if (m.type === T.CHAINING) out.push({ k: 'act', at: key(m.controller, m.location, m.sequence), hand: m.location === LOC.HAND, code: m.code, p: m.controller });
+    else if (m.type === T.ATTACK) { const a = m.card, d = m.target; out.push({ k: 'atk', from: key(a.controller, LOC.MZONE, a.sequence), to: d ? key(d.controller, LOC.MZONE, d.sequence) : null, side: a.controller }); }
+    else if (m.type === T.CONFIRM_CARDS && m.cards?.length) out.push({ k: 'reveal', codes: m.cards.map(c => c.code).slice(0, 5) });
+    else if (m.type === T.SHUFFLE_DECK) out.push({ k: 'shuffle', pile: m.player + ':' + LOC.DECK });
+    else if (m.type === T.SHUFFLE_EXTRA) out.push({ k: 'shuffle', pile: m.player + ':' + LOC.EXTRA });
+  });
+  return out;
+}
+
+// élément qui représente un emplacement à l'écran
+function spot(root, me, c, l, s) {
+  if (isField(l)) return root.querySelector(`[data-zone="${key(c, l, s)}"]`);
+  if (l === LOC.HAND) return c === me ? (s >= 0 && root.querySelectorAll('.shand .hcd')[s]) || root.querySelector('.shand') : (s >= 0 && root.querySelectorAll('.ohand i')[s]) || root.querySelector('.ohand');
+  return root.querySelector(`[data-pile="${c}:${l}"]`);
+}
+const box = el => { if (!el) return null; const r = el.getBoundingClientRect(); return r.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height } : null; };
+
+// positions de départ, lues sur le plateau AVANT qu'il soit redessiné
+export function capture(list, root, me) {
+  return list.map(it => {
+    if (it.k === 'move') return box(it.from[2] < 0 ? root.querySelector(`[data-zone="${key(it.from[0], LOC.MZONE, 0)}"]`) : spot(root, me, ...it.from));
+    if (it.k === 'draw') return box(spot(root, me, it.p, LOC.DECK));
+    if (it.k === 'act' && it.hand) return box(spot(root, me, it.p, LOC.HAND, +String(it.at).split(':')[2]));
+    return null;
+  });
+}
+
+// pendant les bandeaux de tour/phase : on cache les cartes qui vont arriver, pour ne pas les montrer avant leur animation
+export function conceal(list, root, me) {
+  for (const it of list) {
+    if (it.k === 'draw') (it.p === me ? [...root.querySelectorAll('.shand .hcd')] : [...root.querySelectorAll('.ohand i')]).slice(-it.codes.length).forEach(e => { e.style.visibility = 'hidden'; });
+    else if (it.k === 'move' && !it.conv && !it.overlay) { const [c, l, s] = it.to; const e = isField(l) ? root.querySelector(`[data-zone="${key(c, l, s)}"] .scd`) : l === LOC.HAND ? spot(root, me, c, l, s) : null; if (e && e !== root.querySelector('.shand') && e !== root.querySelector('.ohand')) e.style.visibility = 'hidden'; }
+  }
+}
+let layer = null; const running = []; const pending = new Set(); let hurried = false;
+function getLayer() { if (!layer || !layer.isConnected) { layer = document.createElement('div'); layer.className = 'flyl'; layer.setAttribute('aria-hidden', 'true'); document.body.appendChild(layer); } return layer; }
+const img = (code, big) => `/card-img/${big ? 'big' : 'small'}/${code}.jpg`;
+function ghost(code, w, h, back) {
+  const g = document.createElement('div'); g.className = 'fly'; g.style.width = w + 'px'; g.style.height = h + 'px';
+  g.innerHTML = `<i class="ff">${code ? `<img src="${img(code)}" alt="">` : ''}</i><i class="fb"></i>`;
+  if (back || !code) g.classList.add('back'); getLayer().appendChild(g); return g;
+}
+const track = a => { running.push(a); if (hurried) a.playbackRate = 4; a.finished.catch(() => {}).then(() => { const i = running.indexOf(a); if (i >= 0) running.splice(i, 1); }); return a; };
+const anim = (el, kf, o) => track(el.animate(kf, { fill: 'both', ...o }));
+const hide = (el, ms) => { if (!el) return; el.style.visibility = 'hidden'; setTimeout(() => { el.style.visibility = ''; }, ms); };
+const SUMC = { normal: '#f0cf7f', set: '#c9a35a', special: '#fff1c4', ritual: '#5aa9ff', fusion: '#b66bff', synchro: '#ffffff', xyz: '#8f8f9a', link: '#3d7bff', spell: '#3fd2a0' };
+
+function burst(at, color, big) {
+  if (!at) return; const b = document.createElement('i'); b.className = 'burst' + (big ? ' big' : ''); b.style.left = at.x + 'px'; b.style.top = at.y + 'px'; b.style.setProperty('--c', color);
+  getLayer().appendChild(b); const a = anim(b, [{ transform: 'translate(-50%,-50%) scale(.3)', opacity: .95 }, { transform: `translate(-50%,-50%) scale(${big ? 2.6 : 1.8})`, opacity: 0 }], { duration: big ? 700 : 520, easing: 'cubic-bezier(.2,.7,.3,1)' }); a.finished.then(() => b.remove(), () => b.remove());
+}
+
+// un vol de carte : départ a, arrivée b, avec un arc vers le haut (la carte se soulève)
+function fly(a, b, o) {
+  if (!a || !b) return 0;
+  const g = ghost(o.code, b.w, b.h, o.back);
+  const s0 = Math.max(.5, Math.min(1.6, a.w / b.w)), lift = o.lift ?? 1.25, dur = o.dur || 620, rot = o.rot || 0;
+  const flipFrom = o.flip ? 'rotateY(180deg)' : '', flipTo = o.flip ? 'rotateY(0deg)' : '';
+  const x0 = a.x - b.w / 2, y0 = a.y - b.h / 2, x1 = b.x - b.w / 2, y1 = b.y - b.h / 2;
+  const mx = (x0 + x1) / 2, my = Math.min(y0, y1) - 26 * lift;
+  const kf = [];
+  if (o.destroy) kf.push({ transform: `translate(${x0}px,${y0}px) scale(${s0})`, offset: 0 }, { transform: `translate(${x0 - 3}px,${y0}px) scale(${s0}) rotate(-3deg)`, offset: .08 }, { transform: `translate(${x0 + 3}px,${y0}px) scale(${s0}) rotate(3deg)`, offset: .16 }, { transform: `translate(${x0}px,${y0}px) scale(${s0})`, offset: .24 });
+  else kf.push({ transform: `translate(${x0}px,${y0}px) scale(${s0}) ${flipFrom}`, offset: 0 });
+  kf.push({ transform: `translate(${mx}px,${my}px) scale(${lift}) rotate(${rot / 2}deg) ${o.flip ? 'rotateY(90deg)' : ''}`, offset: o.destroy ? .6 : .45 });
+  kf.push({ transform: `translate(${x1}px,${y1}px) scale(${o.shrink ?? 1}) rotate(${rot}deg) ${flipTo}`, opacity: o.fade ? 0 : 1, offset: 1 });
+  const an = anim(g, kf, { duration: dur, delay: o.delay || 0, easing: 'cubic-bezier(.3,.6,.2,1)' });
+  if (o.destroy) { const fl = document.createElement('i'); fl.className = 'flash-red'; g.appendChild(fl); }
+  if (o.banish) g.classList.add('banish');
+  an.finished.then(() => g.remove(), () => g.remove());
+  return (o.delay || 0) + dur;
+}
+
+function attack(root, it, me) {
+  const cell = root.querySelector(`[data-zone="${it.from}"]`); if (!cell) return 0;
+  let tgt = it.to ? root.querySelector(`[data-zone="${it.to}"]`) : null; if (!tgt) tgt = root.querySelector(it.side === me ? '.slp.o' : '.slp:not(.o)'); if (!tgt) return 0;
+  const r1 = cell.getBoundingClientRect(), r2 = tgt.getBoundingClientRect();
+  const dx = (r2.left + r2.width / 2) - (r1.left + r1.width / 2), dy = (r2.top + r2.height / 2) - (r1.top + r1.height / 2);
+  cell.style.zIndex = 30;
+  const a = anim(cell, [{ transform: 'none' }, { transform: `translate(0,${dy > 0 ? -10 : 10}px) scale(1.2)`, offset: .3 }, { transform: `translate(${dx * .85}px,${dy * .85}px) scale(1.12)`, offset: .58, easing: 'cubic-bezier(.5,0,.75,0)' }, { transform: `translate(${dx * .72}px,${dy * .72}px) scale(1.08)`, offset: .66 }, { transform: 'none' }], { duration: 900, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'none' });
+  a.finished.then(() => { cell.style.zIndex = ''; }, () => { cell.style.zIndex = ''; });
+  setTimeout(() => { burst(box(tgt), '#ffb86b', true); tgt.classList.add('hitme'); sound('hit'); setTimeout(() => tgt.classList.remove('hitme'), 450); const sc = tgt.querySelector('.scd'); if (sc) anim(sc, [{ transform: 'translateX(0)' }, { transform: 'translateX(-4px) rotate(-2deg)' }, { transform: 'translateX(4px) rotate(2deg)' }, { transform: 'translateX(0)' }], { duration: 260, fill: 'none' }); }, hurried ? 130 : 520);
+  return 900;
+}
+
+// joue la liste ; la promesse se résout quand tout est fini (ou au plus tard après 5 s)
+export function play(list, pre, root, me, speed = 1) {
+  if (!list.length) return Promise.resolve();
+  if (!pending.size) hurried = false; const reduce = rm(); let t = 0, end = 0; const sp = reduce ? 0 : speed;
+  const at = (ms, fn) => { const d = t; setTimeout(() => { if (root.isConnected) fn(); }, d * sp); return d; };
+  const conv = new Set(list.filter(x => x.conv).map(x => x.conv));
+  let matEnd = 0;
+  list.forEach((it, i) => {
+    const a = pre[i];
+    if (reduce) { if (it.k === 'atk') { const el = root.querySelector(it.to ? `[data-zone="${it.to}"]` : (it.side === me ? '.slp.o' : '.slp:not(.o)')); el?.classList.add('hitme'); setTimeout(() => el?.classList.remove('hitme'), 400); } return; }
+    if (it.k === 'draw') {
+      const els = it.p === me ? [...root.querySelectorAll('.shand .hcd')].slice(-it.codes.length) : [...root.querySelectorAll('.ohand i')].slice(-it.codes.length);
+      els.forEach((el, j) => { const b = box(el); const d = t + j * 160; hide(el, (d + 680) * sp); setTimeout(() => { sound('card'); fly(a, b, { code: it.codes[j], back: !it.codes[j], flip: !!it.codes[j], dur: 640, lift: 1.3 }); }, d * sp); });
+      t += 160 * els.length + 200; end = Math.max(end, t + 500);
+    } else if (it.k === 'move') {
+      const [tc, tl, ts] = it.to; let dest = isField(tl) ? root.querySelector(`[data-zone="${key(tc, tl, ts)}"]`) : spot(root, me, tc, tl, ts);
+      if (it.conv) dest = root.querySelector(`[data-zone="${it.conv}"]`);
+      const b = box(dest); if (!a || !b) return;
+      const real = isField(tl) && !it.conv && !it.overlay ? dest.querySelector('.scd') : tl === LOC.HAND ? dest : null;
+      const toGy = tl === LOC.GRAVE, toBan = tl === LOC.REMOVED;
+      const isSum = !!it.sum && !it.conv;
+      const start = isSum && conv.has(key(tc, tl, ts)) ? Math.max(t, matEnd) : t;
+      const dur = it.conv ? 560 : toGy || toBan ? 640 : isSum ? 560 : 600;
+      const o = { code: it.code, back: it.down || !it.code, dur, rot: toGy ? 14 : toBan ? -10 : 0, destroy: !!it.destroy, banish: toBan, fade: !!it.conv || toBan, shrink: it.conv ? .35 : toBan ? .7 : 1, lift: isSum ? 1.45 : 1.2, delay: 0 };
+      if (real) hide(real, (start + dur + (it.destroy ? 260 : 0)) * sp + 30);
+      setTimeout(() => { sound(isSum ? 'card' : toGy || it.destroy ? 'hit' : 'card'); fly(a, b, o); }, start * sp);
+      if (isSum) setTimeout(() => { burst(b, SUMC[it.sum] || '#f0cf7f', ['ritual', 'fusion', 'synchro', 'xyz', 'link'].includes(it.sum)); if (real) anim(real, [{ transform: 'translateZ(30px) scale(1.18)' }, { transform: 'translateZ(0) scale(.96)', offset: .7 }, { transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'none' }); }, (start + dur) * sp);
+      if (it.conv) matEnd = Math.max(matEnd, start + dur);
+      t = start + (it.conv ? 90 : 220); end = Math.max(end, start + dur + (isSum ? 400 : 0));
+    } else if (it.k === 'pos' || it.k === 'flip') {
+      at(0, () => { const c = root.querySelector(`[data-zone="${it.at}"] .scd`); if (!c) return; sound('card');
+        if (it.k === 'flip') anim(c, [{ transform: 'rotateY(180deg) translateZ(20px)' }, { transform: 'rotateY(90deg) translateZ(30px) scale(1.15)' }, { transform: 'none' }], { duration: 520, easing: 'ease-out', fill: 'none' });
+        else anim(c, [{ transform: `rotate(${it.def ? 0 : 90}deg) translateZ(14px)` }, { transform: `rotate(${it.def ? 90 : 0}deg) scale(${it.def ? .86 : 1})` }], { duration: 420, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'none' }); });
+      t += 260; end = Math.max(end, t + 300);
+    } else if (it.k === 'act') {
+      if (it.hand) { at(0, () => { const b = box(root.querySelector('.sboard')); if (!a || !b) return; const w = b.w * .3; const g = { x: b.x, y: b.y, w, h: w / .69 }; fly(a, g, { code: it.code, dur: 700, lift: 1.2, fade: false }); setTimeout(() => burst(g, '#ffffff', true), 650 * sp); }); t += 900; }
+      else at(0, () => { const c = root.querySelector(`[data-zone="${it.at}"] .scd`); if (!c) return; c.classList.add('lifting'); anim(c, [{ transform: 'translateZ(0)' }, { transform: 'translateY(-12px) translateZ(34px) scale(1.16)', offset: .35 }, { transform: 'translateY(-14px) translateZ(36px) scale(1.16)', offset: .7 }, { transform: 'none' }], { duration: 1000, easing: 'ease-in-out', fill: 'none' }).finished.then(() => c.classList.remove('lifting'), () => c.classList.remove('lifting')); }), t += 700;
+      end = Math.max(end, t + 300);
+    } else if (it.k === 'atk') { const d = at(0, () => attack(root, it, me)); t = d + 950; end = Math.max(end, t); }
+    else if (it.k === 'reveal') {
+      at(0, () => { const ov = document.createElement('div'); ov.className = 'reveal'; ov.innerHTML = it.codes.filter(Boolean).map(c => `<i class="fly rv"><i class="ff"><img src="${img(c, true)}" alt=""></i><i class="fb"></i></i>`).join(''); getLayer().appendChild(ov);
+        ov.querySelectorAll('.rv').forEach((c, j) => anim(c, [{ transform: 'rotateY(180deg) scale(.6)', opacity: 0 }, { transform: 'rotateY(0) scale(1)', opacity: 1, offset: .35 }, { transform: 'rotateY(0) scale(1)', opacity: 1, offset: .85 }, { transform: 'scale(.9)', opacity: 0 }], { duration: 1500, delay: j * 90 }));
+        setTimeout(() => ov.remove(), 1700 * sp + 200); });
+      t += 1500; end = Math.max(end, t);
+    } else if (it.k === 'shuffle') {
+      at(0, () => { const p = root.querySelector(`[data-pile="${it.pile}"] .scd`); if (!p) return; sound('card'); anim(p, [{ transform: 'none' }, { transform: 'translateX(-6px) rotate(-6deg)' }, { transform: 'translateX(6px) rotate(6deg)' }, { transform: 'translateX(-4px) rotate(-3deg)' }, { transform: 'none' }], { duration: 480, fill: 'none' }); });
+      t += 300; end = Math.max(end, t + 200);
+    }
+  });
+  if (reduce) return new Promise(r => setTimeout(r, 120));
+  end = Math.min(end, 5000);
+  return new Promise(res => {
+    const p = { res, endAt: performance.now() + end * sp, timer: 0 }; const fin = () => { if (pending.delete(p)) res(); };
+    p.fin = fin; p.timer = setTimeout(fin, end * sp); pending.add(p);
+  });
+}
+// toucher l'écran pendant une animation : tout s'accélère
+export function hurry() {
+  if (!pending.size) return; hurried = true; running.forEach(a => { try { a.playbackRate = 4; } catch (e) {} });
+  pending.forEach(p => { clearTimeout(p.timer); p.timer = setTimeout(p.fin, Math.max(0, p.endAt - performance.now()) / 4); });
+}
+export const busy = () => pending.size > 0;
+// points de vie qui défilent
+export function lpRoll(el, from, to) {
+  if (!el || from === to || rm() || from >= 999999 || to >= 999999) return;
+  const t0 = performance.now(), dur = 700; el.classList.add('rolling');
+  const step = now => { const k = Math.min(1, (now - t0) / dur); const e = 1 - Math.pow(1 - k, 3); el.textContent = Math.round(from + (to - from) * e); if (k < 1) requestAnimationFrame(step); else { el.textContent = to; el.classList.remove('rolling'); } };
+  requestAnimationFrame(step);
+}

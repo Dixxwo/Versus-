@@ -1040,3 +1040,22 @@ a.pn.row-p{text-decoration:none;color:inherit}
 .newteam{width:100%;margin-bottom:12px}
 .team-c .tban{margin:-2px}
 .team-c .duo{margin-left:6px}
+/* v46 : lire une carte pendant un choix, origine de la question */
+.pick-w{position:relative;display:flex;min-width:0}.pick-w>.pick{flex:1;min-width:0;width:100%}.pick-w.wide{display:block}
+.readb{position:absolute;top:4px;right:4px;z-index:2;display:inline-flex;align-items:center;gap:3px;min-height:28px;padding:0 9px;border-radius:999px;font:700 10px Inter,sans-serif;letter-spacing:.3px;color:#2a1a08;background:linear-gradient(#f6dc95,#c99540);box-shadow:0 2px 8px rgba(0,0,0,.6);cursor:pointer}
+.readb::before{content:"i";display:grid;place-items:center;width:13px;height:13px;border-radius:50%;font:700 9px Georgia,serif;color:#f6dc95;background:#2a1a08}
+.pick-w.wide .readb{top:50%;right:8px;transform:translateY(-50%)}.pick-w.wide .pick{padding-right:74px}
+.readl{display:block;font-style:normal;font-size:9.5px;color:var(--gold2);margin-top:2px}
+.reader{position:fixed;inset:0;z-index:340;display:grid;place-items:center;padding:20px;background:rgba(4,3,2,.78);backdrop-filter:blur(3px);animation:rdIn .18s ease-out}
+.reader.out{animation:rdOut .18s ease-in forwards}
+.reader-c{width:min(100%,380px);max-height:88vh;overflow:auto;text-align:center;padding:16px;border-radius:16px;background:linear-gradient(180deg,rgba(34,24,12,.98),rgba(10,7,4,.98));box-shadow:0 0 0 1px #c99540,0 20px 50px rgba(0,0,0,.8)}
+.reader-c img{width:min(200px,52vw);border-radius:10px;box-shadow:0 16px 36px rgba(0,0,0,.8)}
+.reader-c .pg{margin-top:12px}
+@keyframes rdIn{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}@keyframes rdOut{to{opacity:0}}
+.ask-src{display:flex;gap:10px;align-items:center;margin:0 0 10px;padding:8px 10px;border-radius:12px;background:rgba(10,7,4,.6);border:1px solid rgba(212,166,81,.35);text-align:left}
+.ask-src-img{flex:none;padding:0;border:0;background:none;cursor:zoom-in}.ask-src-img img{width:46px;aspect-ratio:59/86;object-fit:cover;border-radius:4px;box-shadow:0 0 0 1.5px #c99540}
+.ask-src-t{min-width:0}.ask-src-t .lab{display:block;color:var(--gold2);font-size:9px;letter-spacing:1.5px}.ask-src-t b{display:block;font:700 13px Cinzel,serif;color:#fff3cf}
+.ask-src-t em{display:block;font-style:normal;font-size:11px;color:var(--cream);margin-top:2px;line-height:1.3}.ask-src-t small{display:block;color:var(--muted);font-size:10.5px;margin-top:2px}
+@media (prefers-reduced-motion:reduce){.reader,.reader.out{animation:none}}
+/* v46 : cartes en vol au-dessus du plateau */
+.flyl{z-index:56}

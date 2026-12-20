@@ -115,7 +115,7 @@ function getLayer() { if (!layer || !layer.isConnected) { layer = document.creat
 const img = (code, big) => `/card-img/${big ? 'big' : 'small'}/${code}.jpg`;
 function ghost(code, w, h, back) {
   const g = document.createElement('div'); g.className = 'fly'; g.style.width = w + 'px'; g.style.height = h + 'px';
-  g.innerHTML = `<i class="ff">${code ? `<img src="${img(code)}" alt="">` : ''}</i><i class="fb"></i>`;
+  g.innerHTML = `<i class="ff">${code ? `<img src="${img(code)}" alt="" decoding="sync">` : ''}</i><i class="fb"></i>`;
   if (back || !code) g.classList.add('back'); getLayer().appendChild(g); return g;
 }
 const track = a => { running.push(a); if (hurried) a.playbackRate = 4; a.finished.catch(() => {}).then(() => { const i = running.indexOf(a); if (i >= 0) running.splice(i, 1); }); return a; };
@@ -164,7 +164,8 @@ function fly(a, b, o) {
   const kf = [];
   if (o.destroy) kf.push({ transform: `translate(${x0}px,${y0}px) scale(${s0})`, offset: 0 }, { transform: `translate(${x0 - 3}px,${y0}px) scale(${s0}) rotate(-3deg)`, offset: .08 }, { transform: `translate(${x0 + 3}px,${y0}px) scale(${s0}) rotate(3deg)`, offset: .16 }, { transform: `translate(${x0}px,${y0}px) scale(${s0})`, offset: .24 });
   else kf.push({ transform: `translate(${x0}px,${y0}px) scale(${s0}) rotate(${o.fromRot || 0}deg) ${flipFrom}`, offset: 0 });
-  kf.push({ transform: `translate(${mx}px,${my}px) scale(${lift}) rotate(${rot / 2}deg) ${o.flip ? 'rotateY(90deg)' : ''}`, offset: o.destroy ? .6 : .45 });
+  if (o.flip) kf.push({ transform: `translate(${(x0 + mx) / 2}px,${(y0 + my) / 2 - 8}px) scale(${(s0 + lift) / 2}) rotate(${rot / 4}deg) rotateY(140deg)`, offset: .25 });
+  kf.push({ transform: `translate(${mx}px,${my}px) scale(${lift}) rotate(${rot / 2}deg) ${o.flip ? 'rotateY(60deg)' : ''}`, offset: o.destroy ? .6 : .5 });
   kf.push({ transform: `translate(${x1}px,${y1}px) scale(${o.shrink ?? 1}) rotate(${rot}deg) ${flipTo}`, opacity: o.fade ? 0 : 1, offset: 1 });
   const an = anim(g, kf, { duration: dur, delay: o.delay || 0, easing: 'cubic-bezier(.3,.6,.2,1)' });
   if (o.destroy) { const fl = document.createElement('i'); fl.className = 'flash-red'; g.appendChild(fl); }
@@ -198,7 +199,7 @@ export function play(list, pre, root, me, speed = 1) {
     if (reduce) { soundOnly(it); if (it.k === 'atk') { const el = root.querySelector(it.to ? `[data-zone="${it.to}"]` : (it.side === me ? '.slp.o' : '.slp:not(.o)')); el?.classList.add('hitme'); setTimeout(() => el?.classList.remove('hitme'), 400); } return; }
     if (it.k === 'draw') {
       const els = it.p === me ? [...root.querySelectorAll('.shand .hcd')].slice(-it.codes.length) : [...root.querySelectorAll('.ohand i')].slice(-it.codes.length);
-      els.forEach((el, j) => { const b = box(el); const d = t + j * 160; hide(el, (d + 680) * sp); setTimeout(() => { sfx('card_draw'); fly(a, b, { code: it.codes[j], back: !it.codes[j], flip: !!it.codes[j], dur: 640, lift: 1.3 }); }, d * sp); });
+      els.forEach((el, j) => { const b = box(el); const d = t + j * 160; hide(el, (d + 760) * sp); setTimeout(() => { sfx('card_draw'); fly(a, b, { code: it.codes[j], back: !it.codes[j], flip: !!it.codes[j], dur: 720, lift: 1.25 }); }, d * sp); });
       t += 160 * els.length + 200; end = Math.max(end, t + 500);
     } else if (it.k === 'move') {
       const [tc, tl, ts] = it.to; let dest = isField(tl) ? root.querySelector(`[data-zone="${key(tc, tl, ts)}"]`) : spot(root, me, tc, tl, ts);

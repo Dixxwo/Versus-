@@ -1,0 +1,26 @@
+<!doctype html><meta charset=utf-8><body><pre id=o></pre><script type=module>
+// 1A (pas en face) répond pendant le tour de 2A (qui fait face à 1B) avec Battle Fader : le monstre doit arriver sur le terrain de 1A (zones 7-11)
+globalThis.__SIM_DIST = '/sim/dist2/index.js';
+const E = await import('/js/sim/engine.js'); const A = await import('/js/sim/ai.js');
+await E.loadAll(); const O = E.getO(), T = O.OcgMessageType, L = O.OcgLocation, Q = O.OcgQueryFlags, R = O.OcgResponseType;
+const FADER = 19665973, BEWD = 89631139, ATT = 15025844; // Mystical Elf 800 ATK pour 2A
+const mk = (...cs) => ({ main: Array.from({ length: 40 }, (_, i) => cs[i % cs.length]), extra: [] });
+const out = { carte: E.hasCard(FADER), proposes: [], active: false, apres: null };
+const d = new E.Duel({ seed: 3, tag: true, lp: 16000, decks: [[mk(FADER), mk(BEWD)], [mk(ATT), mk(BEWD)]] });
+let turn = 0;
+for (let i = 0; i < 4000 && !d.ended && turn <= 7; i++) {
+  const { events, ask } = d.step(); for (const m of events) if (m.type === T.NEW_TURN) turn++;
+  if (!ask) break;
+  if (ask.player === 0 && (ask.type === T.SELECT_IDLECMD || ask.type === T.SELECT_BATTLECMD)) { d.respond({ type: ask.type === T.SELECT_IDLECMD ? R.SELECT_IDLECMD : R.SELECT_BATTLECMD, action: ask.type === T.SELECT_IDLECMD ? O.SelectIdleCMDAction.TO_EP : O.SelectBattleCMDAction.TO_EP, index: null }); continue; }
+  if (ask.player === 0 && ask.type === T.SELECT_CHAIN && turn === 6) {
+    const own = d.qloc(Q.CODE | Q.OWNER, L.HAND, 0); const j = ask.selects.findIndex(c => c.code === FADER);
+    out.proposes.push(ask.selects.map(c => c.code + '/' + (c.location === L.HAND ? own[c.sequence]?.owner : '?')));
+    if (j >= 0 && !out.active) { out.active = true; d.respond({ type: R.SELECT_CHAIN, index: j }); continue; }
+  }
+  if (ask.player === 0 && ask.type === T.SELECT_CHAIN) { d.respond({ type: R.SELECT_CHAIN, index: null }); continue; }
+  if (ask.player === 1 && ask.type === T.SELECT_IDLECMD && turn === 6) { const s = ask.summons.findIndex(c => c.code === ATT); if (s >= 0) { d.respond({ type: R.SELECT_IDLECMD, action: O.SelectIdleCMDAction.SELECT_SUMMON, index: s }); continue; } if (ask.to_bp) { d.respond({ type: R.SELECT_IDLECMD, action: O.SelectIdleCMDAction.TO_BP, index: null }); continue; } }
+  d.respond(A.decide('novice', ask, d, ask.player));
+  if (out.active && !out.apres) { const m = d.qloc(Q.CODE | Q.OWNER, L.MZONE, 0); const k = m.findIndex(c => c && c.code === FADER); if (k >= 0) out.apres = { zone: k, proprio: m[k].owner, bonTerrain: k >= 7 }; }
+}
+out.tour = turn; document.getElementById('o').textContent = JSON.stringify(out); window.__done = out;
+</script>

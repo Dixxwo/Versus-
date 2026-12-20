@@ -25,7 +25,14 @@ function render(keepScroll) {
   document.body.classList.remove('in-duel'); document.body.dataset.page = r === R.splash ? 'splash' : name; document.body.classList.toggle('with-nav', !!r.nav && !r.full);
   const body = r.html(arg);
   const keep = {}; if (!changed) app.querySelectorAll('[data-keep]').forEach(el => { keep[el.id] = el.scrollTop; });
+  // même écran redessiné (un bouton touché) : seul ce qui change bouge, rien ne rejoue l'entrée de l'écran
+  const segX = {}; if (!changed) app.querySelectorAll('.seg[data-seg] > .hl').forEach(h => { segX[h.parentElement.dataset.seg] = h.getBoundingClientRect().left; });
+  app.classList.toggle('rr', !changed);
   app.innerHTML = r.full ? body : `<main class="scr enter-no ${r.nav ? 'has-nav' : ''}">${body}</main>${r.nav ? nav(r.nav) : ''}`;
+  if (!changed) {
+    app.querySelectorAll('.enter').forEach(el => el.classList.remove('enter'));
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) app.querySelectorAll('.seg[data-seg] > .hl').forEach(h => { const x0 = segX[h.parentElement.dataset.seg]; if (x0 == null) return; const dx = x0 - h.getBoundingClientRect().left; if (Math.abs(dx) > 1) h.animate([{ transform: `translateX(${dx}px)` }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' }); });
+  }
   document.getElementById('frame').hidden = !!r.full && name !== 'result';
   if (changed) { window.scrollTo(0, 0); const ORD = ['ygo', 'decks', 'deck', 'palmares', 'social', 'collection', 'stats']; const i1 = ORD.indexOf(prevName), i2 = ORD.indexOf(name); const dir = i1 >= 0 && i2 >= 0 && i1 !== i2 ? (i2 > i1 ? 'pg-r' : 'pg-l') : 'pg-in'; const el = app.firstElementChild; if (el && !r.full) { el.classList.add(dir); el.addEventListener('animationend', () => el.classList.remove(dir), { once: true }); } else el?.classList.add('enter'); } else window.scrollTo(0, y);
   if (!changed) { for (const [id, t] of Object.entries(keep)) { const el = document.getElementById(id); if (el) el.scrollTop = t; } if (window.scrollY !== y) window.scrollTo(0, y); }

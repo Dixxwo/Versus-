@@ -406,7 +406,13 @@ function afterDraw(el, { an, pre, lp0, handBefore, sides }) {
 const TMI = [[0, 1, 2, 3, 4, 5, 6], [7, 8, 9, 10, 11, 12, 13]], TSI = [[0, 1, 2, 3, 4, 5], [8, 9, 10, 11, 12, 13]];
 // duelliste qui joue (ou a joué en dernier) dans chaque équipe : l'équipe 0 joue les tours 1, 3, 5…, ordre 1A, 2A, 1B, 2B
 function tagActive(team) { const n = G.duel.turn; const k = team === 0 ? Math.ceil(n / 2) : Math.floor(n / 2); return k > 0 ? (k - 1) % 2 : 0; }
-function tagFrames() { const tp = G.duel.turnPlayer, a = tagActive(tp), f = []; f[tp] = a; f[1 - tp] = 1 - a; return f; }
+function tagFrames() {
+  const tp = G.duel.turnPlayer, a = tagActive(tp), f = []; f[tp] = a; f[1 - tp] = 1 - a;
+  // le moteur peut montrer un instant le terrain d'un coéquipier (quand il pose une carte) : on le lit sur les cartes posées
+  for (const t of [0, 1]) { const sd = G.duel.side(t); const own = [...sd.m.slice(0, 7), ...sd.s.slice(0, 5)].find(c => c && c.code); const part = [...sd.m.slice(7), ...sd.s.slice(8, 13)].find(c => c && c.code);
+    if (own) f[t] = own.owner >> 1; else if (part) f[t] = 1 - (part.owner >> 1); }
+  return f;
+}
 const tagLab = (team, du) => (team === G.me ? '1' : '2') + (du ? 'B' : 'A');
 const tagName = (team, du) => team === G.me ? (du ? G.mateName : (G.myName || S.data.profile.pseudo || 'Toi')) : G.oppNames[du];
 // qui a joué cette carte : d'après les decks (si un seul des deux la contient), sinon le duelliste qui joue ou celui d'en face

@@ -56,6 +56,19 @@ export function nav(active) {
   const it = (k, href, label, l, w) => `<a href="${href}" class="${active === k ? 'on' : ''}" style="left:${l}%;width:${w}%" ${active === k ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${IC[k]}</svg>${label}</a>`;
   return `<nav id="nav" aria-label="Navigation"><div class="ng">${it('home', '#/ygo', 'ACCUEIL', 5.4, 19.7)}${it('decks', '#/decks', 'DECKS', 25.1, 18.5)}${it('palm', '#/palmares', 'PALMARÈS', 0, 0)}</div><a class="med" href="#/new" aria-label="Lancer un duel"><i><svg viewBox="0 0 24 24" fill="none" stroke="#2a1a06" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 3.5 L15 15 M13 17 L17 13 M15.5 15.5 L19.5 19.5"/><circle cx="20.4" cy="20.4" r="1.3"/><path d="M20.5 3.5 L9 15 M7 13 L11 17 M8.5 15.5 L4.5 19.5"/><circle cx="3.6" cy="20.4" r="1.3"/></svg></i></a><div class="ng">${it('social', '#/social', 'SOCIAL', 0, 0)}${it('coll', '#/collection', 'COLLECTION', 56.9, 17.7)}${it('stats', '#/stats', 'STATS', 74.6, 20)}</div></nav>`;
 }
+// redessiner un bloc déjà affiché (un bouton touché) : rien ne rejoue l'entrée, le curseur des sélecteurs glisse
+// s’utilise ainsi : repaint(el).innerHTML = `…`
+export function repaint(el) {
+  if (!el) return el; const again = el.dataset.painted === '1'; const segX = {};
+  if (again) el.querySelectorAll('.seg[data-seg] > .hl').forEach(h => { segX[h.parentElement.dataset.seg] = h.getBoundingClientRect().left; });
+  el.dataset.painted = '1';
+  if (again) queueMicrotask(() => {
+    el.querySelectorAll('.enter').forEach(x => x.classList.remove('enter'));
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    el.querySelectorAll('.seg[data-seg] > .hl').forEach(h => { const x0 = segX[h.parentElement.dataset.seg]; if (x0 == null) return; const dx = x0 - h.getBoundingClientRect().left; if (Math.abs(dx) > 1) h.animate([{ transform: `translateX(${dx}px)` }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' }); });
+  });
+  return el;
+}
 export function seg(name, opts, val, cls = '') {
   const i = Math.max(0, opts.findIndex(o => o[0] === val)); const w = 100 / opts.length;
   return `<div class="seg ${cls}" role="radiogroup" data-seg="${name}"><span class="hl" style="left:calc(${i * w}% + 3px);width:calc(${w}% - 6px)"></span>${opts.map(o => `<button type="button" role="radio" aria-checked="${o[0] === val}" class="${o[0] === val ? 'on' : ''}" data-v="${esc(o[0])}">${esc(o[1])}</button>`).join('')}</div>`;

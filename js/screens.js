@@ -1,10 +1,10 @@
 // Écrans Versus
-import { S, esc, save, toast, sheet, closeSheet, confirmBox, uid, pct, fmtDate, resetAll } from './core.js';
+import { S, esc, save, toast, sheet, closeSheet, confirmBox, uid, pct, fmtDate, resetAll, buzz } from './core.js';
 import { sound } from './fx.js';
 import { prefs, setPref, resetPrefs, play, playMusic, stopMusic } from './audio.js';
 import { CATS } from './audio-map.js';
 import { search, ensure, img, cname, typeLine, attrFr, isExtra, kind, KIND_FR, BAN_FR, maxCopies } from './cards.js';
-import { ICON, hdr, sec, nav, seg, avatar, medal, toneOf, PORTRAITS, EMBLEMS, emblemSvg, RINGS, curVer, deckCounts, allIds, needs, missing, deckIssues, diff, changesTxt, coverOf, vcard, mcard, deckCardHtml, mstats, streak, bestStreak, deckById, heat, zoneCount, banIssues } from './ui.js';
+import { ICON, hdr, sec, nav, seg, avatar, medal, toneOf, PORTRAITS, EMBLEMS, emblemSvg, RINGS, curVer, deckCounts, allIds, needs, missing, deckIssues, diff, changesTxt, coverOf, vcard, mcard, deckCardHtml, mstats, streak, bestStreak, deckById, heat, zoneCount, banIssues, repaint } from './ui.js';
 
 export const R = {}; // route -> {html, mount}
 const go = h => { location.hash = h; };
@@ -243,7 +243,7 @@ function newDeck(start = 'new') {
   const el = sheet('<div id="nd"></div>');
   const box = el.querySelector('#nd');
   const draw = () => {
-    box.innerHTML = `<div class="gt h2 center" style="margin-bottom:12px">Nouveau deck</div>${seg('ndt', [['new', 'Créer ou importer'], ['gen', '✦ Générer']], tab)}
+    repaint(box).innerHTML = `<div class="gt h2 center" style="margin-bottom:12px">Nouveau deck</div>${seg('ndt', [['new', 'Créer ou importer'], ['gen', '✦ Générer']], tab)}
     ${tab === 'new' ? `<div style="margin-top:14px"><label class="fld"><span>Nom du deck</span><input class="inp" id="dn" maxlength="30" placeholder="ex. Branded"></label>
       <label class="fld"><span>Importer (optionnel)</span><textarea class="inp" id="di" placeholder="Colle un lien YGOPRODeck, un lien ydke://, une liste .ydk ou « 3 Ash Blossom »…"></textarea></label>
       <p class="sb imp-help">Sur YGOPRODeck, ouvre un deck et copie l’adresse de la page : elle ressemble à <b>ygoprodeck.com/deck/nom-du-deck-123456</b>. Les cartes du Main, de l’Extra et du Side sont ajoutées.</p>
@@ -286,6 +286,7 @@ function newDeck(start = 'new') {
         toast(`Importé : ${c.main} Main · ${c.extra} Extra · ${c.side} Side`);
       }
       S.data.decks.push(d); save(); closeSheet(); go('#/deck/' + d.id); checkBadges();
+      if (txt) { await ensure(allIds(d.vers[0])).catch(() => {}); if (banIssues(d.vers[0]).length) setTimeout(() => { B.dirty = null; banSheet(d.vers[0], () => { save(); B.dirty = null; render(); }, 'Ce deck importé contient des cartes qui ne respectent pas la liste TCG en vigueur. Réduis-les ou enlève-les pour pouvoir le jouer.'); }, 380); }
     }
     if (x === 'gen') {
       busy = true; b.disabled = true; const st = box.querySelector('#gst');
@@ -340,7 +341,7 @@ function genSheet(d) {
   let mode = have ? 'fill' : 'new', src = auto ? 'deck' : 'rand', seed = auto, size = Math.max(40, Math.min(60, have)), busy = false;
   const el = sheet('<div id="gn"></div>'); const box = el.querySelector('#gn');
   const draw = () => {
-    box.innerHTML = `<div class="gt h2 center" style="margin-bottom:4px">Générer le deck</div><p class="sb center" style="margin:0 0 12px">${esc(d.name)} · ${have} carte${have > 1 ? 's' : ''} actuellement</p>
+    repaint(box).innerHTML = `<div class="gt h2 center" style="margin-bottom:4px">Générer le deck</div><p class="sb center" style="margin:0 0 12px">${esc(d.name)} · ${have} carte${have > 1 ? 's' : ''} actuellement</p>
       ${have ? seg('gmo', [['fill', 'Compléter mes cartes'], ['new', 'Tout refaire']], mode) : ''}
       <p class="sb center" style="margin:8px 0 12px">${mode === 'fill' ? 'Tes cartes restent, l’appli ajoute ce qui manque jusqu’au maximum choisi.' : 'Le Main et l’Extra Deck sont reconstruits en entier (le Side ne bouge pas).'}</p>
       <div class="lab" style="margin-bottom:6px">BASÉ SUR</div>${seg('gsrc', [...(auto ? [['deck', 'Ce deck']] : []), ['mon', 'Un monstre'], ['rand', '🎲 Hasard']], src)}
@@ -393,7 +394,7 @@ R.deck = {
     <div class="row dtools"><button class="pg dark sm" data-act="hand">🃏 Tester</button><button class="pg dark sm" data-act="anal">📊 Analyse</button><button class="pg sm" data-act="gen">✦ Générer</button></div>
     <label class="search"><span class="sr">Chercher une carte</span><input id="cs" type="search" enterkeyhint="search" placeholder="Chercher une carte (FR ou EN)…" value="${esc(B.q)}" autocomplete="off"></label>
     <div style="margin:8px 0 10px">${['', 'monster', 'spell', 'trap'].map(k => `<button class="chip ${B.kind === k ? 'on' : ''}" data-act="kind" data-v="${k}">${k ? KIND_FR[k] : 'Tout'}</button>`).join('')}</div>
-    ${banIssues(v).length ? `<div class="banbar" role="alert"><b>⛔ Deck interdit</b><span>${esc(banIssues(v).join(' · '))}</span></div>` : ''}
+    ${banIssues(v).length ? `<button class="banbar" role="alert" data-act="bans"><b>⛔ Deck interdit</b><span>${esc(banIssues(v).join(' · '))}</span><em>Toucher pour corriger ›</em></button>` : ''}
     <div id="results">${resultsHtml(v)}</div>
     <div class="tabsB" role="tablist">${[['main', 'MAIN', c.main + '/60'], ['extra', 'EXTRA', c.extra + '/15'], ['side', 'SIDE', c.side + '/15']].map(t => `<button role="tab" aria-selected="${B.zone === t[0]}" class="${B.zone === t[0] ? 'on' : ''}" data-act="zone" data-v="${t[0]}">${t[1]}<small class="num">${t[2]}</small></button>`).join('')}</div>
     ${B.zone === 'main' ? `<div style="margin:12px 0 4px"><div class="ctypes"><span style="flex:${c.monster || .01};background:#e0a24a"></span><span style="flex:${c.spell || .01};background:#4a9ad6"></span><span style="flex:${c.trap || .01};background:#9a5ad6"></span></div><div class="row" style="justify-content:space-between;font:700 10px Cinzel,serif;letter-spacing:1px"><span style="color:#e0a24a">MONSTRES (${c.monster})</span><span style="color:#4a9ad6">MAGIES (${c.spell})</span><span style="color:#9a5ad6">PIÈGES (${c.trap})</span></div></div>` : '<div class="sp"></div>'}
@@ -417,7 +418,7 @@ R.deck = {
     kind: (e, b) => { B.kind = b.dataset.v; runSearch(); },
     add: (e, b) => { document.activeElement?.blur?.(); qtySheet(+b.dataset.v); },
     card: (e, b) => cardSheet(+b.dataset.v),
-    savever: saveVersion, menu: deckMenu,
+    savever: saveVersion, menu: deckMenu, bans: () => banSheet(B.dirty.v, () => render()),
     hand: () => handSheet(B.dirty.v), anal: () => analysisSheet(B.dirty.v), gen: () => genSheet(deckById(B.dirty.id))
   }
 };
@@ -437,6 +438,35 @@ async function runSearch() {
   try { B.res = await search(q); } catch (e) { B.res = []; B.err = navigator.onLine ? 'Le serveur de cartes ne répond pas. Réessaie dans un instant.' : 'Pas de connexion : la recherche a besoin d’internet.'; }
   B.loading = false; const b2 = document.getElementById('results'); if (b2) b2.innerHTML = resultsHtml(B.dirty.v);
   document.querySelectorAll('.chip[data-act=kind]').forEach(x => x.classList.toggle('on', x.dataset.v === B.kind));
+}
+// Fenêtre des cartes qui bloquent le deck (interdites, limitées en trop, plus de 3 exemplaires) : réduire ou enlever
+function banSheet(v, done, intro) {
+  const ZL = { main: 'Main', extra: 'Extra', side: 'Side' };
+  const rows = () => Object.entries(needs(v)).map(([id, q]) => ({ id: +id, q, max: Math.min(3, maxCopies(S.cards.get(+id))) })).filter(x => x.q > x.max);
+  const fix = (id, keep) => { let over = (needs(v)[id] || 0) - keep; for (const z of ['side', 'main', 'extra']) while (over > 0 && v[z][id]) { if (!--v[z][id]) delete v[z][id]; over--; } };
+  const el = sheet('<div id="bsh"></div>'); const box = el.querySelector('#bsh');
+  const draw = () => {
+    const r = rows();
+    if (!r.length) { closeSheet(); sound('badge'); toast('✓ Deck conforme à la liste TCG'); done?.(); return; }
+    repaint(box).innerHTML = `<div class="gt h2 center">Cartes qui bloquent le deck</div><p class="sb center" style="margin:4px 0 12px">${esc(intro || 'Liste TCG en vigueur : réduis ou enlève ces cartes pour pouvoir jouer ce deck.')}</p>
+    <div class="ban-list">${r.map(x => { const c = S.cards.get(x.id);
+      const st = x.q > 3 ? `${x.q} exemplaires · 3 maximum` : c?.ban === 0 ? `Interdite · ${x.q} dans le deck` : `${c?.ban === 1 ? 'Limitée' : 'Semi-limitée'} · ${x.q} au lieu de ${x.max}`;
+      const zs = ['main', 'extra', 'side'].filter(z => v[z][x.id]).map(z => `<button class="ban-z" data-z="${z}" data-id="${x.id}" aria-label="Retirer 1 exemplaire du ${ZL[z]} Deck">${ZL[z]} ×${v[z][x.id]}<b aria-hidden="true">−</b></button>`).join('');
+      return `<div class="ban-row"><div class="ban-img">${vcard(x.id, 'res-vc')}</div><div class="grow" style="min-width:0"><div class="nm ell">${esc(c?.name || cname(x.id))}</div><div class="ban-st ${c?.ban === 0 ? 'x' : ''}">${st}</div><div class="ban-zs">${zs}</div>
+        <div class="ban-a">${x.max ? `<button class="pg sm" data-keep="${x.id}">Garder ${x.max}</button>` : ''}<button class="pg sm dark" data-rm="${x.id}">Enlever</button></div></div></div>`; }).join('')}</div>
+    <button class="pg" data-all style="margin-top:14px">Tout corriger (${r.length} carte${r.length > 1 ? 's' : ''})</button><p class="sb center" style="margin:6px 0 0">Les exemplaires du Side partent en premier.</p><button class="lnk" data-later style="display:block;margin:10px auto 0">Plus tard</button>`;
+  };
+  box.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return; buzz(6);
+    if (b.dataset.later != null) { closeSheet(); return; }
+    if (b.dataset.z) { const id = +b.dataset.id; if (v[b.dataset.z][id] && !--v[b.dataset.z][id]) delete v[b.dataset.z][id]; }
+    else if (b.dataset.keep) fix(+b.dataset.keep, rows().find(x => x.id === +b.dataset.keep)?.max ?? 3);
+    else if (b.dataset.rm) fix(+b.dataset.rm, 0);
+    else if (b.dataset.all != null) rows().forEach(x => fix(x.id, x.max));
+    else return;
+    done?.(); draw();
+  });
+  draw();
 }
 // Choix du nombre d'exemplaires avant l'ajout (1 à 3)
 function qtySheet(id) {
@@ -469,7 +499,7 @@ function addCard(id, delta, zoneOverride) {
   if (delta > 0 && z === 'main' && zoneCount(v.main) >= 60) return toast('Main Deck plein (60)');
   if (delta > 0 && z !== 'main' && zoneCount(v[z]) >= 15) return toast(`${z === 'extra' ? 'Extra' : 'Side'} Deck plein (15)`);
   if (cnt <= 0) delete v[z][id]; else v[z][id] = cnt;
-  if (delta > 0 && tot + delta > maxCopies(c)) toast(c?.ban === 0 ? '⛔ Carte interdite : le deck ne peut plus être joué' : `⛔ ${BAN_FR[c.ban].toLowerCase()} (${maxCopies(c)} max) : deck interdit`);
+  if (delta > 0 && tot + delta > maxCopies(c)) { render(); setTimeout(() => banSheet(v, () => render()), 320); return; }
   else if (z !== B.zone && delta > 0) toast(`Ajoutée à l’${z === 'extra' ? 'Extra' : 'Side'} Deck`);
   render();
 }

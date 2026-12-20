@@ -1117,3 +1117,28 @@ a.pn.row-p{text-decoration:none;color:inherit}
   .tagm.noh .shand,.tagm.noh .mhand{display:none}
 }
 @media (prefers-reduced-motion:reduce){.tband,.tmini.hot{animation:none}}
+
+/* v47 : un écran redessiné après un toucher ne rejoue pas ses animations d'entrée (seul le bouton touché réagit) */
+#app.rr .enter,#app.rr .dc-row,#app.rr .pg-in{animation:none}
+.hubpage{overflow-x:clip}
+/* v47 : fenêtre des cartes qui bloquent le deck */
+button.banbar{width:100%;text-align:left;font:inherit;cursor:pointer;transition:transform .12s ease-out}
+button.banbar:active{transform:scale(.98)}
+.banbar em{font-style:normal;font-size:11.5px;font-weight:700;color:#fff3cf;margin-top:3px}
+.ban-list{display:flex;flex-direction:column;gap:10px;max-height:56dvh;overflow:auto;padding:2px}
+.ban-row{display:flex;gap:12px;align-items:flex-start;padding:10px;border-radius:12px;border:1px solid rgba(235,95,115,.45);background:linear-gradient(180deg,rgba(90,12,26,.35),rgba(20,10,8,.6))}
+.ban-img{width:58px;flex:none}.ban-img .res-vc{width:58px}
+.ban-st{font-size:12px;font-weight:700;color:#ffb3bf;margin:2px 0 6px}.ban-st.x{color:#ff7d90}
+.ban-zs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.ban-z{min-height:34px;padding:0 10px;border-radius:9px;border:1px solid rgba(212,166,81,.5);background:rgba(10,7,4,.7);color:var(--cream);font:600 12px Inter,sans-serif;display:inline-flex;align-items:center;gap:8px;transition:transform .12s ease-out}
+.ban-z b{width:20px;height:20px;border-radius:50%;display:inline-grid;place-items:center;background:rgba(235,95,115,.35);color:#fff;font-size:14px}
+.ban-z:active{transform:scale(.95)}
+.ban-a{display:flex;gap:6px;flex-wrap:wrap}.ban-a .pg{width:auto;padding:0 14px;min-width:0}
+/* v47 : arrière-plan — l'arène de duel de Versus, inclinée comme une vraie table, floutée, qui flotte très lentement */
+.hhero-bg{background:linear-gradient(180deg,rgba(7,5,4,.25) 0%,rgba(7,5,4,0) 20%,rgba(7,5,4,.35) 44%,rgba(7,5,4,.86) 62%,rgba(7,5,4,.95) 100%),radial-gradient(120% 60% at 50% 30%,#1d140a,#070504 70%);animation:none;overflow:hidden;perspective:820px}
+.hhero-bg::before{content:'';position:absolute;left:50%;top:-2%;width:min(124vw,580px);aspect-ratio:900/891;margin-left:calc(min(124vw,580px) / -2);background:url(img/arena_bg.webp) center/contain no-repeat;transform-origin:50% 70%;transform:rotateX(38deg);filter:brightness(.92);animation:arenaDrift 24s ease-in-out infinite alternate;will-change:transform}
+.hhero-bg::after{content:'';position:absolute;left:50%;top:6%;width:min(110vw,520px);height:46%;margin-left:calc(min(110vw,520px) / -2);background:radial-gradient(50% 50% at 50% 55%,rgba(240,207,127,.18),transparent 70%);pointer-events:none}
+@keyframes arenaDrift{from{transform:rotateX(38deg) translateY(0) scale(1)}to{transform:rotateX(41deg) translateY(-12px) scale(1.04)}}
+#bg::after{content:'';position:absolute;inset:0;background:url(img/arena_bg_soft.webp) center 62%/min(150vw,720px) auto no-repeat;opacity:.12;transform:perspective(900px) rotateX(40deg);transform-origin:50% 62%;-webkit-mask:radial-gradient(70% 55% at 50% 60%,#000 35%,transparent 80%);mask:radial-gradient(70% 55% at 50% 60%,#000 35%,transparent 80%)}
+body[data-page=ygo] #bg::after,body.in-duel #bg::after{display:none}
+@media (prefers-reduced-motion:reduce){.hhero-bg::before{animation:none}}

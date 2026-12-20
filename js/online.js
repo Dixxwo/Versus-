@@ -2,7 +2,7 @@
 import { crest, banner, SYMBOLS, SHAPES, COLORS, DEF } from './crest.js';
 import { S, esc, save, toast, sheet, closeSheet, confirmBox, uid, buzz } from './core.js';
 import { R, render } from './screens.js';
-import { hdr, sec, avatar, medal, seg, toneOf } from './ui.js';
+import { hdr, sec, avatar, medal, seg, toneOf, repaint } from './ui.js';
 export const pav = (p, size) => p && p.avatar && p.avatar.kind && p.avatar.kind !== 'photo' ? avatar(p.avatar, size) : medal(p?.pseudo || '?', size, toneOf(p?.pseudo || ''));
 const pubAv = () => { const a = S.data.profile.avatar || {}; return a.kind === 'photo' ? { kind: 'portrait', id: 'rival', ring: a.ring || 0 } : a; };
 import { sound } from './fx.js';
@@ -127,10 +127,10 @@ R.social = {
   mount: mountAsync(async () => {
     const el = box(); const me = await whoami(true); if (!el) return;
     el.onclick = e => onInvClick(e, me);
-    if (!me) { el.innerHTML = `<div class="pn soc-hero enter">${avatar(null, 76)}<div class="gt" style="font-size:20px;margin-top:10px">Joue avec tes amis</div><p class="sb" style="margin:6px 0 14px">Crée ton compte gratuit en 10 secondes : pseudo et mot de passe, sans e-mail. Ajoute tes potes et lance des duels en direct, PV partagés sur tous les téléphones.</p><a class="pg big" href="#/compte?next=social">Créer mon compte</a><a class="lnk" href="#/compte?next=social" style="display:block;margin-top:12px">J’ai déjà un compte</a></div>`; return; }
+    if (!me) { repaint(el).innerHTML = `<div class="pn soc-hero enter">${avatar(null, 76)}<div class="gt" style="font-size:20px;margin-top:10px">Joue avec tes amis</div><p class="sb" style="margin:6px 0 14px">Crée ton compte gratuit en 10 secondes : pseudo et mot de passe, sans e-mail. Ajoute tes potes et lance des duels en direct, PV partagés sur tous les téléphones.</p><a class="pg big" href="#/compte?next=social">Créer mon compte</a><a class="lnk" href="#/compte?next=social" style="display:block;margin-top:12px">J’ai déjà un compte</a></div>`; return; }
     const fr = await api.friends(me.id).catch(() => []); const acc = fr.filter(f => f.status === 'accepted'), inc = fr.filter(f => f.status === 'pending' && !f.mine);
     const [rooms, invs, teams] = await Promise.all([api.friendRooms(acc.map(f => f.who.id)).catch(() => []), api.invites(me.id).catch(() => []), api.myTeams(me.id).catch(() => [])]);
-    el.innerHTML = `${invs.length ? sec('Invitations', `<span class="lab" style="order:3">${invs.length}</span>`) + `<div class="list">${invs.map(invRow).join('')}</div>` : ''}<a class="pn row-p soc-me enter" href="#/compte">${avatar(null, 52)}<div class="grow"><div class="nm" style="font-size:17px">${esc(me.pseudo)}</div><div class="sb"><span class="live-dot" aria-hidden="true" style="background:#7fc982;box-shadow:0 0 8px #7fc982"></span>connecté</div></div><span class="chev2">›</span></a>
+    repaint(el).innerHTML = `${invs.length ? sec('Invitations', `<span class="lab" style="order:3">${invs.length}</span>`) + `<div class="list">${invs.map(invRow).join('')}</div>` : ''}<a class="pn row-p soc-me enter" href="#/compte">${avatar(null, 52)}<div class="grow"><div class="nm" style="font-size:17px">${esc(me.pseudo)}</div><div class="sb"><span class="live-dot" aria-hidden="true" style="background:#7fc982;box-shadow:0 0 8px #7fc982"></span>connecté</div></div><span class="chev2">›</span></a>
       <a class="pg big enter" href="#/salle" style="margin-top:14px">⚔ Salle de duel</a>
       ${rooms.length ? sec('Tes amis t’attendent') + `<div class="list">${rooms.map(r => { const f = acc.find(x => x.who.id === r.host); return `<a class="pn row-p" href="#/room/${r.id}">${pav(f?.who, 44)}<div class="grow"><div class="nm">${esc(f?.who.pseudo || '?')}</div><div class="sb">${r.format === '2v2' ? '2 contre 2' : '1 contre 1'} · code ${esc(r.code)}</div></div><span class="pg sm">Rejoindre</span></a>`; }).join('')}</div>` : ''}
       ${sec('Mes équipes', '<a class="x" href="#/equipes">GÉRER</a>')}
@@ -242,7 +242,7 @@ R.compte = {
   mount: mountAsync(async () => {
     const me = await whoami(true); const el = box(); if (!el) return;
     if (me) {
-      el.innerHTML = `<div class="center enter">${pav(me, 96)}<div class="gt" style="font-size:26px;margin-top:10px">${esc(me.pseudo)}</div><div class="sb">Connecté · tes amis te trouvent avec ce pseudo</div></div>
+      repaint(el).innerHTML = `<div class="center enter">${pav(me, 96)}<div class="gt" style="font-size:26px;margin-top:10px">${esc(me.pseudo)}</div><div class="sb">Connecté · tes amis te trouvent avec ce pseudo</div></div>
         <div class="list" style="margin-top:16px"><a class="pn row-p" href="#/amis">${medal('A', 36, 1)}<div class="grow"><div class="nm">Mes amis</div><div class="sb">Ajouter, accepter, voir</div></div><span class="chev2">›</span></a>
         <a class="pn row-p" href="#/salle">${medal('S', 36, 2)}<div class="grow"><div class="nm">Salle de duel</div><div class="sb">Duel en direct avec PV partagés</div></div><span class="chev2">›</span></a></div>
         <button class="lnk" style="display:block;margin:22px auto 0" data-act="out">Se déconnecter</button>`;
@@ -251,7 +251,7 @@ R.compte = {
     }
     let mode = 'new';
     const draw = () => {
-      el.innerHTML = `<div class="center enter" style="margin-bottom:14px">${avatar(null, 84)}<p class="sb" style="margin:10px 0 0">Crée ton compte pour ajouter tes amis et jouer en direct. Tes decks et tes stats restent sur ton téléphone.</p></div>
+      repaint(el).innerHTML = `<div class="center enter" style="margin-bottom:14px">${avatar(null, 84)}<p class="sb" style="margin:10px 0 0">Crée ton compte pour ajouter tes amis et jouer en direct. Tes decks et tes stats restent sur ton téléphone.</p></div>
         ${seg('cm', [['new', 'Créer un compte'], ['in', 'J’ai déjà un compte']], mode)}
         <form id="cf" style="margin-top:14px" autocomplete="on"><label class="fld"><span>Pseudo</span><input class="inp" id="cp" name="username" autocomplete="username" maxlength="20" value="${esc(mode === 'new' ? (S.data.profile.pseudo || '') : '')}" placeholder="ex. Dixxwo"></label>
         <label class="fld"><span>Mot de passe</span><input class="inp" id="cw" name="password" type="password" autocomplete="${mode === 'new' ? 'new-password' : 'current-password'}" maxlength="72" placeholder="6 caractères minimum"></label>
@@ -282,7 +282,7 @@ R.amis = {
     const acc = fr.filter(f => f.status === 'accepted'), inc = fr.filter(f => f.status === 'pending' && !f.mine), out = fr.filter(f => f.status === 'pending' && f.mine);
     const av = w => pav(w, 44);
     const rooms = await api.friendRooms(acc.map(f => f.who.id)).catch(() => []);
-    el.innerHTML = `<div class="pn srch enter"><input class="inp" id="fq" maxlength="20" placeholder="Chercher un pseudo…" autocomplete="off" enterkeyhint="search"><button class="pg sm" id="fgo">Chercher</button></div><div id="fres"></div>
+    repaint(el).innerHTML = `<div class="pn srch enter"><input class="inp" id="fq" maxlength="20" placeholder="Chercher un pseudo…" autocomplete="off" enterkeyhint="search"><button class="pg sm" id="fgo">Chercher</button></div><div id="fres"></div>
       ${rooms.length ? sec('Salles de tes amis') + `<div class="list">${rooms.map(r => { const f = acc.find(x => x.who.id === r.host); return `<a class="pn row-p" href="#/room/${r.id}" data-join="${esc(r.code)}">${av(f?.who)}<div class="grow"><div class="nm">${esc(f?.who.pseudo || '?')}</div><div class="sb">attend en ${r.format === '2v2' ? '2 contre 2' : '1 contre 1'} · code ${esc(r.code)}</div></div><span class="pg sm">Rejoindre</span></a>`; }).join('')}</div>` : ''}
       ${inc.length ? sec('Demandes reçues', `<span class="lab" style="order:3">${inc.length}</span>`) + `<div class="list">${inc.map(f => `<div class="pn row-p">${av(f.who)}<div class="grow"><div class="nm ell">${esc(f.who.pseudo)}</div><div class="sb">veut t’ajouter</div></div><button class="pg sm" data-acc="${f.id}">Accepter</button><button class="ib2 sm" data-del="${f.id}" aria-label="Refuser">✕</button></div>`).join('')}</div>` : ''}
       ${sec('Amis', acc.length ? `<span class="lab" style="order:3">${acc.length}</span>` : '')}
@@ -318,7 +318,7 @@ R.salle = {
     let mode = q.get('mode') === 'sim' ? 'sim' : 'lp', fmt = '1v1', lp = 8000;
     const fr = await api.friends(me.id).catch(() => []); const acc = fr.filter(f => f.status === 'accepted');
     const rooms = await api.friendRooms(acc.map(f => f.who.id)).catch(() => []);
-    const draw = () => { el.innerHTML = `<div class="pn salle-c enter"><div class="lab">CRÉER UNE SALLE</div>
+    const draw = () => { repaint(el).innerHTML = `<div class="pn salle-c enter"><div class="lab">CRÉER UNE SALLE</div>
       ${seg('sm', [['lp', '❤ Points de vie'], ['sim', '🃏 Simulateur']], mode)}
       <p class="sb" style="margin:6px 0 10px">${mode === 'sim' ? 'Vous jouez sur le plateau de l’appli : effets automatiques, chacun sur son téléphone.' : 'Vous jouez avec vos vraies cartes, l’appli tient les PV en direct.'}</p>
       ${mode === 'lp' ? seg('sf', [['1v1', '1 contre 1'], ['2v2', '2 contre 2']], fmt) : '<p class="sb" style="margin:0 0 6px">1 contre 1 · le 2 contre 2 se joue en mode Points de vie.</p>'}
@@ -474,7 +474,7 @@ R.room = {
       const seat = (t, s) => { const p = rm.players.find(x => x.team === t && x.slot === s); const rz = !p && resAt(t + s);
         return `<button class="seat ${p ? 'on' : ''} ${rz ? 'rz' : ''} ${p && p.id === me.id ? 'me' : ''} ${p?.ready ? 'rd' : ''}" data-seat="${t}${s}" ${p && p.id !== me.id ? `data-who="${p.id}"` : ''}>
         ${p ? pav(p, 52) : `<span class="seat-e">${rz ? '✉' : '+'}</span>`}<b class="ell">${p ? esc(p.pseudo) : rz ? esc(rz.pseudo) : 'Place libre'}</b><span class="sb ell">${p ? (p.deck ? esc(p.deck) : 'deck non choisi') : rz ? 'invité · en route' : rm.format === '2v2' ? 'Joueur ' + s : 'en attente'}</span>${p ? `<i class="seat-st">${p.ready ? '✓ PRÊT' : p.id === rm.host ? 'HÔTE' : 'PAS PRÊT'}</i>` : ''}${host && p && p.id !== me.id ? `<span class="seat-x" data-kick="${p.id}" role="button" aria-label="Retirer ${esc(p.pseudo)}">✕</span>` : ''}</button>`; };
-      el.innerHTML = `<div class="pn code-c enter"><div class="lab">CODE DE LA SALLE</div><div class="code-big num">${esc(rm.code)}</div><div class="row" style="gap:8px;justify-content:center"><button class="pg sm" id="inv">＋ Inviter</button><button class="pg sm dark" id="share">Partager</button></div><div class="sb" style="margin-top:6px">${esc(roomLabel(rm))}</div></div>
+      repaint(el).innerHTML = `<div class="pn code-c enter"><div class="lab">CODE DE LA SALLE</div><div class="code-big num">${esc(rm.code)}</div><div class="row" style="gap:8px;justify-content:center"><button class="pg sm" id="inv">＋ Inviter</button><button class="pg sm dark" id="share">Partager</button></div><div class="sb" style="margin-top:6px">${esc(roomLabel(rm))}</div></div>
         <div class="teams ${rm.format}"><div class="tm"><div class="lab">ÉQUIPE 1</div>${S2().filter(x => x[0] === 1).map(x => seat(...x)).join('')}</div><div class="vs gt">VS</div><div class="tm"><div class="lab">ÉQUIPE 2</div>${S2().filter(x => x[0] === 2).map(x => seat(...x)).join('')}</div></div>
         <p class="sb center" style="margin:6px 0 10px">Touche une place libre pour t’y mettre, ou un joueur pour l’ajouter en ami.</p>${rm.format === '2v2' && full() ? `<div class="order"><span class="lab">ORDRE DES TOURS</span><span>${[[1, 'A'], [2, 'A'], [1, 'B'], [2, 'B']].map(([t, s]) => esc(rm.players.find(p => p.team === t && p.slot === s)?.pseudo || '?')).join(' <i>›</i> ')}</span><span class="sb">L’équipe qui commence se décide à pile ou face.</span></div>` : ''}
         ${host ? `<div class="lab" style="margin:4px 0 6px">POINTS DE VIE ${rm.format === '2v2' ? 'PAR ÉQUIPE' : 'PAR JOUEUR'}</div>${seg('rlp', [['8000', '8 000'], ['16000', '16 000']], String(rm.state?.start || (rm.format === '2v2' ? 16000 : 8000)))}` : ''}

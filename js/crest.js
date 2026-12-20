@@ -24,8 +24,9 @@ const shade = (hex, k) => { const n = parseInt(hex.slice(1), 16); const f = v =>
 let uid = 0;
 export const lum = hex => { const n = parseInt(hex.slice(1), 16); return (.299 * (n >> 16) + .587 * (n >> 8 & 255) + .114 * (n & 255)) / 255; };
 // Blason complet (forme + couleur + emblème + liseré or)
+const clean = c => { c = { ...DEF, ...(c && typeof c === 'object' ? c : {}) }; if (!/^#[0-9a-f]{6}$/i.test(c.c)) c.c = DEF.c; if (!SYMBOLS.some(s => s[0] === c.s)) c.s = DEF.s; if (!SHAPES.some(s => s[0] === c.f)) c.f = DEF.f; return c; };
 export function crest(c = DEF, size = 64) {
-  c = { ...DEF, ...(c || {}) }; const id = 'cr' + (++uid);
+  c = clean(c); const id = 'cr' + (++uid);
   const sh = SHAPES.find(s => s[0] === c.f) || SHAPES[0]; const sy = SYMBOLS.find(s => s[0] === c.s) || SYMBOLS[0];
   const shape = sh[3] === 'circle' ? '<circle cx="50" cy="58" r="48"' : `<path d="${sh[2]}" transform="translate(0 2)"`;
   const inner = sh[3] === 'circle' ? '<circle cx="50" cy="58" r="41"' : `<path d="${sh[2]}" transform="translate(0 2)"`;
@@ -36,10 +37,10 @@ export function crest(c = DEF, size = 64) {
 ${shape} fill="url(#${id}o)" stroke="#2a1a08" stroke-width="1.5"/>
 <g ${sh[3] === 'circle' ? '' : 'transform="translate(7.5 9.5) scale(.85)"'}>${inner} fill="url(#${id}g)"/>${inner} fill="url(#${id}l)"/></g>
 <g transform="translate(19 ${c.f === 'etendard' ? 22 : c.f === 'losange' ? 28 : 26}) scale(${c.f === 'losange' ? .97 : 1})" fill="${lum(c.c) > .55 ? '#2a1a08' : '#fbe7b0'}" color="${lum(c.c) > .55 ? '#2a1a08' : '#fbe7b0'}" style="filter:drop-shadow(0 1.5px 0 rgba(0,0,0,.55))">${sy[2]}</g>
-${c.t ? `<text x="50" y="${c.f === 'etendard' ? 96 : 102}" text-anchor="middle" font-family="Cinzel,serif" font-weight="700" font-size="13" fill="#2a1a08" letter-spacing="1">${String(c.t).replace(/[<&]/g, '')}</text>` : ''}</svg>`;
+${c.t && false ? `<text x="50" y="${c.f === 'etendard' ? 96 : 102}" text-anchor="middle" font-family="Cinzel,serif" font-weight="700" font-size="13" fill="#2a1a08" letter-spacing="1">${String(c.t).replace(/[<&]/g, '')}</text>` : ''}</svg>`;
 }
 // Bannière large : couleur, motifs, blason, nom
 export function banner(c, name, tag) {
-  c = { ...DEF, ...(c || {}) };
+  c = clean(c);
   return `<div class="tban" style="--tc:${c.c};--tc2:${shade(c.c, -.6)};--tc3:${shade(c.c, .25)}"><i class="tban-p" aria-hidden="true"></i>${crest(c, 70)}<div class="tban-t"><div class="lab">${tag ? '[' + String(tag).replace(/[<&]/g, '') + '] · ' : ''}ÉQUIPE</div><div class="tban-n">${String(name || 'Nom de l’équipe').replace(/[<&]/g, '')}</div></div></div>`;
 }

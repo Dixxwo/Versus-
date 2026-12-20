@@ -19,7 +19,7 @@ export function loadAll(onProgress = () => {}) {
     if (typeof DecompressionStream === 'undefined') throw new Error('Ton navigateur est trop ancien pour le simulateur');
     const V = '?v=1';
     const [mod, cards, texts, scripts] = await Promise.all([
-      import(globalThis.__SIM_DIST || '/sim/dist/index.js'), gzJson('/sim/cards.json.gz' + V, tick), gzJson('/sim/texts.json.gz' + V, tick), gzJson('/sim/scripts.json.gz' + V, tick)]);
+      import(globalThis.__SIM_DIST || '/sim/dist2/index.js'), gzJson('/sim/cards.json.gz' + V, tick), gzJson('/sim/texts.json.gz' + V, tick), gzJson('/sim/scripts.json.gz' + V, tick)]);
     O = mod; lib = await O.default({ sync: true });
     const CARDS = new Map(); for (const c of cards) CARDS.set(c[0], c);
     DATA = { CARDS, TEXTS: new Map(texts), SCRIPTS: scripts };
@@ -99,7 +99,7 @@ export class Duel {
   // État du terrain d'un joueur
   side(p) {
     const L = O.OcgLocation, Q = O.OcgQueryFlags;
-    const flags = Q.CODE | Q.POSITION | Q.ATTACK | Q.DEFENSE | Q.LEVEL | Q.RANK | Q.LINK | Q.OVERLAY_CARD | Q.COUNTERS | Q.IS_PUBLIC | Q.ALIAS;
+    const flags = Q.CODE | Q.POSITION | Q.ATTACK | Q.DEFENSE | Q.LEVEL | Q.RANK | Q.LINK | Q.OVERLAY_CARD | Q.COUNTERS | Q.IS_PUBLIC | Q.ALIAS | (this.tag ? Q.OWNER : 0);
     const q = loc => lib.duelQueryLocation(this.h, { flags, controller: p, location: loc });
     return { m: q(L.MZONE), s: q(L.SZONE), hand: q(L.HAND), grave: q(L.GRAVE), banished: q(L.REMOVED), extra: q(L.EXTRA), deck: this.count(p, L.DECK) };
   }

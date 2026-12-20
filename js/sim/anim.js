@@ -73,10 +73,16 @@ export function collect(events, v) {
   return [...out]; // tableau neuf : le marquage automatique des index ne doit pas toucher aux scènes ajoutées ensuite
 }
 
+// cartes qui viennent d'être piochées, dans ma main ou celle de mon coéquipier (2 contre 2) : les dernières qui portent ces codes
+function drawnEls(root, codes) {
+  const all = [...root.querySelectorAll('[data-hi]')]; if (!all.length || codes.some(c => !c)) return [...root.querySelectorAll('.shand .hcd')].slice(-codes.length);
+  const used = new Set(); const out = codes.map(c => { for (let i = all.length - 1; i >= 0; i--) if (!used.has(i) && +all[i].dataset.code === c) { used.add(i); return all[i]; } return null; }).filter(Boolean);
+  return out.length ? out : [...root.querySelectorAll('.shand .hcd')].slice(-codes.length);
+}
 // élément qui représente un emplacement à l'écran
 function spot(root, me, c, l, s) {
   if (isField(l)) return root.querySelector(`[data-zone="${key(c, l, s)}"]`);
-  if (l === LOC.HAND) return c === me ? (s >= 0 && root.querySelectorAll('.shand .hcd')[s]) || root.querySelector('.shand') : (s >= 0 && root.querySelectorAll('.ohand i')[s]) || root.querySelector('.ohand');
+  if (l === LOC.HAND) return c === me ? (s >= 0 && (root.querySelector(`[data-hi="${s}"]`) || root.querySelectorAll('.shand .hcd')[s])) || root.querySelector('.shand') : (s >= 0 && root.querySelectorAll('.ohand i')[s]) || root.querySelector('.ohand');
   return root.querySelector(`[data-pile="${c}:${l}"]`);
 }
 const box = el => { if (!el) return null; const r = el.getBoundingClientRect(); return r.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height } : null; };
@@ -95,7 +101,7 @@ export function capture(list, root, me) {
 const STAND = new WeakMap();
 export function conceal(list, root, me, pre) {
   list.forEach((it, i) => {
-    if (it.k === 'draw') (it.p === me ? [...root.querySelectorAll('.shand .hcd')] : [...root.querySelectorAll('.ohand i')]).slice(-it.codes.length).forEach(e => { e.style.visibility = 'hidden'; });
+    if (it.k === 'draw') (it.p === me ? drawnEls(root, it.codes) : [...root.querySelectorAll('.ohand i')].slice(-it.codes.length)).forEach(e => { e.style.visibility = 'hidden'; });
     else if (it.k === 'move') {
       const [c, l, s] = it.to;
       if (!it.conv && !it.overlay) { const e = isField(l) ? root.querySelector(`[data-zone="${key(c, l, s)}"] .scd`) : l === LOC.HAND ? spot(root, me, c, l, s) : null; if (e && e !== root.querySelector('.shand') && e !== root.querySelector('.ohand')) e.style.visibility = 'hidden'; }
@@ -198,7 +204,7 @@ export function play(list, pre, root, me, speed = 1) {
     const a = pre[i];
     if (reduce) { soundOnly(it); if (it.k === 'atk') { const el = root.querySelector(it.to ? `[data-zone="${it.to}"]` : (it.side === me ? '.slp.o' : '.slp:not(.o)')); el?.classList.add('hitme'); setTimeout(() => el?.classList.remove('hitme'), 400); } return; }
     if (it.k === 'draw') {
-      const els = it.p === me ? [...root.querySelectorAll('.shand .hcd')].slice(-it.codes.length) : [...root.querySelectorAll('.ohand i')].slice(-it.codes.length);
+      const els = it.p === me ? drawnEls(root, it.codes) : [...root.querySelectorAll('.ohand i')].slice(-it.codes.length);
       els.forEach((el, j) => { const b = box(el); const d = t + j * 160; hide(el, (d + 760) * sp); setTimeout(() => { sfx('card_draw'); fly(a, b, { code: it.codes[j], back: !it.codes[j], flip: !!it.codes[j], dur: 720, lift: 1.25 }); }, d * sp); });
       t += 160 * els.length + 200; end = Math.max(end, t + 500);
     } else if (it.k === 'move') {

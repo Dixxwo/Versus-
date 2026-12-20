@@ -1,0 +1,21 @@
+<!doctype html><meta charset=utf-8><body><pre id=o></pre><script type=module>
+const P = new URLSearchParams(location.search); if (P.get('dist')) globalThis.__SIM_DIST = P.get('dist');
+let s = 12345; Math.random = () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
+const E = await import('/js/sim/engine.js'); const A = await import('/js/sim/ai.js');
+await E.loadAll();
+const D1 = {main:[69140098,69140098,69140098,15025844,15025844,15025844,70781052,70781052,70781052,89631139,89631139,89631139,10045474,10045474,10045474,46986414,46986414,46986414,97590747,97590747,97590747,44095762,44095762,44095762,12607053,12607053,12607053,4031928,4031928,4031928,83764718,14558127,14558127,14558127,97268402,97268402,97268402,24224830,24224830,24224830],extra:[98978921,98978921]};
+const ser = o => JSON.stringify(o, (k, v) => typeof v === 'bigint' ? v.toString() + 'n' : v);
+async function run(seed) {
+  s = seed * 7 + 1;
+  const d = new E.Duel({ seed, decks: [D1, D1] }); let h = 0, msgs = 0, asks = 0;
+  const hash = str => { for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0; };
+  for (let i = 0; i < 3000 && !d.ended; i++) {
+    const { events, ask } = d.step(); events.forEach(m => { hash(ser(m)); msgs++; });
+    if (!ask) break; asks++;
+    d.respond(A.decide('expert', ask, d, ask.player));
+  }
+  const r = { seed, hash: h, msgs, asks, turn: d.turn, lp: d.lp, winner: d.winner }; d.destroy(); return r;
+}
+const out = []; for (const sd of [1, 2, 3, 42, 777, 2026, 31337, 99999]) out.push(await run(sd));
+document.getElementById('o').textContent = JSON.stringify(out); window.__done = out;
+</script>

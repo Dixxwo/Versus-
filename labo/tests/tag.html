@@ -1,0 +1,30 @@
+<!doctype html><meta charset=utf-8><body><pre id=o></pre><script type=module>
+globalThis.__SIM_DIST = '/sim/dist2/index.js';
+let s = 999; Math.random = () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
+const E = await import('/js/sim/engine.js'); const A = await import('/js/sim/ai.js');
+await E.loadAll(); const O = E.getO(), T = O.OcgMessageType, L = O.OcgLocation;
+const D = {main:[69140098,69140098,69140098,15025844,15025844,15025844,70781052,70781052,70781052,89631139,89631139,89631139,10045474,10045474,10045474,46986414,46986414,46986414,97590747,97590747,97590747,44095762,44095762,44095762,12607053,12607053,12607053,4031928,4031928,4031928,83764718,14558127,14558127,14558127,97268402,97268402,97268402,24224830,24224830,24224830],extra:[98978921,98978921]};
+const name = (t, d) => (t ? '2' : '1') + (d ? 'B' : 'A');
+async function run(seed) {
+  s = seed;
+  const d = new E.Duel({ seed, tag: true, lp: 16000, decks: [[D, D], [D, D]] });
+  const log = []; let turn = 0, firstAtk = null, badAtk = 0, both = [false, false], swaps = 0, hands = [], bp = {}, directs = 0, badDirect = 0;
+  for (let i = 0; i < 4000 && !d.ended; i++) {
+    const { events, ask } = d.step();
+    for (const m of events) {
+      if (m.type === T.NEW_TURN) { turn++; const du = Math.floor((turn - 1) / 2) % 2; log.push({ turn, who: name(m.player, du), lp: [...d.lp] }); }
+      if (m.type === T.TAG_SWAP) swaps++;
+      if (m.type === T.ATTACK) { if (firstAtk == null) firstAtk = turn; if (m.card.sequence >= 7) badAtk++; const tgt = m.target; if (!tgt || !tgt.location) { directs++; const op = 1 - m.card.controller; if (d.qloc(O.OcgQueryFlags.CODE, L.MZONE, op).some(Boolean)) badDirect++; } }
+    }
+    for (const p of [0, 1]) { const mz = d.qloc(O.OcgQueryFlags.CODE, L.MZONE, p); if (mz.slice(0, 7).some(Boolean) && mz.slice(7).some(Boolean)) both[p] = true; }
+    if (ask && ask.type === T.SELECT_IDLECMD) { bp[turn] = bp[turn] || !!ask.to_bp; }
+    if (!ask) break;
+    d.respond(A.decide('novice', ask, d, ask.player));
+  }
+  const mz = [0, 1].map(p => d.qloc(O.OcgQueryFlags.CODE, L.MZONE, p).map(c => c ? c.code : 0));
+  const r = { seed, turns: turn, order: log.slice(0, 8).map(x => x.who).join(' '), startLP: log[0]?.lp, endLP: [...d.lp], winner: d.winner, firstAttackTurn: firstAtk, partnerAttacked: badAtk, swaps, bothFieldsUsed: both, mzoneSize: mz[0].length, finalMZ: mz, directs, badDirect, bpByTurn: [1,2,3,4,5,6].map(t => t + ':' + (bp[t] ? 'oui' : 'non')).join(' ') };
+  d.destroy(); return r;
+}
+const out = []; for (const sd of [5, 17, 123]) out.push(await run(sd));
+document.getElementById('o').textContent = JSON.stringify(out, null, 1); window.__done = out;
+</script>

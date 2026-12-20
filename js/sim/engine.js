@@ -19,7 +19,7 @@ export function loadAll(onProgress = () => {}) {
     if (typeof DecompressionStream === 'undefined') throw new Error('Ton navigateur est trop ancien pour le simulateur');
     const V = '?v=1';
     const [mod, cards, texts, scripts] = await Promise.all([
-      import('/sim/dist/index.js'), gzJson('/sim/cards.json.gz' + V, tick), gzJson('/sim/texts.json.gz' + V, tick), gzJson('/sim/scripts.json.gz' + V, tick)]);
+      import(globalThis.__SIM_DIST || '/sim/dist/index.js'), gzJson('/sim/cards.json.gz' + V, tick), gzJson('/sim/texts.json.gz' + V, tick), gzJson('/sim/scripts.json.gz' + V, tick)]);
     O = mod; lib = await O.default({ sync: true });
     const CARDS = new Map(); for (const c of cards) CARDS.set(c[0], c);
     DATA = { CARDS, TEXTS: new Map(texts), SCRIPTS: scripts };
@@ -53,15 +53,18 @@ export class Duel {
   constructor(opts) {
     this.opts = opts; this.history = []; const lp = Array.isArray(opts.lp) ? opts.lp : [opts.lp || 8000, opts.lp || 8000]; this.lp = [lp[0] || 8000, lp[1] || 8000]; this.turn = 0; this.turnPlayer = 0; this.phase = 0; this.winner = null; this.ended = false; this.pending = null;
     const S = BigInt(opts.seed);
-    this.h = lib.createDuel({ flags: O.OcgDuelMode.MODE_MR5, seed: [S, S ^ 0x9e3779b97f4a7c15n & 0xffffffffffffffffn, 7n, 11n],
+    this.tag = !!opts.tag;
+    this.h = lib.createDuel({ flags: this.tag ? (BigInt(O.OcgDuelMode.MODE_MR5) | 0x2000000000n) : O.OcgDuelMode.MODE_MR5, seed: [S, S ^ 0x9e3779b97f4a7c15n & 0xffffffffffffffffn, 7n, 11n],
       team1: { drawCountPerTurn: 1, startingDrawCount: 5, startingLP: this.lp[0] }, team2: { drawCountPerTurn: 1, startingDrawCount: 5, startingLP: this.lp[1] },
       cardReader: c => cardData(c), scriptReader: s => DATA.SCRIPTS[s] ?? null, errorHandler: () => {} });
     for (const f of ['constant.lua', 'utility.lua']) lib.loadScript(this.h, f, DATA.SCRIPTS[f]);
     const r = rng(Number(BigInt.asUintN(32, S)));
-    opts.decks.forEach((d, team) => {
+    // 2 contre 2 (Tag Duel TCG) : decks = [[1A, 2A], [1B, 2B]] ; sinon decks = [moi, adversaire]
+    const each = this.tag ? opts.decks.flatMap((ds, team) => ds.map((d, duelist) => [d, team, duelist])) : opts.decks.map((d, team) => [d, team, 0]);
+    each.forEach(([d, team, duelist]) => {
       const main = [...d.main]; for (let i = main.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [main[i], main[j]] = [main[j], main[i]]; }
-      for (const code of main) if (DATA.CARDS.has(code)) lib.duelNewCard(this.h, { team, duelist: 0, code, controller: team, location: O.OcgLocation.DECK, sequence: 0, position: O.OcgPosition.FACEDOWN_DEFENSE });
-      for (const code of d.extra) if (DATA.CARDS.has(code)) lib.duelNewCard(this.h, { team, duelist: 0, code, controller: team, location: O.OcgLocation.EXTRA, sequence: 0, position: O.OcgPosition.FACEDOWN_DEFENSE });
+      for (const code of main) if (DATA.CARDS.has(code)) lib.duelNewCard(this.h, { team, duelist, code, controller: team, location: O.OcgLocation.DECK, sequence: 0, position: O.OcgPosition.FACEDOWN_DEFENSE });
+      for (const code of d.extra) if (DATA.CARDS.has(code)) lib.duelNewCard(this.h, { team, duelist, code, controller: team, location: O.OcgLocation.EXTRA, sequence: 0, position: O.OcgPosition.FACEDOWN_DEFENSE });
     });
     // cartes déjà posées au départ (mode entraînement) : { player, zone 'm'|'s', seq, pos 'atk'|'def'|'set' }
     const PS = O.OcgPosition;

@@ -61,13 +61,13 @@ export function toast(msg) {
   const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = msg;
   document.body.appendChild(t); setTimeout(() => t.remove(), 2600);
 }
-export function sheet(html, onMount) {
+export function sheet(html, onMount, lock) { // lock : une question du duel ne se ferme pas d'un toucher à côté (il faut répondre)
   const had = !!document.getElementById('sheet'); document.getElementById('sheet')?.remove(); if (!had) dispatchEvent(new Event('sheet-open'));
-  const ov = document.createElement('div'); ov.className = 'ov'; ov.id = 'sheet';
-  ov.innerHTML = `<div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${html}</div>`;
-  ov.addEventListener('click', e => { if (e.target === ov) closeSheet(); });
+  const ov = document.createElement('div'); ov.className = 'ov' + (lock ? ' lock' : ''); ov.id = 'sheet';
+  ov.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">${lock ? '' : '<div class="grab"></div>'}${html}</div>`;
+  if (!lock) ov.addEventListener('click', e => { if (e.target === ov) closeSheet(); });
   document.body.appendChild(ov);
-  dragClose(ov.firstElementChild);
+  if (!lock) dragClose(ov.firstElementChild);
   onMount && onMount(ov.firstElementChild);
   const f = ov.querySelector('input,select,textarea'); f && setTimeout(() => f.focus(), 250);
   return ov.firstElementChild;

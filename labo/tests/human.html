@@ -1,0 +1,56 @@
+<!doctype html><meta charset=utf-8><body><pre id=o></pre><script type=module>
+// Banc d'essai « comme un humain » : réponses variées (pas seulement celles de l'IA), pour trouver les choix refusés en boucle
+const P = new URLSearchParams(location.search); globalThis.__SIM_DIST = '/sim/dist2/index.js';
+let s = 1; Math.random = () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
+const E = await import('/js/sim/engine.js'); const A = await import('/js/sim/ai.js');
+await E.loadAll(); const O = E.getO(), T = O.OcgMessageType, R = O.OcgResponseType;
+const ids = (await (await fetch('/sim/playable.txt')).text()).split(',').map(Number).filter(E.hasCard);
+const EXTRA = 0x40 | 0x2000 | 0x800000 | 0x4000000, isTok = t => t & 0x4000;
+const mons = ids.filter(i => { const t = E.stat(i).type; return t & 1 && !(t & EXTRA) && !isTok(t); }), spl = ids.filter(i => E.stat(i).type & 2), trp = ids.filter(i => E.stat(i).type & 4);
+const fus = ids.filter(i => E.stat(i).type & 0x40), ext = ids.filter(i => { const t = E.stat(i).type; return t & 1 && t & EXTRA; });
+let r = +(P.get('seed') || 7); const rnd = () => { r ^= r << 13; r >>>= 0; r ^= r >>> 17; r ^= r << 5; r >>>= 0; return r / 4294967296; };
+const pick = (a, n) => Array.from({ length: n }, () => a[Math.floor(rnd() * a.length)]); const ri = n => Math.floor(rnd() * n);
+const FORCE = (P.get('force') || '48130397,24094653').split(',').map(Number).filter(E.hasCard);
+const deck = () => ({ main: [...pick(mons, 20), ...pick(spl, 10), ...pick(trp, 4), ...FORCE.flatMap(c => [c, c, c])].slice(0, 40), extra: [...pick(fus, 10), ...pick(ext, 5)] });
+const shuffleIdx = n => { const a = [...Array(n).keys()]; for (let i = n - 1; i > 0; i--) { const j = ri(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+function human(m, d, me) {
+  const t = T, rr = R, I = O.SelectIdleCMDAction, B = O.SelectBattleCMDAction;
+  switch (m.type) {
+    case t.SELECT_IDLECMD: { const o = []; m.activates.forEach((_, i) => o.push(['a', i])); m.special_summons.forEach((_, i) => o.push(['s', i])); m.summons.forEach((_, i) => o.push(['n', i]));
+      if (o.length && rnd() < .85) { const [k, i] = o[ri(o.length)]; return { type: rr.SELECT_IDLECMD, action: k === 'a' ? I.SELECT_ACTIVATE : k === 's' ? I.SELECT_SPECIAL_SUMMON : I.SELECT_SUMMON, index: i }; }
+      return m.to_bp && rnd() < .5 ? { type: rr.SELECT_IDLECMD, action: I.TO_BP, index: null } : { type: rr.SELECT_IDLECMD, action: I.TO_EP, index: null }; }
+    case t.SELECT_CHAIN: if (m.selects.length && (m.forced || rnd() < .6)) return { type: rr.SELECT_CHAIN, index: ri(m.selects.length) }; return { type: rr.SELECT_CHAIN, index: null };
+    case t.SELECT_EFFECTYN: return { type: rr.SELECT_EFFECTYN, yes: rnd() < .8 };
+    case t.SELECT_YESNO: return { type: rr.SELECT_YESNO, yes: rnd() < .6 };
+    case t.SELECT_OPTION: return { type: rr.SELECT_OPTION, index: ri(m.options.length) };
+    case t.SELECT_CARD: { const max = Math.min(m.max, m.selects.length), min = Math.min(m.min, max); const k = min + ri(max - min + 1); return { type: rr.SELECT_CARD, indicies: shuffleIdx(m.selects.length).slice(0, Math.max(1, k)) }; }
+    case t.SELECT_UNSELECT_CARD: if (m.can_finish && rnd() < .35) return { type: rr.SELECT_UNSELECT_CARD, index: null }; if (m.select_cards.length) return { type: rr.SELECT_UNSELECT_CARD, index: ri(m.select_cards.length) }; return { type: rr.SELECT_UNSELECT_CARD, index: null };
+    case t.SELECT_TRIBUTE: { const max = Math.min(m.max, m.selects.length), k = m.min + ri(max - m.min + 1); return { type: rr.SELECT_TRIBUTE, indicies: shuffleIdx(m.selects.length).slice(0, k) }; }
+  }
+  return A.decide('novice', m, d, me);
+}
+const tag = P.get('mode') !== '1v1'; const N = +(P.get('n') || 10); const res = []; const loops = []; let totalRetry = 0;
+const key = m => JSON.stringify(m, (k, v) => typeof v === 'bigint' ? v.toString() : v);
+for (let g = 0; g < N; g++) {
+  const ds = [[deck(), deck()], [deck(), deck()]]; s = 300 + g; let d, err = null, turn = 0, steps = 0, lastChain = 0, prevAsk = null, retryRun = 0, same = 0, lastKey = '';
+  try {
+    d = tag ? new E.Duel({ seed: 2000 + g, tag: true, lp: 16000, decks: ds }) : new E.Duel({ seed: 2000 + g, decks: [ds[0][0], ds[1][0]] });
+    for (; steps < 5000 && !d.ended && turn <= 30; steps++) {
+      const { events, ask } = d.step(); let retry = false;
+      for (const m of events) { if (m.type === T.NEW_TURN) turn++; if (m.type === T.RETRY) retry = true; if (m.type === T.CHAINING) lastChain = m.code; }
+      const a2 = ask || (retry ? prevAsk : null); if (!a2) break;
+      const k = key(a2); if (k === lastKey) same++; else { same = 0; lastKey = k; }
+      if (retry) { totalRetry++; retryRun++; } else retryRun = 0;
+      if (retryRun === 3 || same === 8) loops.push({ g, turn, kind: retryRun === 3 ? 'refus' : 'boucle', ask: T[a2.type], chaine: lastChain, nom: E.enName ? E.enName(lastChain) : '', detail: k.slice(0, 260) });
+      prevAsk = a2;
+      const resp = retryRun >= 3 || same >= 8 ? A.safe(a2) : human(a2, d, a2.player);
+      if (retryRun > 8) { err = 'bloqué sur ' + T[a2.type]; break; }
+      d.respond(resp);
+    }
+  } catch (e) { err = String(e && e.message || e).slice(0, 160); }
+  res.push({ g, turns: turn, ended: !!d?.ended, steps, err });
+  try { d?.destroy(); } catch (e) {}
+}
+const out = { mode: tag ? '2v2' : '1v1', duels: N, erreurs: res.filter(x => x.err).map(x => x.g + ':' + x.err), refusTotal: totalRetry, problemes: loops.length, exemples: loops.slice(0, 25) };
+document.getElementById('o').textContent = JSON.stringify(out); window.__done = out;
+</script>

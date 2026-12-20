@@ -122,7 +122,7 @@ async function startTag(mine, txt) {
   const duel = new Duel({ seed: Math.floor(Math.random() * 2 ** 31), tag: true, lp: 16000, decks: humanFirst ? [mine2, opp2] : [opp2, mine2] });
   const M = humanFirst ? 0 : 1, A = 1 - M; const set = x => new Set([...x.main, ...x.extra]); const n = x => x.main.filter(hasCard).length - 5;
   G = { mode: 'ai', tag: true, oppName: 'Équipe adverse', mateName: 'IA alliée', oppNames: ['IA 2A', 'IA 2B'], duel, me: M, ai: A, level: SET.level, deckId: mine.id, deckName: mine.name, aiName: oa.name + ' / ' + ob.name, log: [], ask: null, prev: {}, miss: miss.length, done: false, thinking: false,
-    tv: 0, follow: true, codes: { [M]: [set(me), set(mate.deck)], [A]: [set(oa.deck), set(ob.deck)] }, dk: { [M]: n(me), [M + 2]: n(mate.deck), [A]: n(oa.deck), [A + 2]: n(ob.deck) } };
+    tv: 0, follow: true, xk: { [M]: xkOf(me, M), [M + 2]: xkOf(mate.deck, M + 2), [A]: xkOf(oa.deck, A), [A + 2]: xkOf(ob.deck, A + 2) }, codes: { [M]: [set(me), set(mate.deck)], [A]: [set(oa.deck), set(ob.deck)] }, dk: { [M]: n(me), [M + 2]: n(mate.deck), [A]: n(oa.deck), [A + 2]: n(ob.deck) } };
   go('#/simplay'); if (miss.length) setTimeout(() => toast(miss.length + ' carte(s) inconnue(s) du simulateur retirée(s)'), 800);
 }
 
@@ -146,7 +146,7 @@ function duelMusic(phaseBig) {
   const lp = G.duel.lp[G.me]; const danger = lp < 999999 && lp <= Math.max(2000, (G.startLp || 8000) * .25);
   playMusic(danger ? 'danger' : G.inBattle ? 'intense' : 'calm');
 }
-const animSpeed = () => ({ slow: 1.5, fast: .6 })[S.data.settings?.animSpeed] || 1;
+const animSpeed = () => (({ slow: 1.5, fast: .6 })[S.data.settings?.animSpeed] || 1) * (G?.catchUp ? .3 : 1); // en ligne : on rattrape vite le retard
 // une étape de la chaîne (ajout d'un maillon, résolution, annulation, fin)
 async function chainStep(st) {
   if (!G) return; G.chain ||= [];
@@ -278,6 +278,12 @@ function logEv(events) {
     const shown = [t.SUMMONING, t.SPSUMMONING, t.FLIPSUMMONING, t.CHAINING].includes(m.type) && m.code;
     if (shown && m.type !== t.CHAINING && m.controller === G.ai) G.pop = m.code;
     if (G.mode === 'host' && !TH) { if (shown && m.type !== t.CHAINING && m.controller === G.me) G.rpop = m.code; const r = lineOf(m, G.ai, G.myName); if (r) G.rlog.push(r[0]); if (m.type === t.CHAINING) G.rflash = m.code; }
+    // 2 contre 2 : qui a activé chaque maillon ; pendant sa résolution, ses choix (cartes à chercher, cibles…) reviennent à ce duelliste
+    if (G.tag && G.mode === 'host') {
+      if (m.type === t.CHAINING) { const o = ownerAt(m.controller, m.location, m.sequence); const du = o != null && o % 2 === m.controller ? o >> 1 : tagWho(m.controller, m.code); (G.links ||= [])[(m.chain_size || G.links.length + 1) - 1] = { t: m.controller, du }; (G.actor ||= {})[m.controller] = du; }
+      if (m.type === t.CHAIN_SOLVING) { const k = G.links?.[(m.chain_size || 1) - 1]; if (k) (G.actor ||= {})[k.t] = k.du; }
+      if (m.type === t.CHAIN_END) G.links = [];
+    }
     if (TH) { if (m.type === t.CHAINING) G.rflash = m.code; if (m.type === t.NEW_TURN) G.actor = {}; viewers.slice(1).forEach(k => { if (shown && m.type !== t.CHAINING && m.controller !== VT(k)) (G.rpops ||= {})[k] = m.code; const r = lineOf(m, VT(k), '', VD(k)); if (r) { const L2 = ((G.rlogs ||= {})[k] ||= []); L2.push(r[0]); if (L2.length > 40) L2.shift(); } }); }
   }
   G.log = G.log.slice(-40); if (G.rlog) G.rlog = G.rlog.slice(-40); return visible;
@@ -383,13 +389,13 @@ function tagAnswer(du, team, seq, resp) {
   }
   if (G.ask && team === G.me) closeSheet();
   G.P = null; G.ask = null; G.rask = null; G.thinker = null;
-  if (resp.index != null || [t.SELECT_IDLECMD, t.SELECT_BATTLECMD].includes(m.type)) (G.actor ||= {})[team] = du;
+  if (resp.index != null || [t.SELECT_IDLECMD, t.SELECT_BATTLECMD].includes(m.type) || (m.type === t.SELECT_EFFECTYN && resp.yes)) (G.actor ||= {})[team] = du;
   G.duel.respond(resp); pump();
 }
 function answer(resp) {
   if (!G || !G.ask) return;
   if (G.tag && G.ask.type === T().SELECT_CHAIN && resp.index != null) { const c = G.ask.selects[resp.index]; if (G.mode === 'ai' && c && ownerAt(c.controller, c.location, c.sequence) === G.me + 2 * (1 - MYD())) toast('✓ ' + tagName(G.me, 1 - MYD()) + ' est d’accord : sa carte est utilisée'); } closeSheet(); G.ask = null; G.menu = null; buzz(6);
-  if (G.mode === 'guest') { G.sent = G.askSeq; G.net.send('m', pack({ t: 'resp', seq: G.askSeq, resp, from: G.uid })); draw(); return; }
+  if (G.mode === 'guest') { G.sent = G.askSeq; const msg = pack({ t: 'resp', seq: G.askSeq, resp, from: G.uid }); G.lastResp = { seq: G.askSeq, msg }; G.net.send('m', msg); draw(); return; }
   if (G.tag && G.mode === 'host') return tagAnswer(MYD(), G.me, G.P?.seq, resp);
   G.duel.respond(resp); pump();
 }
@@ -503,7 +509,9 @@ function tagFrames() {
     if (own) f[t] = own.owner >> 1; else if (part) f[t] = 1 - (part.owner >> 1); }
   return f;
 }
-const MYD = () => G?.myDu || 0; // mon duelliste dans mon équipe (0 = A, 1 = B)
+const MYD = () => G?.myDu || 0;
+// Extra Deck de départ d'un duelliste (dos de cartes : le contenu réel arrive quand le moteur le montre)
+const xkOf = (deck, owner) => deck.extra.filter(hasCard).map(() => ({ code: 0, owner, position: 8 })); // mon duelliste dans mon équipe (0 = A, 1 = B)
 const tagLab = (team, du) => G.labs?.[team]?.[du] ?? (team === G.me ? '1' : '2') + (du ? 'B' : 'A');
 const tagName = (team, du) => G.names?.[team]?.[du] ?? (team === G.me ? (du === MYD() ? (G.myName || S.data.profile.pseudo || 'Toi') : G.mateName) : G.oppNames[du]);
 // qui a joué cette carte : d'après les decks (si un seul des deux la contient), sinon le duelliste qui joue ou celui d'en face
@@ -529,10 +537,13 @@ function tside(base, team, du, f) {
   const stray = team === G.duel.turnPlayer ? tagActive(team) : 1 - tagActive(G.duel.turnPlayer);
   const mine = c => c && (c.owner % 2 === team ? c.owner === own : du === stray);
   const ex = base.extra.filter(Boolean); const foc = ex.length ? ex[0].owner : team + 2 * tagActive(team);
+  // l'Extra Deck du duelliste qui n'est pas en jeu n'est pas lu par le moteur : on garde le dernier connu
+  G.xk ||= {}; if (ex.length) G.xk[foc] = ex; else if (team === G.duel.turnPlayer) G.xk[foc] = [];
+  const myEx = ex.length && foc === own ? ex : (G.xk[own] || []);
   G.dk ||= {}; if (team === G.duel.turnPlayer && G.duel.turn > 0) G.dk[foc] = base.deck; // le Deck lu est celui du duelliste qui joue (sûr seulement pour l'équipe qui joue)
   return { m: TMI[off].map(i => base.m[i]), s: TSI[off].map(i => i < 0 ? null : base.s[i]), mi: TMI[off], si: TSI[off],
     hand: base.hand.map((c, i) => mine(c) ? Object.assign({}, c, { _i: i }) : null).filter(Boolean),
-    grave: base.grave.filter(mine), banished: base.banished.filter(mine), extra: ex.filter(mine), deck: G.dk[own] ?? '?', own, team, du };
+    grave: base.grave.filter(mine), banished: base.banished.filter(mine), extra: myEx, deck: G.dk[own] ?? '?', own, team, du };
 }
 // animations : une carte qui part au Cimetière, bannie, au Deck ou à l'Extra Deck vole vers la pile de SON duelliste
 animHooks.pile = (root, c, l, s2) => { if (!G?.tag) return null; const o = s2 == null || s2 < 0 ? c + 2 * tagActive(c) : ownerAt(c, l, s2); if (o == null) return null; return [...root.querySelectorAll(`[data-pile^="${c}:${l}"][data-own="${o % 2 === c ? o : c + 2 * (1 - tagActive(G.duel.turnPlayer))}"]`)].find(e => e.getBoundingClientRect().width) || null; };
@@ -703,7 +714,8 @@ function pileSheet(p, loc, own = null) {
 }
 function pileAll(p, loc, own = null) {
   const s = G.duel.side(p); const arr = loc === L().GRAVE ? s.grave : loc === L().REMOVED ? s.banished : loc === L().EXTRA ? s.extra : [];
-  const vis = arr.filter(Boolean).filter(c => own == null || c.owner === own).filter(c => p === G.me || loc !== L().EXTRA || (c.position & P().FACEUP));
+  const arr2 = own != null && loc === L().EXTRA && !arr.some(c => c && c.owner === own) ? (G.xk?.[own] || []) : arr;
+  const vis = arr2.filter(Boolean).filter(c => c.code).filter(c => own == null || c.owner === own).filter(c => p === G.me || loc !== L().EXTRA || (c.position & P().FACEUP));
   const who = own != null ? (own === G.me ? '' : ' de ' + tagName(own % 2, own >> 1)) : p === G.me ? '' : ' de ' + G.oppName;
   const title = { [L().GRAVE]: 'Cimetière', [L().REMOVED]: 'Cartes bannies', [L().EXTRA]: 'Extra Deck', [L().DECK]: 'Deck' }[loc] + who;
   if (loc === L().DECK && own != null) s.deck = G.dk?.[own] ?? '?';
@@ -764,7 +776,7 @@ function openAsk(m) {
   if (m.type === t.ROCK_PAPER_SCISSORS) return askSheet(`<div class="gt h2 center" style="margin-bottom:12px">Pierre, feuille, ciseaux</div><div class="row" style="gap:8px">${[[1, '✂️ Ciseaux'], [2, '✊ Pierre'], [3, '✋ Feuille']].map(([v, l]) => `<button class="pg md grow dark" data-r="${v}">${l}</button>`).join('')}</div>`, el => el.addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (b) answer({ type: r.ROCK_PAPER_SCISSORS, value: +b.dataset.r }); }));
   answer(safe(m)); // question inconnue : réponse par défaut
 }
-function askSheet(html, onMount) { const el = sheet(`<div class="ask">${html}</div>`); if (onMount) onMount(el); return el; }
+function askSheet(html, onMount) { const el = sheet(`<div class="ask">${html}</div>`, null, true); if (onMount) onMount(el); return el; }
 function pickCards(m) {
   const t = T(), r = RT(); const list = m.type === t.SELECT_SUM ? [...m.selects_must.map(c => ({ ...c, must: true })), ...m.selects] : m.selects;
   let chosen = m.type === t.SELECT_SUM ? m.selects_must.map((_, i) => i) : [];
@@ -905,7 +917,7 @@ function pushTag(force) {
     const k = st.key; const mine = P2 && P2.ask.player === st.t && P2.wait.includes(st.du);
     const others = P2 ? P2.wait.filter(du => !(P2.ask.player === st.t && du === st.du)).map(du => tagName(P2.ask.player, du)) : [];
     const body = { t: 'st', to: k, v: viewForTag(st.t), log: G.rlogs?.[k] || [], ask: mine ? { seq: P2.seq, ask: P2.ask, retry: P2.retry, acted: true } : null, flash: G.rflash || null, pop: G.rpops?.[k] || null, tgt: G.tgt || null, ctx: G.rctxs?.[k] || null, an: G.ranims?.[k] || null, glow: G.glow || null,
-      thinkDu: P2 ? P2.wait.map(du => [P2.ask.player, du]) : [], mineIdx: st.t, myDu: st.du, names: G.names, labs: G.labs, dk: G.dk, think: G.thinking ? G.thinker : others.join(' et '), many: others.length > 1, waitTeam: G.waitTeam || null, tag: 1 };
+      thinkDu: P2 ? P2.wait.map(du => [P2.ask.player, du]) : [], mineIdx: st.t, myDu: st.du, names: G.names, labs: G.labs, dk: G.dk, xn: Object.fromEntries(Object.entries(G.xk || {}).map(([o, l]) => [o, l.length])), think: G.thinking ? G.thinker : others.join(' et '), many: others.length > 1, waitTeam: G.waitTeam || null, tag: 1 };
     const msg = pack(body); if (!force && msg.d === G.lastSentK[k]) continue; G.lastSentK[k] = msg.d; if (G.ranims) G.ranims[k] = null; if (G.rpops) G.rpops[k] = null; G.net.send('m', msg);
   }
   G.rflash = null;
@@ -940,17 +952,18 @@ async function onlineStart() {
   const myDeck = { main: expand(verOf(dk).main), extra: expand(verOf(dk).extra), name: dk.name };
   if (myDeck.main.filter(hasCard).length < 20) throw new Error('Ton deck doit contenir au moins 20 cartes reconnues');
   const base = { roomId: id, oppName: opp.pseudo, oppAv: pav(opp, 34), myName: me.pseudo, deckId: dk.id, deckName: dk.name, aiName: opp.deck || '', log: [], ask: null, prev: {}, done: false };
-  let oppDeck = null, first = null, timer = null, gChain = Promise.resolve();
+  let oppDeck = null, first = null, timer = null, gChain = Promise.resolve(), coinMsg = null, coinSeen = false;
   const net = await api.channel('sim:' + id, { broadcast: { m: async p => {
     const x = unpack(p);
     if (host) {
       if (x.t === 'deck' && !oppDeck) { oppDeck = x.deck; G0.aiName = x.deck.name; wt('Pile ou face…'); coin(); }
+      else if (x.t === 'deck' && coinMsg && first == null) net.send('m', coinMsg); // le pile ou face s'est perdu : on le renvoie
       else if ((x.t === 'deck' || x.t === 'hello') && G?.mode === 'host') pushView(true);
       else if (x.t === 'first' && first == null) begin(x.me ? 'opp' : 'me');
       else if (x.t === 'resp' && G?.rask && x.seq === G.rask.seq) { G.rask = null; G.duel.respond(x.resp); pump(); }
       else if (x.t === 'ff' && G?.mode === 'host' && !G.done) { G.duel.winner = G.me; G.duel.ended = true; pushView(true); finish(); }
     } else {
-      if (x.t === 'coin') { clearInterval(timer); coinShow(x.win === me.id, x.win === me.id ? choose : null); }
+      if (x.t === 'coin' && !coinSeen) { coinSeen = true; clearInterval(timer); coinShow(x.win === me.id, x.win === me.id ? choose : null); }
       else if (x.t === 'st') gChain = gChain.then(() => guestState(x)).catch(() => {});
     }
   } } });
@@ -959,7 +972,7 @@ async function onlineStart() {
     wt('En attente de ' + opp.pseudo + '…');
     const sendDeck = () => net.send('m', pack({ t: 'deck', deck: myDeck }));
     sendDeck(); timer = setInterval(sendDeck, 1500);
-    var choose = f => net.send('m', pack({ t: 'first', me: f === 'me' }));
+    var choose = f => { const msg = pack({ t: 'first', me: f === 'me' }); net.send('m', msg); clearInterval(timer); timer = setInterval(() => net.send('m', msg), 1500); }; // renvoyé jusqu'au début du duel
     let gq = Promise.resolve();
     var guestState = x => { gq = gq.then(() => guestNow(x)).catch(e => console.warn(e)); return gq; };
     var guestNow = async x => {
@@ -967,6 +980,7 @@ async function onlineStart() {
       if (!G || G.mode !== 'guest') { G = { ...G0, mode: 'guest', view: x.v, askSeq: 0, sent: 0 }; G.duel = viewDuel(); }
       G.view = x.v; G.log = x.log; G.oppName = x.myName || G.oppName; G.me = x.mineIdx;
       G.ai = 1 - G.me; G.flash = x.flash; G.hit = x.hit; if (x.pop) G.pop = x.pop; G.tgt = x.tgt; G.ctx = x.ctx; if (x.an?.length) G.anim = [...(G.anim || []), ...x.an]; G.glow = x.glow;
+      if (G.lastResp && (!x.ask || x.ask.seq !== G.lastResp.seq)) G.lastResp = null; // l'hôte a bien reçu la réponse
       const fresh = x.ask && x.ask.seq !== G.askSeq;
       if (x.ask) { G.askSeq = x.ask.seq; if (G.sent === x.ask.seq) G.ask = null; else G.ask = x.ask.ask; } else G.ask = null;
       G.waitHost = !G.ask;
@@ -982,7 +996,7 @@ async function onlineStart() {
     };
   } else {
     wt('En attente du deck de ' + opp.pseudo + '…');
-    var coin = () => { const win = Math.random() < .5 ? me.id : opp.id; net.send('m', pack({ t: 'coin', win })); coinShow(win === me.id, win === me.id ? f => begin(f) : null); if (win !== me.id) wt(opp.pseudo + ' choisit qui commence…'); };
+    var coin = () => { const win = Math.random() < .5 ? me.id : opp.id; coinMsg = pack({ t: 'coin', win }); net.send('m', coinMsg); coinShow(win === me.id, win === me.id ? f => begin(f) : null); if (win !== me.id) wt(opp.pseudo + ' choisit qui commence…'); };
     var begin = async f => {
       if (first != null) return; first = f; document.getElementById('coinov')?.remove(); wt('Mélange des decks…');
       { const all = [...new Set([...myDeck.main, ...myDeck.extra, ...oppDeck.main, ...oppDeck.extra])]; await ensure(all).catch(() => {}); await refreshEnglish(all); }
@@ -1004,7 +1018,7 @@ async function onlineTag(rm, me, id) {
   const myDeck = { main: expand(verOf(dk).main), extra: expand(verOf(dk).extra), name: dk.name };
   if (myDeck.main.filter(hasCard).length < 20) throw new Error('Ton deck doit contenir au moins 20 cartes reconnues');
   const base = { roomId: id, tag: true, myName: me.pseudo, deckId: dk.id, deckName: dk.name, aiName: '', log: [], ask: null, prev: {}, done: false, uid: me.id, level: 'novice', oppName: 'Équipe adverse', mateName: '', oppNames: ['', ''] };
-  const got = { [me.id]: myDeck }; let started = false, timer = null, gq = Promise.resolve();
+  const got = { [me.id]: myDeck }; let started = false, timer = null, gq = Promise.resolve(), gPend = 0;
   const net = await api.channel('sim:' + id, { broadcast: { m: async p => {
     const x = unpack(p);
     if (host) {
@@ -1014,7 +1028,7 @@ async function onlineTag(rm, me, id) {
       else if (x.t === 'ff' && G?.mode === 'host' && !G.done && G.seatBy[x.from]) { G.duel.winner = 1 - G.seatBy[x.from].t; G.duel.ended = true; pushView(true); finish(); }
     } else {
       if (x.t === 'coin2') { clearInterval(timer); teamCoin(x.team === mySeat.rt, x.team); }
-      else if (x.t === 'st' && x.to === me.id) gq = gq.then(() => guestTag(x)).catch(e => console.warn(e));
+      else if (x.t === 'st' && x.to === me.id) { gPend++; if (gPend > 1) hurry(); gq = gq.then(() => guestTag(x)).catch(e => console.warn(e)).finally(() => { gPend--; }); }
     }
   } } });
   const G0 = { ...base, net };
@@ -1025,8 +1039,10 @@ async function onlineTag(rm, me, id) {
       clearInterval(timer); document.getElementById('coinov')?.remove();
       const had = !!G?.ask;
       if (!G || G.mode !== 'guest') { G = { ...G0, mode: 'guest', view: x.v, askSeq: 0, sent: 0 }; G.duel = viewDuel(); }
+      G.xk ||= {}; for (const [o, n] of Object.entries(x.xn || {})) if ((G.xk[o] || []).length !== n) G.xk[o] = (G.xk[o] || []).slice(0, n).concat(Array.from({ length: Math.max(0, n - (G.xk[o] || []).length) }, () => ({ code: 0, owner: +o, position: 8 })));
       Object.assign(G, { thinkDu: x.thinkDu || [], view: x.v, log: x.log, me: x.mineIdx, ai: 1 - x.mineIdx, myDu: x.myDu, names: x.names, labs: x.labs, dk: x.dk, flash: x.flash, tgt: x.tgt, ctx: x.ctx, glow: x.glow, thinker: x.think || null, rask: x.think ? { many: x.many } : null, waitTeam: x.waitTeam });
-      if (x.pop) G.pop = x.pop; if (x.an?.length) G.anim = [...(G.anim || []), ...x.an];
+      if (x.pop) G.pop = x.pop; if (x.an?.length) G.anim = [...(G.anim || []), ...x.an]; G.catchUp = gPend > 1; // des états attendent derrière : animations accélérées
+      if (G.lastResp && (!x.ask || x.ask.seq !== G.lastResp.seq)) G.lastResp = null; // l'hôte a bien reçu la réponse
       const fresh = x.ask && x.ask.seq !== G.askSeq;
       if (x.ask) { G.askSeq = x.ask.seq; G.ask = G.sent === x.ask.seq ? null : x.ask.ask; } else G.ask = null;
       if (had && !G.ask) closeSheet(); // ton coéquipier a répondu avant toi
@@ -1048,7 +1064,7 @@ async function onlineTag(rm, me, id) {
       const duel = new Duel({ seed: Math.floor(Math.random() * 2 ** 31), tag: true, lp, decks: decksT });
       const M = eng(mySeat.rt); const n = x => x.main.filter(hasCard).length - 5;
       G = { ...G0, mode: 'host', duel, me: M, ai: 1 - M, myDu: mySeat.du, names, labs, seatAt, seatBy, seats: Object.values(seatBy), rlog: [], seq: 0, rask: null, P: null, mounted: true, tv: mySeat.du, follow: true,
-        dk: { 0: n(decksT[0][0]), 2: n(decksT[0][1]), 1: n(decksT[1][0]), 3: n(decksT[1][1]) } };
+        dk: { 0: n(decksT[0][0]), 2: n(decksT[0][1]), 1: n(decksT[1][0]), 3: n(decksT[1][1]) }, xk: { 0: xkOf(decksT[0][0], 0), 2: xkOf(decksT[0][1], 2), 1: xkOf(decksT[1][0], 1), 3: xkOf(decksT[1][1], 3) } };
       R.simplay.mount();
     };
     tryBegin(); timer = setInterval(() => { if (started) clearInterval(timer); else tryBegin(); }, 2000);
@@ -1063,6 +1079,8 @@ function teamCoin(won, team) {
     document.body.appendChild(ov); setTimeout(() => { ov.remove(); res(); }, 2600);
   });
 }
+// en ligne, un message peut se perdre : l'hôte renvoie l'état tant qu'il attend une réponse, l'invité renvoie sa réponse tant que l'hôte repose la même question
+setInterval(() => { if (!G || !G.net || G.done) return; if (G.mode === 'host' && (G.rask || G.P)) pushView(true); if (G.mode === 'guest' && G.lastResp) G.net.send('m', G.lastResp.msg); }, 2500);
 // pile ou face : le gagnant choisit de jouer en premier ou en second
 function coinShow(won, onChoose) {
   document.getElementById('coinov')?.remove(); sound('coin');

@@ -2,6 +2,15 @@
 const API = 'https://db.ygoprodeck.com/api/v7/';
 const IMG = 'https://images.ygoprodeck.com/images/';
 const UA = { 'user-agent': 'Versus-PWA (perso)' };
+// Français trouvé sur Yugipedia : mis de côté puis enregistré dans la base Supabase après la réponse
+const SB_FN = 'https://pmnqqkbhlufwjnzimrfm.supabase.co/functions/v1/sync-cards?mode=savefr&token=';
+const SAVE = [];
+async function saveFr(env) {
+  const rows = SAVE.splice(0, SAVE.length); if (!rows.length || !env.SAVEFR_TOKEN) return;
+  for (let i = 0; i < rows.length; i += 50) {
+    try { await fetch(SB_FN + encodeURIComponent(env.SAVEFR_TOKEN), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(rows.slice(i, i + 50)) }); } catch (e) {}
+  }
+}
 
 async function cached(req, ctx, key, ttl, fetcher) {
   const cache = caches.default; const ck = new Request(new URL(key, req.url).toString());
@@ -23,7 +32,8 @@ async function frYugi(cards) {
     if (!r.ok) return cards; const j = await r.json(); const res = (j.query && j.query.results) || {}; const by = new Map();
     Object.values(res).forEach(x => { const pr = x.printouts || {}; (pr.Password || []).forEach(pw => by.set(Number(pw), pr)); });
     need.forEach(c => { const pr = by.get(Number(c.id)); if (!pr) return; const n = (pr['French name'] || [])[0], l = (pr['French lore'] || [])[0];
-      if (n) { c.name = clean(n); c.untr = false; } if (l) c.desc = clean(l); });
+      if (n) { c.name = clean(n); c.untr = false; } if (l) c.desc = clean(l);
+      if (n) SAVE.push({ id: Number(c.id), name: c.name, descr: l ? c.desc : null }); });
   } catch (e) {}
   return cards;
 }
@@ -81,6 +91,13 @@ const score = (c, q) => { const n = (c.name || '').toLowerCase(), m = (c.name_en
 
 export default {
   async fetch(req, env, ctx) {
+    const r = await route(req, env, ctx);
+    if (SAVE.length) ctx.waitUntil(saveFr(env));
+    return r;
+  }
+};
+const route = async (req, env, ctx) => {
+  {
     const url = new URL(req.url); const p = url.pathname;
     try {
       if (p === '/api/search') return await cached(req, ctx, '/__c/s4?q=' + encodeURIComponent((url.searchParams.get('q') || '').toLowerCase().trim()), 86400, () => search(url));

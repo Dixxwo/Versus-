@@ -1,7 +1,7 @@
 From dc34534069cf308b108be233acd4463f119e598f Mon Sep 17 00:00:00 2001
 From: Versus <versus@app>
 Date: Sun, 20 Dec 2026 07:46:40 +0100
-Subject: [PATCH 1/9] Versus : mode Tag Duel TCG (DUEL_TCG_TAG)
+Subject: [PATCH 01/10] Versus : mode Tag Duel TCG (DUEL_TCG_TAG)
 
 ---
  field.cpp          | 57 +++++++++++++++++++++++++++++++++-------------
@@ -207,7 +207,7 @@ index ab8a51d..8cf445c 100644
 From 497a1cbd5c0252011598bbd05cebdc0129b3ca15 Mon Sep 17 00:00:00 2001
 From: Versus <versus@app>
 Date: Sun, 20 Dec 2026 07:56:24 +0100
-Subject: [PATCH 2/9] =?UTF-8?q?Face-=C3=A0-face=201A/2B=20et=201B/2A?=
+Subject: [PATCH 02/10] =?UTF-8?q?Face-=C3=A0-face=201A/2B=20et=201B/2A?=
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
@@ -242,8 +242,8 @@ index 8cf445c..51fa1e8 100644
 From 5930719dba67e1eafe2d530debd9719c43ee26ee Mon Sep 17 00:00:00 2001
 From: Versus <versus@app>
 Date: Sun, 20 Dec 2026 08:19:33 +0100
-Subject: [PATCH 3/9] =?UTF-8?q?Propri=C3=A9taire=20par=20duelliste=20dans?=
- =?UTF-8?q?=20QUERY=5FOWNER?=
+Subject: [PATCH 03/10] =?UTF-8?q?Propri=C3=A9taire=20par=20duelliste=20dan?=
+ =?UTF-8?q?s=20QUERY=5FOWNER?=
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
@@ -306,9 +306,9 @@ index 26dc09c..b500bbe 100644
 From 31056746c128e07070b17cf4738d9f161668c0fc Mon Sep 17 00:00:00 2001
 From: Versus <versus@app>
 Date: Sun, 20 Dec 2026 08:21:27 +0100
-Subject: [PATCH 4/9] =?UTF-8?q?Ordre=20des=20tours=20TCG=20:=20pas=20de=20?=
- =?UTF-8?q?changement=20de=20duelliste=20au=20premier=20tour=20de=20chaque?=
- =?UTF-8?q?=20=C3=A9quipe?=
+Subject: [PATCH 04/10] =?UTF-8?q?Ordre=20des=20tours=20TCG=20:=20pas=20de?=
+ =?UTF-8?q?=20changement=20de=20duelliste=20au=20premier=20tour=20de=20cha?=
+ =?UTF-8?q?que=20=C3=A9quipe?=
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
@@ -344,7 +344,7 @@ index 51fa1e8..5f4949b 100644
 From ad09b89e971acc84586ef11900b669beff667f33 Mon Sep 17 00:00:00 2001
 From: Versus <versus@app>
 Date: Sun, 20 Dec 2026 15:12:13 +0100
-Subject: [PATCH 5/9] =?UTF-8?q?Tag=20Duel=20TCG=20:=20mains=20des=20deux?=
+Subject: [PATCH 05/10] =?UTF-8?q?Tag=20Duel=20TCG=20:=20mains=20des=20deux?=
  =?UTF-8?q?=20co=C3=A9quipiers=20en=20jeu,=20actions=20r=C3=A9serv=C3=A9es?=
  =?UTF-8?q?=20au=20duelliste=20qui=20joue,=20limite=20de=206=20cartes=20pa?=
  =?UTF-8?q?r=20duelliste,=20Deck=20du=20bon=20duelliste=20pendant=20un=20e?=
@@ -567,9 +567,9 @@ index 5f4949b..a1bba13 100644
 From d61d2d60d46ef4db65a2ceda976876923bf6cf1f Mon Sep 17 00:00:00 2001
 From: Versus <versus@app>
 Date: Sun, 20 Dec 2026 15:21:41 +0100
-Subject: [PATCH 6/9] =?UTF-8?q?Tag=20Duel=20TCG=20:=20choix=20de=20l'adver?=
- =?UTF-8?q?saire=20vis=C3=A9,=20=C2=AB=20votre=20main=20=C2=BB=20=3D=20cel?=
- =?UTF-8?q?le=20du=20duelliste=20qui=20active,=20Decks=20intacts=20avant?=
+Subject: [PATCH 06/10] =?UTF-8?q?Tag=20Duel=20TCG=20:=20choix=20de=20l'adv?=
+ =?UTF-8?q?ersaire=20vis=C3=A9,=20=C2=AB=20votre=20main=20=C2=BB=20=3D=20c?=
+ =?UTF-8?q?elle=20du=20duelliste=20qui=20active,=20Decks=20intacts=20avant?=
  =?UTF-8?q?=20le=20premier=20tour?=
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
@@ -848,9 +848,9 @@ index a1bba13..41527ac 100644
 From 6b9a7fc3e4851619a147f7a7df61efed181932c7 Mon Sep 17 00:00:00 2001
 From: Versus <versus@app>
 Date: Sun, 20 Dec 2026 16:32:42 +0100
-Subject: [PATCH 7/9] =?UTF-8?q?Tag=20Duel=20TCG=20:=20zone=20Terrain=20par?=
- =?UTF-8?q?=20duelliste,=20zones=20du=20co=C3=A9quipier=20reconnues=20comm?=
- =?UTF-8?q?e=20les=20m=C3=AAmes=20types=20de=20zones?=
+Subject: [PATCH 07/10] =?UTF-8?q?Tag=20Duel=20TCG=20:=20zone=20Terrain=20p?=
+ =?UTF-8?q?ar=20duelliste,=20zones=20du=20co=C3=A9quipier=20reconnues=20co?=
+ =?UTF-8?q?mme=20les=20m=C3=AAmes=20types=20de=20zones?=
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
@@ -937,7 +937,7 @@ index 69e1771..0377c5f 100644
 From 3224a90c35a21035fe7b8ed22afb01d290785326 Mon Sep 17 00:00:00 2001
 From: Versus <versus@app>
 Date: Sun, 20 Dec 2026 16:48:29 +0100
-Subject: [PATCH 8/9] =?UTF-8?q?Tag=20Duel=20TCG=20:=20la=20carte=20pos?=
+Subject: [PATCH 08/10] =?UTF-8?q?Tag=20Duel=20TCG=20:=20la=20carte=20pos?=
  =?UTF-8?q?=C3=A9e=20par=20le=20co=C3=A9quipier=20qui=20n'est=20pas=20en?=
  =?UTF-8?q?=20face=20arrive=20sur=20son=20propre=20terrain?=
 MIME-Version: 1.0
@@ -1020,9 +1020,9 @@ index 66efb0d..e4541f7 100644
 From f9c5286d269acad7a24b7830e314ee46e00002ed Mon Sep 17 00:00:00 2001
 From: Versus <versus@app>
 Date: Sun, 20 Dec 2026 20:23:13 +0100
-Subject: [PATCH 9/9] =?UTF-8?q?Tag=20Duel=20TCG=20:=20une=20carte=20qui=20?=
- =?UTF-8?q?retourne=20au=20Deck=20ou=20=C3=A0=20l'Extra=20Deck=20va=20dans?=
- =?UTF-8?q?=20celui=20de=20son=20propri=C3=A9taire?=
+Subject: [PATCH 09/10] =?UTF-8?q?Tag=20Duel=20TCG=20:=20une=20carte=20qui?=
+ =?UTF-8?q?=20retourne=20au=20Deck=20ou=20=C3=A0=20l'Extra=20Deck=20va=20d?=
+ =?UTF-8?q?ans=20celui=20de=20son=20propri=C3=A9taire?=
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
@@ -1061,6 +1061,68 @@ index dcf16c2..a47a013 100644
  }
  void field::remove_card(card* pcard) {
  	if (pcard->current.controler == PLAYER_NONE || pcard->current.location == 0)
+-- 
+2.43.0
+
+
+From b153f2182da0b5f315e9eb44cc7a8b8cb9a4bc61 Mon Sep 17 00:00:00 2001
+From: Versus <versus@app>
+Date: Mon, 21 Dec 2026 00:28:11 +0100
+Subject: [PATCH 10/10] =?UTF-8?q?Tag=20Duel=20TCG=20:=20nombre=20de=20cart?=
+ =?UTF-8?q?es=20du=20Deck/Extra=20Deck=20de=20chaque=20duelliste=20(=C3=A9?=
+ =?UTF-8?q?quipe=202-5),=20main=20mise=20de=20c=C3=B4t=C3=A9=20visible,=20?=
+ =?UTF-8?q?contr=C3=B4le=20des=20Decks=20(6-9)?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ ocgapi.cpp | 24 +++++++++++++++++++++++-
+ 1 file changed, 23 insertions(+), 1 deletion(-)
+
+diff --git a/ocgapi.cpp b/ocgapi.cpp
+index b500bbe..3423efc 100644
+--- a/ocgapi.cpp
++++ b/ocgapi.cpp
+@@ -140,6 +140,24 @@ int OCG_LoadScript(OCG_Duel ocg_duel, const char* buffer, uint32_t length, const
+ 
+ uint32_t OCG_DuelQueryCount(OCG_Duel ocg_duel, uint8_t team, uint32_t loc) {
+ 	auto* pduel = static_cast<duel*>(ocg_duel);
++	// Versus, Tag Duel TCG : team 2 à 5 = Deck ou Extra Deck d'un duelliste précis (2 + 2 × équipe + duelliste), même rangé
++	if(team >= 2 && team <= 5 && pduel->game_field->is_flag(DUEL_TCG_TAG) && (loc == LOCATION_DECK || loc == LOCATION_EXTRA)) {
++		auto& pl = pduel->game_field->player[(team - 2) >> 1];
++		uint8_t du = (team - 2) & 1;
++		bool deck = loc == LOCATION_DECK;
++		if(pl.extra_lists_main.empty() || pl.tcg_deck == du)
++			return static_cast<uint32_t>(deck ? pl.list_main.size() : pl.list_extra.size());
++		return static_cast<uint32_t>(deck ? pl.extra_lists_main[0].size() : pl.extra_lists_extra[0].size());
++	}
++	// contrôle (tests) : team 6 à 9 = cartes de ce Deck qui n'appartiennent pas à ce duelliste
++	if(team >= 6 && team <= 9 && pduel->game_field->is_flag(DUEL_TCG_TAG) && loc == LOCATION_DECK) {
++		uint8_t p = (team - 6) >> 1, du = (team - 6) & 1;
++		auto& pl = pduel->game_field->player[p];
++		const card_vector& l = (pl.extra_lists_main.empty() || pl.tcg_deck == du) ? pl.list_main : pl.extra_lists_main[0];
++		uint32_t n = 0;
++		for(auto* c : l) if(c->owner != p || c->owner_duelist != du) ++n;
++		return n;
++	}
+ 	if(team > 1)
+ 		return 0;
+ 	if(bit::popcnt(loc) != 1)
+@@ -228,8 +246,12 @@ void* OCG_DuelQueryLocation(OCG_Duel ocg_duel, uint32_t* length, const OCG_Query
+ 				populate(player.list_mzone);
+ 			else if(info.loc == LOCATION_SZONE)
+ 				populate(player.list_szone);
+-			else if(info.loc == LOCATION_HAND)
++			else if(info.loc == LOCATION_HAND) {
+ 				populate(player.list_hand);
++				// Versus, Tag Duel TCG : les cartes du coéquipier mises de côté le temps d'un effet restent dans sa main à l'écran
++				if(pduel->game_field->is_flag(DUEL_TCG_TAG))
++					populate(player.tcg_park);
++			}
+ 			else if(info.loc == LOCATION_GRAVE)
+ 				populate(player.list_grave);
+ 			else if(info.loc == LOCATION_REMOVED)
 -- 
 2.43.0
 

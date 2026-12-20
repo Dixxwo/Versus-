@@ -13,7 +13,11 @@ const tag = true; const Q = O.OcgQueryFlags, L = O.OcgLocation; const bad = {}; 
 const check = (d, turn) => { for (const p of [0, 1]) {
   for (const [nm, loc] of [['cimetiere', L.GRAVE], ['bannies', L.REMOVED], ['deck', L.DECK], ['extra', L.EXTRA], ['main', L.HAND]]) { const l = d.qloc(Q.CODE | Q.OWNER, loc, p).filter(c => c && c.code);
     l.forEach(c => { if (c.owner % 2 !== p) note(nm + '_equipe', { turn, p, code: c.code, owner: c.owner }); });
-    if (loc === L.DECK || loc === L.EXTRA) { const ow = new Set(l.map(c => c.owner)); if (ow.size > 1) note(nm + '_melange', { turn, p, owners: [...ow], n: l.length }); } } } }; const only = P.get('g') != null ? +P.get('g') : -1; const dbg = []; const N = +(P.get('n') || 12); const res = [];
+    if (loc === L.DECK || loc === L.EXTRA) { const ow = new Set(l.map(c => c.owner)); if (ow.size > 1) note(nm + '_melange', { turn, p, owners: [...ow], n: l.length }); } } }
+  // Deck de chaque duelliste (même rangé) : il ne contient que ses propres cartes
+  if (!tag) return;
+  for (const o of [0, 1, 2, 3]) { const w = d.count(6 + 2 * (o % 2) + (o >> 1), L.DECK); if (w) note('deck_etranger', { turn, o, w }); }
+}; const only = P.get('g') != null ? +P.get('g') : -1; const dbg = []; const N = +(P.get('n') || 12); const res = [];
 for (let g = 0; g < N; g++) {
   const ds = [[deck(), deck()], [deck(), deck()]]; s = 100 + g; if (only >= 0 && g !== only) { res.push({ g, skip: 1, turns: 0 }); continue; }
   let prevAsk = null; let d, err = null, retries = 0, steps = 0, turn = 0, stuck = false;

@@ -79,22 +79,30 @@ function drawnEls(root, codes) {
   const used = new Set(); const out = codes.map(c => { for (let i = all.length - 1; i >= 0; i--) if (!used.has(i) && +all[i].dataset.code === c) { used.add(i); return all[i]; } return null; }).filter(Boolean);
   return out.length ? out : [...root.querySelectorAll('.shand .hcd')].slice(-codes.length);
 }
+// dos de cartes piochées par un adversaire (2 contre 2 : dans la main du duelliste qui a pioché)
+function oppDrawn(root, it) { const e = animHooks.drawn && animHooks.drawn(root, it); return e || [...root.querySelectorAll('.ohand i')].slice(-it.codes.length); }
+const myDrawn = (root, it) => (animHooks.drawn && animHooks.drawn(root, it)) || drawnEls(root, it.codes);
 // élément qui représente un emplacement à l'écran
 export const animHooks = {};
-function spot(root, me, c, l, s) {
+function spot(root, me, c, l, s, own) {
   if (isField(l)) return root.querySelector(`[data-zone="${key(c, l, s)}"]`);
-  if (l !== LOC.HAND && animHooks.pile) { const e = animHooks.pile(root, c, l, s); if (e) return e; }
+  if (l !== LOC.HAND && animHooks.pile) { const e = animHooks.pile(root, c, l, s, own); if (e) return e; }
+  if (l === LOC.HAND && animHooks.hand) { const e = animHooks.hand(root, c, s, own); if (e) return e; }
   if (l === LOC.HAND) return c === me ? (s >= 0 && (root.querySelector(`[data-hi="${s}"]`) || root.querySelectorAll('.shand .hcd')[s])) || root.querySelector('.shand') : (s >= 0 && root.querySelectorAll('.ohand i')[s]) || root.querySelector('.ohand');
   return root.querySelector(`[data-pile="${c}:${l}"]`);
 }
+// contrôle automatique (tests) : d'où part et où arrive chaque animation
+const desc = el => el && { mini: el.classList?.contains('tmini') || undefined, pile: el.closest('[data-pile]')?.dataset.pile, own: el.closest('[data-own]')?.dataset.own, zone: el.closest('[data-zone]')?.dataset.zone, oh: el.dataset?.oh, hi: el.dataset?.hi, tb: el.closest('[data-tb]')?.dataset.tb };
+function trace(it, a, el) { if (!globalThis.__animTrace) return; const sel = globalThis.__animFrom?.get(it); globalThis.__animTrace.push({ k: it.k, p: it.p, own: it.own, from: it.from, to: it.to, src: sel, dst: desc(el), dbg: !el && it.k === 'draw' ? [...document.querySelectorAll(`[data-hx^="${it.p}:"]`)].map(e => e.dataset.hx + '/' + e.dataset.own + '/' + Math.round(e.getBoundingClientRect().width)).join(' ') + ' tv=' + document.querySelector('[data-tb].cur')?.dataset.tb : undefined }); }
 const box = el => { if (!el) return null; const r = el.getBoundingClientRect(); return r.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height } : null; };
 
 // positions de départ, lues sur le plateau AVANT qu'il soit redessiné
 export function capture(list, root, me) {
   return list.map(it => {
-    if (it.k === 'move') return box(it.from[2] < 0 ? root.querySelector(`[data-zone="${key(it.from[0], LOC.MZONE, 0)}"]`) : spot(root, me, ...it.from));
-    if (it.k === 'draw') return box(spot(root, me, it.p, LOC.DECK));
-    if (it.k === 'act' && it.hand) return box(spot(root, me, it.p, LOC.HAND, +String(it.at).split(':')[2]));
+    if (globalThis.__animTrace) { (globalThis.__animFrom ||= new WeakMap()).set(it, desc(it.k === 'move' ? (it.from[2] < 0 ? null : spot(root, me, ...it.from, it.own)) : it.k === 'draw' ? spot(root, me, it.p, LOC.DECK, -1, it.own) : null)); }
+    if (it.k === 'move') return box(it.from[2] < 0 ? root.querySelector(`[data-zone="${key(it.from[0], LOC.MZONE, 0)}"]`) : spot(root, me, ...it.from, it.own));
+    if (it.k === 'draw') return box(spot(root, me, it.p, LOC.DECK, -1, it.own));
+    if (it.k === 'act' && it.hand) return box(spot(root, me, it.p, LOC.HAND, +String(it.at).split(':')[2], it.own));
     return null;
   });
 }
@@ -103,11 +111,11 @@ export function capture(list, root, me) {
 const STAND = new WeakMap();
 export function conceal(list, root, me, pre) {
   list.forEach((it, i) => {
-    if (it.k === 'draw') (it.p === me ? drawnEls(root, it.codes) : [...root.querySelectorAll('.ohand i')].slice(-it.codes.length)).forEach(e => { e.style.visibility = 'hidden'; });
+    if (it.k === 'draw') (it.p === me ? myDrawn(root, it) : oppDrawn(root, it)).filter(e => !e.classList.contains('tmini')).forEach(e => { e.style.visibility = 'hidden'; });
     else if (it.k === 'move') {
       const [c, l, s] = it.to;
-      if (!it.conv && !it.overlay) { const e = isField(l) ? root.querySelector(`[data-zone="${key(c, l, s)}"] .scd`) : l === LOC.HAND ? spot(root, me, c, l, s) : null; if (e && e !== root.querySelector('.shand') && e !== root.querySelector('.ohand')) e.style.visibility = 'hidden'; }
-      if (l === LOC.GRAVE || l === LOC.REMOVED) { const t = root.querySelector(`[data-pile="${c}:${l}"] > .scd`); if (t) t.style.visibility = 'hidden'; }
+      if (!it.conv && !it.overlay) { const e = isField(l) ? root.querySelector(`[data-zone="${key(c, l, s)}"] .scd`) : l === LOC.HAND ? spot(root, me, c, l, s, it.own) : null; if (e && !e.matches('.shand, .ohand, .mhand, .tmini')) e.style.visibility = 'hidden'; }
+      if (l === LOC.GRAVE || l === LOC.REMOVED) { const t = spot(root, me, c, l, s, it.own)?.querySelector(':scope > .scd'); if (t) t.style.visibility = 'hidden'; }
       // la carte reste visible à son point de départ (terrain ou main) jusqu'à son animation : pas de « doublure »
       const a = pre && pre[i]; const fl = it.from[1];
       if (a && (isField(fl) || fl === LOC.HAND) && !STAND.has(it)) {
@@ -206,14 +214,14 @@ export function play(list, pre, root, me, speed = 1) {
     const a = pre[i];
     if (reduce) { soundOnly(it); if (it.k === 'atk') { const el = root.querySelector(it.to ? `[data-zone="${it.to}"]` : (it.side === me ? '.slp.o' : '.slp:not(.o)')); el?.classList.add('hitme'); setTimeout(() => el?.classList.remove('hitme'), 400); } return; }
     if (it.k === 'draw') {
-      const els = it.p === me ? drawnEls(root, it.codes) : [...root.querySelectorAll('.ohand i')].slice(-it.codes.length);
-      els.forEach((el, j) => { const b = box(el); const d = t + j * 160; hide(el, (d + 760) * sp); setTimeout(() => { sfx('card_draw'); fly(a, b, { code: it.codes[j], back: !it.codes[j], flip: !!it.codes[j], dur: 720, lift: 1.25 }); }, d * sp); });
+      const els = it.p === me ? myDrawn(root, it) : oppDrawn(root, it); trace(it, a, els[0]);
+      els.forEach((el, j) => { const b = box(el); const d = t + j * 160; if (!el.classList.contains('tmini')) hide(el, (d + 760) * sp); setTimeout(() => { sfx('card_draw'); fly(a, b, { code: it.codes[j], back: !it.codes[j], flip: !!it.codes[j], dur: 720, lift: 1.25 }); }, d * sp); });
       t += 160 * els.length + 200; end = Math.max(end, t + 500);
     } else if (it.k === 'move') {
-      const [tc, tl, ts] = it.to; let dest = isField(tl) ? root.querySelector(`[data-zone="${key(tc, tl, ts)}"]`) : spot(root, me, tc, tl, ts);
+      const [tc, tl, ts] = it.to; let dest = isField(tl) ? root.querySelector(`[data-zone="${key(tc, tl, ts)}"]`) : spot(root, me, tc, tl, ts, it.own);
       if (it.conv) dest = root.querySelector(`[data-zone="${it.conv}"]`);
-      const b = box(dest); if (!a || !b) return;
-      const real = isField(tl) && !it.conv && !it.overlay ? dest.querySelector('.scd') : tl === LOC.HAND ? dest : null;
+      const b = box(dest); trace(it, a, dest); if (!a || !b) return;
+      const real = dest.classList.contains('tmini') ? null : isField(tl) && !it.conv && !it.overlay ? dest.querySelector('.scd') : tl === LOC.HAND ? dest : null;
       const toGy = tl === LOC.GRAVE, toBan = tl === LOC.REMOVED;
       const isSum = !!it.sum && !it.conv;
       const start = isSum && conv.has(key(tc, tl, ts)) ? Math.max(t, matEnd) : t;
@@ -246,7 +254,7 @@ export function play(list, pre, root, me, speed = 1) {
         setTimeout(() => ov.remove(), 1700 * sp + 200); });
       t += 1500; end = Math.max(end, t);
     } else if (it.k === 'shuffle') {
-      at(0, () => { const p = root.querySelector(`[data-pile="${it.pile}"] .scd`); sfx('card_shuffle'); if (!p) return; anim(p, [{ transform: 'none' }, { transform: 'translateX(-6px) rotate(-6deg)' }, { transform: 'translateX(6px) rotate(6deg)' }, { transform: 'translateX(-4px) rotate(-3deg)' }, { transform: 'none' }], { duration: 480, fill: 'none' }); });
+      at(0, () => { const [pc, pl] = it.pile.split(':').map(Number); const p = spot(root, me, pc, pl, -1, it.own)?.querySelector('.scd'); sfx('card_shuffle'); if (!p) return; anim(p, [{ transform: 'none' }, { transform: 'translateX(-6px) rotate(-6deg)' }, { transform: 'translateX(6px) rotate(6deg)' }, { transform: 'translateX(-4px) rotate(-3deg)' }, { transform: 'none' }], { duration: 480, fill: 'none' }); });
       t += 300; end = Math.max(end, t + 200);
     }
   });

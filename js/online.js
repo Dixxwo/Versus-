@@ -393,7 +393,7 @@ R.salle = {
     const draw = () => { repaint(el).innerHTML = `<div class="pn salle-c enter"><div class="lab">CRÉER UNE SALLE</div>
       ${seg('sm', [['lp', '❤ Points de vie'], ['sim', '🃏 Simulateur']], mode)}
       <p class="sb" style="margin:6px 0 10px">${mode === 'sim' ? 'Vous jouez sur le plateau de l’appli : effets automatiques, chacun sur son téléphone.' : 'Vous jouez avec vos vraies cartes, l’appli tient les PV en direct.'}</p>
-      ${mode === 'lp' ? seg('sf', [['1v1', '1 contre 1'], ['2v2', '2 contre 2']], fmt) : '<p class="sb" style="margin:0 0 6px">1 contre 1 · le 2 contre 2 se joue en mode Points de vie.</p>'}
+      ${seg('sf', [['1v1', '1 contre 1'], ['2v2', '2 contre 2']], fmt)}${mode === 'sim' && fmt === '2v2' ? '<p class="sb" style="margin:6px 0 0">2 contre 2 européen sur 4 téléphones. Les places vides peuvent être jouées par l’IA.</p>' : ''}
       <div class="lab" style="margin:12px 0 6px">POINTS DE VIE ${fmt === '2v2' && mode === 'lp' ? 'PAR ÉQUIPE' : 'PAR JOUEUR'}</div>${seg('slp', [['8000', '8 000'], ['16000', '16 000']], String(lp))}
       <button class="pg big" id="mk" style="margin-top:14px">⚔ Créer la salle</button></div>
       <div class="pn salle-c enter" style="margin-top:12px"><div class="lab">REJOINDRE AVEC UN CODE</div><div class="row" style="gap:8px;margin-top:8px"><input class="inp grow code-in" id="jc" maxlength="6" placeholder="CODE" autocapitalize="characters" autocomplete="off" spellcheck="false"><button class="pg md" id="jg">Rejoindre</button></div></div>
@@ -403,7 +403,7 @@ R.salle = {
     el.addEventListener('click', async e => {
       const b = e.target.closest('button'); if (!b) return;
       const sg = b.closest('[data-seg]')?.dataset.seg; const v = b.dataset.v;
-      if (sg === 'sm' && v) { mode = v; if (mode === 'sim') { fmt = '1v1'; } draw(); return; }
+      if (sg === 'sm' && v) { mode = v; draw(); return; }
       if (sg === 'sf' && v) { fmt = v; lp = fmt === '2v2' ? 16000 : 8000; draw(); return; }
       if (sg === 'slp' && v) { lp = +v; draw(); return; }
       try {
@@ -513,12 +513,14 @@ R.room = {
     api.invites(me.id).then(l => l.filter(i => i.room_id === id).forEach(i => api.delInvite(i.id))).catch(() => {});
     const host = rm.host === me.id;
     const S2 = () => seats(rm.format);
-    const full = () => S2().every(([t, s]) => rm.players.some(p => p.team === t && p.slot === s));
+    const aiOK = () => rm.state?.mode === 'sim' && rm.format === '2v2' && !!rm.state?.ai;
+    const full = () => S2().every(([t, s]) => rm.players.some(p => p.team === t && p.slot === s)) || (aiOK() && rm.players.length >= 1);
     const allReady = () => full() && rm.players.every(p => p.ready);
     const freeSeats = () => S2().map(([t, s]) => t + s).filter(k => !rm.players.some(p => p.team + p.slot === k) && !Object.values(rm.state?.res || {}).some(r => r.seat === k && !rm.players.some(p => p.pseudo === r.pseudo)));
     const launch = async () => { // tout le monde voit le VS puis part au duel
       if (CNT.launched) return; CNT.launched = true; clearInterval(CNT.t); CNT.on = false; countOverlay(false);
-      const t1 = rm.players.filter(p => p.team === 1).sort((a, b) => a.slot < b.slot ? -1 : 1), t2 = rm.players.filter(p => p.team === 2).sort((a, b) => a.slot < b.slot ? -1 : 1);
+      const withAi = t => S2().filter(x => x[0] === t).map(([tt, sl]) => rm.players.find(p => p.team === tt && p.slot === sl) || (aiOK() ? { pseudo: 'IA ' + tt + sl, avatar: {} } : null)).filter(Boolean);
+      const t1 = withAi(1), t2 = withAi(2);
       const mineT = rm.players.find(p => p.id === me.id)?.team || 1;
       await showVS(mineT === 1 ? t2 : t1, mineT === 1 ? t1 : t2, roomLabel(rm)); go(dest());
     };
@@ -542,13 +544,14 @@ R.room = {
       if (!document.getElementById('onl')) return;
       const mine = rm.players.find(p => p.id === me.id); const res = rm.state?.res || {};
       const resAt = k => Object.values(res).find(r => r.seat === k && !rm.players.some(p => p.pseudo === r.pseudo));
-      const nReady = rm.players.filter(p => p.ready).length, nSeats = S2().length;
+      const nReady = rm.players.filter(p => p.ready).length, nSeats = aiOK() ? rm.players.length : S2().length;
       const seat = (t, s) => { const p = rm.players.find(x => x.team === t && x.slot === s); const rz = !p && resAt(t + s);
         return `<button class="seat ${p ? 'on' : ''} ${rz ? 'rz' : ''} ${p && p.id === me.id ? 'me' : ''} ${p?.ready ? 'rd' : ''}" data-seat="${t}${s}" ${p && p.id !== me.id ? `data-who="${p.id}"` : ''}>
-        ${p ? pav(p, 52) : `<span class="seat-e">${rz ? '✉' : '+'}</span>`}<b class="ell">${p ? esc(p.pseudo) : rz ? esc(rz.pseudo) : 'Place libre'}</b><span class="sb ell">${p ? (p.deck ? esc(p.deck) : 'deck non choisi') : rz ? 'invité · en route' : rm.format === '2v2' ? 'Joueur ' + s : 'en attente'}</span>${p ? `<i class="seat-st">${p.ready ? '✓ PRÊT' : p.id === rm.host ? 'HÔTE' : 'PAS PRÊT'}</i>` : ''}${host && p && p.id !== me.id ? `<span class="seat-x" data-kick="${p.id}" role="button" aria-label="Retirer ${esc(p.pseudo)}">✕</span>` : ''}</button>`; };
+        ${p ? pav(p, 52) : `<span class="seat-e">${rz ? '✉' : aiOK() ? '🤖' : '+'}</span>`}<b class="ell">${p ? esc(p.pseudo) : rz ? esc(rz.pseudo) : aiOK() ? 'IA ' + t + s : 'Place libre'}</b><span class="sb ell">${p ? (p.deck ? esc(p.deck) : 'deck non choisi') : rz ? 'invité · en route' : rm.format === '2v2' ? 'Joueur ' + s : 'en attente'}</span>${p ? `<i class="seat-st">${p.ready ? '✓ PRÊT' : p.id === rm.host ? 'HÔTE' : 'PAS PRÊT'}</i>` : ''}${host && p && p.id !== me.id ? `<span class="seat-x" data-kick="${p.id}" role="button" aria-label="Retirer ${esc(p.pseudo)}">✕</span>` : ''}</button>`; };
       repaint(el).innerHTML = `<div class="pn code-c enter"><div class="lab">CODE DE LA SALLE</div><div class="code-big num">${esc(rm.code)}</div><div class="row" style="gap:8px;justify-content:center"><button class="pg sm" id="inv">＋ Inviter</button><button class="pg sm dark" id="share">Partager</button></div><div class="sb" style="margin-top:6px">${esc(roomLabel(rm))}</div></div>
         <div class="teams ${rm.format}"><div class="tm"><div class="lab">ÉQUIPE 1</div>${S2().filter(x => x[0] === 1).map(x => seat(...x)).join('')}</div><div class="vs gt">VS</div><div class="tm"><div class="lab">ÉQUIPE 2</div>${S2().filter(x => x[0] === 2).map(x => seat(...x)).join('')}</div></div>
-        <p class="sb center" style="margin:6px 0 10px">Touche une place libre pour t’y mettre, ou un joueur pour l’ajouter en ami.</p>${rm.format === '2v2' && full() ? `<div class="order"><span class="lab">ORDRE DES TOURS</span><span>${[[1, 'A'], [2, 'A'], [1, 'B'], [2, 'B']].map(([t, s]) => esc(rm.players.find(p => p.team === t && p.slot === s)?.pseudo || '?')).join(' <i>›</i> ')}</span><span class="sb">L’équipe qui commence se décide à pile ou face.</span></div>` : ''}
+        <p class="sb center" style="margin:6px 0 10px">Touche une place libre pour t’y mettre, ou un joueur pour l’ajouter en ami.</p>${rm.format === '2v2' && full() ? `<div class="order"><span class="lab">ORDRE DES TOURS</span><span>${[[1, 'A'], [2, 'A'], [1, 'B'], [2, 'B']].map(([t, s]) => esc((rm.players.find(p => p.team === t && p.slot === s)?.pseudo || (aiOK() ? 'IA ' + t + s : '')) || '?')).join(' <i>›</i> ')}</span><span class="sb">L’équipe qui commence se décide à pile ou face.</span></div>` : ''}
+        ${host && rm.state?.mode === 'sim' && rm.format === '2v2' ? `<div class="lab" style="margin:4px 0 6px">PLACES VIDES</div>${seg('rai', [['0', 'Attendre des joueurs'], ['1', '🤖 Jouées par l’IA']], aiOK() ? '1' : '0')}<div style="height:10px"></div>` : ''}
         ${host ? `<div class="lab" style="margin:4px 0 6px">POINTS DE VIE ${rm.format === '2v2' ? 'PAR ÉQUIPE' : 'PAR JOUEUR'}</div>${seg('rlp', [['8000', '8 000'], ['16000', '16 000']], String(rm.state?.start || (rm.format === '2v2' ? 16000 : 8000)))}` : ''}
         <label class="fld" style="margin-top:10px"><span>Ton deck pour ce duel</span><select class="inp" id="dk"><option value="">— Aucun —</option>${decks().map(d => `<option ${mine?.deck === d.name ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select></label>
         <button class="pg big ${mine?.ready ? 'dark' : ''}" id="rdy">${mine?.ready ? 'Je ne suis plus prêt' : '✓ Je suis prêt'}</button>
@@ -565,6 +568,7 @@ R.room = {
       const b = e.target.closest('button'); if (!b) return;
       try {
         const sg = b.closest('[data-seg=rlp]'); if (sg && b.dataset.v) { await api.updateRoom(id, { state: { ...(rm.state || {}), start: +b.dataset.v } }); roomCh?.send('ping', {}); refresh(); return; }
+        const sa = b.closest('[data-seg=rai]'); if (sa && b.dataset.v) { await api.updateRoom(id, { state: { ...(rm.state || {}), ai: b.dataset.v === '1' } }); roomCh?.send('ping', {}); refresh(); return; }
         if (b.dataset.who) { const p = rm.players.find(x => x.id === b.dataset.who); if (p) playerSheet(me, p); return; }
         if (b.dataset.seat) { const t = +b.dataset.seat[0], s = b.dataset.seat[1]; if (rm.players.some(p => p.team === t && p.slot === s)) return; await api.setSeat(id, me.id, { team: t, slot: s, ready: false }); buzz(8); roomCh?.send('ping', {}); refresh(); }
         if (b.id === 'rdy') { const mine = rm.players.find(p => p.id === me.id); if (!mine.ready && !mine.deck) return toast('Choisis d’abord ton deck'); await api.setSeat(id, me.id, { ready: !mine.ready }); roomCh?.send('ping', {}); refresh(); }

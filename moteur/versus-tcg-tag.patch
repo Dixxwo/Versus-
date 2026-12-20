@@ -1,7 +1,7 @@
 From dc34534069cf308b108be233acd4463f119e598f Mon Sep 17 00:00:00 2001
 From: Versus <versus@app>
 Date: Sun, 20 Dec 2026 07:46:40 +0100
-Subject: [PATCH 1/5] Versus : mode Tag Duel TCG (DUEL_TCG_TAG)
+Subject: [PATCH 1/6] Versus : mode Tag Duel TCG (DUEL_TCG_TAG)
 
 ---
  field.cpp          | 57 +++++++++++++++++++++++++++++++++-------------
@@ -207,7 +207,7 @@ index ab8a51d..8cf445c 100644
 From 497a1cbd5c0252011598bbd05cebdc0129b3ca15 Mon Sep 17 00:00:00 2001
 From: Versus <versus@app>
 Date: Sun, 20 Dec 2026 07:56:24 +0100
-Subject: [PATCH 2/5] =?UTF-8?q?Face-=C3=A0-face=201A/2B=20et=201B/2A?=
+Subject: [PATCH 2/6] =?UTF-8?q?Face-=C3=A0-face=201A/2B=20et=201B/2A?=
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
@@ -242,7 +242,7 @@ index 8cf445c..51fa1e8 100644
 From 5930719dba67e1eafe2d530debd9719c43ee26ee Mon Sep 17 00:00:00 2001
 From: Versus <versus@app>
 Date: Sun, 20 Dec 2026 08:19:33 +0100
-Subject: [PATCH 3/5] =?UTF-8?q?Propri=C3=A9taire=20par=20duelliste=20dans?=
+Subject: [PATCH 3/6] =?UTF-8?q?Propri=C3=A9taire=20par=20duelliste=20dans?=
  =?UTF-8?q?=20QUERY=5FOWNER?=
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
@@ -306,7 +306,7 @@ index 26dc09c..b500bbe 100644
 From 31056746c128e07070b17cf4738d9f161668c0fc Mon Sep 17 00:00:00 2001
 From: Versus <versus@app>
 Date: Sun, 20 Dec 2026 08:21:27 +0100
-Subject: [PATCH 4/5] =?UTF-8?q?Ordre=20des=20tours=20TCG=20:=20pas=20de=20?=
+Subject: [PATCH 4/6] =?UTF-8?q?Ordre=20des=20tours=20TCG=20:=20pas=20de=20?=
  =?UTF-8?q?changement=20de=20duelliste=20au=20premier=20tour=20de=20chaque?=
  =?UTF-8?q?=20=C3=A9quipe?=
 MIME-Version: 1.0
@@ -344,7 +344,7 @@ index 51fa1e8..5f4949b 100644
 From ad09b89e971acc84586ef11900b669beff667f33 Mon Sep 17 00:00:00 2001
 From: Versus <versus@app>
 Date: Sun, 20 Dec 2026 15:12:13 +0100
-Subject: [PATCH 5/5] =?UTF-8?q?Tag=20Duel=20TCG=20:=20mains=20des=20deux?=
+Subject: [PATCH 5/6] =?UTF-8?q?Tag=20Duel=20TCG=20:=20mains=20des=20deux?=
  =?UTF-8?q?=20co=C3=A9quipiers=20en=20jeu,=20actions=20r=C3=A9serv=C3=A9es?=
  =?UTF-8?q?=20au=20duelliste=20qui=20joue,=20limite=20de=206=20cartes=20pa?=
  =?UTF-8?q?r=20duelliste,=20Deck=20du=20bon=20duelliste=20pendant=20un=20e?=
@@ -560,6 +560,287 @@ index 5f4949b..a1bba13 100644
  			}
  		}
  		emplace_process<Processors::Turn>(0);
+-- 
+2.43.0
+
+
+From d61d2d60d46ef4db65a2ceda976876923bf6cf1f Mon Sep 17 00:00:00 2001
+From: Versus <versus@app>
+Date: Sun, 20 Dec 2026 15:21:41 +0100
+Subject: [PATCH 6/6] =?UTF-8?q?Tag=20Duel=20TCG=20:=20choix=20de=20l'adver?=
+ =?UTF-8?q?saire=20vis=C3=A9,=20=C2=AB=20votre=20main=20=C2=BB=20=3D=20cel?=
+ =?UTF-8?q?le=20du=20duelliste=20qui=20active,=20Decks=20intacts=20avant?=
+ =?UTF-8?q?=20le=20premier=20tour?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ field.cpp     | 71 +++++++++++++++++++++++++++++++++++++++++++++++++++
+ field.h       |  7 +++++
+ playerop.cpp  | 12 +++++++++
+ processor.cpp | 37 ++++++++++++++++-----------
+ 4 files changed, 112 insertions(+), 15 deletions(-)
+
+diff --git a/field.cpp b/field.cpp
+index 1f024a9..6d34474 100644
+--- a/field.cpp
++++ b/field.cpp
+@@ -1229,10 +1229,81 @@ void field::tcg_focus(uint8_t playerid, uint8_t duelist) {
+ void field::tcg_restore() {
+ 	if(!is_flag(DUEL_TCG_TAG))
+ 		return;
++	tcg_unpark();
+ 	uint8_t tp = infos.turn_player;
+ 	tcg_focus(tp, player[tp].tcg_active);
+ 	tcg_focus(1 - tp, player[1 - tp].tcg_frame);
+ }
++// remet en main les cartes rangées le temps d'un effet
++void field::tcg_unpark() {
++	if(!is_flag(DUEL_TCG_TAG))
++		return;
++	for(uint8_t p = 0; p < 2; ++p) {
++		auto& pl = player[p];
++		if(pl.tcg_park.empty())
++			continue;
++		for(auto& pcard : pl.tcg_park) {
++			pl.list_hand.push_back(pcard);
++			pcard->apply_field_effect();
++			pcard->enable_field_effect(true);
++		}
++		pl.tcg_park.clear();
++		for(uint32_t i = 0; i < pl.list_hand.size(); ++i)
++			pl.list_hand[i]->current.sequence = i;
++	}
++}
++// ne garde en main que les cartes du duelliste voulu (le reste est rangé)
++static void tcg_keep_hand(field* f, uint8_t p, uint8_t duelist) {
++	auto& pl = f->player[p];
++	card_vector keep;
++	for(auto& pcard : pl.list_hand) {
++		if(pcard->owner_duelist == duelist || pcard->owner != p) { keep.push_back(pcard); continue; }
++		pcard->enable_field_effect(false);
++		pcard->cancel_field_effect();
++		pl.tcg_park.push_back(pcard);
++	}
++	pl.list_hand.swap(keep);
++	for(uint32_t i = 0; i < pl.list_hand.size(); ++i)
++		pl.list_hand[i]->current.sequence = i;
++}
++// adversaire visé par un effet : celui choisi à l'activation, sinon celui d'en face
++uint8_t field::tcg_link_opp(effect* peffect, uint8_t playerid) {
++	for(auto it = core.current_chain.rbegin(); it != core.current_chain.rend(); ++it)
++		if(it->triggering_effect == peffect && it->tcg_opp != 0xff)
++			return it->tcg_opp;
++	for(auto& ch : core.new_chains)
++		if(ch.triggering_effect == peffect && ch.tcg_opp != 0xff)
++			return ch.tcg_opp;
++	card* h = peffect->get_handler();
++	uint8_t me = (h && h->current.controler == playerid) ? tcg_duelist(h) : player[playerid].tcg_active;
++	return static_cast<uint8_t>(1 - me);
++}
++// pendant un effet : « votre » main, Deck, Extra Deck = ceux du duelliste qui active ; ceux de l'adversaire = l'adversaire visé
++void field::tcg_effect_focus(effect* peffect, uint8_t playerid) {
++	// avant le premier tour (effets de début de duel), on ne touche pas aux Decks : les mains de départ n'ont pas encore été piochées
++	if(!is_flag(DUEL_TCG_TAG) || playerid > 1 || !peffect || infos.turn_id == 0)
++		return;
++	tcg_unpark();
++	card* h = peffect->get_handler();
++	uint8_t me = (h && h->current.controler == playerid) ? tcg_duelist(h) : player[playerid].tcg_active;
++	uint8_t op = tcg_link_opp(peffect, playerid);
++	tcg_focus(playerid, me);
++	tcg_focus(1 - playerid, op);
++	tcg_keep_hand(this, playerid, me);
++	tcg_keep_hand(this, 1 - playerid, op);
++}
++// réponse avec le choix de l'adversaire dans les bits 28-29 (0 = aucun choix, 1 = A, 2 = B)
++void field::tcg_read_pick() {
++	if(!is_flag(DUEL_TCG_TAG))
++		return;
++	int32_t v = returns.at<int32_t>(0);
++	if(v < 0)
++		return;
++	int32_t c = (v >> 28) & 3;
++	if(c)
++		tcg_pick = static_cast<int8_t>(c - 1);
++	returns.set<int32_t>(0, v & 0x0fffffff);
++}
+ // duelliste d'une carte : sur le terrain, celui à qui est la zone ; ailleurs, son propriétaire
+ uint8_t field::tcg_duelist(card* pcard) {
+ 	if(!pcard)
+diff --git a/field.h b/field.h
+index 4b86367..79f0e4d 100644
+--- a/field.h
++++ b/field.h
+@@ -69,6 +69,7 @@ struct chain {
+ 	int32_t target_param;
+ 	uint32_t flag;
+ 	uint32_t event_id;
++	uint8_t tcg_opp{ 0xff }; // Versus : duelliste adverse visé (main, Deck, Extra Deck)
+ 	effect* triggering_effect;
+ 	owned_lua<group> target_cards;
+ 	effect* disable_reason;
+@@ -92,6 +93,7 @@ struct player_info {
+ 	uint8_t tcg_frame{ 0 }; // Versus : duelliste dont le terrain occupe les zones normales
+ 	uint8_t tcg_active{ 0 }; // Versus : duelliste dont c'est le tour (pour son équipe)
+ 	uint8_t tcg_deck{ 0 }; // Versus : duelliste dont le Deck et l'Extra Deck sont en jeu
++	card_vector tcg_park; // Versus : main de l'autre duelliste, rangée le temps d'un effet
+ 	bool recharge{ false };
+ 	card_vector list_mzone;
+ 	card_vector list_szone;
+@@ -456,6 +458,11 @@ public:
+ 	void tcg_set_frame(uint8_t playerid, uint8_t duelist);
+ 	void tcg_focus(uint8_t playerid, uint8_t duelist);
+ 	void tcg_restore();
++	void tcg_unpark();
++	void tcg_effect_focus(effect* peffect, uint8_t playerid);
++	uint8_t tcg_link_opp(effect* peffect, uint8_t playerid);
++	int8_t tcg_pick{ -1 };
++	void tcg_read_pick();
+ 	uint8_t tcg_duelist(card* pcard);
+ 	void tcg_filter_idle(uint8_t playerid, bool battle);
+ 	bool relay_check(uint8_t playerid);
+diff --git a/playerop.cpp b/playerop.cpp
+index c1596eb..7b7495f 100644
+--- a/playerop.cpp
++++ b/playerop.cpp
+@@ -17,6 +17,10 @@
+ 
+ bool field::process(Processors::SelectBattleCmd& arg) {
+ 	auto playerid = arg.playerid;
++	if(arg.step == 0)
++		tcg_unpark();
++	else
++		tcg_read_pick();
+ 	if(arg.step == 0) {
+ 		auto message = pduel->new_message(MSG_SELECT_BATTLECMD);
+ 		message->write<uint8_t>(playerid);
+@@ -68,6 +72,10 @@ bool field::process(Processors::SelectBattleCmd& arg) {
+ }
+ bool field::process(Processors::SelectIdleCmd& arg) {
+ 	auto playerid = arg.playerid;
++	if(arg.step == 0)
++		tcg_unpark();
++	else
++		tcg_read_pick();
+ 	if(arg.step == 0) {
+ 		auto message = pduel->new_message(MSG_SELECT_IDLECMD);
+ 		message->write<uint8_t>(playerid);
+@@ -455,6 +463,10 @@ bool field::process(Processors::SelectChain& arg) {
+ 	auto playerid = arg.playerid;
+ 	auto spe_count = arg.spe_count;
+ 	auto forced = arg.forced;
++	if(arg.step == 0)
++		tcg_unpark();
++	else
++		tcg_read_pick();
+ 	if(arg.step == 0) {
+ 		returns.set<int32_t>(0, -1);
+ 		if((playerid == 1) && is_flag(DUEL_SIMPLE_AI)) {
+diff --git a/processor.cpp b/processor.cpp
+index a1bba13..41527ac 100644
+--- a/processor.cpp
++++ b/processor.cpp
+@@ -20,11 +20,8 @@ bool field::process(Processors::ExecuteCost& arg) {
+ 	auto step = arg.step;
+ 	auto triggering_effect = arg.triggering_effect;
+ 	auto triggering_player = arg.triggering_player;
+-	if(step == 0 && is_flag(DUEL_TCG_TAG) && triggering_player < 2) {
+-		card* h = triggering_effect->get_handler();
+-		if(h && h->current.controler == triggering_player)
+-			tcg_focus(triggering_player, tcg_duelist(h));
+-	}
++	if(step == 0 && is_flag(DUEL_TCG_TAG) && triggering_player < 2)
++		tcg_effect_focus(triggering_effect, triggering_player);
+ 	if(!triggering_effect->cost) {
+ 		core.solving_event.splice(core.solving_event.begin(), core.sub_solving_event);
+ 		pduel->lua->params.clear();
+@@ -64,6 +61,7 @@ bool field::process(Processors::ExecuteCost& arg) {
+ 		core.reason_player = PLAYER_NONE;
+ 		--core.check_level;
+ 		if(core.check_level == 0) {
++			tcg_unpark();
+ 			if(core.shuffle_hand_check[0])
+ 				shuffle(0, LOCATION_HAND);
+ 			if(core.shuffle_hand_check[1])
+@@ -83,11 +81,8 @@ bool field::process(Processors::ExecuteOperation& arg) {
+ 	auto step = arg.step;
+ 	auto triggering_effect = arg.triggering_effect;
+ 	auto triggering_player = arg.triggering_player;
+-	if(step == 0 && is_flag(DUEL_TCG_TAG) && triggering_player < 2) {
+-		card* h = triggering_effect->get_handler();
+-		if(h && h->current.controler == triggering_player)
+-			tcg_focus(triggering_player, tcg_duelist(h));
+-	}
++	if(step == 0 && is_flag(DUEL_TCG_TAG) && triggering_player < 2)
++		tcg_effect_focus(triggering_effect, triggering_player);
+ 	if(!triggering_effect->operation) {
+ 		core.solving_event.splice(core.solving_event.begin(), core.sub_solving_event);
+ 		pduel->lua->params.clear();
+@@ -126,6 +121,7 @@ bool field::process(Processors::ExecuteOperation& arg) {
+ 		core.reason_player = PLAYER_NONE;
+ 		--core.check_level;
+ 		if(core.check_level == 0) {
++			tcg_unpark();
+ 			if(core.shuffle_hand_check[0])
+ 				shuffle(0, LOCATION_HAND);
+ 			if(core.shuffle_hand_check[1])
+@@ -149,11 +145,8 @@ bool field::process(Processors::ExecuteTarget& arg) {
+ 	auto step = arg.step;
+ 	auto triggering_effect = arg.triggering_effect;
+ 	auto triggering_player = arg.triggering_player;
+-	if(step == 0 && is_flag(DUEL_TCG_TAG) && triggering_player < 2) {
+-		card* h = triggering_effect->get_handler();
+-		if(h && h->current.controler == triggering_player)
+-			tcg_focus(triggering_player, tcg_duelist(h));
+-	}
++	if(step == 0 && is_flag(DUEL_TCG_TAG) && triggering_player < 2)
++		tcg_effect_focus(triggering_effect, triggering_player);
+ 	if(!triggering_effect->target) {
+ 		core.solving_event.splice(core.solving_event.begin(), core.sub_solving_event);
+ 		pduel->lua->params.clear();
+@@ -193,6 +186,7 @@ bool field::process(Processors::ExecuteTarget& arg) {
+ 		core.reason_player = PLAYER_NONE;
+ 		--core.check_level;
+ 		if(core.check_level == 0) {
++			tcg_unpark();
+ 			if(core.shuffle_hand_check[0])
+ 				shuffle(0, LOCATION_HAND);
+ 			if(core.shuffle_hand_check[1])
+@@ -1808,6 +1802,7 @@ bool field::process(Processors::IdleCommand& arg) {
+ bool field::process(Processors::BattleCommand& arg) {
+ 	switch(arg.step) {
+ 	case 0: {
++		tcg_unpark();
+ 		core.select_chains.clear();
+ 		nil_event.event_code = EVENT_FREE_CHAIN;
+ 		if(!core.chain_attack) {
+@@ -3664,6 +3659,13 @@ bool field::process(Processors::AddChain& arg) {
+ 		auto& clit = core.new_chains.front();
+ 		effect* peffect = clit.triggering_effect;
+ 		arg.is_activated_effect = false;
++		if(is_flag(DUEL_TCG_TAG) && clit.tcg_opp == 0xff) {
++			if(tcg_pick >= 0)
++				clit.tcg_opp = static_cast<uint8_t>(tcg_pick);
++			else
++				clit.tcg_opp = tcg_link_opp(peffect, clit.triggering_player);
++			tcg_pick = -1;
++		}
+ 		// if it's an activate effect, go to subroutine checking for effects allowing the card
+ 		// to be activated even when it shouldn't normally (the turn it was set, from the hand, etc)
+ 		if((peffect->type & EFFECT_TYPE_ACTIVATE) != 0)
+@@ -5051,6 +5053,11 @@ bool field::process(Processors::Startup& arg) {
+ 		return FALSE;
+ 	}
+ 	case 1: {
++		if(is_flag(DUEL_TCG_TAG)) {
++			tcg_unpark();
++			tcg_focus(0, 0);
++			tcg_focus(1, 0);
++		}
+ 		for(int p = 0; p < 2; p++) {
+ 			core.shuffle_hand_check[p] = false;
+ 			core.shuffle_deck_check[p] = false;
 -- 
 2.43.0
 

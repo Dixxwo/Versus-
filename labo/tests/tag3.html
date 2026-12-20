@@ -24,7 +24,7 @@ for (let g = 0; g < +(new URLSearchParams(location.search).get('n') || 10); g++)
       if (a.type === T.SELECT_IDLECMD) {
         const all = [...a.summons, ...a.special_summons, ...a.monster_sets, ...a.spell_sets, ...a.activates, ...a.pos_changes].filter(c => c.controller === a.player);
         for (const c of all) { tot.idleVerifies++; if (own(c.controller, c.location, c.sequence) !== active(a.player) && c.location === L.HAND) tot.idleAvecCoequipier++; }
-        const h = d.qloc(Q.OWNER, L.HAND, a.player).filter(Boolean); const cnt = [0, 0]; h.forEach(c => cnt[c.owner >> 1]++); tot.mainMaxParDuelliste = Math.max(tot.mainMaxParDuelliste, ...cnt);
+        const h = d.qloc(Q.OWNER, L.HAND, a.player).filter(Boolean); const cnt = [0, 0]; h.forEach(c => cnt[c.owner >> 1]++); tot.mainMaxParDuelliste = Math.max(tot.mainMaxParDuelliste, ...cnt); if (Math.max(...cnt) > 7 && tot.messages.length < 4) tot.messages.push({ g, turn, cnt });
       }
       let resp = retry ? A.safe(a) : A.decide('novice', a, d, a.player);
       if (a.type === T.SELECT_CHAIN && a.player !== tp) {

@@ -1,0 +1,32 @@
+<!doctype html><meta charset=utf-8><body><pre id=o></pre><script type=module>
+globalThis.__SIM_DIST = '/sim/dist2/index.js';
+let s = 3; Math.random = () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
+const E = await import('/js/sim/engine.js'); const A = await import('/js/sim/ai.js');
+await E.loadAll(); const O = E.getO(), T = O.OcgMessageType, L = O.OcgLocation, Q = O.OcgQueryFlags, R = O.OcgResponseType;
+const CONF = 17375316, VORTEX = 79571449;
+const ids = (await (await fetch('/sim/playable.txt')).text()).split(',').map(Number).filter(E.hasCard);
+const low = ids.filter(i => { const st = E.stat(i); return (st.type & 0x11) === 0x11 && !(st.type & 0x4020) && (st.level || 9) <= 4; }).slice(0, 3);
+const out = { cartes: { confiscation: E.hasCard(CONF), vortex: E.hasCard(VORTEX) }, essais: [] };
+const mk = (...cs) => ({ main: Array.from({ length: 40 }, (_, i) => cs[i % cs.length]), extra: [] });
+for (const pick of [0, 1, -1]) {
+  const d = new E.Duel({ seed: 7 + pick, tag: true, lp: 16000, decks: [[mk(CONF, VORTEX), mk(low[0])], [mk(low[1]), mk(low[2])]] });
+  const t = { choix: pick < 0 ? 'aucun (en face = 2B)' : pick ? '2B' : '2A', confiscationJouee: false, ciblesProposees: [], coutProposes: [], mainEquipe2Avant: null, mainEquipe2Apres: null };
+  const count = () => { const c = [0, 0]; d.qloc(Q.OWNER, L.HAND, 1).forEach(x => x && c[x.owner >> 1]++); return c; };
+  let turn = 0, state = 0;
+  for (let i = 0; i < 400 && !d.ended && turn <= 1; i++) {
+    const { events, ask } = d.step(); for (const m of events) if (m.type === T.NEW_TURN) turn++;
+    if (!ask) break;
+    if (ask.type === T.SELECT_IDLECMD && ask.player === 0 && state === 0) {
+      const idx = ask.activates.findIndex(c => c.code === CONF);
+      if (idx >= 0) { t.mainEquipe2Avant = count(); state = 1; t.confiscationJouee = true; d.respond({ type: R.SELECT_IDLECMD, action: O.SelectIdleCMDAction.SELECT_ACTIVATE, index: idx + (pick >= 0 ? (pick + 1) << 12 : 0) }); continue; }
+    }
+    if (state === 1 && (ask.type === T.SELECT_CARD) && ask.player === 0) { const own = d.qloc(Q.OWNER, L.HAND, 1); t.ciblesProposees = ask.selects.filter(c => c.controller === 1 && c.location === L.HAND).map(c => (2) + (own[c.sequence].owner >> 1 ? 'B' : 'A')); state = 2; }
+    if (ask.type === T.SELECT_IDLECMD && state === 2) { t.mainEquipe2Apres = count(); state = 3;
+      const vi = ask.activates.findIndex(c => c.code === VORTEX); if (vi >= 0) { state = 4; d.respond({ type: R.SELECT_IDLECMD, action: O.SelectIdleCMDAction.SELECT_ACTIVATE, index: vi }); continue; } }
+    if (state === 4 && ask.type === T.SELECT_CARD && ask.player === 0) { const own = d.qloc(Q.OWNER, L.HAND, 0); t.coutProposes = [...new Set(ask.selects.filter(c => c.location === L.HAND && c.controller === 0).map(c => '1' + (own[c.sequence].owner >> 1 ? 'B' : 'A')))]; state = 5; }
+    d.respond(A.decide('novice', ask, d, ask.player));
+  }
+  t.mainEquipe2Apres = t.mainEquipe2Apres || count(); out.essais.push(t); d.destroy();
+}
+document.getElementById('o').textContent = JSON.stringify(out); window.__done = out;
+</script>

@@ -30,7 +30,9 @@ export function collect(events, v) {
   // d'abord : où va chaque monstre invoqué depuis l'Extra Deck ou par Rituel (pour faire converger ses matériaux)
   const summonAt = [];
   events.forEach((m, i) => { if (m.type === T.MOVE && m.to && m.to.location === LOC.MZONE && m.to.overlay_sequence == null && (m.from.location === LOC.EXTRA || /ritual/.test(frame(m.card)))) summonAt.push([i, key(m.to.controller, LOC.MZONE, m.to.sequence)]); });
+  const out0 = out; const push = out0.push.bind(out0); let cur_i = 0; out.push = (...a) => push(...a.map(x => (x.i = cur_i, x)));
   events.forEach((m, i) => {
+    cur_i = i;
     if (m.type === T.DRAW) out.push({ k: 'draw', p: m.player, codes: m.player === v ? m.drawn.map(d => d.code) : m.drawn.map(() => 0) });
     else if (m.type === T.MOVE && m.from && m.to) {
       const f = m.from, t = m.to; if (!f.location && !t.location) return;
@@ -143,7 +145,7 @@ function attack(root, it, me) {
 // joue la liste ; la promesse se résout quand tout est fini (ou au plus tard après 5 s)
 export function play(list, pre, root, me, speed = 1) {
   if (!list.length) return Promise.resolve();
-  if (!pending.size) hurried = false; const reduce = rm(); let t = 0, end = 0; const sp = reduce ? 0 : speed;
+  const reduce = rm(); let t = 0, end = 0; const sp = reduce ? 0 : speed * (hurried ? .25 : 1);
   const at = (ms, fn) => { const d = t; setTimeout(() => { if (root.isConnected) fn(); }, d * sp); return d; };
   const conv = new Set(list.filter(x => x.conv).map(x => x.conv));
   let matEnd = 0;
@@ -190,18 +192,51 @@ export function play(list, pre, root, me, speed = 1) {
     }
   });
   if (reduce) return new Promise(r => setTimeout(r, 120));
-  end = Math.min(end, 5000);
-  return new Promise(res => {
-    const p = { res, endAt: performance.now() + end * sp, timer: 0 }; const fin = () => { if (pending.delete(p)) res(); };
-    p.fin = fin; p.timer = setTimeout(fin, end * sp); pending.add(p);
-  });
+  return timer(Math.min(end, 5000) * (hurried ? .25 : 1) * speed);
 }
-// toucher l'écran pendant une animation : tout s'accélère
+// attente qui raccourcit quand on touche l'écran
+function timer(ms) {
+  return new Promise(res => { const p = { endAt: performance.now() + ms, timer: 0 }; p.fin = () => { if (pending.delete(p)) { if (!pending.size && !cur) hurried = false; res(); } }; p.timer = setTimeout(p.fin, ms); pending.add(p); });
+}
+let SPEED = 1;
+export const wait = ms => timer(ms * SPEED * (hurried ? .25 : 1));
+// toucher l'écran pendant une animation : tout s'accélère jusqu'à la fin de la scène
 export function hurry() {
-  if (!pending.size) return; hurried = true; running.forEach(a => { try { a.playbackRate = 4; } catch (e) {} });
+  if (!pending.size && !cur) return; hurried = true; running.forEach(a => { try { a.playbackRate = 4; } catch (e) {} });
   pending.forEach(p => { clearTimeout(p.timer); p.timer = setTimeout(p.fin, Math.max(0, p.endAt - performance.now()) / 4); });
 }
-export const busy = () => pending.size > 0;
+export const busy = () => pending.size > 0 || !!cur;
+
+// ---------- le metteur en scène : joue toutes les scènes dans l'ordre exact du moteur ----------
+let cur = null;
+const GROUP = new Set(['move', 'draw', 'pos', 'flip', 'shuffle']);
+export async function direct(list, pre, root, me, speed, hooks) {
+  SPEED = speed; hurried = false; cur = { list, idx: 0, root, me, lp: hooks.lp0 ? [...hooks.lp0] : null };
+  const mine = cur;
+  try {
+    let i = 0;
+    while (i < list.length) {
+      if (!root.isConnected || cur !== mine) break;
+      const it = list[i];
+      if (GROUP.has(it.k)) { let j = i; while (j < list.length && GROUP.has(list[j].k)) j++; mine.idx = j; await play(list.slice(i, j), pre.slice(i, j), root, me, speed); i = j; continue; }
+      mine.idx = i + 1;
+      if (it.k === 'ban') await hooks.ban(it);
+      else if (it.k === 'chain') await hooks.chain(it);
+      else if (it.k === 'present') await hooks.present(it);
+      else if (it.k === 'lp') {
+        const el = root.querySelector(it.p === me ? '.slp:not(.o)' : '.slp.o'); const from = mine.lp ? mine.lp[it.p] : it.to;
+        if (el && from !== it.to) { el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); lpRoll(el, from, it.to); sound('hit'); await wait(650); }
+        if (mine.lp) mine.lp[it.p] = it.to;
+      } else await play([it], [pre[i]], root, me, speed);
+      i++;
+    }
+  } finally { if (cur === mine) { cur = null; hurried = false; } hooks.end?.(); }
+}
+// le plateau a été redessiné pendant une scène : on recache ce qui n'est pas encore arrivé
+export function afterRender(root) {
+  if (!cur) return; cur.root = root; conceal(cur.list.slice(cur.idx), root, cur.me);
+  if (cur.lp) { const mineEl = root.querySelector('.slp:not(.o)'), oppEl = root.querySelector('.slp.o'); if (mineEl) mineEl.textContent = cur.lp[cur.me] >= 999999 ? '∞' : cur.lp[cur.me]; if (oppEl) oppEl.textContent = cur.lp[1 - cur.me] >= 999999 ? '∞' : cur.lp[1 - cur.me]; }
+}
 // points de vie qui défilent
 export function lpRoll(el, from, to) {
   if (!el || from === to || rm() || from >= 999999 || to >= 999999) return;

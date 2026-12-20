@@ -1,7 +1,7 @@
 From dc34534069cf308b108be233acd4463f119e598f Mon Sep 17 00:00:00 2001
 From: Versus <versus@app>
 Date: Sun, 20 Dec 2026 07:46:40 +0100
-Subject: [PATCH 1/6] Versus : mode Tag Duel TCG (DUEL_TCG_TAG)
+Subject: [PATCH 1/7] Versus : mode Tag Duel TCG (DUEL_TCG_TAG)
 
 ---
  field.cpp          | 57 +++++++++++++++++++++++++++++++++-------------
@@ -207,7 +207,7 @@ index ab8a51d..8cf445c 100644
 From 497a1cbd5c0252011598bbd05cebdc0129b3ca15 Mon Sep 17 00:00:00 2001
 From: Versus <versus@app>
 Date: Sun, 20 Dec 2026 07:56:24 +0100
-Subject: [PATCH 2/6] =?UTF-8?q?Face-=C3=A0-face=201A/2B=20et=201B/2A?=
+Subject: [PATCH 2/7] =?UTF-8?q?Face-=C3=A0-face=201A/2B=20et=201B/2A?=
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
@@ -242,7 +242,7 @@ index 8cf445c..51fa1e8 100644
 From 5930719dba67e1eafe2d530debd9719c43ee26ee Mon Sep 17 00:00:00 2001
 From: Versus <versus@app>
 Date: Sun, 20 Dec 2026 08:19:33 +0100
-Subject: [PATCH 3/6] =?UTF-8?q?Propri=C3=A9taire=20par=20duelliste=20dans?=
+Subject: [PATCH 3/7] =?UTF-8?q?Propri=C3=A9taire=20par=20duelliste=20dans?=
  =?UTF-8?q?=20QUERY=5FOWNER?=
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
@@ -306,7 +306,7 @@ index 26dc09c..b500bbe 100644
 From 31056746c128e07070b17cf4738d9f161668c0fc Mon Sep 17 00:00:00 2001
 From: Versus <versus@app>
 Date: Sun, 20 Dec 2026 08:21:27 +0100
-Subject: [PATCH 4/6] =?UTF-8?q?Ordre=20des=20tours=20TCG=20:=20pas=20de=20?=
+Subject: [PATCH 4/7] =?UTF-8?q?Ordre=20des=20tours=20TCG=20:=20pas=20de=20?=
  =?UTF-8?q?changement=20de=20duelliste=20au=20premier=20tour=20de=20chaque?=
  =?UTF-8?q?=20=C3=A9quipe?=
 MIME-Version: 1.0
@@ -344,7 +344,7 @@ index 51fa1e8..5f4949b 100644
 From ad09b89e971acc84586ef11900b669beff667f33 Mon Sep 17 00:00:00 2001
 From: Versus <versus@app>
 Date: Sun, 20 Dec 2026 15:12:13 +0100
-Subject: [PATCH 5/6] =?UTF-8?q?Tag=20Duel=20TCG=20:=20mains=20des=20deux?=
+Subject: [PATCH 5/7] =?UTF-8?q?Tag=20Duel=20TCG=20:=20mains=20des=20deux?=
  =?UTF-8?q?=20co=C3=A9quipiers=20en=20jeu,=20actions=20r=C3=A9serv=C3=A9es?=
  =?UTF-8?q?=20au=20duelliste=20qui=20joue,=20limite=20de=206=20cartes=20pa?=
  =?UTF-8?q?r=20duelliste,=20Deck=20du=20bon=20duelliste=20pendant=20un=20e?=
@@ -567,7 +567,7 @@ index 5f4949b..a1bba13 100644
 From d61d2d60d46ef4db65a2ceda976876923bf6cf1f Mon Sep 17 00:00:00 2001
 From: Versus <versus@app>
 Date: Sun, 20 Dec 2026 15:21:41 +0100
-Subject: [PATCH 6/6] =?UTF-8?q?Tag=20Duel=20TCG=20:=20choix=20de=20l'adver?=
+Subject: [PATCH 6/7] =?UTF-8?q?Tag=20Duel=20TCG=20:=20choix=20de=20l'adver?=
  =?UTF-8?q?saire=20vis=C3=A9,=20=C2=AB=20votre=20main=20=C2=BB=20=3D=20cel?=
  =?UTF-8?q?le=20du=20duelliste=20qui=20active,=20Decks=20intacts=20avant?=
  =?UTF-8?q?=20le=20premier=20tour?=
@@ -841,6 +841,95 @@ index a1bba13..41527ac 100644
  		for(int p = 0; p < 2; p++) {
  			core.shuffle_hand_check[p] = false;
  			core.shuffle_deck_check[p] = false;
+-- 
+2.43.0
+
+
+From 6b9a7fc3e4851619a147f7a7df61efed181932c7 Mon Sep 17 00:00:00 2001
+From: Versus <versus@app>
+Date: Sun, 20 Dec 2026 16:32:42 +0100
+Subject: [PATCH 7/7] =?UTF-8?q?Tag=20Duel=20TCG=20:=20zone=20Terrain=20par?=
+ =?UTF-8?q?=20duelliste,=20zones=20du=20co=C3=A9quipier=20reconnues=20comm?=
+ =?UTF-8?q?e=20les=20m=C3=AAmes=20types=20de=20zones?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ card.h      | 12 ++++++++----
+ field.cpp   |  3 ++-
+ libduel.cpp | 11 ++++++++---
+ 3 files changed, 18 insertions(+), 8 deletions(-)
+
+diff --git a/card.h b/card.h
+index 07b69fa..a02f35e 100644
+--- a/card.h
++++ b/card.h
+@@ -60,13 +60,17 @@ struct card_state {
+ 	static bool is_location(const T& loc_info, uint16_t loc) {
+ 		if(loc_info.location & static_cast<uint8_t>(loc))
+ 			return true;
+-		if((loc & LOCATION_EMZONE) && loc_info.location == LOCATION_MZONE && loc_info.sequence >= 5)
++		// Tag Duel TCG : les zones du coéquipier (Monstres 7-13, Magie/Piège 8-13) comptent comme les mêmes zones que 0-6 / 0-5
++		uint32_t sq = loc_info.sequence;
++		if(loc_info.location == LOCATION_MZONE && sq >= 7) sq -= 7;
++		else if(loc_info.location == LOCATION_SZONE && sq >= 8) sq -= 8;
++		if((loc & LOCATION_EMZONE) && loc_info.location == LOCATION_MZONE && sq >= 5)
+ 			return true;
+-		if((loc & LOCATION_MMZONE) && loc_info.location == LOCATION_MZONE && loc_info.sequence < 5)
++		if((loc & LOCATION_MMZONE) && loc_info.location == LOCATION_MZONE && sq < 5)
+ 			return true;
+-		if((loc & LOCATION_STZONE) && loc_info.location == LOCATION_SZONE && loc_info.sequence < 5)
++		if((loc & LOCATION_STZONE) && loc_info.location == LOCATION_SZONE && sq < 5)
+ 			return true;
+-		if((loc & LOCATION_FZONE) && loc_info.location == LOCATION_SZONE && loc_info.sequence == 5)
++		if((loc & LOCATION_FZONE) && loc_info.location == LOCATION_SZONE && sq == 5)
+ 			return true;
+ 		if((loc & LOCATION_PZONE) && loc_info.location == LOCATION_SZONE && loc_info.pzone)
+ 			return true;
+diff --git a/field.cpp b/field.cpp
+index 6d34474..dcf16c2 100644
+--- a/field.cpp
++++ b/field.cpp
+@@ -70,7 +70,7 @@ field::field(duel* _pduel, const OCG_DuelOptions& options) :pduel(_pduel), playe
+ 	core.duel_options = options.flags;
+ 	if(is_flag(DUEL_TCG_TAG)) {
+ 		// zones du coéquipier rangées après les zones normales : Monstres 7-11 (+ Extra 12-13), Magie/Piège 8-12
+-		for(auto& pl : player) { pl.list_mzone.resize(14, nullptr); pl.list_szone.resize(13, nullptr); }
++		for(auto& pl : player) { pl.list_mzone.resize(14, nullptr); pl.list_szone.resize(14, nullptr); }
+ 	}
+ 	nil_event.event_code = 0;
+ 	nil_event.event_cards = nullptr;
+@@ -1205,6 +1205,7 @@ void field::tcg_set_frame(uint8_t playerid, uint8_t duelist) {
+ 	for(uint32_t i = 0; i < 5; ++i) sw(pl.list_mzone, i, 7 + i);
+ 	sw(pl.list_mzone, 5, 12); sw(pl.list_mzone, 6, 13);
+ 	for(uint32_t i = 0; i < 5; ++i) sw(pl.list_szone, i, 8 + i);
++	sw(pl.list_szone, 5, 13); // zone Terrain du coéquipier
+ 	uint32_t used = 0;
+ 	for(uint32_t i = 0; i < 7; ++i) if(pl.list_mzone[i]) used |= 1u << i;
+ 	for(uint32_t i = 0; i < 8; ++i) if(pl.list_szone[i]) used |= 256u << i;
+diff --git a/libduel.cpp b/libduel.cpp
+index 69e1771..0377c5f 100644
+--- a/libduel.cpp
++++ b/libduel.cpp
+@@ -1062,9 +1062,14 @@ LUA_STATIC_FUNCTION(IsEnvironment) {
+ 	auto IsEnabled = [](card* pcard) { return pcard && pcard->is_position(POS_FACEUP) && pcard->get_status(STATUS_EFFECT_ENABLED); };
+ 	auto CheckFzone = [&](uint8_t player) {
+ 		if(playerid == player || playerid == PLAYER_ALL) {
+-			const auto& pcard = pduel->game_field->player[player].list_szone[5];
+-			if(IsEnabled(pcard) && code == pcard->get_code())
+-				return true;
++			const auto& zs = pduel->game_field->player[player].list_szone;
++			for(size_t q : { size_t(5), size_t(13) }) {
++				if(q >= zs.size())
++					continue;
++				const auto& pcard = zs[q];
++				if(IsEnabled(pcard) && code == pcard->get_code())
++					return true;
++			}
+ 		}
+ 		return false;
+ 	};
 -- 
 2.43.0
 

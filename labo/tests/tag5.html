@@ -1,0 +1,28 @@
+<!doctype html><meta charset=utf-8><body><pre id=o></pre><script type=module>
+// Chaque duelliste a sa propre zone Terrain : 1A joue Montagne, 1B joue Yami, les deux restent, Montagne s'applique toujours
+globalThis.__SIM_DIST = '/sim/dist2/index.js';
+let s = 5; Math.random = () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
+const E = await import('/js/sim/engine.js'); const A = await import('/js/sim/ai.js');
+await E.loadAll(); const O = E.getO(), T = O.OcgMessageType, L = O.OcgLocation, Q = O.OcgQueryFlags, R = O.OcgResponseType;
+const MOUNTAIN = 50913601, YAMI = 59197169, KOUMORI = 67724379;
+const ids = (await (await fetch('/sim/playable.txt')).text()).split(',').map(Number).filter(E.hasCard);
+const low = ids.filter(i => { const st = E.stat(i); return (st.type & 0x11) === 0x11 && !(st.type & 0x4020) && (st.level || 9) <= 4; }).slice(0, 3);
+const mk = (...cs) => ({ main: Array.from({ length: 40 }, (_, i) => cs[i % cs.length]), extra: [] });
+const out = { cartes: [MOUNTAIN, YAMI, KOUMORI].map(E.hasCard), tours: [] };
+const d = new E.Duel({ seed: 11, tag: true, lp: 16000, decks: [[mk(MOUNTAIN, KOUMORI), mk(YAMI, low[0])], [mk(low[1]), mk(low[2])]] });
+let turn = 0;
+const snap = () => { const z = d.qloc(Q.CODE | Q.OWNER, L.SZONE, 0); const m = d.qloc(Q.CODE | Q.OWNER | Q.ATTACK, L.MZONE, 0);
+  return { terrain5: z[5]?.code || 0, proprio5: z[5]?.owner, terrain13: z[13]?.code || 0, proprio13: z[13]?.owner, koumoriATK: m.filter(c => c && c.code === KOUMORI).map(c => c.attack), cimetiere: d.qloc(Q.CODE, L.GRAVE, 0).filter(c => c && c.code).map(c => c.code) }; };
+for (let i = 0; i < 3000 && !d.ended && turn <= 5; i++) {
+  const { events, ask } = d.step(); for (const m of events) if (m.type === T.NEW_TURN) { turn++; out.tours.push({ tour: turn, ...snap() }); }
+  if (!ask) break;
+  if (ask.type === T.SELECT_IDLECMD && ask.player === 0) {
+    const f = ask.activates.findIndex(c => c.code === MOUNTAIN || c.code === YAMI); if (f >= 0) { d.respond({ type: R.SELECT_IDLECMD, action: O.SelectIdleCMDAction.SELECT_ACTIVATE, index: f }); continue; }
+    const k = ask.summons.findIndex(c => c.code === KOUMORI); if (k >= 0) { d.respond({ type: R.SELECT_IDLECMD, action: O.SelectIdleCMDAction.SELECT_SUMMON, index: k }); continue; }
+    d.respond({ type: R.SELECT_IDLECMD, action: O.SelectIdleCMDAction.TO_EP, index: null }); continue;
+  }
+  if (ask.type === T.SELECT_IDLECMD || ask.type === T.SELECT_BATTLECMD) { d.respond({ type: ask.type === T.SELECT_IDLECMD ? R.SELECT_IDLECMD : R.SELECT_BATTLECMD, action: ask.type === T.SELECT_IDLECMD ? O.SelectIdleCMDAction.TO_EP : O.SelectBattleCMDAction.TO_EP, index: null }); continue; }
+  d.respond(A.decide('novice', ask, d, ask.player));
+}
+document.getElementById('o').textContent = JSON.stringify(out); window.__done = out;
+</script>

@@ -402,8 +402,8 @@ function afterDraw(el, { an, pre, lp0, handBefore, sides }) {
   if (G.mode === 'host') pushView();
 }
 /* ---------- 2 contre 2 (Tag Duel TCG) ---------- */
-// zones réelles du moteur : le duelliste « au cadre » occupe 0-6 (Monstres) et 0-5 (Magie/Piège + Terrain), son coéquipier 7-13 et 8-12
-const TMI = [[0, 1, 2, 3, 4, 5, 6], [7, 8, 9, 10, 11, 12, 13]], TSI = [[0, 1, 2, 3, 4, 5], [8, 9, 10, 11, 12, -1]];
+// zones réelles du moteur : le duelliste « au cadre » occupe 0-6 (Monstres) et 0-5 (Magie/Piège + Terrain), son coéquipier 7-13 et 8-13
+const TMI = [[0, 1, 2, 3, 4, 5, 6], [7, 8, 9, 10, 11, 12, 13]], TSI = [[0, 1, 2, 3, 4, 5], [8, 9, 10, 11, 12, 13]];
 // duelliste qui joue (ou a joué en dernier) dans chaque équipe : l'équipe 0 joue les tours 1, 3, 5…, ordre 1A, 2A, 1B, 2B
 function tagActive(team) { const n = G.duel.turn; const k = team === 0 ? Math.ceil(n / 2) : Math.floor(n / 2); return k > 0 ? (k - 1) % 2 : 0; }
 function tagFrames() { const tp = G.duel.turnPlayer, a = tagActive(tp), f = []; f[tp] = a; f[1 - tp] = 1 - a; return f; }
@@ -527,6 +527,8 @@ function menuHtml() {
 document.addEventListener('click', async e => {
   const root = document.getElementById('sim'); if (!root || !G || !root.contains(e.target)) return;
   const pv = e.target.closest('[data-popv]'); if (pv) { viewCard(+pv.dataset.popv); return; }
+  const nav = e.target.closest('[data-g]')?.dataset.g; // changer de terrain reste possible pendant un choix de zone (la zone peut être sur l'autre terrain)
+  if (G.tag && /^(tv[01pn]|follow|hands)$/.test(nav || '')) { if (nav === 'follow') { G.follow = !G.follow; toast(G.follow ? '👁 Le terrain suit l’action' : 'Le terrain ne change plus tout seul'); if (G.follow) G.viewTurn = null; } else if (nav === 'hands') G.noHands = !G.noHands; else G.view = nav === 'tv0' ? 0 : nav === 'tv1' ? 1 : 1 - (G.view || 0); buzz(5); draw(); return; }
   if (G.place) { const zc = e.target.closest('.sz.pickz'); if (zc) { const [pl, lo, se] = zc.dataset.zone.split(':').map(Number); G.place = null; G.placeAsk = null; answer({ type: RT().SELECT_PLACE, places: [{ player: pl, location: lo, sequence: se }] }); } else toast('Touche une des zones qui brillent'); return; }
   if (G.pop) { G.pop = null; root.querySelector('.spop')?.remove(); }
   if (G.phaseOpen && !e.target.closest('[data-g]')) { G.phaseOpen = false; draw(); }
@@ -874,4 +876,4 @@ function coinShow(won, onChoose) {
 }
 
 // outils de test locaux (jamais actifs en ligne)
-if (/^(127\.0\.0\.1|localhost)$/.test(location.hostname)) { window.__sim = { finish: () => finish(), present: it => present(it), chainStep: st => chainStep(st), G: () => G, answer: r => answer(r), decide: (m) => decide('novice', m, G.duel, G.me), safe: m => safe(m), openAsk: m => openAsk(m), tagCheck: () => { const f = tagFrames(), bm = G.duel.side(G.me), bo = G.duel.side(G.ai); let ok = 0, bad = 0, hand = 0; for (const md of [0, 1]) for (const [b, t, du] of [[bm, G.me, md], [bo, G.ai, 1 - md]]) { const sd = tside(b, t, du, f); [...sd.m, ...sd.s.slice(0, 5)].forEach(c => { if (c && c.code) { if (c.owner === sd.own) ok++; else bad++; } }); hand += sd.hand.length; } return { ok, bad, hand, all: bm.hand.length + bo.hand.length }; } }; }
+if (/^(127\.0\.0\.1|localhost)$/.test(location.hostname)) { window.__sim = { finish: () => finish(), present: it => present(it), chainStep: st => chainStep(st), G: () => G, answer: r => answer(r), decide: (m) => decide('novice', m, G.duel, G.me), safe: m => safe(m), openAsk: m => openAsk(m), tagCheck: () => { const f = tagFrames(), bm = G.duel.side(G.me), bo = G.duel.side(G.ai); let ok = 0, bad = 0, hand = 0; for (const md of [0, 1]) for (const [b, t, du] of [[bm, G.me, md], [bo, G.ai, 1 - md]]) { const sd = tside(b, t, du, f); [...sd.m, ...sd.s].forEach(c => { if (c && c.code) { if (c.owner === sd.own) ok++; else bad++; } }); hand += sd.hand.length; } return { ok, bad, hand, all: bm.hand.length + bo.hand.length }; } }; }

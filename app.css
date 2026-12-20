@@ -1198,3 +1198,52 @@ body[data-page=ygo] #bg::after,body.in-duel #bg::after{display:none}
 .dshare{margin-top:8px;width:100%}
 .hide-all{gap:10px;margin-top:12px;padding:8px 0;border-bottom:1px solid rgba(212,166,81,.25)}
 .hide-list{display:flex;flex-direction:column;gap:2px;margin-top:6px;max-height:340px;overflow:auto}.hide-it{gap:10px;min-height:46px}
+/* v48 : plateau 2 contre 2 — pseudos lisibles avec aura (bleu = mon équipe, rouge = adversaires) */
+.tb-h{gap:8px;padding:3px 14px;min-height:26px;font-size:12px}
+.tb-h .tb-n{font:700 13.5px Inter,sans-serif;color:var(--cream);transition:color .2s ease-out,text-shadow .2s ease-out}
+.tb-h .chip{font-size:11px;padding:2px 8px}
+.tb-h{--au:224,96,112;border-radius:12px;transition:background .25s ease-out}
+.tb-h.me{--au:110,175,255}
+.tb-h.turn{background:radial-gradient(60% 120% at 22% 50%,rgba(var(--au),.28),transparent 75%)}
+.tb-h.turn .tb-n,.tb-h.fx .tb-n,.tb-h.wait .tb-n{color:#fff;text-shadow:0 0 10px rgba(var(--au),.9)}
+.tb-h.turn .chip,.tb-h.fx .chip,.tb-h.wait .chip{box-shadow:0 0 0 1px rgba(var(--au),.9),0 0 14px rgba(var(--au),.75)}
+.tb-h .tb-st{font-style:normal;font:700 10.5px Inter,sans-serif;color:rgb(var(--au))}
+.tb-h.turn .tb-st::before{content:'● joue'}
+.tb-h.wait .tb-st::before{content:'… décide'}
+.tb-h.fx .tb-st::before{content:'⚡ active'}
+.tb-h.fx{animation:auFx 1.1s ease-out 2}
+@keyframes auFx{0%{background:radial-gradient(70% 140% at 22% 50%,rgba(var(--au),.6),transparent 75%)}100%{background:radial-gradient(60% 120% at 22% 50%,rgba(var(--au),.12),transparent 75%)}}
+.tb-h.wait .tb-st{animation:auW 1.2s ease-in-out infinite}
+@keyframes auW{50%{opacity:.35}}
+.tb-h em{margin-left:auto;font-size:11.5px}
+/* portrait : main plus haute, phases à gauche du bouton rond, dos des cartes adverses plus grands */
+.tagm .shand{transform:translateY(-16px)}
+.tagm .sbar.bot{position:relative;z-index:4}
+.tagm .sphase{justify-content:flex-start;gap:2px;padding:0 96px 0 12px}
+.tagm .sphase span{padding:4px 5px;font-size:8px;letter-spacing:.2px}
+.tagm .ohand{height:34px}.tagm .ohand i{width:22px;height:32px;margin:0 -5px}
+.tagm .mhand{gap:6px;min-height:56px}.tagm .mhand .hcd{width:38px;height:55px}
+@media (prefers-reduced-motion:reduce){.tb-h.fx,.tb-h.wait .tb-st{animation:none}}
+@media (orientation:landscape){
+  /* tableau de score en haut au centre : ma équipe (bleu) à gauche, l'adverse (rouge) à droite */
+  .tagm .sbar.top,.tagm .sbar.bot{position:absolute;top:6px;bottom:auto;padding:3px 10px 3px 4px;border-radius:999px;background:rgba(10,7,4,.82);z-index:6;transform:none}
+  .tagm .sbar.bot{right:calc(50% + 5px);left:auto;box-shadow:0 0 0 1px rgba(110,175,255,.55),0 0 16px rgba(110,175,255,.25)}
+  .tagm .sbar.top{left:calc(50% + 5px);right:auto;box-shadow:0 0 0 1px rgba(224,96,112,.55),0 0 16px rgba(224,96,112,.25)}
+  .tagm .sbar .slp{font-size:21px}.tagm .sbar b{font-size:12px}
+  .tagm .sbar .medal,.tagm .sbar .av{width:30px!important;height:30px!important}
+  .tagm .sbar .smenu{width:34px;height:34px}
+  .tagm .slog{top:50px}
+  .tagm .tsel{top:8px;right:10px}
+  .tagm .tfol{min-height:34px;padding:0 8px;font-size:10.5px}
+  .tagm .tboards{top:72px;bottom:98px}
+  .tagm.noh .tboards{bottom:8px}
+  .tagm .ohand{display:flex;height:22px;margin:0}.tagm .ohand i{width:15px;height:22px;margin:0 -3px}
+  .tagm .sboard{width:min(100%,calc(100dvh - 210px),330px)}
+  .tagm.noh .sboard{width:min(100%,calc(100dvh - 116px),440px)}
+  .tagm .shand{left:0;right:50%;transform:none;height:92px}.tagm.meR .shand{left:50%;right:0}
+  .tagm .shand .hcd{transform:scale(.68)}
+  .tagm .tb{position:relative}
+  .tagm .tb .mhand,.tagm .tb[data-tb="1"] .mhand{position:absolute;left:0;right:0;bottom:-94px;justify-content:center;gap:6px;padding:0;min-height:0}
+  .tagm .mhand .hcd{width:44px;height:64px}
+  .tagm .sglob{top:auto;bottom:4px;min-height:0;font-size:11px}
+}

@@ -80,8 +80,10 @@ function drawnEls(root, codes) {
   return out.length ? out : [...root.querySelectorAll('.shand .hcd')].slice(-codes.length);
 }
 // élément qui représente un emplacement à l'écran
+export const animHooks = {};
 function spot(root, me, c, l, s) {
   if (isField(l)) return root.querySelector(`[data-zone="${key(c, l, s)}"]`);
+  if (l !== LOC.HAND && animHooks.pile) { const e = animHooks.pile(root, c, l, s); if (e) return e; }
   if (l === LOC.HAND) return c === me ? (s >= 0 && (root.querySelector(`[data-hi="${s}"]`) || root.querySelectorAll('.shand .hcd')[s])) || root.querySelector('.shand') : (s >= 0 && root.querySelectorAll('.ohand i')[s]) || root.querySelector('.ohand');
   return root.querySelector(`[data-pile="${c}:${l}"]`);
 }

@@ -53,7 +53,10 @@ async function search(url) {
   const q = (url.searchParams.get('q') || '').trim().slice(0, 60);
   if (q.length < 2) return json({ data: [] });
   const byId = await lookup(q);
-  // rien trouvé avec plusieurs mots (ex. une carte pas encore traduite en français) : on cherche l'archétype du premier mot
+  // aucun nom ne contient tous les mots cherchés : on demande le nom français officiel à Yugipedia
+  const sig = q.toLowerCase().split(/[\s'’,.:!?-]+/).filter(w => w.length >= 4);
+  if (sig.length && ![...byId.values()].some(c => sig.every(w => (c.name || '').toLowerCase().includes(w)))) (await yugiSearch(q)).forEach(c => { if (!byId.has(c.id)) byId.set(c.id, c); });
+  // toujours trop peu de résultats avec plusieurs mots : on cherche l'archétype du premier mot
   // et on ajoute les cartes de cet archétype qui n'existent qu'en anglais
   const words = q.split(/\s+/).filter(w => w.length > 1);
   if (byId.size < 3 && words.length > 1) {
@@ -74,7 +77,22 @@ async function search(url) {
   const list = [...byId.values()].slice(0, 80);
   await frYugi(list);
   list.sort((a, b) => score(b, ql) - score(a, ql));
+  if (sig.length) list.sort((a, b) => sig.every(w => (b.name || '').toLowerCase().includes(w)) - sig.every(w => (a.name || '').toLowerCase().includes(w)));
   return json({ data: list.slice(0, 50) }, 200, 86400);
+}
+// Recherche par nom français officiel sur Yugipedia (cartes que YGOPRODeck n'a pas en français) : chaque mot de 4 lettres ou plus doit apparaître
+async function yugiSearch(q) {
+  const ws = q.toLowerCase().split(/[\s'’,.:!?-]+/).filter(w => w.length >= 4).slice(0, 3); if (!ws.length) return [];
+  // Yugipedia distingue majuscules et minuscules : chaque mot est cherché sous les deux formes (couronne / Couronne)
+  const query = ws.map(w => '[[French name::~*' + w + '*||~*' + w[0].toUpperCase() + w.slice(1) + '*]]').join('') + '|?Password|?French name|limit=30';
+  try {
+    const r = await fetch('https://yugipedia.com/api.php?action=ask&format=json&query=' + encodeURIComponent(query), { headers: UA, cf: { cacheTtl: 86400, cacheEverything: true } });
+    if (!r.ok) return []; const j = await r.json(); const ids = new Set();
+    Object.values((j.query && j.query.results) || {}).forEach(x => ((x.printouts || {}).Password || []).forEach(pw => { const n = Number(pw); if (n) ids.add(n); }));
+    if (!ids.size) return [];
+    const en = await ygo('cardinfo.php?id=' + [...ids].slice(0, 20).join(',')).catch(() => ({ data: [] }));
+    const list = (en.data || []).map(c => Object.assign(c, { name_en: c.name, untr: true })); await frYugi(list); return list;
+  } catch (e) { return []; }
 }
 async function lookup(q) {
   const e = encodeURIComponent(q);
@@ -100,7 +118,7 @@ const route = async (req, env, ctx) => {
   {
     const url = new URL(req.url); const p = url.pathname;
     try {
-      if (p === '/api/search') return await cached(req, ctx, '/__c/s5?q=' + encodeURIComponent((url.searchParams.get('q') || '').toLowerCase().trim()), 86400, () => search(url));
+      if (p === '/api/search') return await cached(req, ctx, '/__c/s6?q=' + encodeURIComponent((url.searchParams.get('q') || '').toLowerCase().trim()), 86400, () => search(url));
       if (p === '/api/cards') {
         const ids = (url.searchParams.get('ids') || '').split(',').filter(x => /^\d+$/.test(x)).slice(0, 50);
         if (!ids.length) return json({ data: [] });

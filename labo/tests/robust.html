@@ -1,0 +1,32 @@
+<!doctype html><meta charset=utf-8><body><pre id=o></pre><script type=module>
+const P = new URLSearchParams(location.search); globalThis.__SIM_DIST = '/sim/dist2/index.js';
+let s = 1; Math.random = () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
+const E = await import('/js/sim/engine.js'); const A = await import('/js/sim/ai.js');
+await E.loadAll(); const O = E.getO(), T = O.OcgMessageType;
+const ids = (await (await fetch('/sim/playable.txt')).text()).split(',').map(Number).filter(E.hasCard);
+const EXTRA = 0x40 | 0x2000 | 0x800000 | 0x4000000, isTok = t => t & 0x4000;
+const mons = ids.filter(i => { const t = E.stat(i).type; return t & 1 && !(t & EXTRA) && !isTok(t); }), spl = ids.filter(i => E.stat(i).type & 2), trp = ids.filter(i => E.stat(i).type & 4), ext = ids.filter(i => { const t = E.stat(i).type; return t & 1 && t & EXTRA; });
+let r = 7; const rnd = () => { r ^= r << 13; r >>>= 0; r ^= r >>> 17; r ^= r << 5; r >>>= 0; return r / 4294967296; }; const pick = (a, n) => Array.from({ length: n }, () => a[Math.floor(rnd() * a.length)]);
+const deck = () => ({ main: [...pick(mons, 22), ...pick(spl, 12), ...pick(trp, 6)], extra: pick(ext, 10) });
+const tag = P.get('mode') !== '1v1'; const only = P.get('g') != null ? +P.get('g') : -1; const dbg = []; const N = +(P.get('n') || 12); const res = [];
+for (let g = 0; g < N; g++) {
+  const ds = [[deck(), deck()], [deck(), deck()]]; s = 100 + g; if (only >= 0 && g !== only) { res.push({ g, skip: 1, turns: 0 }); continue; }
+  let prevAsk = null; let d, err = null, retries = 0, steps = 0, turn = 0, stuck = false;
+  try {
+    d = tag ? new E.Duel({ seed: 1000 + g, tag: true, lp: 16000, decks: ds }) : new E.Duel({ seed: 1000 + g, decks: [ds[0][0], ds[1][0]] });
+    for (; steps < 6000 && !d.ended; steps++) {
+      const { events, ask } = d.step(); let retry = false;
+      for (const m of events) { if (m.type === T.NEW_TURN) turn++; if (m.type === T.RETRY) { retries++; retry = true; } }
+      if (retry && only === g && dbg.length < 6) dbg.push({ turn, prev: JSON.parse(JSON.stringify(prevAsk || null, (k, v) => typeof v === 'bigint' ? v.toString() : v)), ask: JSON.parse(JSON.stringify(ask, (k, v) => typeof v === 'bigint' ? v.toString() : v)), last: JSON.parse(JSON.stringify(d.history.at(-1) || null, (k, v) => typeof v === 'bigint' ? v.toString() : v)) });
+      const ask2 = ask || (retry ? prevAsk : null);
+      if (!ask2) { if (!d.ended) stuck = true; break; }
+      if (turn > 60) break; prevAsk = ask2;
+      d.respond(retry ? A.safe(ask2) : A.decide('novice', ask2, d, ask2.player)); if (retries > 50) { stuck = true; break; }
+    }
+  } catch (e) { err = String(e && e.message || e).slice(0, 120) + ' @ ' + String(e && e.stack || '').split('\n').slice(1, 4).join(' | ').slice(0, 300) + ' ask=' + JSON.stringify(prevAsk, (k, v) => typeof v === 'bigint' ? v.toString() : v).slice(0, 300); }
+  res.push({ g, turns: turn, ended: !!d?.ended, winner: d?.winner, lp: d ? [...d.lp] : null, retries, stuck, steps, err });
+  try { d?.destroy(); } catch (e) {}
+}
+const sum = { mode: tag ? '2v2' : '1v1', duels: N, finis: res.filter(x => x.ended).length, erreurs: res.filter(x => x.err).length, bloques: res.filter(x => x.stuck).length, longs: res.filter(x => !x.ended && !x.err && !x.stuck).length, reponsesRefusees: res.reduce((a, x) => a + x.retries, 0), toursMoyens: Math.round(res.reduce((a, x) => a + x.turns, 0) / N), cartes: mons.length + spl.length + trp.length };
+document.getElementById('o').textContent = JSON.stringify(sum); window.__done = { sum, res, dbg };
+</script>

@@ -1,0 +1,51 @@
+<!doctype html><meta charset=utf-8><body><pre id=o></pre><script type=module>
+globalThis.__SIM_DIST = '/sim/dist2/index.js';
+let s = 3; Math.random = () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
+const E = await import('/js/sim/engine.js'); const A = await import('/js/sim/ai.js');
+await E.loadAll(); const O = E.getO(), T = O.OcgMessageType, L = O.OcgLocation, Q = O.OcgQueryFlags;
+const D = {main:[69140098,69140098,69140098,15025844,15025844,15025844,70781052,70781052,70781052,89631139,89631139,89631139,10045474,10045474,10045474,46986414,46986414,46986414,97590747,97590747,97590747,44095762,44095762,44095762,12607053,12607053,12607053,4031928,4031928,4031928,83764718,14558127,14558127,14558127,97268402,97268402,97268402,24224830,24224830,24224830],extra:[98978921,98978921]};
+const out = {};
+// 1) propriétaires : chaque duelliste a un deck marqué par une carte unique
+{
+  const mk = code => ({ main: Array(40).fill(code), extra: [] });
+  const decks = [[mk(69140098), mk(15025844)], [mk(70781052), mk(46986414)]]; // 1A Elfes Gémeaux, 1B Elfe Mystique, 2A Crâne Invoqué, 2B Gardien Celte
+  const d = new E.Duel({ seed: 11, tag: true, lp: 16000, decks }); const want = { 69140098: 0, 15025844: 2, 70781052: 1, 46986414: 3 };
+  let bad = 0, seen = new Set(), checked = 0;
+  for (let i = 0; i < 3000 && !d.ended; i++) {
+    const { ask } = d.step(); if (!ask) break;
+    for (const p of [0, 1]) for (const loc of [L.MZONE, L.GRAVE, L.HAND, L.SZONE, L.REMOVED]) for (const c of d.qloc(Q.CODE | Q.OWNER, loc, p)) if (c && c.code) { checked++; seen.add(c.owner); if (want[c.code] !== c.owner) bad++; }
+    d.respond(A.decide('novice', ask, d, ask.player));
+  }
+  out.proprietaires = { cartesVerifiees: checked, erreurs: bad, valeursVues: [...seen].sort() }; d.destroy();
+}
+// 2) deck vide : 2B n'a que 6 cartes -> l'équipe 2 doit perdre quand 2B ne peut plus piocher
+{
+  const small = { main: D.main.slice(0, 6), extra: [] };
+  const d = new E.Duel({ seed: 21, tag: true, lp: 16000, decks: [[D, D], [D, small]] }); let turn = 0, endTurn = 0, reason = null;
+  for (let i = 0; i < 4000 && !d.ended; i++) {
+    const { events, ask } = d.step();
+    for (const m of events) { if (m.type === T.NEW_TURN) turn++; if (m.type === T.WIN) { endTurn = turn; reason = m.reason; } }
+    if (!ask) break; d.respond(A.decide('novice', ask, d, ask.player));
+  }
+  out.deckVide = { gagnant: 'équipe ' + (d.winner + 1), tour: endTurn, joueurDuTour: endTurn ? ((endTurn - 1) % 2 + 1) + (Math.floor((endTurn - 1) / 2) % 2 ? 'B' : 'A') : '', raison: reason, pv: [...d.lp] }; d.destroy();
+}
+// 3) ordre réel des tours et face-à-face, lus sur les propriétaires des cartes
+{
+  const mk = code => ({ main: Array(40).fill(code), extra: [] });
+  const decks = [[mk(69140098), mk(15025844)], [mk(70781052), mk(46986414)]];
+  const d = new E.Duel({ seed: 5, tag: true, lp: 16000, decks }); const nm = o => (o % 2 + 1) + (o >= 2 ? 'B' : 'A');
+  const face = { 0: 3, 3: 0, 2: 1, 1: 2 }; let turn = 0, last = 0; const order = []; let zoneBad = 0, zoneChecked = 0;
+  for (let i = 0; i < 3000 && !d.ended; i++) {
+    const { events, ask } = d.step(); for (const m of events) if (m.type === T.NEW_TURN) turn++;
+    if (!ask) break;
+    if (turn !== last && ask.type === T.SELECT_IDLECMD && ask.player === (turn - 1) % 2) {
+      last = turn; const tp = ask.player; const h = d.qloc(Q.CODE | Q.OWNER, L.HAND, tp).filter(Boolean); const act = h.length ? h[0].owner : -1; order.push(nm(act));
+      for (const p of [0, 1]) { const m = d.qloc(Q.CODE | Q.OWNER, L.MZONE, p);
+        m.forEach((c, i) => { if (!c || !c.code) return; zoneChecked++; const normal = i < 7; const expect = p === tp ? act : face[act]; if ((c.owner === expect) !== normal) zoneBad++; }); }
+    }
+    d.respond(A.decide('novice', ask, d, ask.player));
+  }
+  out.ordre = { huitPremiersTours: order.slice(0, 8).join(' '), monstresVerifies: zoneChecked, mauvaiseZone: zoneBad }; d.destroy();
+}
+document.getElementById('o').textContent = JSON.stringify(out); window.__done = out;
+</script>

@@ -10,6 +10,7 @@ Versus utilise le moteur open source d'EDOPro (ygopro-core, licence AGPL-3.0), c
   - chaque duelliste a son propre terrain (les zones du coéquipier sont rangées après les zones normales : Monstres 7 à 13, Magie/Piège 8 à 12) ;
   - ordre des tours 1A, 2A, 1B, 2B ; face-à-face 1A contre 2B et 1B contre 2A ;
   - pas de Battle Phase pendant les 3 premiers tours ;
-  - on n'attaque qu'avec ses propres monstres.
+  - on n'attaque qu'avec ses propres monstres ;
+  - le propriétaire renvoyé par le moteur (QUERY_OWNER) vaut équipe + 2 × duelliste : 0 = 1A, 1 = 2A, 2 = 1B, 3 = 2B.
 - Compilation : Emscripten 3.1.69 avec clang 19 (`build-sync.sh`), puis `node scripts/build-lib.js` dans ocgcore-wasm.
 - Le résultat compilé se trouve dans `sim/dist2/` (essai, pas encore utilisé par l'appli).

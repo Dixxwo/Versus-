@@ -180,6 +180,7 @@ function logEv(events) {
   const run = [...(G.lpRun || G.duel.lp)];
   events.forEach((m, i) => {
     if (m.type === t.NEW_TURN) addAll(i, v => ({ k: 'ban', big: m.player === v ? 'À TOI DE JOUER' : 'TOUR ADVERSE', small: m.player === v ? 'Tour ' + G.duel.turn : 'Tour de ' + (v === G.me ? G.oppName : G.myName || 'ton adversaire'), mine: m.player === v, turn: 1 }));
+    if (m.type === t.HINT && m.hint_type === 3 && m.player === G.me) G.selHint = m.hint;
     if (m.type === t.NEW_PHASE) { const ph = PHN[m.phase]; if (ph) addAll(i, v => ({ k: 'ban', big: ph[0], small: ph[1], mine: G.duel.turnPlayer === v })); }
     if (m.type === t.CHAINING) {
       let tg = []; for (let j = i + 1; j < events.length && events[j].type !== t.CHAINING; j++) if (events[j].type === t.BECOME_TARGET) tg = (events[j].cards || []).map(c => ({ code: G.duel.side(c.controller)?.[c.location === L().MZONE ? 'm' : 's']?.[c.sequence]?.code, ctrl: c.controller })).filter(x => x.code);
@@ -292,6 +293,18 @@ function actionsFor(ask) {
   for (const l of Object.values(map)) { const fx = l.filter(x => x.label === '⚡ Activer l’effet'); if (fx.length > 1) fx.forEach((x, n) => { x.label = '⚡ Activer l’effet ' + (n + 1); }); }
   return map;
 }
+// la main glisse vers sa nouvelle place au lieu de sauter (on anime la propriété translate, le tourné de l'éventail reste)
+function handRects(el) { return [...el.querySelectorAll('.shand .hcd')].map(b => ({ code: b.dataset.code, r: b.getBoundingClientRect() })); }
+function slideHand(el, before) {
+  if (!before.length || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const used = new Set();
+  el.querySelectorAll('.shand .hcd').forEach(b => {
+    const j = before.findIndex((o, i) => !used.has(i) && o.code === b.dataset.code); if (j < 0) return; used.add(j);
+    const r = b.getBoundingClientRect(), o = before[j].r; const dx = o.left - r.left, dy = o.top - r.top;
+    if (Math.abs(dx) < 1.5 && Math.abs(dy) < 1.5) return;
+    b.animate([{ translate: `${dx}px ${dy}px` }, { translate: '0 0' }], { duration: 320, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  });
+}
 function cardEl(c, k, acts, opts = {}) {
   if (!c) return '';
   const pos = c.position || 0; const down = pos & P().FACEDOWN; const def = pos & P().DEFENSE; const mon = opts.mon;
@@ -316,6 +329,7 @@ function draw() {
   const lastLine = G.log[G.log.length - 1] || ''; const lastMine = /^\W*Tu\s/u.test(lastLine); // ce que je fais s'affiche de mon côté, au-dessus de ma main
   // scènes à jouer : positions de départ notées AVANT de redessiner le plateau
   const an = G.anim?.length ? G.anim : null; const pre = an ? capture(an, el, me) : null; if (an) G.anim = []; const lp0 = G.lpShown || [...d.lp];
+  const handBefore = handRects(el);
   el.innerHTML = `
     <div class="sbar top">${G.oppAv || `<span class="medal" style="width:34px;height:34px;font-size:15px;background:radial-gradient(circle at 35% 30%,#f6c3c8,#a3323f 50%,#4a0f16)">${G.mode === 'train' ? '🎯' : 'IA'}</span>`}<div class="grow" style="min-width:0"><b class="ell">${esc(G.oppName)}</b><div class="mini"><span>Main ${so.hand.length}</span><span>Deck ${so.deck}</span></div></div><div class="slp o num ${G.hit === ai ? 'hit' : ''}">${d.lp[ai] >= 999999 ? '∞' : d.lp[ai]}</div></div>
     <div class="ohand">${so.hand.map((_, i) => `<i style="--r:${(i - (so.hand.length - 1) / 2) * 6}"></i>`).join('')}</div>
@@ -347,6 +361,7 @@ function draw() {
     afterRender(el);
     if (!busy()) { if (lp0[ai] !== d.lp[ai]) lpRoll(el.querySelector('.slp.o'), lp0[ai], d.lp[ai]); if (lp0[me] !== d.lp[me]) lpRoll(el.querySelector('.slp:not(.o)'), lp0[me], d.lp[me]); G.lpShown = [...d.lp]; }
   }
+  slideHand(el, handBefore);
   el.onpointerdown = () => hurry();
   if (G.mode === 'host') pushView();
 }
@@ -397,6 +412,25 @@ document.addEventListener('click', async e => {
     else if (c.dataset.code) viewCard(+c.dataset.code);
   }
 });
+// lire une carte sans fermer la question en cours (s'ouvre par-dessus)
+function readCard(code) {
+  const c = S.cards.get(+code); document.querySelector('.reader')?.remove();
+  const ov = document.createElement('div'); ov.className = 'reader'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', 'Lire la carte');
+  ov.innerHTML = `<div class="reader-c"><img src="${img(code, true)}" data-yc="${code}" alt=""><div class="gt h2" style="margin:10px 0 2px">${esc(nameOf(code))}</div><div class="sb">${esc(c ? typeLine(c) : '')}${c && c.atk != null && /Monstre/.test(typeLine(c)) ? ' · ATK ' + c.atk + (c.def != null ? ' / DEF ' + c.def : '') : ''}</div>${c?.untr ? '<div class="nofr">Pas encore sortie en France · texte original</div>' : ''}<p class="sim-desc">${esc(c?.desc || '')}</p><button class="pg md" data-close data-sfx="ui_back">Fermer</button></div>`;
+  ov.addEventListener('click', e => { if (e.target === ov || e.target.closest('[data-close]')) { ov.classList.add('out'); setTimeout(() => ov.remove(), 180); } });
+  document.body.appendChild(ov); ov.querySelector('[data-close]').focus({ preventScroll: true });
+}
+// d'où vient la question : le maillon en résolution, sinon la carte désignée par l'indice du moteur, sinon la dernière activation
+function askSource() {
+  const solving = (G.chain || []).find(l => l.st === 'solving');
+  const hc = G.selHint != null ? Number(BigInt(G.selHint) >> 20n) : 0;
+  const code = solving?.code || (hc && S.cards.get(hc) ? hc : 0) || G.ctx?.code || 0;
+  if (!code) return '';
+  const fx = solving?.code === code ? solving.fx : (G.ctx?.code === code ? G.ctx.fx : '');
+  const why = G.selHint != null ? frDesc(G.selHint) : '';
+  return `<div class="ask-src"><button class="ask-src-img" data-read="${code}" aria-label="Lire ${esc(nameOf(code))}"><img src="${img(code)}" alt=""></button><div class="ask-src-t"><span class="lab">CHOIX DEMANDÉ PAR L'EFFET DE</span><b>${esc(nameOf(code))}</b>${fx ? `<em>⚡ ${esc(cut(fx, 140))}</em>` : ''}${why && !/^\d+$/.test(why) ? `<small>${esc(why)}</small>` : ''}</div></div>`;
+}
+const readBtn = code => `<span class="readb" role="button" tabindex="0" data-read="${code}" aria-label="Lire l’effet">Lire</span>`;
 function viewCard(code) {
   const c = S.cards.get(+code);
   sheet(`<div class="sim-view"><img src="${img(code, true)}" data-yc="${code}" alt=""><div class="gt h2" style="margin:10px 0 2px">${esc(nameOf(code))}</div><div class="sb">${esc(c ? typeLine(c) : '')}</div><p class="sim-desc">${esc(c?.desc || '')}</p></div>`);
@@ -405,10 +439,10 @@ function pileSheet(p, loc) {
   const pa = Object.entries(actionsFor(G.ask?.player === G.me ? G.ask : null)).filter(([k]) => k.startsWith(p + ':' + loc + ':'));
   if (pa.length) { // cartes jouables depuis cette zone (Invocation Lien/Synchro/Xyz/Fusion, effets au cimetière…)
     const title = { [L().EXTRA]: 'Extra Deck', [L().GRAVE]: 'Cimetière', [L().REMOVED]: 'Cartes bannies', [L().DECK]: 'Deck' }[loc];
-    const el = sheet(`<div class="gt h2 center" style="margin-bottom:4px">${title}</div><p class="sb center" style="margin:0 0 12px">Cartes que tu peux jouer maintenant</p><div class="pick-list">${pa.map(([k, list]) => list.map((a, i) => `<div class="pile-act"><button class="pick wide" data-view="${a.code}"><img src="${img(a.code)}" alt=""><span><b class="ell">${esc(nameOf(a.code))}</b><small>${esc(a.sub || '')}</small></span></button><button class="pg sm" data-pk="${k}" data-pi="${i}">${esc(a.label.replace('Invocation Spéciale', 'Invoquer'))}</button></div>`).join('')).join('')}</div>${loc !== L().DECK ? '<button class="lnk" data-all style="display:block;margin:12px auto 0">Voir toute la zone</button>' : ''}`);
+    const el = sheet(`<div class="gt h2 center" style="margin-bottom:4px">${title}</div><p class="sb center" style="margin:0 0 12px">Cartes que tu peux jouer maintenant</p><div class="pick-list">${pa.map(([k, list]) => list.map((a, i) => `<div class="pile-act"><button class="pick wide" data-view="${a.code}" aria-label="Lire ${esc(nameOf(a.code))}"><img src="${img(a.code)}" alt=""><span><b class="ell">${esc(nameOf(a.code))}</b><small>${esc(a.sub || '')}</small><em class="readl">Toucher pour lire l’effet</em></span></button><button class="pg sm" data-pk="${k}" data-pi="${i}">${esc(a.label.replace('Invocation Spéciale', 'Invoquer'))}</button></div>`).join('')).join('')}</div>${loc !== L().DECK ? '<button class="lnk" data-all style="display:block;margin:12px auto 0">Voir toute la zone</button>' : ''}`);
     el.addEventListener('click', ev => {
       const b = ev.target.closest('[data-pk]'); if (b) { const a = actionsFor(G.ask)[b.dataset.pk]?.[+b.dataset.pi]; if (a) answer(a.resp); return; }
-      const v = ev.target.closest('[data-view]'); if (v) return viewCard(+v.dataset.view);
+      const v = ev.target.closest('[data-view]'); if (v) return readCard(+v.dataset.view);
       if (ev.target.closest('[data-all]')) pileAll(p, loc);
     });
     return;
@@ -430,13 +464,13 @@ function openAsk(m) {
   const t = T(), r = RT(); const lastHint = G.duel.lastHint;
   if (m.type === t.SELECT_IDLECMD || m.type === t.SELECT_BATTLECMD) return; // le plateau suffit
   if (m.type === t.SELECT_CHAIN) {
-    const opts = m.selects.map((c, i) => `<button class="pick wide" data-i="${i}"><img src="${img(c.code)}" alt=""><span><b class="ell">${esc(nameOf(c.code))}</b><small>${esc(fxText(c.description, c.code) || frDesc(c.description) || (m.selects.filter(x => x.code === c.code).length > 1 ? 'Activer l’effet ' + (m.selects.filter((x, j) => x.code === c.code && j <= i).length) : 'Activer l’effet'))}</small></span></button>`).join('');
+    const opts = m.selects.map((c, i) => `<div class="pick-w wide">${readBtn(c.code)}<button class="pick wide" data-i="${i}"><img src="${img(c.code)}" alt=""><span><b class="ell">${esc(nameOf(c.code))}</b><small>${esc(fxText(c.description, c.code) || frDesc(c.description) || (m.selects.filter(x => x.code === c.code).length > 1 ? 'Activer l’effet ' + (m.selects.filter((x, j) => x.code === c.code && j <= i).length) : 'Activer l’effet'))}</small></span></button></div>`).join('');
     const cx = G.ctx || { text: G.log[G.log.length - 1] || '' }; const cd = cx.code ? S.cards.get(+cx.code) : null;
     const head = cx.code ? `<div class="ctx ${cx.who === 'opp' ? 'opp' : ''}"><button class="ctx-img" data-view="${cx.code}" aria-label="Voir la carte"><img src="${img(cx.code, true)}" data-yc="${cx.code}" alt=""></button><div class="ctx-t"><span class="lab">${cx.who === 'opp' ? 'L’ADVERSAIRE AGIT' : 'TU AS JOUÉ'}</span><b>${esc(cx.who === 'opp' && cx.tg?.length ? cx.text.replace(' active ', ' tente d’activer ') : cx.text)}</b>${cx.fx ? `<em class="ctx-fx">⚡ ${esc(cx.fx)}</em>` : ''}${cx.tg?.length ? `<em class="ctx-tg ${cx.tg.some(x => x.mine) ? 'mine' : ''}">🎯 Sur ${cx.tg.map(x => (x.mine ? 'ton ' : 'son ') + '« ' + esc(x.name) + ' »').join(', ')}</em>` : ''}${cd?.desc ? `<p>${esc(cd.desc)}</p>` : ''}</div></div>` : `<div class="gt h2 center" style="margin:4px 0">${esc(cx.text)}</div>`;
     const oppAct = cx.who === 'opp'; const chainN = (G.chain || []).length;
     const title = oppAct ? 'Ton adversaire active un effet.<br>Souhaites-tu répondre ?' : chainN ? 'Tu peux enchaîner un effet' : 'Tu peux activer un effet maintenant';
     return askSheet(`<div class="gt h2 center ask-q">${title}</div>${chainN ? `<div class="lab center" style="margin:2px 0 8px">CHAÎNE EN COURS · ${chainN} MAILLON${chainN > 1 ? 'S' : ''} — TA RÉPONSE SERA LE MAILLON ${chainN + 1}</div>` : ''}${head}<p class="sb center" style="margin:8px 0 10px">Seules les réponses autorisées par les règles sont proposées :</p><div class="pick-list">${opts}</div>${m.forced ? '' : '<button class="pg md dark" data-pass style="margin-top:10px">Ne pas répondre</button>'}`,
-      el => el.addEventListener('click', e => { const v = e.target.closest('[data-view]'); if (v) return viewCard(+v.dataset.view); const b = e.target.closest('[data-i]'); if (b) answer({ type: r.SELECT_CHAIN, index: +b.dataset.i }); if (e.target.closest('[data-pass]')) answer({ type: r.SELECT_CHAIN, index: null }); }), !m.forced);
+      el => el.addEventListener('click', e => { const rd = e.target.closest('[data-read]'); if (rd) { e.stopPropagation(); return readCard(+rd.dataset.read); } const v = e.target.closest('[data-view]'); if (v) return readCard(+v.dataset.view); const b = e.target.closest('[data-i]'); if (b) answer({ type: r.SELECT_CHAIN, index: +b.dataset.i }); if (e.target.closest('[data-pass]')) answer({ type: r.SELECT_CHAIN, index: null }); }), !m.forced);
   }
   if (m.type === t.SELECT_EFFECTYN || m.type === t.SELECT_YESNO) {
     const code = m.code || Number(BigInt(m.description || 0) >> 20n); const q = frDesc(m.description); const fxq = fxText(m.description, code);
@@ -457,8 +491,8 @@ function openAsk(m) {
   if (m.type === t.SELECT_CARD || m.type === t.SELECT_TRIBUTE || m.type === t.SELECT_SUM) return pickCards(m);
   if (m.type === t.SELECT_UNSELECT_CARD) {
     const list = [...m.select_cards.map((c, i) => ({ c, i, on: false })), ...m.unselect_cards.map((c, i) => ({ c, i: i + m.select_cards.length, on: true }))];
-    return askSheet(`<div class="gt h2 center" style="margin-bottom:4px">Choisis des cartes</div><p class="sb center" style="margin:0 0 10px">${m.min === m.max ? m.min : m.min + ' à ' + m.max} carte(s) · touche pour ajouter ou retirer</p><div class="pick-grid">${list.map(x => `<button class="pick ${x.on ? 'on' : ''}" data-i="${x.i}"><img src="${img(x.c.code)}" alt=""><span class="ell">${esc(nameOf(x.c.code))}</span><small>${locFr(x.c.location)}</small></button>`).join('')}</div>${m.can_finish ? '<button class="pg md" data-fin style="margin-top:10px">Valider</button>' : ''}${m.can_cancel ? '<button class="lnk" data-cancel style="display:block;margin:10px auto 0">Annuler</button>' : ''}`,
-      el => el.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) answer({ type: r.SELECT_UNSELECT_CARD, index: +b.dataset.i }); if (e.target.closest('[data-fin]') || e.target.closest('[data-cancel]')) answer({ type: r.SELECT_UNSELECT_CARD, index: null }); }));
+    return askSheet(`${askSource()}<div class="gt h2 center" style="margin-bottom:4px">Choisis des cartes</div><p class="sb center" style="margin:0 0 10px">${m.min === m.max ? m.min : m.min + ' à ' + m.max} carte(s) · touche pour ajouter ou retirer</p><div class="pick-grid">${list.map(x => `<div class="pick-w"><button class="pick ${x.on ? 'on' : ''}" data-i="${x.i}"><img src="${img(x.c.code)}" alt=""><span class="ell">${esc(nameOf(x.c.code))}</span><small>${locFr(x.c.location)}</small></button>${readBtn(x.c.code)}</div>`).join('')}</div>${m.can_finish ? '<button class="pg md" data-fin style="margin-top:10px">Valider</button>' : ''}${m.can_cancel ? '<button class="lnk" data-cancel style="display:block;margin:10px auto 0">Annuler</button>' : ''}`,
+      el => el.addEventListener('click', e => { const rd = e.target.closest('[data-read]'); if (rd) { e.stopPropagation(); return readCard(+rd.dataset.read); } const b = e.target.closest('[data-i]'); if (b) answer({ type: r.SELECT_UNSELECT_CARD, index: +b.dataset.i }); if (e.target.closest('[data-fin]') || e.target.closest('[data-cancel]')) answer({ type: r.SELECT_UNSELECT_CARD, index: null }); }));
   }
   if (m.type === t.ANNOUNCE_RACE || m.type === t.ANNOUNCE_ATTRIB) {
     const names = m.type === t.ANNOUNCE_RACE ? RACE : ATTR; const av = []; for (let b = 0; b < names.length; b++) if (Number(m.available) & (1 << b)) av.push([(1 << b) >>> 0, names[b]]); let chosen = [];
@@ -481,11 +515,12 @@ function pickCards(m) {
   let chosen = m.type === t.SELECT_SUM ? m.selects_must.map((_, i) => i) : [];
   const min = m.type === t.SELECT_SUM ? 1 : m.min, max = m.type === t.SELECT_SUM ? list.length : m.max;
   const hint = m.type === t.SELECT_TRIBUTE ? 'Choisis les monstres à Sacrifier' : m.type === t.SELECT_SUM ? `Choisis des cartes pour un total de ${m.amount}` : 'Choisis ' + (min === max ? min : min + ' à ' + max) + ' carte' + (max > 1 ? 's' : '');
-  const el = askSheet(`<div class="gt h2 center" style="margin-bottom:4px">${hint}</div><p class="sb center" style="margin:0 0 10px" id="pkc">0 / ${max}</p><div class="pick-grid">${list.map((c, i) => `<button class="pick ${chosen.includes(i) ? 'on' : ''}" data-i="${i}" ${c.must ? 'disabled' : ''}><img src="${img(c.code)}" alt=""><span class="ell">${esc(nameOf(c.code))}</span><small>${c.controller === G.me ? '' : 'Adv. · '}${locFr(c.location)}</small></button>`).join('')}</div><button class="pg md" data-ok style="margin-top:10px">Valider</button>${m.can_cancel ? '<button class="lnk" data-cancel style="display:block;margin:10px auto 0">Annuler</button>' : ''}`);
+  const el = askSheet(`${askSource()}<div class="gt h2 center" style="margin-bottom:4px">${hint}</div><p class="sb center" style="margin:0 0 10px" id="pkc">0 / ${max}</p><div class="pick-grid">${list.map((c, i) => `<div class="pick-w"><button class="pick ${chosen.includes(i) ? 'on' : ''}" data-i="${i}" ${c.must ? 'disabled' : ''}><img src="${img(c.code)}" alt=""><span class="ell">${esc(nameOf(c.code))}</span><small>${c.controller === G.me ? '' : 'Adv. · '}${locFr(c.location)}</small></button>${readBtn(c.code)}</div>`).join('')}</div><button class="pg md" data-ok style="margin-top:10px">Valider</button>${m.can_cancel ? '<button class="lnk" data-cancel style="display:block;margin:10px auto 0">Annuler</button>' : ''}`);
   const upd = () => { el.querySelectorAll('[data-i]').forEach(b => b.classList.toggle('on', chosen.includes(+b.dataset.i))); el.querySelector('#pkc').textContent = chosen.length + ' / ' + max; el.querySelector('[data-ok]').disabled = chosen.length < min; };
   upd();
   el.addEventListener('click', e => {
-    const b = e.target.closest('[data-i]'); if (b && !b.disabled) { const i = +b.dataset.i; chosen = chosen.includes(i) ? chosen.filter(x => x !== i) : max === 1 ? [i] : chosen.length < max ? [...chosen, i] : chosen; upd(); if (max === 1 && min === 1) setTimeout(() => answer({ type: m.type === t.SELECT_TRIBUTE ? r.SELECT_TRIBUTE : r.SELECT_CARD, indicies: [i] }), 150); return; }
+    const rd = e.target.closest('[data-read]'); if (rd) { e.stopPropagation(); return readCard(+rd.dataset.read); }
+    const b = e.target.closest('[data-i]'); if (b && !b.disabled) { const i = +b.dataset.i; chosen = chosen.includes(i) ? chosen.filter(x => x !== i) : max === 1 ? [i] : chosen.length < max ? [...chosen, i] : chosen; upd(); return; }
     if (e.target.closest('[data-ok]') && chosen.length >= min) answer({ type: m.type === t.SELECT_TRIBUTE ? r.SELECT_TRIBUTE : m.type === t.SELECT_SUM ? r.SELECT_SUM : r.SELECT_CARD, indicies: chosen });
     if (e.target.closest('[data-cancel]')) answer({ type: m.type === t.SELECT_TRIBUTE ? r.SELECT_TRIBUTE : r.SELECT_CARD, indicies: null });
   });

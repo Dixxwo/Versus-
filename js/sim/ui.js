@@ -33,10 +33,10 @@ R.sim = {
     <div class="pn sim-hero enter"><div class="sim-bot" aria-hidden="true">🤖</div><div><div class="gt" style="font-size:19px">${tag ? 'Ton équipe contre l’ordinateur' : 'Toi contre l’ordinateur'}</div><div class="sb">${tag ? '2 contre 2 européen : 16 000 PV par équipe, un terrain par duelliste, tours 1A, 2A, 1B, 2B. Ton coéquipier est une IA.' : 'Le moteur applique toutes les règles et les effets de plus de 13 000 cartes. Joue tes vrais decks.'}</div></div></div>
     <div class="lab" style="margin:0 0 6px">MODE</div>${seg('smo', [['1v1', '1 contre 1'], ['2v2', '2 contre 2']], SET.mode)}
     ${D.length ? `<label class="fld" style="margin-top:12px"><span>Ton deck${tag ? ' (1A)' : ''}</span><select class="inp" id="sm">${opt(SET.mine)}</select></label>` : `<div class="pn empty">Crée d’abord un deck (ou génère-en un) pour jouer.</div>`}
-    ${tag ? `<div class="lab" style="margin:14px 0 6px">DECK DE TON COÉQUIPIER IA (1B)</div>${seg('smt', [['gen', '✦ Généré'], ['same', 'Le même que moi'], ['pick', 'Un de mes decks']], SET.mate)}
-    ${SET.mate === 'pick' && D.length ? `<label class="fld" style="margin-top:10px"><span>Deck de 1B</span><select class="inp" id="st">${opt(SET.mateMine || D[0].id)}</select></label>` : ''}` : ''}
-    <div class="lab" style="margin:14px 0 6px">${tag ? 'DECKS DES ADVERSAIRES (2A ET 2B)' : 'DECK DE L’IA'}</div>${seg('sad', [['gen', '✦ Généré'], ['same', 'Le même que moi'], ['pick', 'Un de mes decks']], SET.aiDeck)}
-    ${SET.aiDeck === 'pick' && D.length ? `<label class="fld" style="margin-top:10px"><span>${tag ? 'Deck des adversaires' : 'Deck de l’IA'}</span><select class="inp" id="sa">${opt(SET.aiMine || D[0].id)}</select></label>` : `<p class="sb" style="margin:8px 0 0">${SET.aiDeck === 'gen' ? (tag ? 'Chaque adversaire reçoit un deck d’un archétype au hasard.' : 'Un deck d’un archétype au hasard est construit pour l’IA.') : 'Duel miroir : même deck des deux côtés.'}</p>`}
+    ${tag ? `<div class="lab" style="margin:14px 0 6px">DECK DE TON COÉQUIPIER IA (1B)</div>${seg('smt', [['gen', '✦ Généré'], ['same', 'Le même'], ['pick', 'Mes decks'], ['friend', '👥 D’un ami']], SET.mate)}
+    ${SET.mate === 'pick' && D.length ? `<label class="fld" style="margin-top:10px"><span>Deck de 1B</span><select class="inp" id="st">${opt(SET.mateMine || D[0].id)}</select></label>` : ''}${SET.mate === 'friend' ? friendPick('sft', 'mateFd', 'Deck de 1B') : ''}` : ''}
+    <div class="lab" style="margin:14px 0 6px">${tag ? 'DECKS DES ADVERSAIRES (2A ET 2B)' : 'DECK DE L’IA'}</div>${seg('sad', [['gen', '✦ Généré'], ['same', 'Le même'], ['pick', 'Mes decks'], ['friend', '👥 D’un ami']], SET.aiDeck)}
+    ${SET.aiDeck === 'pick' && D.length ? `<label class="fld" style="margin-top:10px"><span>${tag ? 'Deck des adversaires' : 'Deck de l’IA'}</span><select class="inp" id="sa">${opt(SET.aiMine || D[0].id)}</select></label>` : SET.aiDeck === 'friend' ? friendPick('sfd', 'aiFd', tag ? 'Deck des adversaires' : 'Deck de l’IA') : `<p class="sb" style="margin:8px 0 0">${SET.aiDeck === 'gen' ? (tag ? 'Chaque adversaire reçoit un deck d’un archétype au hasard.' : 'Un deck d’un archétype au hasard est construit pour l’IA.') : 'Duel miroir : même deck des deux côtés.'}</p>`}
     <div class="lab" style="margin:16px 0 6px">NIVEAU DE L’IA</div>${seg('slv', [['facile', '🟢 Facile'], ['novice', '🟡 Novice'], ['expert', '🔴 Expert']], SET.level)}
     <p class="sb" style="margin:8px 0 0">${{ facile: 'Joue simplement et fait des erreurs. Idéal pour découvrir.', novice: 'Joue proprement : invoque ses meilleurs monstres, attaque quand elle gagne, utilise ses Pièges.', expert: 'Joue comme un joueur expérimenté : garde ses contres pour tes meilleurs coups, cherche le K.O., protège ses monstres. Ne voit jamais tes cartes cachées.' }[SET.level]}</p>
     <div class="lab" style="margin:16px 0 6px">${tag ? 'QUELLE ÉQUIPE COMMENCE ?' : 'QUI COMMENCE ?'}</div>${seg('sfi', [['rand', '🪙 Au hasard'], ['me', tag ? 'La mienne' : 'Moi'], ['ai', tag ? 'L’adverse' : 'L’IA']], SET.first)}
@@ -45,13 +45,37 @@ R.sim = {
   },
   mount: () => {
     const el = document.getElementById('app');
+    if (FD.list && Date.now() - (FD.t || 0) > 120000) FD.list = null;
     ['smo', 'smt', 'sad', 'slv', 'sfi'].forEach(k => el.querySelector(`[data-seg=${k}]`)?.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (!v) return; if (k === 'smo') SET.mode = v; if (k === 'smt') SET.mate = v; if (k === 'sad') SET.aiDeck = v; if (k === 'slv') SET.level = v; if (k === 'sfi') SET.first = v; render(); }));
     el.querySelector('#st')?.addEventListener('change', e => { SET.mateMine = e.target.value; });
     el.querySelector('#sm')?.addEventListener('change', e => { SET.mine = e.target.value; });
     el.querySelector('#sa')?.addEventListener('change', e => { SET.aiMine = e.target.value; });
     el.querySelector('#sgo')?.addEventListener('click', start);
+    el.querySelector('#sfd')?.addEventListener('change', e => { SET.aiFd = e.target.value; });
+    el.querySelector('#sft')?.addEventListener('change', e => { SET.mateFd = e.target.value; });
+    if ((SET.aiDeck === 'friend' || (SET.mode === '2v2' && SET.mate === 'friend')) && FD.list == null && !FD.busy) loadFriendDecks().then(() => { if (location.hash.startsWith('#/sim')) render(); });
   }
 };
+// Decks de mes amis : seulement ceux qui sont valides (40 à 60 cartes, liste TCG respectée, cartes connues du simulateur)
+const FD = { list: null, busy: false, nolog: false };
+async function loadFriendDecks() {
+  FD.busy = true;
+  try {
+    const me = await whoami(); if (!me) { FD.nolog = true; FD.list = []; return; } FD.nolog = false;
+    const fr = (await api.friends(me.id)).filter(f => f.status === 'accepted'); const who = Object.fromEntries(fr.map(f => [f.who.id, f.who.pseudo]));
+    const rows = await api.friendDecks(Object.keys(who));
+    const { deckIssues } = await import('../ui.js'); await ensure([...new Set(rows.flatMap(r => [...Object.keys(r.main), ...Object.keys(r.extra), ...Object.keys(r.side)]).map(Number))]).catch(() => {});
+    FD.list = rows.filter(r => !deckIssues({ main: r.main, extra: r.extra, side: r.side }).length).map(r => ({ key: r.owner + ':' + r.id, pseudo: who[r.owner] || '?', name: r.name, n: Object.values(r.main).reduce((a, b) => a + b, 0), deck: { main: expand(r.main), extra: expand(r.extra) } }));
+  } catch (e) { FD.list = []; FD.err = true; } finally { FD.busy = false; FD.t = Date.now(); }
+}
+function friendPick(id, k, label) {
+  if (FD.list == null) return '<p class="sb" style="margin:8px 0 0"><span class="spin"></span> Chargement des decks de tes amis…</p>';
+  if (FD.nolog) return '<p class="sb" style="margin:8px 0 0">Connecte-toi pour jouer contre les decks de tes amis. <a href="#/compte?next=sim">Me connecter ›</a></p>';
+  if (!FD.list.length) return `<p class="sb" style="margin:8px 0 0">${FD.err ? 'Impossible de charger les decks de tes amis (hors ligne ?).' : 'Aucun deck valide partagé par tes amis pour l’instant. Un deck apparaît ici quand ton ami ouvre Versus avec ce deck valide (40 à 60 cartes, liste TCG respectée).'}</p>`;
+  if (!FD.list.some(x => x.key === SET[k])) SET[k] = FD.list[0].key;
+  return `<label class="fld" style="margin-top:10px"><span>${label}</span><select class="inp" id="${id}">${FD.list.map(x => `<option value="${esc(x.key)}" ${SET[k] === x.key ? 'selected' : ''}>${esc(x.pseudo)} · ${esc(x.name)} · ${x.n} cartes</option>`).join('')}</select></label><p class="sb" style="margin:6px 0 0">✓ Deck valide · liste TCG respectée</p>`;
+}
+const friendDeck = k => FD.list?.find(x => x.key === SET[k]) || null;
 
 let G = null; // partie en cours
 let loadedOnce = false;
@@ -64,7 +88,8 @@ async function start() {
     await loadAll(p => { const e = document.getElementById('sldb'); if (e) e.style.width = Math.round(p * 100) + '%'; txt('Chargement du moteur… ' + Math.round(p * 100) + ' %'); });
     if (SET.mode === '2v2') return await startTag(mine, txt);
     let ai, aiName;
-    if (SET.aiDeck === 'same') { ai = { main: expand(verOf(mine).main), extra: expand(verOf(mine).extra) }; aiName = mine.name; }
+    if (SET.aiDeck === 'friend') { const f = friendDeck('aiFd'); if (!f) throw new Error('Choisis le deck d’un ami'); ai = f.deck; aiName = f.name + ' (' + f.pseudo + ')'; }
+    else if (SET.aiDeck === 'same') { ai = { main: expand(verOf(mine).main), extra: expand(verOf(mine).extra) }; aiName = mine.name; }
     else if (SET.aiDeck === 'pick') { const d = decks().find(x => x.id === (SET.aiMine || decks()[0].id)); ai = { main: expand(verOf(d).main), extra: expand(verOf(d).extra) }; aiName = d.name; }
     else { txt('Construction du deck de l’IA…'); const { generate } = await import('../gen.js'); const g = await generate({ size: 40, onStep: txt }); ai = { main: expand(g.main), extra: expand(g.extra) }; aiName = 'Deck ' + g.label; }
     const me = { main: expand(verOf(mine).main), extra: expand(verOf(mine).extra) };
@@ -84,6 +109,7 @@ async function startTag(mine, txt) {
   const { generate } = await import('../gen.js'); const mk = d => ({ main: expand(verOf(d).main), extra: expand(verOf(d).extra) });
   const build = async (kind, pickId, who) => {
     if (kind === 'same') return { deck: mk(mine), name: mine.name };
+    if (kind === 'friend') { const f = friendDeck(who === '1B' ? 'mateFd' : 'aiFd'); if (!f) throw new Error('Choisis le deck d’un ami'); return { deck: f.deck, name: f.name + ' (' + f.pseudo + ')' }; }
     if (kind === 'pick') { const d = decks().find(x => x.id === (pickId || decks()[0].id)); return { deck: mk(d), name: d.name }; }
     txt('Construction du deck de ' + who + '…'); const g = await generate({ size: 40, onStep: t => txt(who + ' : ' + t) }); return { deck: { main: expand(g.main), extra: expand(g.extra) }, name: 'Deck ' + g.label };
   };

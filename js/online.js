@@ -2,7 +2,7 @@
 import { crest, banner, SYMBOLS, SHAPES, COLORS, DEF } from './crest.js';
 import { S, esc, save, toast, sheet, closeSheet, confirmBox, uid, buzz } from './core.js';
 import { R, render } from './screens.js';
-import { hdr, sec, avatar, medal, seg, toneOf, repaint } from './ui.js';
+import { hdr, sec, avatar, medal, seg, toneOf, repaint, setNB } from './ui.js';
 export const pav = (p, size) => p && p.avatar && p.avatar.kind && p.avatar.kind !== 'photo' ? avatar(p.avatar, size) : medal(p?.pseudo || '?', size, toneOf(p?.pseudo || ''));
 const pubAv = () => { const a = S.data.profile.avatar || {}; return a.kind === 'photo' ? { kind: 'portrait', id: 'rival', ring: a.ring || 0 } : a; };
 import { sound } from './fx.js';
@@ -41,6 +41,12 @@ const real = {
   async saveAvatar(id, av) { const c = await sb(); await c.from('profiles').update({ avatar: av }).eq('id', id); },
   async loadAudio(id) { const c = await sb(); const { data } = await c.from('user_settings').select('audio').eq('id', id).maybeSingle(); return data?.audio || null; },
   async saveAudio(id, audio) { const c = await sb(); await c.from('user_settings').upsert({ id, audio, updated_at: new Date().toISOString() }); },
+  // decks partagés avec les amis (seulement les decks valides)
+  async myShared(me) { const c = await sb(); const { data, error } = await c.from('shared_decks').select('id,updated_at').eq('owner', me); if (error) fail(error); return data || []; },
+  async putDecks(rows) { if (!rows.length) return; const c = await sb(); const { error } = await c.from('shared_decks').upsert(rows, { onConflict: 'owner,id' }); if (error) fail(error); },
+  async dropDecks(me, ids) { if (!ids.length) return; const c = await sb(); await c.from('shared_decks').delete().eq('owner', me).in('id', ids); },
+  async friendDecks(ids) { if (!ids.length) return []; const c = await sb(); const { data, error } = await c.from('shared_decks').select('owner,id,name,cover,main,extra,side,updated_at').in('owner', ids).order('updated_at', { ascending: false }).limit(200); if (error) fail(error); return data || []; },
+  async pseudoFree(p) { const c = await sb(); const { data, error } = await c.rpc('pseudo_free', { p }); if (error) fail(error); return !!data; },
   async search(q, me) { const c = await sb(); const { data, error } = await c.from('profiles').select(PROF).ilike('pseudo', '%' + q.replace(/[%_\\]/g, m => '\\' + m) + '%').neq('id', me).limit(12); if (error) fail(error); return data; },
   async friends(me) {
     const c = await sb(); const { data, error } = await c.from('friendships').select('id,status,requester,addressee,a:profiles!friendships_requester_fkey(' + PROF + '),b:profiles!friendships_addressee_fkey(' + PROF + ')'); if (error) fail(error);
@@ -90,6 +96,7 @@ const real = {
   async friendTeams(ids) { if (!ids.length) return []; const c = await sb(); const { data } = await c.from('team_members').select('team_id').in('user_id', ids).eq('status', 'accepted'); const t = [...new Set((data || []).map(x => x.team_id))]; return t.length ? real.teamsById(t) : []; },
   async createTeam(me, name, x = {}) { const c = await sb(); const { data, error } = await c.from('teams').insert({ name, owner: me, tag: x.tag || null, crest: x.crest || null }).select('id').single(); if (error) fail(error); const { error: e2 } = await c.from('team_members').insert({ team_id: data.id, user_id: me, status: 'accepted' }); if (e2) fail(e2); return data.id; },
   async teamInvite(teamId, to) { const c = await sb(); const { error } = await c.from('team_members').insert({ team_id: teamId, user_id: to }); if (error) fail({ message: /maximum/.test(error.message) ? 'Une équipe compte 2 joueurs maximum' : error.code === '23505' ? 'Déjà invité' : '' }); await c.from('invites').insert({ to_user: to, kind: 'team', team_id: teamId }); },
+  async pendingTeams(me) { const c = await sb(); const { data, error } = await c.from('team_members').select('team_id').eq('user_id', me).neq('status', 'accepted'); if (error) fail(error); return (data || []).map(x => x.team_id); },
   async teamAccept(teamId, me) { const c = await sb(); const { error } = await c.from('team_members').update({ status: 'accepted' }).eq('team_id', teamId).eq('user_id', me); if (error) fail(error); },
   async teamLeave(teamId, who) { const c = await sb(); await c.from('team_members').delete().eq('team_id', teamId).eq('user_id', who); },
   async teamStyle(teamId, x) { const c = await sb(); const { error } = await c.from('teams').update({ name: x.name, tag: x.tag || null, crest: x.crest }).eq('id', teamId); if (error) fail(error); },
@@ -114,7 +121,7 @@ export async function whoami(force) { if (ON.checked && !force) return ON.me; tr
 addEventListener('audio-prefs', async e => { try { const me = ON.me || await whoami(); if (me && api.saveAudio) await api.saveAudio(me.id, e.detail); } catch (err) {} });
 async function syncAudio(me) { try { if (!me || !api.loadAudio) return; const r = await api.loadAudio(me.id); const { mergeRemote, prefs } = await import('./audio.js'); if (r) mergeRemote(r); if (!r || (prefs().t || 0) > (r.t || 0)) await api.saveAudio(me.id, prefs()); } catch (err) {} }
 const needMe = async () => { const m = await whoami(); if (!m) { go('#/compte?next=' + encodeURIComponent(location.hash.slice(1))); return null; } return m; };
-const mountAsync = (fn) => () => { fn().catch(e => toast(e.message || 'Erreur réseau')); };
+const mountAsync = (fn) => () => { fn().catch(e => toast(e.message || 'Erreur réseau')).finally(() => { if (ON.me) refreshNotif(); }); }; // chaque écran en ligne remet la pastille à jour (après accepter, refuser…)
 const box = () => document.getElementById('onl');
 const loader = '<div class="onl-load"><span class="spin" aria-hidden="true"></span>Connexion…</div>';
 const decks = () => S.data.decks.filter(d => !d.archived);
@@ -168,10 +175,39 @@ let invCh = null;
 let invBusy = false;
 export async function watchInvites() {
   const me = ON.me; if (!me || invCh || invBusy) return; invBusy = true;
-  const pull = async ev => { INV = await api.invites(me.id).catch(() => INV); const fresh = INV.find(x => x.id === ev?.new?.id); if (fresh) invBanner(fresh, me); };
-  invCh = await api.channel('inv:' + me.id, { db: [['invites', 'to_user=eq.' + me.id, pull]] }).catch(() => null);
-  INV = await api.invites(me.id).catch(() => []); invBusy = false;
+  const pull = async ev => { INV = await api.invites(me.id).catch(() => INV); const fresh = INV.find(x => x.id === ev?.new?.id); if (fresh) invBanner(fresh, me); refreshNotif(); };
+  // demande d'ami reçue : petit message, la pastille se met à jour
+  const fr = async ev => { if (ev?.eventType === 'INSERT' && ev.new?.status === 'pending') { const l = await api.friends(me.id).catch(() => []); const f = l.find(x => x.id === ev.new.id); if (f) { sound('badge'); toast('👥 ' + f.who.pseudo + ' t’a demandé en ami'); } } refreshNotif(); };
+  invCh = await api.channel('inv:' + me.id, { db: [['invites', 'to_user=eq.' + me.id, pull], ['friendships', 'addressee=eq.' + me.id, fr], ['team_members', 'user_id=eq.' + me.id, () => refreshNotif()]] }).catch(() => null);
+  INV = await api.invites(me.id).catch(() => []); invBusy = false; refreshNotif(); setTimeout(syncDecks, 1500);
 }
+// mes decks valides sont visibles par mes amis (pour jouer contre eux avec l'IA) ; réglage « Partager mes decks »
+let syncT = 0;
+export async function syncDecks() {
+  const me = ON.me; if (!me) return; const t = ++syncT;
+  try {
+    const { curVer, deckIssues, allIds } = await import('./ui.js'); const { ensure } = await import('./cards.js');
+    const share = S.data.settings?.shareDecks !== false;
+    const live = share ? S.data.decks.filter(d => !d.archived) : [];
+    await ensure([...new Set(live.flatMap(d => allIds(curVer(d))))]).catch(() => {}); if (t !== syncT) return;
+    const ok = live.filter(d => !deckIssues(curVer(d)).length);
+    const rows = ok.map(d => { const v = curVer(d); return { owner: me.id, id: String(d.id).slice(0, 40), name: String(d.name || 'Deck').slice(0, 40), cover: d.cover ? +d.cover : null, main: v.main, extra: v.extra, side: v.side, updated_at: new Date(v.date || Date.now()).toISOString() }; });
+    const have = await api.myShared(me.id); const keep = new Set(rows.map(r => r.id));
+    await api.putDecks(rows); await api.dropDecks(me.id, have.map(h => h.id).filter(id => !keep.has(id)));
+  } catch (e) {}
+}
+// nombre de choses qui attendent une réponse : demandes d'ami + invitations (duel, équipe) + équipes en attente sans invitation
+let nfT = 0;
+export async function refreshNotif() {
+  const me = ON.me; if (!me) return setNB(0); const t = ++nfT;
+  try {
+    const [fr, inv, tm] = await Promise.all([api.friends(me.id), api.invites(me.id), api.pendingTeams(me.id)]); if (t !== nfT) return;
+    const tinv = new Set(inv.filter(i => i.kind === 'team').map(i => i.team_id));
+    setNB(fr.filter(f => f.status === 'pending' && !f.mine).length + inv.length + tm.filter(id => !tinv.has(id)).length);
+  } catch (e) {}
+}
+setInterval(() => { if (ON.me && document.visibilityState === 'visible') refreshNotif(); }, 60000);
+document.addEventListener('visibilitychange', () => { if (!ON.me) return; if (document.visibilityState === 'visible') refreshNotif(); else syncDecks(); });
 setTimeout(() => whoami(), 2500);
 
 // ——— Équipes ———
@@ -249,14 +285,25 @@ R.compte = {
       if (S.data.profile.pseudo !== me.pseudo) { S.data.profile.pseudo = me.pseudo; save(); }
       return;
     }
-    let mode = 'new';
+    let mode = 'new'; const qs = new URLSearchParams(location.hash.split('?')[1] || ''); const first = qs.get('first') === '1';
+    const later = () => { S.data.accSkip = true; save(); go('#/' + (qs.get('next') || 'ygo')); };
     const draw = () => {
-      repaint(el).innerHTML = `<div class="center enter" style="margin-bottom:14px">${avatar(null, 84)}<p class="sb" style="margin:10px 0 0">Crée ton compte pour ajouter tes amis et jouer en direct. Tes decks et tes stats restent sur ton téléphone.</p></div>
+      repaint(el).innerHTML = (first ? `<div class="acc-hi enter"><div class="lab">BIENVENUE DANS L’ARÈNE</div><div class="gt" style="font-size:24px;margin:4px 0 10px">Crée ton compte de duelliste</div>
+        <div class="acc-perks"><span><b>👥</b>Ajoute tes amis</span><span><b>⚔</b>Duels en direct</span><span><b>🛡</b>Équipes 2 contre 2</span></div><p class="sb" style="margin:10px 0 0">Gratuit, 10 secondes, sans e-mail. Tu restes connecté sur ce téléphone.</p></div>`
+        : `<div class="center enter" style="margin-bottom:14px">${avatar(null, 84)}<p class="sb" style="margin:10px 0 0">Crée ton compte pour ajouter tes amis et jouer en direct. Tes decks et tes stats restent sur ton téléphone.</p></div>`) + `
         ${seg('cm', [['new', 'Créer un compte'], ['in', 'J’ai déjà un compte']], mode)}
-        <form id="cf" style="margin-top:14px" autocomplete="on"><label class="fld"><span>Pseudo</span><input class="inp" id="cp" name="username" autocomplete="username" maxlength="20" value="${esc(mode === 'new' ? (S.data.profile.pseudo || '') : '')}" placeholder="ex. Dixxwo"></label>
-        <label class="fld"><span>Mot de passe</span><input class="inp" id="cw" name="password" type="password" autocomplete="${mode === 'new' ? 'new-password' : 'current-password'}" maxlength="72" placeholder="6 caractères minimum"></label>
+        <form id="cf" style="margin-top:14px" autocomplete="on"><label class="fld"><span>Pseudo</span><input class="inp" id="cp" name="username" autocomplete="username" maxlength="20" value="${esc(mode === 'new' ? (S.data.profile.pseudo || '') : '')}" placeholder="ex. Dixxwo"><small class="acc-hint" id="cph" aria-live="polite"></small></label>
+        <label class="fld"><span>Mot de passe</span><input class="inp" id="cw" name="password" type="password" autocomplete="${mode === 'new' ? 'new-password' : 'current-password'}" maxlength="72" placeholder="6 caractères minimum"><small class="acc-pw" id="cwh" aria-hidden="true"><i></i><i></i><i></i></small></label>
         <button class="pg" type="submit" id="cgo">${mode === 'new' ? 'Créer mon compte' : 'Me connecter'}</button>
-        <p class="sb center" style="margin-top:10px">${mode === 'new' ? 'Pas d’e-mail demandé. Note bien ton mot de passe : sans e-mail, il ne peut pas être récupéré.' : ''}</p></form>`;
+        <p class="sb center" style="margin-top:10px">${mode === 'new' ? 'Pas d’e-mail demandé. Note bien ton mot de passe : sans e-mail, il ne peut pas être récupéré.' : ''}</p></form>${first ? '<button class="lnk" id="clater" style="display:block;margin:14px auto 0">Plus tard</button>' : ''}`;
+      el.querySelector('#clater')?.addEventListener('click', later);
+      // pseudo libre ou déjà pris, et force du mot de passe, en direct
+      const cp = el.querySelector('#cp'), cph = el.querySelector('#cph'), cw = el.querySelector('#cw'), cwh = el.querySelector('#cwh'); let pt;
+      const hint = (t, ok) => { cph.textContent = t; cph.className = 'acc-hint ' + (ok === true ? 'ok' : ok === false ? 'no' : ''); };
+      cp.addEventListener('input', () => { clearTimeout(pt); const v = cp.value.trim(); if (mode !== 'new') return hint(''); if (!v) return hint(''); if (v.length < 3) return hint('3 caractères minimum', false);
+        hint('Vérification…'); pt = setTimeout(async () => { const free = await api.pseudoFree(v).catch(() => null); if (cp.value.trim() !== v) return; hint(free == null ? '' : free ? '✓ Pseudo libre' : '✕ Déjà pris, essaie un autre', free); }, 450); });
+      cw.addEventListener('input', () => { const n = cw.value.length; const lv = n >= 10 ? 3 : n >= 6 ? 2 : n ? 1 : 0; cwh.dataset.lv = lv; });
+      if (mode === 'new' && cp.value.trim()) cp.dispatchEvent(new Event('input'));
       el.querySelector('[data-seg=cm]').addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v && v !== mode) { mode = v; draw(); } });
       el.querySelector('#cf').addEventListener('submit', async e => {
         e.preventDefault(); const b = el.querySelector('#cgo'); const p = el.querySelector('#cp').value.trim(), w = el.querySelector('#cw').value;
@@ -268,7 +315,7 @@ R.compte = {
     };
     draw();
   }),
-  act: { out: async () => { if (!await confirmBox('Te déconnecter de Versus en ligne ? Tes decks et stats restent sur ce téléphone.', 'Se déconnecter', true)) return; await api.signout(); invCh?.close(); invCh = null; ON.me = null; render(); } }
+  act: { out: async () => { if (!await confirmBox('Te déconnecter de Versus en ligne ? Tes decks et stats restent sur ce téléphone.', 'Se déconnecter', true)) return; await api.signout(); invCh?.close(); invCh = null; ON.me = null; setNB(0); render(); } }
 };
 
 // ——— Amis ———

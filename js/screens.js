@@ -43,7 +43,10 @@ R.welcome = {
       <h2 class="gt h1" style="font-size:28px;margin:0 0 12px">${s[0]}</h2><p style="margin:0;color:#e6dcc6">${s[1]}</p>
       <div class="dots">${ONB.map((_, i) => `<i class="${i === onbI ? 'on' : ''}"></i>`).join('')}</div>
       <button class="pg" style="max-width:240px;margin:0 auto;height:48px" data-act="next">${onbI < 2 ? 'Suivant ›' : 'Commencer'}</button></div>`; },
-  act: { next: () => { if (onbI < 2) { onbI++; render(); } else go('#/account'); }, skip: () => go('#/account') }
+  act: { next: () => { if (onbI < 2) { onbI++; render(); } else firstAccount(); }, skip: () => firstAccount() }
+};
+// fin de la présentation : on propose tout de suite le compte en ligne (« Plus tard » reste possible)
+function firstAccount() { S.data.onboarded = true; save(); go('#/compte?first=1&next=hub'); 
 };
 
 /* ---------- 3. Compte ---------- */
@@ -76,7 +79,7 @@ R.hub = {
         <i class="hub-floor" aria-hidden="true"></i>
       </div>
       </div></div>`; },
-  act: { ygo: () => go(introOn() ? '#/enter' : '#/ygo') }
+  act: { ygo: async () => { const nx = introOn() ? 'enter' : 'ygo'; if (!S.data.accSkip) { const { whoami } = await import('./online.js'); const me = await whoami().catch(() => null); if (!me) return go('#/compte?first=1&next=' + nx); } go('#/' + nx); } }
 };
 
 /* ---------- 5. Entrée ---------- */
@@ -529,6 +532,7 @@ function saveVersion() {
     else if (replace) { const before = d.vers[d.vers.length - 2]; v.n = prev.n; v.changes = before ? diff(before, v) : []; d.vers[d.vers.length - 1] = v; }
     else { v.changes = diff(prev, v); v.n = d.vers.length + 1; d.vers.push(v); }
     save(); B.dirty = null; sound('badge'); toast(replace ? `Version ${v.n} mise à jour` : `Version ${v.n} enregistrée`); render();
+    import('./online.js').then(o => o.syncDecks()).catch(() => {}); // tes amis voient la nouvelle version
   };
   if (emptyPrev && d.vers.length === 1) return commit(false);
   const n = d.vers.length;
@@ -851,6 +855,7 @@ R.avatar = {
 R.settings = {
   html: () => hdr('Réglages') + `<a class="pn form arow" href="#/audio" style="padding:16px 20px;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;text-decoration:none;color:inherit"><div><div class="gt h3">🔊 Paramètres audio</div><div class="sb">${prefs().on.master ? 'Son activé' : 'Son coupé'} · musique, bruitages, volumes</div></div><span class="gt" aria-hidden="true">›</span></a><div class="pn form" style="padding:20px"><div class="gt h3">Sauvegarde</div><p class="sb">Tes données sont sur ce téléphone. Exporte une sauvegarde de temps en temps (fichier à garder dans tes fichiers ou ton cloud).</p>
       <div class="col"><button class="pg md" data-act="exp">Exporter une sauvegarde</button><label class="pg dark md" style="cursor:pointer">Importer une sauvegarde<input type="file" accept=".json,application/json" id="imp" class="sr"></label></div></div>
+    <div class="sp"></div><div class="pn form"><div class="row" style="gap:12px"><div class="grow"><div class="gt h3">Partager mes decks</div><p class="sb" style="margin:4px 0 0">Tes amis peuvent faire jouer tes decks valides par l’IA, dans « Duel contre l’IA ».</p></div><button class="tgl ${S.data.settings?.shareDecks === false ? '' : 'on'}" data-act="share" role="switch" aria-checked="${S.data.settings?.shareDecks !== false}" aria-label="Partager mes decks avec mes amis"><i></i></button></div></div>
     <div class="sp"></div><div class="pn"><div class="gt h3">À propos</div><p class="sb">Versus 1.0 · données de cartes : YGOPRODeck (noms français non officiels). Appli non affiliée à Konami.</p>
       <p class="sb">${S.data.decks.length} decks · ${S.data.matches.length} matchs · ${Object.keys(S.data.collection).length} cartes en collection</p></div>
     <div class="sp"></div><button class="pg red md" data-act="reset">Tout effacer</button>`,
@@ -861,6 +866,7 @@ R.settings = {
       S.data = Object.assign(S.data, d); save(); toast('Sauvegarde importée'); render(); } catch (err) { toast('Fichier de sauvegarde invalide'); }
   }),
   act: {
+    share: (e, b) => { S.data.settings ||= {}; S.data.settings.shareDecks = S.data.settings.shareDecks === false; save(); b.classList.toggle('on', S.data.settings.shareDecks); b.setAttribute('aria-checked', S.data.settings.shareDecks); import('./online.js').then(o => o.syncDecks()).catch(() => {}); toast(S.data.settings.shareDecks ? 'Tes decks valides sont visibles par tes amis' : 'Tes decks ne sont plus partagés'); },
     exp: () => shareText(`versus-sauvegarde-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(S.data)),
     reset: async () => { if (await confirmBox('Effacer tous tes decks, matchs et ta collection ? C’est définitif.', 'Tout effacer', true)) { await resetAll(); toast('Données effacées'); go('#/'); } }
   }

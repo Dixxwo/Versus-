@@ -1142,3 +1142,21 @@ button.banbar:active{transform:scale(.98)}
 #bg::after{content:'';position:absolute;inset:0;background:url(img/arena_bg_soft.webp) center 62%/min(150vw,720px) auto no-repeat;opacity:.12;transform:perspective(900px) rotateX(40deg);transform-origin:50% 62%;-webkit-mask:radial-gradient(70% 55% at 50% 60%,#000 35%,transparent 80%);mask:radial-gradient(70% 55% at 50% 60%,#000 35%,transparent 80%)}
 body[data-page=ygo] #bg::after,body.in-duel #bg::after{display:none}
 @media (prefers-reduced-motion:reduce){.hhero-bg::before{animation:none}}
+/* v47 : création du compte dès la première entrée */
+.acc-hi{text-align:center;padding:18px 16px 16px;margin-bottom:14px;border-radius:16px;border:1px solid rgba(240,207,127,.45);background:radial-gradient(90% 70% at 50% 0%,rgba(240,207,127,.14),transparent 70%),rgba(10,7,4,.6)}
+.acc-hi .lab{color:var(--gold2)}
+.acc-perks{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+.acc-perks span{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;border:1px solid rgba(212,166,81,.4);background:rgba(10,7,4,.7);font:600 12px Inter,sans-serif;color:var(--cream)}
+.acc-perks b{font-weight:400}
+.acc-hint{display:block;min-height:16px;margin-top:5px;font:600 11.5px Inter,sans-serif;color:var(--muted);transition:color .2s ease-out}
+.acc-hint.ok{color:var(--ok)}.acc-hint.no{color:#ff8a98}
+.acc-pw{display:flex;gap:4px;margin-top:6px}.acc-pw i{flex:1;height:4px;border-radius:2px;background:rgba(212,166,81,.2);transition:background .25s ease-out}
+.acc-pw[data-lv="1"] i:nth-child(1){background:#e0606f}
+.acc-pw[data-lv="2"] i:nth-child(-n+2){background:#e0a24a}
+.acc-pw[data-lv="3"] i{background:#6fcf8a}
+/* v47 : pastille rouge des notifications */
+.nbadge{position:absolute;top:13px;left:calc(50% + 3px);min-width:18px;height:18px;padding:0 5px;border-radius:9px;display:grid;place-items:center;font:700 10.5px/1 Inter,sans-serif;color:#fff;background:linear-gradient(180deg,#ff5a6e,#c41d36);box-shadow:0 0 0 2px #0b0805,0 2px 8px rgba(196,29,54,.6);z-index:2;pointer-events:none}
+.nbadge.new{animation:nbPop .5s cubic-bezier(.2,.8,.2,1.4)}
+@keyframes nbPop{0%{transform:scale(.2)}60%{transform:scale(1.25)}100%{transform:none}}
+@media (prefers-reduced-motion:reduce){.nbadge.new{animation:none}}
+#nav .ng a{position:relative;left:auto!important}

@@ -75,12 +75,8 @@ R.hub = {
         <button class="arena solo" data-act="ygo" style="background-image:url(img/arena_ygo.webp)" aria-label="Entrer dans l’arène Yu-Gi-Oh!"><span class="in"><span class="gt" style="font-size:clamp(18px,5.8vw,25px);display:block;white-space:nowrap">Yu-Gi-Oh!</span><span class="lab" style="display:block;margin-top:4px;font-size:9px;white-space:nowrap">CARTES PHYSIQUES</span><span class="lab" style="display:block;font-size:9px;color:var(--gold2)">${S.data.decks.length} DECK${S.data.decks.length > 1 ? 'S' : ''}</span></span><span class="go">ENTRER</span></button>
         <i class="hub-floor" aria-hidden="true"></i>
       </div>
-      <div class="hub-q">
-        <button class="hq" data-act="duel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4l10 10M4 4v4M4 4h4M20 4 10 14M20 4v4M20 4h-4M7 13l4 4M5 15l-2 2 4 4 2-2M17 13l-4 4M19 15l2 2-4 4-2-2"/></svg><b>Nouveau duel</b></button>
-        <button class="hq" data-act="train"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".8"/></svg><b>Entraînement</b></button>
-        <button class="hq" data-act="decks"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="11" height="15" rx="2"/><path d="M5 6v13a2 2 0 0 0 2 2h9"/></svg><b>Mes decks</b></button>
-      </div>${(() => { const m = S.data.matches.slice(-1)[0]; return m ? `<p class="hub-last">Dernier duel : <b class="${m.result === 'W' ? 'w' : 'l'}">${m.result === 'W' ? 'Victoire' : m.result === 'L' ? 'Défaite' : 'Égalité'}</b>${m.opps?.[0]?.name ? ' contre ' + esc(m.opps[0].name) : ''}</p>` : '<p class="hub-last">Ton premier duel t’attend.</p>'; })()}</div></div>`; },
-  act: { ygo: () => go(introOn() ? '#/enter' : '#/ygo'), duel: () => duelChoice(), train: () => go('#/train'), decks: () => go('#/decks') }
+      </div></div>`; },
+  act: { ygo: () => go(introOn() ? '#/enter' : '#/ygo') }
 };
 
 /* ---------- 5. Entrée ---------- */

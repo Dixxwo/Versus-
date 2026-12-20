@@ -998,7 +998,7 @@ a.pn.row-p{text-decoration:none;color:inherit}
 /* v43 : accueil — une seule arène, Yu-Gi-Oh!, mise en scène */
 .hub1{justify-content:center;align-items:center;gap:22px}
 .hub-stage{position:relative;display:flex;justify-content:center;align-items:flex-end;perspective:900px;width:100%;padding-top:8px}
-.arena.solo{margin:0;width:calc(var(--hh) * .98 / 1.697);height:calc(var(--hh) * .98);z-index:2;transform-style:preserve-3d;animation:hubFloat 7s ease-in-out infinite;filter:drop-shadow(0 22px 30px rgba(0,0,0,.8)) drop-shadow(0 0 26px rgba(240,207,127,.22))}
+.arena.solo{margin:0;width:calc(var(--hh) * 1.1 / 1.697);height:calc(var(--hh) * 1.1);z-index:2;transform-style:preserve-3d;animation:hubFloat 7s ease-in-out infinite;filter:drop-shadow(0 22px 30px rgba(0,0,0,.8)) drop-shadow(0 0 26px rgba(240,207,127,.22))}
 .arena.solo:active{transform:scale(.97)}
 @keyframes hubFloat{0%,100%{transform:translateY(0) rotateX(4deg) rotateY(-6deg)}50%{transform:translateY(-10px) rotateX(-2deg) rotateY(6deg)}}
 .hub-halo{position:absolute;left:50%;top:46%;width:min(118vw,560px);aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle,rgba(240,207,127,.28),rgba(200,140,50,.12) 32%,transparent 62%);animation:hubHalo 5s ease-in-out infinite;pointer-events:none}

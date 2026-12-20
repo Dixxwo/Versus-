@@ -1,44 +1,46 @@
-<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Versus · essai 2 contre 2</title>
 <style>
 @font-face{font-family:Cinzel;font-weight:700;src:url(/fonts/cinzel-latin-700-normal.woff2) format('woff2')}
 @font-face{font-family:Inter;font-weight:400;src:url(/fonts/inter-latin-400-normal.woff2) format('woff2')}
 @font-face{font-family:Inter;font-weight:600;src:url(/fonts/inter-latin-600-normal.woff2) format('woff2')}
-:root{--gold:#f0cf7f;--gold2:#e0b45a;--txt:#f1e7d2;--muted:#c9b48a;--ruby:#e06a76;--blue:#6fa8ff;--bg:#070504}
-*{box-sizing:border-box}html,body{margin:0;height:100%;background:radial-gradient(ellipse at 50% 50%,#1d150b,#070504 70%);color:var(--txt);font:12px/1.3 Inter,system-ui,sans-serif;overflow:hidden}
-#app{position:fixed;inset:0;display:grid;grid-template-rows:auto 1fr auto;padding:max(8px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));gap:4px}
-.bar{display:flex;align-items:center;gap:12px}
-.team{display:flex;align-items:center;gap:8px;padding:4px 12px 4px 6px;border-radius:12px;background:linear-gradient(180deg,rgba(40,29,14,.9),rgba(12,9,5,.9));box-shadow:0 0 0 1px #5e4116,0 0 0 2px rgba(229,191,104,.4)}
-.crest{width:26px;height:30px;border-radius:6px 6px 13px 13px;display:grid;place-items:center;font:700 12px Cinzel,serif;color:#fff6dc;box-shadow:0 0 0 1.5px #d9a64a}
+:root{--gold:#f0cf7f;--muted:#c9b48a;--txt:#f1e7d2;--bg:#070504;--zh:44px}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:radial-gradient(ellipse at 50% 50%,#1d150b,#070504 72%);color:var(--txt);font:11px/1.25 Inter,system-ui,sans-serif;overflow:hidden}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;padding:max(6px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));gap:4px}
+.strip{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px}
+.lpbox{display:inline-flex;align-items:center;gap:8px;padding:3px 12px 3px 5px;border-radius:12px;background:linear-gradient(180deg,rgba(40,29,14,.92),rgba(12,9,5,.92));box-shadow:0 0 0 1px #5e4116,0 0 0 2px rgba(229,191,104,.4)}
+.crest{width:22px;height:26px;border-radius:5px 5px 11px 11px;display:grid;place-items:center;font:700 11px Cinzel,serif;color:#fff6dc;box-shadow:0 0 0 1.5px #d9a64a}
 .t1 .crest{background:linear-gradient(#3a7cdf,#173a73)}.t2 .crest{background:linear-gradient(#d8434f,#6d1820)}
-.tn{font:700 13px Cinzel,serif;color:#fff6dc}.lp{font:700 20px Cinzel,serif;color:var(--gold);font-variant-numeric:tabular-nums;min-width:74px;text-align:right}
-.pl{display:flex;gap:6px}.who{padding:3px 9px;border-radius:999px;font-weight:600;color:var(--muted);box-shadow:inset 0 0 0 1px rgba(229,191,104,.3)}
-.who.on{color:#2a1a08;background:linear-gradient(#f6dc95,#c99540);box-shadow:0 0 14px rgba(240,207,127,.5)}
-.mid{flex:1;text-align:center}.mid b{font:700 14px Cinzel,serif;color:var(--gold)}.mid span{display:block;color:var(--muted);font-size:11px}
-.board{display:grid;grid-template-columns:auto auto;grid-template-rows:auto auto;gap:14px 22px;align-content:center;justify-content:center}
-.field{position:relative;padding:6px 8px 6px;border-radius:12px;background:linear-gradient(180deg,rgba(28,21,11,.85),rgba(10,8,5,.85));box-shadow:0 0 0 1px #4a3313,inset 0 1px 0 rgba(255,236,190,.08);transition:box-shadow .3s ease-out}
-.field.on{box-shadow:0 0 0 2px var(--gold),0 0 22px rgba(240,207,127,.35)}
-.field .tag{position:absolute;top:-9px;left:10px;padding:1px 8px;border-radius:999px;font:700 10px Cinzel,serif;letter-spacing:1px;background:#140e07;box-shadow:0 0 0 1px #5e4116;color:var(--muted)}
-.field.on .tag{color:#2a1a08;background:linear-gradient(#f6dc95,#c99540)}
-.row{display:flex;gap:4px;justify-content:center}.row+.row{margin-top:4px}
-.z{width:36px;height:50px;border-radius:4px;box-shadow:inset 0 0 0 1px rgba(229,191,104,.28);background:rgba(0,0,0,.35);display:grid;place-items:center;position:relative}
-.z.emz{box-shadow:inset 0 0 0 1px rgba(111,168,255,.45)}
-.c{width:34px;height:48px;border-radius:3px;background:linear-gradient(160deg,#c9843a,#7a3d12);box-shadow:0 0 0 1px #f0cf7f,0 2px 4px rgba(0,0,0,.6);font:600 6.5px/1.1 Inter,sans-serif;color:#fff8e6;padding:2px 1.5px;overflow:hidden;text-align:center;display:flex;flex-direction:column;justify-content:space-between}
+.tn{font:700 11px Cinzel,serif;color:#fff6dc}.lp{font:700 18px Cinzel,serif;color:var(--gold);font-variant-numeric:tabular-nums}
+.ohand{display:flex;align-items:center;gap:6px;justify-content:center}.ohand .nm{font:700 10px Cinzel,serif;color:var(--muted)}
+.bk{width:14px;height:20px;border-radius:2px;margin-left:-6px;background:repeating-linear-gradient(45deg,#3a2810 0 3px,#24180a 3px 6px);box-shadow:0 0 0 1px #c99540}
+.boards{flex:1;min-height:0;display:flex;justify-content:center;align-items:center;gap:18px}
+.bd{position:relative;padding:6px;border-radius:14px;background:linear-gradient(180deg,rgba(26,19,10,.88),rgba(10,8,5,.88));box-shadow:0 0 0 1px #4a3313,inset 0 1px 0 rgba(255,236,190,.07)}
+.grid{display:grid;grid-template-columns:repeat(7,calc(var(--zh)*.72));grid-auto-rows:var(--zh);gap:3px}
+.z{border-radius:4px;box-shadow:inset 0 0 0 1px rgba(229,191,104,.26);background:rgba(0,0,0,.35);display:grid;place-items:center;position:relative}
+.z.emz{box-shadow:inset 0 0 0 1px rgba(111,168,255,.55)}.z.pile{background:rgba(229,191,104,.06)}
+.z .pl{position:absolute;bottom:2px;left:0;right:0;text-align:center;font:700 calc(var(--zh)*.13) Cinzel,serif;letter-spacing:.5px;color:var(--muted)}
+.z .ct{position:absolute;top:2px;right:3px;font:700 calc(var(--zh)*.18) Inter;color:#fff6dc}
+.gap{visibility:hidden}
+.c{width:calc(var(--zh)*.7);height:calc(var(--zh)*.97);border-radius:3px;background:linear-gradient(160deg,#c9843a,#7a3d12);box-shadow:0 0 0 1px #f0cf7f,0 2px 4px rgba(0,0,0,.6);font:600 calc(var(--zh)*.13)/1.1 Inter,sans-serif;color:#fff8e6;padding:2px 1.5px;overflow:hidden;text-align:center;display:flex;flex-direction:column;justify-content:space-between}
 .c.st{background:linear-gradient(160deg,#2f9a83,#11493e)}.c.tr{background:linear-gradient(160deg,#b0477e,#4d1735)}
 .c.def{transform:rotate(90deg) scale(.86)}.c.back{background:repeating-linear-gradient(45deg,#3a2810 0 4px,#24180a 4px 8px);color:transparent;box-shadow:0 0 0 1px #c99540}
-.c span{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}.c i{font-style:normal;font-weight:700;font-size:7px;color:var(--gold);white-space:nowrap}
-.fg{display:grid;grid-template-columns:auto auto;gap:4px 10px;align-items:center}
-.emzr{display:flex;gap:3px}.emzr.blank{visibility:hidden}.fg .lab2{font-size:8px;letter-spacing:1px;color:#8fb6ff;text-align:center}
-.row+.row{margin-top:0}
-.ctl{display:flex;gap:8px;justify-content:center;align-items:center}
-.btn{border:0;border-radius:10px;padding:7px 14px;font:700 11px Cinzel,serif;letter-spacing:1px;color:#2a1a08;background:linear-gradient(#f6dc95,#c99540);min-height:34px}
-.btn.d{color:var(--gold);background:#140e07;box-shadow:0 0 0 1px #c99540}
+.c span{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}.c i{font-style:normal;font-weight:700;font-size:calc(var(--zh)*.14);color:var(--gold);white-space:nowrap}
+.tag{position:absolute;left:-2px;padding:1px 7px;border-radius:999px;font:700 9.5px Cinzel,serif;letter-spacing:1px;background:#140e07;box-shadow:0 0 0 1px #5e4116;color:var(--muted);z-index:2}
+.tag.up{top:-8px}.tag.dn{bottom:-8px}.tag.on{color:#2a1a08;background:linear-gradient(#f6dc95,#c99540);box-shadow:0 0 12px rgba(240,207,127,.5)}
+.bd.on{box-shadow:0 0 0 1.5px rgba(240,207,127,.75),0 0 20px rgba(240,207,127,.18)}
+.hands{display:flex;justify-content:space-between;gap:10px;align-items:flex-end}.hands:empty{display:none}.bl{display:flex;align-items:center;gap:10px}.bl.r{justify-content:flex-end}
+.hand{display:flex;align-items:center;gap:8px;min-height:30px}.hand.r{justify-content:flex-end}
+.hcards{display:flex}.hcards .c{width:38px;height:54px;font-size:6.5px;margin-left:-6px}.hcards .c:first-child{margin-left:0}
+.eye{border:0;border-radius:999px;padding:5px 10px;min-height:30px;font:600 10.5px Inter;color:var(--gold);background:#140e07;box-shadow:0 0 0 1px #c99540;white-space:nowrap}
+.hint{font-size:10px;color:var(--muted)}
+.mid{display:flex;align-items:center;gap:10px}.mid b{font:700 12px Cinzel,serif;color:var(--gold);white-space:nowrap}
+.nav{display:flex;gap:6px}.btn{border:0;border-radius:9px;padding:5px 12px;min-height:30px;font:700 11px Cinzel,serif;color:#2a1a08;background:linear-gradient(#f6dc95,#c99540)}.btn.d{color:var(--gold);background:#140e07;box-shadow:0 0 0 1px #c99540}
 .rot{display:none;position:fixed;inset:0;place-items:center;text-align:center;font:700 16px Cinzel,serif;color:var(--gold);background:var(--bg);padding:30px}
 @media (orientation:portrait){.rot{display:grid}#app{display:none}}
-@media (prefers-reduced-motion:reduce){.field{transition:none}}
 </style>
 <div class="rot"><div>↻<br>Tourne ton téléphone<br><span style="font:12px Inter;color:var(--muted)">Le 2 contre 2 se joue en paysage</span></div></div>
-<div id="app"><div class="bar" id="top"></div><div class="board" id="board"></div><div class="bar" id="bot"></div></div>
+<div id="app"><div class="strip" id="top"></div><div class="boards" id="boards"></div><div class="strip" id="bot"></div><div class="hands" id="hands"></div></div>
 <script type="module">
 globalThis.__SIM_DIST = '/sim/dist2/index.js';
 let s = 17; Math.random = () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
@@ -47,37 +49,60 @@ await E.loadAll(); const O = E.getO(), T = O.OcgMessageType, L = O.OcgLocation, 
 const D = {main:[69140098,69140098,69140098,15025844,15025844,15025844,70781052,70781052,70781052,89631139,89631139,89631139,10045474,10045474,10045474,46986414,46986414,46986414,97590747,97590747,97590747,44095762,44095762,44095762,12607053,12607053,12607053,4031928,4031928,4031928,83764718,14558127,14558127,14558127,97268402,97268402,97268402,24224830,24224830,24224830],extra:[98978921,98978921]};
 const seed = +(new URLSearchParams(location.search).get('seed') || 17); s = seed;
 const d = new E.Duel({ seed, tag: true, lp: 16000, decks: [[D, D], [D, D]] });
-const snaps = []; let turn = 0, last = 0;
+// zones normales = le duelliste qui joue et celui qui lui fait face (1A↔2B, 1B↔2A)
+const frames = turn => { const tp = (turn - 1) % 2, du = Math.floor((turn - 1) / 2) % 2; const f = []; f[tp] = du; f[1 - tp] = 1 - du; return { tp, du, f }; };
+const hands = [[[], []], [[], []]]; const snaps = []; let turn = 0, last = 0;
 const snap = () => {
-  const fr = Math.floor((Math.max(turn, 1) - 1) / 2) % 2;
-  const sides = [0, 1].map(p => { const m = d.qloc(Q.CODE | Q.POSITION, L.MZONE, p), z = d.qloc(Q.CODE | Q.POSITION, L.SZONE, p);
-    const mine = { m: m.slice(0, 5), e: m.slice(5, 7), s: z.slice(0, 5) }, other = { m: m.slice(7, 12), e: m.slice(12, 14), s: z.slice(8, 13) };
-    return fr === 0 ? [mine, other] : [other, mine]; });
-  const tp = (turn - 1) % 2; snaps.push({ turn, who: (tp + 1) + (fr ? 'B' : 'A'), team: tp, duelist: fr, lp: [...d.lp], sides, bp: turn > 3 });
+  const { tp, du, f } = frames(turn); const field = {};
+  for (const p of [0, 1]) {
+    const m = d.qloc(Q.CODE | Q.POSITION, L.MZONE, p), z = d.qloc(Q.CODE | Q.POSITION, L.SZONE, p);
+    field[p + '' + f[p]] = { m: m.slice(0, 5), e: m.slice(5, 7), s: z.slice(0, 5) };
+    field[p + '' + (1 - f[p])] = { m: m.slice(7, 12), e: m.slice(12, 14), s: z.slice(8, 13) };
+    const lt = turn % 2 === (p + 1) % 2 ? turn : turn - 1; const hd = lt >= 1 ? Math.floor((lt - 1) / 2) % 2 : 0;
+    hands[p][hd] = d.qloc(Q.CODE, L.HAND, p).filter(Boolean).map(c => c.code);
+  }
+  snaps.push({ turn, tp, du, lp: [...d.lp], field, hands: JSON.parse(JSON.stringify(hands)) });
 };
 for (let i = 0; i < 4000 && !d.ended; i++) {
   const { events, ask } = d.step();
   for (const m of events) if (m.type === T.NEW_TURN) turn++;
   if (!ask) break;
-  if (turn && turn !== last && ask.player === (turn - 1) % 2 && (ask.type === T.SELECT_IDLECMD)) { snap(); last = turn; }
+  if (turn && turn !== last && ask.player === (turn - 1) % 2 && ask.type === T.SELECT_IDLECMD) { snap(); last = turn; }
   d.respond(A.decide('novice', ask, d, ask.player));
 }
+const nm = (p, du) => (p + 1) + (du ? 'B' : 'A');
 const card = (c, st0) => { if (!c) return ''; const pos = c.position || 0, back = (pos & 0xA) && !(pos & 0x5) ? ' back' : '', def = !st0 && pos & 0xC ? ' def' : '';
   const st = E.stat(c.code); const ty = st.type & 2 ? ' st' : st.type & 4 ? ' tr' : '';
   return `<div class="c${ty}${def}${back}"><span>${E.enName(c.code).slice(0, 22)}</span>${ty ? '' : `<i>${st.atk}/${st.def}</i>`}</div>`; };
-const zones = (arr, cls = '', st0 = false) => arr.map(c => `<div class="z ${cls}">${card(c, st0)}</div>`).join('');
-const field = (sd, label, on, top) => { const m = `<div class="emzr">${zones(sd.e, 'emz')}</div><div class="row">${zones(sd.m)}</div>`, st = `<div class="emzr blank">${zones([0, 0])}</div><div class="row">${zones(sd.s, '', true)}</div>`;
-  return `<div class="field ${on ? 'on' : ''}"><span class="tag">${label}</span><div class="fg">${top ? st + m : m + st}</div></div>`; };
-let k = Math.min(3, snaps.length - 1);
-const team = (p, sn) => `<div class="team t${p + 1}"><span class="crest">${p + 1}</span><span class="tn">Équipe ${p + 1}</span><span class="lp">${sn.lp[p]}</span></div><div class="pl">${['A', 'B'].map((x, i) => `<span class="who ${sn.team === p && sn.duelist === i ? 'on' : ''}">${p + 1}${x}</span>`).join('')}</div>`;
+const Z = (c, cls = '', st0 = false) => `<div class="z ${cls}">${card(c, st0)}</div>`;
+const pile = lb => `<div class="z pile"><span class="pl">${lb}</span></div>`;
+// un plateau = un vrai terrain de 1 contre 1 : l'adversaire d'en face en haut (en miroir), 2 Zones Monstre Extra au milieu, moi en bas
+function board(sn, me, op) {
+  const M = sn.field[me], P = sn.field[op]; const onMe = sn.tp + '' + sn.du === me, onOp = sn.tp + '' + sn.du === op;
+  const topS = pile('DECK') + P.s.slice().reverse().map(c => Z(c, '', true)).join('') + pile('EXTRA');
+  const topM = pile('CIM.') + P.m.slice().reverse().map(c => Z(c)).join('') + pile('TERRAIN');
+  const emz = `<div class="z gap"></div><div class="z gap"></div>${Z(M.e[0] || P.e[1], 'emz')}<div class="z gap"></div>${Z(M.e[1] || P.e[0], 'emz')}<div class="z gap"></div><div class="z gap"></div>`;
+  const myM = pile('TERRAIN') + M.m.map(c => Z(c)).join('') + pile('CIM.');
+  const myS = pile('EXTRA') + M.s.map(c => Z(c, '', true)).join('') + pile('DECK');
+  return `<div class="bd ${onMe || onOp ? 'on' : ''}"><span class="tag up ${onOp ? 'on' : ''}">${nm(+op[0], +op[1])}</span><span class="tag dn ${onMe ? 'on' : ''}">${nm(+me[0], +me[1])}</span><div class="grid">${topS}${topM}${emz}${myM}${myS}</div></div>`;
+}
+let k = Math.min(3, snaps.length - 1); const show = { mine: true, mate: true };
+const fit = () => { const bh = document.getElementById('boards').clientHeight; const zh = Math.max(28, Math.min(64, (bh - 26) / 5)); document.documentElement.style.setProperty('--zh', zh + 'px'); };
 function draw() {
   const sn = snaps[k];
-  document.getElementById('top').innerHTML = team(1, sn) + `<div class="mid"><b>Tour ${sn.turn} · ${sn.who} joue</b><span>${sn.bp ? 'Attaques permises' : 'Pas d’attaque avant le 4ᵉ tour'} · début de sa Main Phase</span></div>`;
-  document.getElementById('bot').innerHTML = team(0, sn) + `<div class="mid ctl"><button class="btn d" id="pv">‹ Tour</button><button class="btn" id="nx">Tour ›</button></div>`;
-  const on = (p, i) => sn.team === p && sn.duelist === i;
-  document.getElementById('board').innerHTML = field(sn.sides[1][0], '2A', on(1, 0), true) + field(sn.sides[1][1], '2B', on(1, 1), true) + field(sn.sides[0][0], '1A', on(0, 0), false) + field(sn.sides[0][1], '1B', on(0, 1), false);
+  const oh = (p, du) => `<div class="ohand"><span class="nm">${nm(p, du)}</span><span style="display:flex;padding-left:6px">${(sn.hands[p][du] || []).map(() => '<i class="bk"></i>').join('')}</span></div>`;
+  document.getElementById('top').innerHTML = oh(1, 1) + `<div class="lpbox t2"><span class="crest">2</span><span class="tn">Équipe 2</span><span class="lp">${sn.lp[1]}</span></div>` + oh(1, 0);
+  document.getElementById('boards').innerHTML = board(sn, '00', '11') + board(sn, '01', '10');
+  const n = k2 => { const c = (sn.hands[0][k2 === 'mine' ? 0 : 1] || []).length; return c + (c > 1 ? ' cartes' : ' carte'); };
+  const eye = (key, label) => `<button class="eye" data-k="${key}">${show[key] ? 'Masquer' : 'Afficher'} ${label} · ${n(key)}</button>`;
+  document.getElementById('bot').innerHTML = `<div class="bl">${eye('mine', 'ma main (1A)')}<div class="nav"><button class="btn d" id="pv">‹</button><button class="btn" id="nx">›</button></div></div><div class="mid"><div class="lpbox t1"><span class="crest">1</span><span class="tn">Équipe 1</span><span class="lp">${sn.lp[0]}</span></div><b>Tour ${sn.turn} · ${nm(sn.tp, sn.du)} joue</b></div><div class="bl r">${eye('mate', 'la main de 1B')}</div>`;
+  const hc = (p, du) => `<div class="hcards">${(sn.hands[p][du] || []).map(c => card({ code: c, position: 1 })).join('')}</div>`;
+  document.getElementById('hands').innerHTML = show.mine || show.mate ? `${show.mine ? hc(0, 0) : '<span></span>'}${show.mate ? hc(0, 1) : '<span></span>'}` : '';
+  document.querySelectorAll('.eye').forEach(b => b.onclick = () => { show[b.dataset.k] = !show[b.dataset.k]; draw(); });
   document.getElementById('pv').onclick = () => { k = Math.max(0, k - 1); draw(); };
   document.getElementById('nx').onclick = () => { k = Math.min(snaps.length - 1, k + 1); draw(); };
+  fit();
 }
-window.__go = i => { k = i; draw(); }; window.__n = snaps.length; draw(); window.__ready = true;
+addEventListener('resize', fit);
+window.__go = i => { k = i; draw(); }; window.__hide = (a, b) => { show.mine = !a; show.mate = !b; draw(); }; window.__n = snaps.length; draw(); window.__ready = true;
 </script></html>

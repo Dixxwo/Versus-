@@ -8,7 +8,7 @@ Versus utilise le moteur open source d'EDOPro (ygopro-core, licence AGPL-3.0), c
 - Modification : `versus-tcg-tag.patch`, qui ajoute l'option `DUEL_TCG_TAG` (0x2000000000). Sans cette option, le moteur se comporte exactement comme avant : 8 duels de test donnent les mêmes messages, un par un.
 - Avec l'option :
   - chaque duelliste a son propre terrain (les zones du coéquipier sont rangées après les zones normales : Monstres 7 à 13, Magie/Piège 8 à 12) ;
-  - ordre des tours 1A, 2A, 1B, 2B ;
+  - ordre des tours 1A, 2A, 1B, 2B ; face-à-face 1A contre 2B et 1B contre 2A ;
   - pas de Battle Phase pendant les 3 premiers tours ;
   - on n'attaque qu'avec ses propres monstres.
 - Compilation : Emscripten 3.1.69 avec clang 19 (`build-sync.sh`), puis `node scripts/build-lib.js` dans ocgcore-wasm.

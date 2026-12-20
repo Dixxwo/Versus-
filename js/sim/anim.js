@@ -232,7 +232,7 @@ export function play(list, pre, root, me, speed = 1) {
     } else if (it.k === 'atk') { const d = at(0, () => attack(root, it, me)); t = d + 950; end = Math.max(end, t); }
     else if (it.k === 'reveal') {
       sfx('card_reveal');
-      at(0, () => { const ov = document.createElement('div'); ov.className = 'reveal'; ov.innerHTML = it.codes.filter(Boolean).map(c => `<i class="fly rv"><i class="ff"><img src="${img(c, true)}" alt=""></i><i class="fb"></i></i>`).join(''); getLayer().appendChild(ov);
+      at(0, () => { const ov = document.createElement('div'); ov.className = 'reveal'; ov.innerHTML = it.codes.filter(Boolean).map(c => `<i class="fly rv"><i class="ff"><img src="${img(c, true)}" data-yc="${c}" alt=""></i><i class="fb"></i></i>`).join(''); getLayer().appendChild(ov);
         ov.querySelectorAll('.rv').forEach((c, j) => anim(c, [{ transform: 'rotateY(180deg) scale(.6)', opacity: 0 }, { transform: 'rotateY(0) scale(1)', opacity: 1, offset: .35 }, { transform: 'rotateY(0) scale(1)', opacity: 1, offset: .85 }, { transform: 'scale(.9)', opacity: 0 }], { duration: 1500, delay: j * 90 }));
         setTimeout(() => ov.remove(), 1700 * sp + 200); });
       t += 1500; end = Math.max(end, t);

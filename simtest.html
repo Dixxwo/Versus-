@@ -1,0 +1,21 @@
+<!doctype html><meta charset="utf-8"><pre id="o"></pre><script type="module">
+import { loadAll, Duel, getO } from '/js/sim/engine.js'; import { decide, safe } from '/js/sim/ai.js';
+const out = s => { document.getElementById('o').textContent += s + '\n'; };
+try {
+const t0 = performance.now(); await loadAll(); out('chargé ' + Math.round(performance.now() - t0) + ' ms');
+const AM = await (await fetch('/api/arch?name=x')).json();
+const ids = AM.data.map(c => c.id); const ex = AM.data.filter(c => /fusion|synchro|xyz|link/.test(c.frameType)).map(c => c.id);
+const mainPool = ids.filter(i => !ex.includes(i));
+const staples = [14558127, 10045474, 24224830, 97268402, 25311006, 5318639, 83764718, 12580477, 18144506];
+const mk = () => { const m = []; for (const i of mainPool) for (let k = 0; k < 2 && m.length < 28; k++) m.push(i); for (const s of staples) for (let k = 0; k < 2 && m.length < 40; k++) m.push(s); while (m.length < 40) m.push(89631139); return { main: m, extra: ex.slice(0, 15) }; };
+const levels = location.hash.slice(1).split(',');
+for (const pair of levels) {
+  const [a, b] = pair.split('-'); const d = new Duel({ seed: 12345 + levels.indexOf(pair), decks: [mk(), mk()] }); const t1 = performance.now(); let n = 0, retries = 0, last = null;
+  while (!d.ended && n < 3000) { const { ask, events } = d.step(); if (d.ended || !ask) break; const T = getO().OcgMessageType;
+    if (events.some(e => e.type === T.RETRY)) { retries++; d.respond(safe(ask)); continue; }
+    const lv = ask.player === 0 ? a : b; d.respond(decide(lv, ask, d, ask.player)); n++; }
+  out(`${pair}: ${d.ended ? 'gagnant J' + (d.winner + 1) : 'pas fini'} · ${d.turn} tours · ${n} décisions · PV ${d.lp.join('/')} · refus ${retries} · ${Math.round(performance.now() - t1)} ms`);
+}
+document.title = 'OK';
+} catch (e) { out('ERREUR ' + e.stack); document.title = 'ERR'; }
+</script>

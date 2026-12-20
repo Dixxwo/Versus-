@@ -1,4 +1,5 @@
 // Versus en ligne : comptes, amis, salles de duel et PV en direct (Supabase)
+import { crest, banner, SYMBOLS, SHAPES, COLORS, DEF } from './crest.js';
 import { S, esc, save, toast, sheet, closeSheet, confirmBox, uid, buzz } from './core.js';
 import { R, render } from './screens.js';
 import { hdr, sec, avatar, medal, seg, toneOf } from './ui.js';
@@ -83,14 +84,15 @@ const real = {
     return real.teamsById(ids);
   },
   async teamsById(ids) {
-    const c = await sb(); const { data, error } = await c.from('teams').select('id,name,owner,team_members(user_id,status,p:profiles(' + PROF + '))').in('id', ids); if (error) fail(error);
-    return (data || []).map(t => ({ id: t.id, name: t.name, owner: t.owner, members: (t.team_members || []).map(m => ({ id: m.user_id, status: m.status, pseudo: m.p?.pseudo || '?', avatar: m.p?.avatar || {} })) }));
+    const c = await sb(); const { data, error } = await c.from('teams').select('id,name,owner,tag,crest,team_members(user_id,status,p:profiles(' + PROF + '))').in('id', ids); if (error) fail(error);
+    return (data || []).map(t => ({ id: t.id, name: t.name, owner: t.owner, tag: t.tag || '', crest: t.crest || null, members: (t.team_members || []).map(m => ({ id: m.user_id, status: m.status, pseudo: m.p?.pseudo || '?', avatar: m.p?.avatar || {} })) }));
   },
   async friendTeams(ids) { if (!ids.length) return []; const c = await sb(); const { data } = await c.from('team_members').select('team_id').in('user_id', ids).eq('status', 'accepted'); const t = [...new Set((data || []).map(x => x.team_id))]; return t.length ? real.teamsById(t) : []; },
-  async createTeam(me, name) { const c = await sb(); const { data, error } = await c.from('teams').insert({ name, owner: me }).select('id').single(); if (error) fail(error); const { error: e2 } = await c.from('team_members').insert({ team_id: data.id, user_id: me, status: 'accepted' }); if (e2) fail(e2); return data.id; },
+  async createTeam(me, name, x = {}) { const c = await sb(); const { data, error } = await c.from('teams').insert({ name, owner: me, tag: x.tag || null, crest: x.crest || null }).select('id').single(); if (error) fail(error); const { error: e2 } = await c.from('team_members').insert({ team_id: data.id, user_id: me, status: 'accepted' }); if (e2) fail(e2); return data.id; },
   async teamInvite(teamId, to) { const c = await sb(); const { error } = await c.from('team_members').insert({ team_id: teamId, user_id: to }); if (error) fail({ message: /maximum/.test(error.message) ? 'Une équipe compte 2 joueurs maximum' : error.code === '23505' ? 'Déjà invité' : '' }); await c.from('invites').insert({ to_user: to, kind: 'team', team_id: teamId }); },
   async teamAccept(teamId, me) { const c = await sb(); const { error } = await c.from('team_members').update({ status: 'accepted' }).eq('team_id', teamId).eq('user_id', me); if (error) fail(error); },
   async teamLeave(teamId, who) { const c = await sb(); await c.from('team_members').delete().eq('team_id', teamId).eq('user_id', who); },
+  async teamStyle(teamId, x) { const c = await sb(); const { error } = await c.from('teams').update({ name: x.name, tag: x.tag || null, crest: x.crest }).eq('id', teamId); if (error) fail(error); },
   async teamDelete(teamId) { const c = await sb(); await c.from('teams').delete().eq('id', teamId); },
   async invites(me) { const c = await sb(); const { data } = await c.from('invites').select('id,kind,room_id,team_id,seat,created_at,f:profiles!invites_from_user_fkey(' + PROF + '),t:teams(name),r:rooms(id,code,format,status,state)').eq('to_user', me).order('created_at', { ascending: false }).limit(20); return (data || []).filter(i => i.kind === 'team' ? i.t : i.r && i.r.status === 'waiting'); },
   async invite(to, kind, roomId, seat) { const c = await sb(); const { error } = await c.from('invites').insert({ to_user: to, kind, room_id: roomId || null, seat: seat || null }); if (error) fail(error); },
@@ -132,7 +134,7 @@ R.social = {
       <a class="pg big enter" href="#/salle" style="margin-top:14px">⚔ Salle de duel</a>
       ${rooms.length ? sec('Tes amis t’attendent') + `<div class="list">${rooms.map(r => { const f = acc.find(x => x.who.id === r.host); return `<a class="pn row-p" href="#/room/${r.id}">${pav(f?.who, 44)}<div class="grow"><div class="nm">${esc(f?.who.pseudo || '?')}</div><div class="sb">${r.format === '2v2' ? '2 contre 2' : '1 contre 1'} · code ${esc(r.code)}</div></div><span class="pg sm">Rejoindre</span></a>`; }).join('')}</div>` : ''}
       ${sec('Mes équipes', '<a class="x" href="#/equipes">GÉRER</a>')}
-      ${teams.length ? `<div class="list">${teams.map(t => `<a class="pn row-p" href="#/equipes"><span class="duo">${t.members.map(m => pav(m, 36)).join('')}</span><div class="grow" style="min-width:0"><div class="nm ell">${esc(t.name)}</div><div class="sb ell">${esc(t.members.map(m => m.pseudo + (m.status === 'pending' ? ' (invité)' : '')).join(' & '))}</div></div><span class="chev2">›</span></a>`).join('')}</div>` : `<a class="pn hempty" href="#/equipes" style="text-decoration:none;color:inherit"><span class="medal" style="width:44px;height:44px;font-size:20px">⚑</span><div><b class="cz">Crée ton équipe</b><div class="sb">Un nom et un coéquipier pour les 2 contre 2.</div></div></a>`}
+      ${teams.length ? `<div class="list">${teams.map(t => `<a class="pn row-p" href="#/equipes">${crest(t.crest, 38)}<div class="grow" style="min-width:0"><div class="nm ell">${esc(t.name)}</div><div class="sb ell">${esc(t.members.map(m => m.pseudo + (m.status === 'pending' ? ' (invité)' : '')).join(' & '))}</div></div><span class="chev2">›</span></a>`).join('')}</div>` : `<a class="pn hempty" href="#/equipes" style="text-decoration:none;color:inherit"><span class="medal" style="width:44px;height:44px;font-size:20px">⚑</span><div><b class="cz">Crée ton équipe</b><div class="sb">Un nom et un coéquipier pour les 2 contre 2.</div></div></a>`}
       ${sec('Mes amis', '<a class="x" href="#/amis">GÉRER</a>')}
       ${inc.length ? `<a class="pn row-p soc-req" href="#/amis"><span class="nb-ic">✉</span><div class="grow"><div class="nm">${inc.length} demande${inc.length > 1 ? 's' : ''} d’ami</div><div class="sb">${esc(inc.map(f => f.who.pseudo).join(', '))}</div></div><span class="pg sm">Voir</span></a>` : ''}
       ${acc.length ? `<div class="soc-fr">${acc.map(f => `<a class="soc-f" href="#/amis">${pav(f.who, 54)}<span class="ell">${esc(f.who.pseudo)}</span></a>`).join('')}<a class="soc-f add" href="#/amis"><span class="soc-plus">+</span><span>Ajouter</span></a></div>` : `<a class="pn hempty" href="#/amis" style="text-decoration:none;color:inherit"><span class="medal" style="width:44px;height:44px;font-size:20px">+</span><div><b class="cz">Ajoute tes premiers amis</b><div class="sb">Cherche leur pseudo Versus.</div></div></a>`}`;
@@ -173,6 +175,24 @@ export async function watchInvites() {
 setTimeout(() => whoami(), 2500);
 
 // ——— Équipes ———
+const TCOL = ['Rouge rubis', 'Orange braise', 'Or', 'Vert jade', 'Turquoise', 'Bleu roi', 'Violet', 'Magenta', 'Acier', 'Obsidienne'];
+const initials = n => { const w = n.trim().split(/\s+/).filter(Boolean); return (w.length > 1 ? w.map(x => x[0]).join('') : (w[0] || '').slice(0, 3)).slice(0, 4).toUpperCase(); };
+function forge(st, edit) {
+  const c = st.crest;
+  return `<div class="forge enter" id="forge">
+    <div class="forge-prev">${banner(c, st.name, st.tag)}</div>
+    <div class="fstep"><div class="fh"><span class="fn">1</span><b>Nom de l’équipe</b><span class="fc" id="fcnt">${st.name.length}/24</span></div>
+      <input class="inp big" id="tn" maxlength="24" placeholder="Ex. Les Dragons d’Or" value="${esc(st.name)}" autocomplete="off" enterkeyhint="done">
+      <div class="row tagrow"><label for="tt" class="sb">Abréviation</label><input class="inp tag" id="tt" maxlength="4" placeholder="DDO" value="${esc(st.tag)}" autocomplete="off" autocapitalize="characters"><span class="sb">2 à 4 lettres, affichée sur ta bannière</span></div></div>
+    <div class="fstep"><div class="fh"><span class="fn">2</span><b>Emblème</b><span class="fc">${SYMBOLS.find(x => x[0] === c.s)[1]}</span></div>
+      <div class="fgrid">${SYMBOLS.map(([k, t]) => `<button class="fopt ${c.s === k ? 'on' : ''}" data-fs="${k}" aria-label="${t}" aria-pressed="${c.s === k}">${crest({ ...c, s: k }, 52)}</button>`).join('')}</div></div>
+    <div class="fstep"><div class="fh"><span class="fn">3</span><b>Forme du blason</b></div>
+      <div class="fshapes">${SHAPES.map(([k, t]) => `<button class="fopt ${c.f === k ? 'on' : ''}" data-ff="${k}" aria-pressed="${c.f === k}">${crest({ ...c, f: k }, 40)}<span>${t}</span></button>`).join('')}</div></div>
+    <div class="fstep"><div class="fh"><span class="fn">4</span><b>Couleur</b><span class="fc">${TCOL[COLORS.indexOf(c.c)] || ''}</span></div>
+      <div class="fcols">${COLORS.map((k, i) => `<button class="fcol ${c.c === k ? 'on' : ''}" data-fc="${k}" style="--k:${k}" aria-label="${TCOL[i]}" aria-pressed="${c.c === k}"></button>`).join('')}</div></div>
+    <button class="pg" id="tmk" data-sfx="ui_confirm">${edit ? 'Enregistrer le blason' : 'Créer l’équipe'}</button>
+    ${st.cancel ? '<button class="lnk" id="tcancel" style="display:block;margin:12px auto 0" data-back>Annuler</button>' : ''}</div>`;
+}
 R.equipes = {
   nav: 'social',
   html: () => hdr('Mes équipes', 'DUO POUR LES 2 CONTRE 2') + `<div id="onl">${loader}</div>`,
@@ -180,16 +200,32 @@ R.equipes = {
     const me = await needMe(); if (!me) return; const el = box(); if (!el) return;
     const [teams, friends] = await Promise.all([api.myTeams(me.id), friendsOf(me)]);
     const mine = teams.filter(t => t.members.some(m => m.id === me.id && m.status === 'accepted'));
-    el.innerHTML = `<div class="pn salle-c enter"><div class="lab">CRÉER UNE ÉQUIPE</div><div class="row" style="gap:8px;margin-top:8px"><input class="inp grow" id="tn" maxlength="24" placeholder="Nom de l’équipe" autocomplete="off"><button class="pg md" id="tmk">Créer</button></div></div>
-      ${mine.length ? mine.map(t => { const owner = t.owner === me.id; const mates = t.members.filter(m => m.id !== me.id); const full = t.members.length >= 2;
-        return `<div class="pn team-c enter" data-team="${t.id}"><div class="row" style="gap:10px"><span class="duo">${t.members.map(m => pav(m, 44)).join('')}</span><div class="grow" style="min-width:0"><div class="gt ell" style="font-size:19px">${esc(t.name)}</div><div class="sb ell">${esc(t.members.map(m => m.pseudo + (m.status === 'pending' ? ' · invité' : '')).join(' & '))}</div></div></div>
+    let st = null, editId = null;
+    const list = () => `${mine.length ? `<button class="pg dark md newteam" id="tnew">＋ Créer une autre équipe</button>` : ''}
+      ${mine.map(t => { const owner = t.owner === me.id; const mates = t.members.filter(m => m.id !== me.id); const full = t.members.length >= 2;
+        return `<div class="pn team-c enter" data-team="${t.id}">${banner(t.crest, t.name, t.tag)}
+        <div class="row" style="gap:10px;margin-top:12px"><span class="duo">${t.members.map(m => pav(m, 40)).join('')}</span><div class="grow sb ell">${esc(t.members.map(m => m.pseudo + (m.status === 'pending' ? ' · invité' : '')).join(' & '))}</div>${owner ? `<button class="chip" data-tedit="${t.id}">Modifier</button>` : ''}</div>
         ${!full && owner ? `<div class="lab" style="margin:12px 0 6px">INVITER UN COÉQUIPIER</div>${friends.length ? `<div class="chips-w">${friends.map(f => `<button class="chip" data-tinv="${t.id}" data-u="${f.id}">${esc(f.pseudo)}</button>`).join('')}</div>` : '<p class="sb">Ajoute d’abord des amis dans Social.</p>'}` : ''}
         ${owner && mates.length ? `<div class="row" style="gap:8px;margin-top:10px">${mates.map(m => `<button class="lnk" data-tkick="${t.id}" data-u="${m.id}">Retirer ${esc(m.pseudo)}</button>`).join('')}</div>` : ''}
-        <button class="lnk danger" style="display:block;margin:10px 0 0" ${owner ? `data-tdel="${t.id}">Supprimer l’équipe` : `data-tquit="${t.id}">Quitter l’équipe`}</button></div>`; }).join('') : '<div class="pn empty" style="margin-top:12px"><b>Pas encore d’équipe</b>Donne-lui un nom, puis invite un ami : il recevra une invitation.</div>'}`;
+        <button class="lnk danger" style="display:block;margin:10px 0 0" ${owner ? `data-tdel="${t.id}">Supprimer l’équipe` : `data-tquit="${t.id}">Quitter l’équipe`}</button></div>`; }).join('')}`;
+    const draw = () => { el.innerHTML = st ? forge(st, editId) : list(); };
+    const open = t => { editId = t?.id || null; st = { name: t?.name || '', tag: t?.tag || '', tagAuto: !t?.tag, crest: { ...DEF, ...(t?.crest || {}) }, cancel: !!mine.length }; draw(); el.querySelector('#tn')?.focus({ preventScroll: true }); };
+    const prev = () => { const p = el.querySelector('.forge-prev'); if (p) p.innerHTML = banner(st.crest, st.name, st.tag); };
+    if (!mine.length) open(); else draw();
+    el.oninput = e => { if (!st) return;
+      if (e.target.id === 'tn') { st.name = e.target.value; el.querySelector('#fcnt').textContent = st.name.length + '/24'; if (st.tagAuto) { st.tag = initials(st.name); el.querySelector('#tt').value = st.tag; } }
+      if (e.target.id === 'tt') { st.tag = e.target.value.toUpperCase().replace(/[^A-Z0-9À-Ý]/g, ''); e.target.value = st.tag; st.tagAuto = !st.tag; }
+      prev(); };
     el.onclick = async e => {
       const b = e.target.closest('button'); if (!b) return;
       try {
-        if (b.id === 'tmk') { const n = el.querySelector('#tn').value.trim(); if (!n) return toast('Donne un nom à ton équipe'); b.disabled = true; await api.createTeam(me.id, n); sound('badge'); toast('Équipe créée'); render(); }
+        if (st && (b.dataset.fs || b.dataset.ff || b.dataset.fc)) { if (b.dataset.fs) st.crest.s = b.dataset.fs; if (b.dataset.ff) st.crest.f = b.dataset.ff; if (b.dataset.fc) st.crest.c = b.dataset.fc; const y = scrollY; draw(); scrollTo(0, y); el.querySelector('.forge-prev .crest')?.animate([{ transform: 'scale(.82) rotate(-6deg)' }, { transform: 'scale(1.06)' }, { transform: 'none' }], { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 380, easing: 'cubic-bezier(.2,.8,.3,1.2)' }); return; }
+        if (b.id === 'tnew') return open();
+        if (b.dataset.tedit) return open(mine.find(t => t.id === b.dataset.tedit));
+        if (b.id === 'tcancel') { st = null; return draw(); }
+        if (b.id === 'tmk') { const n = st.name.trim(); if (n.length < 2) { el.querySelector('#tn').focus(); return toast('Donne un nom à ton équipe (2 lettres minimum)'); }
+          const x = { name: n, tag: st.tag.length >= 2 ? st.tag : '', crest: st.crest }; b.disabled = true;
+          if (editId) { await api.teamStyle(editId, x); toast('Blason enregistré'); } else { await api.createTeam(me.id, n, x); sound('badge'); toast('Équipe créée'); } render(); return; }
         if (b.dataset.tinv) { b.disabled = true; await api.teamInvite(b.dataset.tinv, b.dataset.u); toast('Invitation envoyée'); render(); }
         if (b.dataset.tkick) { await api.teamLeave(b.dataset.tkick, b.dataset.u); render(); }
         if (b.dataset.tquit) { if (!await confirmBox('Quitter cette équipe ?', 'Quitter', true)) return; await api.teamLeave(b.dataset.tquit, me.id); render(); }

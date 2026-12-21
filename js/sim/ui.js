@@ -154,7 +154,7 @@ async function chainStep(st) {
   else if (st.s === 'solve') { const l = G.chain[st.n - 1]; if (!l) return; l.st = 'solving'; renderChain(); sfx('chain_resolve'); await wait(1000); }
   else if (st.s === 'neg') { const l = G.chain[st.n - 1]; if (!l) return; l.st = 'neg'; renderChain(); sfx('negate'); buzz(20); await wait(1000); }
   else if (st.s === 'done') { const l = G.chain[st.n - 1]; if (l && l.st !== 'neg') l.st = 'done'; renderChain(); await wait(350); }
-  else if (st.s === 'end') { renderChain(); await wait(300); G.chain = []; renderChain(); }
+  else if (st.s === 'end') { renderChain(); await wait(300); G.chain = []; G.chainQuiet = false; renderChain(); }
 }
 // présentation d'une activation : grande carte, effet activé, numéro du maillon — le temps de comprendre
 async function present(it) {
@@ -180,11 +180,13 @@ async function showBanner(b) {
   if (/BATTLE/.test(b.big)) G.wasBattle = true; duelMusic(b.big);
   await wait(b.turn ? 1500 : 1150); el.classList.add('out'); await wait(200); el.remove();
 }
+// un tapotement efface le texte de la chaîne (la carte et son numéro restent)
+document.addEventListener('pointerdown', e => { const el = document.getElementById('chainov'); if (!el || !G || e.target.closest?.('#sheet')) return; G.chainQuiet = true; el.classList.add('quiet'); }, true);
 function renderChain(fresh) {
   let el = document.getElementById('chainov'); const ch = G?.chain || [];
   const show = ch.length > 0;
   if (!show || !document.getElementById('sim')) { el?.remove(); return; }
-  if (!el) { el = document.createElement('div'); el.id = 'chainov'; el.className = 'chain-ov'; el.setAttribute('aria-live', 'polite'); document.body.appendChild(el); }
+  if (!el) { el = document.createElement('div'); el.id = 'chainov'; el.className = 'chain-ov' + (G.chainQuiet ? ' quiet' : ''); el.setAttribute('aria-live', 'polite'); document.body.appendChild(el); }
   const cur = ch.find(l => l.st === 'solving');
   el.innerHTML = `<div class="ch-lab">CHAÎNE · ${ch.length} MAILLON${ch.length > 1 ? 'S' : ''}</div><div class="ch-row">${ch.map((l, i) => `${i ? `<i class="ch-link ${fresh && i === ch.length - 1 ? 'grow' : ''}" aria-hidden="true"></i>` : ''}<div class="ch-card ${l.ctrl === G.me ? 'me' : 'op'} ${l.st} ${fresh && i === ch.length - 1 ? 'new' : ''}"><img src="${img(l.code)}" alt="${esc(nameOf(l.code))}"><b>${i + 1}</b>${l.st === 'neg' ? '<em>✕</em>' : l.st === 'done' ? '<em class="ok">✓</em>' : ''}</div>`).join('')}</div>
     ${cur ? `<div class="ch-res"><span>RÉSOLUTION DU MAILLON ${ch.indexOf(cur) + 1}</span><b>${esc(nameOf(cur.code))}</b>${cur.fx ? `<small>${esc(cut(cur.fx, 160))}</small>` : ''}</div>` : ch.some(l => l.st === 'neg') && !ch.some(l => l.st === 'wait') ? '' : ch.at(-1)?.st === 'neg' ? '' : ''}${ch.filter(l => l.st === 'neg').length && !cur ? `<div class="ch-res neg"><span>EFFET ANNULÉ</span><b>${esc(nameOf(ch.filter(l => l.st === 'neg').at(-1).code))}</b></div>` : ''}`;
@@ -246,7 +248,7 @@ function logEv(events) {
       let tg = []; for (let j = i + 1; j < events.length && events[j].type !== t.CHAINING; j++) if (events[j].type === t.BECOME_TARGET) tg = (events[j].cards || []).map(c => ({ code: G.duel.side(c.controller)?.[c.location === L().MZONE ? 'm' : 's']?.[c.sequence]?.code, ctrl: c.controller })).filter(x => x.code);
       const fx = fxText(m.description, m.code);
       if (G.duel.phase >= 8 && G.duel.phase <= 128) addAll(i, { k: 'sfx', id: 'atk_effect' }); // effet activé pendant le combat
-      addAll(i, { k: 'present', code: m.code, ctrl: m.controller, fx, n: m.chain_size, tg, du: G.tag ? whoDid(m) : 0 }); addAll(i, { k: 'chain', s: 'add', code: m.code, ctrl: m.controller, fx });
+      addAll(i, { k: 'present', code: m.code, ctrl: m.controller, fx, n: m.chain_size, tg, du: G.tag ? actDu(m) : 0 }); addAll(i, { k: 'chain', s: 'add', code: m.code, ctrl: m.controller, fx });
     }
     if (m.type === t.CHAIN_SOLVING) addAll(i, { k: 'chain', s: 'solve', n: m.chain_size });
     if (m.type === t.CHAIN_NEGATED || m.type === t.CHAIN_DISABLED) addAll(i, { k: 'chain', s: 'neg', n: m.chain_size });
@@ -267,7 +269,7 @@ function logEv(events) {
     if (TH) viewers.slice(1).forEach(k => { const rc = ctxOf(m, VT(k)); if (rc) (G.rctxs ||= {})[k] = rc; });
     const l = lineOf(m, G.me, G.oppName); if (l) { G.log.push(l[0]); if (l[1]) visible = true; }
     if (m.type === t.ATTACK) G.slow = true;
-    if (G.tag && [t.CHAINING, t.SUMMONING, t.SPSUMMONING, t.FLIPSUMMONING].includes(m.type) && m.controller != null) G.fxBy = { t: m.controller, du: whoDid(m), at: Date.now() };
+    if (G.tag && [t.CHAINING, t.SUMMONING, t.SPSUMMONING, t.FLIPSUMMONING].includes(m.type) && m.controller != null) G.fxBy = { t: m.controller, du: m.type === t.CHAINING ? actDu(m) : whoDid(m), at: Date.now() };
     if (m.type === t.CHAINING) { G.lastChain = m.code; G.flash = m.code; if (m.controller === G.ai) G.slow = true; }
     if (m.type === t.CHAINING && [L().MZONE, L().SZONE].includes(m.location)) G.glow = key(m.controller, m.location, m.sequence);
     if (m.type === t.CHAIN_END) G.glow = null;
@@ -280,8 +282,9 @@ function logEv(events) {
     if (shown && m.type !== t.CHAINING && m.controller === G.ai) G.pop = m.code;
     if (G.mode === 'host' && !TH) { if (shown && m.type !== t.CHAINING && m.controller === G.me) G.rpop = m.code; const r = lineOf(m, G.ai, G.myName); if (r) G.rlog.push(r[0]); if (m.type === t.CHAINING) G.rflash = m.code; }
     // 2 contre 2 : qui a activé chaque maillon ; pendant sa résolution, ses choix (cartes à chercher, cibles…) reviennent à ce duelliste
-    if (G.tag && G.mode === 'host') {
-      if (m.type === t.CHAINING) { const du = whoDid(m); (G.links ||= [])[(m.chain_size || G.links.length + 1) - 1] = { t: m.controller, du }; (G.actor ||= {})[m.controller] = du; }
+    if (G.tag && G.mode !== 'guest') {
+      if (m.type === t.NEW_TURN) G.actor = {};
+      if (m.type === t.CHAINING) { const lp = G.lastPick; G.lastPick = null; const du = lp && lp.t === m.controller ? lp.du : whoDid(m); /* celui qui vient de choisir d'activer, sinon d'après la carte */ (G.links ||= [])[(m.chain_size || G.links.length + 1) - 1] = { t: m.controller, du }; (G.actor ||= {})[m.controller] = du; }
       if (m.type === t.CHAIN_SOLVING) { const k = G.links?.[(m.chain_size || 1) - 1]; if (k) (G.actor ||= {})[k.t] = k.du; }
       if (m.type === t.CHAIN_END) G.links = [];
     }
@@ -314,6 +317,7 @@ async function pump() {
         let a; try { a = retry || G.mode === 'train' ? safe(ask) : decide(G.level, ask, G.duel, ask.player); } catch (e) { a = safe(ask); }
         // l'IA « réfléchit » un court instant seulement quand elle va vraiment agir (pas quand elle passe)
         if (G.mode !== 'train' && !retry && aiActs(ask, a)) { G.thinking = true; draw(); await wait((G.slow ? 900 : 550) + Math.random() * 300); if (!G) return; G.slow = false; }
+        if (mateTurn && aiActs(ask, a)) { (G.actor ||= {})[G.me] = 1 - MYD(); G.lastPick = { t: G.me, du: 1 - MYD() }; } else if (ask.player === G.ai && aiActs(ask, a)) G.lastPick = null;
         G.thinking = false; G.aiDeciding = false; G.duel.respond(a); continue;
       }
       if (G.anim?.length) { draw(); await G.animP; if (!G) return; }
@@ -366,7 +370,7 @@ async function tagAsk(m, events, retry) {
     if (m.type === t.SELECT_CHAIN && a?.index != null && tagTargets({ ...m, selects: [m.selects[a.index]], forced: true })[0] !== du) a = { type: r.SELECT_CHAIN, index: null }; // l'IA ne joue que ses propres cartes
     if (m.type === t.SELECT_CHAIN && a.index == null && targets.length > 1 && !m.forced) continue; // elle laisse passer : le coéquipier décide
     if (!retry && aiActs(m, a)) { G.thinking = true; G.thinker = st.name; draw(); pushView(); await wait(600 + Math.random() * 300); if (!G) return 'go'; G.thinking = false; }
-    if (a.index != null || [t.SELECT_IDLECMD, t.SELECT_BATTLECMD].includes(m.type)) (G.actor ||= {})[m.player] = du;
+    if (a.index != null || [t.SELECT_IDLECMD, t.SELECT_BATTLECMD].includes(m.type)) { (G.actor ||= {})[m.player] = du; G.lastPick = { t: m.player, du }; }
     G.duel.respond(a); return 'go';
   }
   if (!P.wait.length) { G.duel.respond({ type: r.SELECT_CHAIN, index: null }); return 'go'; }
@@ -390,11 +394,12 @@ function tagAnswer(du, team, seq, resp) {
   }
   if (G.ask && team === G.me) closeSheet();
   G.P = null; G.ask = null; G.rask = null; G.thinker = null;
-  if (resp.index != null || [t.SELECT_IDLECMD, t.SELECT_BATTLECMD].includes(m.type) || (m.type === t.SELECT_EFFECTYN && resp.yes)) (G.actor ||= {})[team] = du;
+  if (resp.index != null || [t.SELECT_IDLECMD, t.SELECT_BATTLECMD].includes(m.type) || (m.type === t.SELECT_EFFECTYN && resp.yes)) { (G.actor ||= {})[team] = du; G.lastPick = { t: team, du }; }
   G.duel.respond(resp); pump();
 }
 function answer(resp) {
   if (!G || !G.ask) return;
+  if (G.tag && G.mode === 'ai') { const tt = T(); if (G.ask.type === tt.SELECT_CHAIN && resp.index != null) { const c = G.ask.selects[resp.index]; const o = c ? ownerAt(c.controller, c.location, c.sequence) : null; (G.actor ||= {})[G.me] = o != null && o % 2 === G.me ? o >> 1 : MYD(); G.lastPick = { t: G.me, du: G.actor[G.me] }; } else if ([tt.SELECT_IDLECMD, tt.SELECT_BATTLECMD].includes(G.ask.type) || (G.ask.type === tt.SELECT_EFFECTYN && resp.yes)) (G.actor ||= {})[G.me] = MYD(); }
   if (G.tag && G.ask.type === T().SELECT_CHAIN && resp.index != null) { const c = G.ask.selects[resp.index]; if (G.mode === 'ai' && c && ownerAt(c.controller, c.location, c.sequence) === G.me + 2 * (1 - MYD())) toast('✓ ' + tagName(G.me, 1 - MYD()) + ' est d’accord : sa carte est utilisée'); } closeSheet(); G.ask = null; G.menu = null; buzz(6);
   if (G.mode === 'guest') { G.sent = G.askSeq; const msg = pack({ t: 'resp', seq: G.askSeq, resp, from: G.uid }); G.lastResp = { seq: G.askSeq, msg }; G.net.send('m', msg); draw(); return; }
   if (G.tag && G.mode === 'host') return tagAnswer(MYD(), G.me, G.P?.seq, resp);
@@ -521,6 +526,7 @@ function tagWho(team, code) {
   return team === G.duel.turnPlayer ? tagActive(team) : 1 - tagActive(G.duel.turnPlayer);
 }
 // duelliste qui active / invoque : la carte à sa place (son propriétaire, ou à qui est la zone), sinon d'après les decks
+const actDu = m => G.lastPick && G.lastPick.t === m.controller ? G.lastPick.du : whoDid(m); // activation : celui qui vient de choisir, sinon d'après la carte
 function whoDid(m) {
   const l = L(), c = m.controller, loc = m.location, seq = m.sequence;
   const s = G.duel.side(c); const arr = loc === l.HAND ? s.hand : loc === l.MZONE ? s.m : loc === l.SZONE ? s.s : loc === l.GRAVE ? s.grave : loc === l.REMOVED ? s.banished : null;
@@ -536,10 +542,13 @@ function ownerAt(p, loc, seq) {
   return arr[seq]?.owner ?? null;
 }
 // pendant le tour de 1B, c'est l'IA coéquipière qui joue ; mais c'est toi qui décides quand une de tes cartes peut répondre
+// les choix d'un effet (cible, place, carte à chercher…) reviennent au duelliste qui l'a activé, même pendant le tour de l'autre
 function mateDecides(m) {
-  if (G.duel.turnPlayer !== G.me || tagActive(G.me) !== 1) return false;
-  if (m.type === T().SELECT_CHAIN) return !m.selects.some(c => ownerAt(c.controller, c.location, c.sequence) === G.me);
-  return true;
+  const t = T(); const mateTurn = G.duel.turnPlayer === G.me && tagActive(G.me) !== MYD();
+  if (m.type === t.SELECT_IDLECMD || m.type === t.SELECT_BATTLECMD) return mateTurn;
+  if (m.type === t.SELECT_CHAIN) return mateTurn && !m.selects.some(c => ownerAt(c.controller, c.location, c.sequence) === G.me + 2 * MYD());
+  if (m.type === t.SELECT_EFFECTYN && m.location) { const o = ownerAt(m.controller ?? G.me, m.location, m.sequence); if (o != null && o % 2 === G.me) return (o >> 1) !== MYD(); }
+  const a = G.actor?.[G.me]; return a != null ? a !== MYD() : mateTurn;
 }
 // terrain d'un duelliste, rangé comme en 1 contre 1 (mi / si : vraies zones du moteur)
 function tside(base, team, du, f) {
@@ -859,7 +868,7 @@ function pickCards(m) {
   if (m.type !== t.SELECT_SUM && min > 0 && list.length === min) chosen = list.map((_, i) => i); // pas de vrai choix : la carte est déjà prise, il reste à valider
   const hint = m.type === t.SELECT_TRIBUTE ? 'Choisis les monstres à Sacrifier' : m.type === t.SELECT_SUM ? `Choisis des cartes pour un total de ${m.amount}` : 'Choisis ' + (min === max ? min : min + ' à ' + max) + ' carte' + (max > 1 ? 's' : '');
   const el = askSheet(`${askSource()}<div class="gt h2 center" style="margin-bottom:4px">${hint}</div><p class="sb center" style="margin:0 0 10px" id="pkc">0 / ${max}</p><div class="pick-grid">${list.map((c, i) => `<div class="pick-w"><button class="pick ${chosen.includes(i) ? 'on' : ''}" data-i="${i}" ${c.must ? 'disabled' : ''}><img src="${img(c.code)}" alt=""><span class="ell">${esc(nameOf(c.code))}</span><small>${c.controller === G.me ? '' : 'Adv. · '}${locFr(c.location)}</small></button>${readBtn(c.code)}</div>`).join('')}</div><button class="pg md" data-ok style="margin-top:10px">Valider</button>${m.can_cancel ? '<button class="lnk" data-cancel style="display:block;margin:10px auto 0">Annuler</button>' : ''}`);
-  const upd = () => { el.querySelectorAll('[data-i]').forEach(b => b.classList.toggle('on', chosen.includes(+b.dataset.i))); el.querySelector('#pkc').textContent = chosen.length + ' / ' + max; const ok = el.querySelector('[data-ok]'); ok.disabled = chosen.length < min; ok.textContent = chosen.length < min ? (min - chosen.length > 1 ? 'Touche encore ' + (min - chosen.length) + ' cartes' : 'Touche une carte') : 'Valider'; };
+  const upd = () => { el.querySelectorAll('[data-i]').forEach(b => b.classList.toggle('on', chosen.includes(+b.dataset.i))); el.querySelector('#pkc').textContent = chosen.length + ' / ' + max; const ok = el.querySelector('[data-ok]'); const off = chosen.length < min; ok.classList.toggle('off', off); ok.setAttribute('aria-disabled', off); ok.style.filter = off ? 'grayscale(.85) brightness(.55)' : 'none'; ok.textContent = chosen.length < min ? (min - chosen.length > 1 ? 'Touche encore ' + (min - chosen.length) + ' cartes' : 'Touche une carte') : 'Valider'; };
   upd();
   el.addEventListener('click', e => {
     const rd = e.target.closest('[data-read]'); if (rd) { e.stopPropagation(); return readCard(+rd.dataset.read); }

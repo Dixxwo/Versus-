@@ -92,7 +92,7 @@ export class Duel {
     this.pending = this.ended ? null : ask; this.lastEvents = events;
     return { events, ask: this.pending };
   }
-  respond(r) { lib.duelSetResponse(this.h, r); this.history.push(r); this.pending = null; }
+  respond(r) { if (this.pending && this.pending.type === O.OcgMessageType.SELECT_OPTION && r && r.index != null) this.lastOpt = { opts: this.pending.options, i: r.index, player: this.pending.player }; lib.duelSetResponse(this.h, r); this.history.push(r); this.pending = null; }
   destroy() { try { lib.destroyDuel(this.h); } catch (e) {} this.h = null; }
   qloc(flags, loc, p = 0) { return lib.duelQueryLocation(this.h, { flags, controller: p, location: loc }); }
   count(p, loc) { return lib.duelQueryCount(this.h, p, loc); }

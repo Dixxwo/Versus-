@@ -150,11 +150,12 @@ const animSpeed = () => (({ slow: 1.5, fast: .6 })[S.data.settings?.animSpeed] |
 // une étape de la chaîne (ajout d'un maillon, résolution, annulation, fin)
 async function chainStep(st) {
   if (!G) return; G.chain ||= [];
-  if (st.s === 'add') { G.chain.push({ code: st.code, ctrl: st.ctrl, fx: st.fx, st: 'wait' }); renderChain(true); if (G.chain.length > 1) sfx('chain_link'); buzz(12); await wait(G.chain.length > 1 ? 700 : 350); }
+  if (st.s === 'add') { const pf = G.pendFx && G.pendFx.code === st.code ? G.pendFx : null; G.pendFx = null; G.chain.push({ code: st.code, ctrl: st.ctrl, fx: pf ? pf.fx : st.fx, picked: !!pf, st: 'wait' }); renderChain(true); if (G.chain.length > 1) sfx('chain_link'); buzz(12); await wait(G.chain.length > 1 ? 700 : 350); }
   else if (st.s === 'solve') { const l = G.chain[st.n - 1]; if (!l) return; l.st = 'solving'; renderChain(); sfx('chain_resolve'); await wait(1000); }
   else if (st.s === 'neg') { const l = G.chain[st.n - 1]; if (!l) return; l.st = 'neg'; renderChain(); sfx('negate'); buzz(20); await wait(1000); }
   else if (st.s === 'done') { const l = G.chain[st.n - 1]; if (l && l.st !== 'neg') l.st = 'done'; renderChain(); await wait(350); }
-  else if (st.s === 'end') { renderChain(); await wait(300); G.chain = []; G.chainQuiet = false; renderChain(); }
+  else if (st.s === 'fx') { const l = G.chain.find(x => x.st === 'solving') || G.chain.filter(x => x.st === 'wait').at(-1); if (!l) { G.pendFx = { code: st.code, fx: st.fx }; return; } l.fx = st.fx; l.picked = true; renderChain(); await wait(1400); }
+  else if (st.s === 'end') { renderChain(); await wait(300); G.chain = []; G.chainQuiet = false; G.pendFx = null; renderChain(); }
 }
 // présentation d'une activation : grande carte, effet activé, numéro du maillon — le temps de comprendre
 async function present(it) {
@@ -189,7 +190,7 @@ function renderChain(fresh) {
   if (!el) { el = document.createElement('div'); el.id = 'chainov'; el.className = 'chain-ov' + (G.chainQuiet ? ' quiet' : ''); el.setAttribute('aria-live', 'polite'); document.body.appendChild(el); }
   const cur = ch.find(l => l.st === 'solving');
   el.innerHTML = `<div class="ch-lab">CHAÎNE · ${ch.length} MAILLON${ch.length > 1 ? 'S' : ''}</div><div class="ch-row">${ch.map((l, i) => `${i ? `<i class="ch-link ${fresh && i === ch.length - 1 ? 'grow' : ''}" aria-hidden="true"></i>` : ''}<div class="ch-card ${l.ctrl === G.me ? 'me' : 'op'} ${l.st} ${fresh && i === ch.length - 1 ? 'new' : ''}"><img src="${img(l.code)}" alt="${esc(nameOf(l.code))}"><b>${i + 1}</b>${l.st === 'neg' ? '<em>✕</em>' : l.st === 'done' ? '<em class="ok">✓</em>' : ''}</div>`).join('')}</div>
-    ${cur ? `<div class="ch-res"><span>RÉSOLUTION DU MAILLON ${ch.indexOf(cur) + 1}</span><b>${esc(nameOf(cur.code))}</b>${cur.fx ? `<small>${esc(cut(cur.fx, 160))}</small>` : ''}</div>` : ch.some(l => l.st === 'neg') && !ch.some(l => l.st === 'wait') ? '' : ch.at(-1)?.st === 'neg' ? '' : ''}${ch.filter(l => l.st === 'neg').length && !cur ? `<div class="ch-res neg"><span>EFFET ANNULÉ</span><b>${esc(nameOf(ch.filter(l => l.st === 'neg').at(-1).code))}</b></div>` : ''}`;
+    ${!cur && ch.at(-1)?.picked && ch.at(-1).st === 'wait' ? `<div class="ch-res"><span>EFFET CHOISI · MAILLON ${ch.length}</span><b>${esc(nameOf(ch.at(-1).code))}</b><small>${esc(cut(ch.at(-1).fx, 200))}</small></div>` : ''}${cur ? `<div class="ch-res"><span>RÉSOLUTION DU MAILLON ${ch.indexOf(cur) + 1}</span><b>${esc(nameOf(cur.code))}</b>${cur.fx ? `<small>${esc(cut(cur.fx, 160))}</small>` : ''}</div>` : ch.some(l => l.st === 'neg') && !ch.some(l => l.st === 'wait') ? '' : ch.at(-1)?.st === 'neg' ? '' : ''}${ch.filter(l => l.st === 'neg').length && !cur ? `<div class="ch-res neg"><span>EFFET ANNULÉ</span><b>${esc(nameOf(ch.filter(l => l.st === 'neg').at(-1).code))}</b></div>` : ''}`;
 }
 function lineOf(m, viewer, opp, vdu = MYD()) {
   const t = T(); const vb = (p, tu, il) => { if (G.tag) { const du = tagWho(p, m.code); return p === viewer && du === vdu ? 'Tu ' + tu : tagName(p, du) + ' ' + il; } return p === viewer ? 'Tu ' + tu : opp + ' ' + il; };
@@ -212,6 +213,13 @@ function fxParts(desc) {
     .filter(x => x && !/^(Vous ne pouvez (utiliser|activer|Invoquer)|Ne peut |Doit |Vous ne pouvez contrôler)/i.test(x) && /[:;]|vous pouvez/i.test(x));
 }
 // texte de l'effet activé (description = code << 20 | numéro du texte)
+// texte de l'effet choisi : la ligne « ● » de la carte (en français) qui correspond au choix, sinon le petit texte du moteur
+function optFx(lo) {
+  const o = lo.opts[lo.i]; if (o == null) return ''; const code = Number(BigInt(o) >> 20n);
+  const fr = code ? S.cards.get(+code)?.desc : ''; const bl = fr ? fr.split('●').slice(1).map(x => x.split('\n')[0].trim()).filter(Boolean) : [];
+  if (bl.length === lo.opts.length) return bl[lo.i];
+  return frDesc(o) || trOpt(descText(o)) || descText(o);
+}
 function fxText(desc, fallbackCode) {
   if (desc == null) return ''; const d = BigInt(desc); const code = Number(d >> 20n) || fallbackCode; const i = Number(d & 0xfffffn);
   const parts = fxParts(S.cards.get(+code)?.desc); if (i >= 1000) return parts[0] || ''; return parts[i] || (parts.length === 1 ? parts[0] : '');
@@ -238,6 +246,7 @@ function logEv(events) {
   const sc = {}; viewers.forEach(k => { sc[k] = collect(events, VT(k)); });
   if (G.tag && G.mode !== 'guest') { const ow = tagOwners(events); viewers.forEach(k => sc[k].forEach(it => { if (ow[it.i] != null && (it.k === 'move' || it.k === 'draw' || it.k === 'shuffle' || it.k === 'act')) it.own = ow[it.i]; })); }
   const add = (i, k, it) => { it.i = i; sc[k].push(it); }; const addAll = (i, it) => viewers.forEach(k => add(i, k, typeof it === 'function' ? it(VT(k), VD(k)) : { ...it }));
+  const lo = G.duel.lastOpt; if (lo) { G.duel.lastOpt = null; const fx = optFx(lo); if (fx) { const oc = Number(BigInt(lo.opts[lo.i]) >> 20n); addAll(-1, { k: 'chain', s: 'fx', fx, code: oc }); if (G.ctx && (!oc || G.ctx.code === oc)) G.ctx.fx = fx; } } // l'effet choisi parmi « activez 1 de ces effets »
   const run = [...(G.lpRun || G.duel.lp)];
   events.forEach((m, i) => {
     if (m.type === t.NEW_TURN && G.tag) addAll(i, (v, dv) => { const a = tagActive(m.player); return { k: 'ban', big: m.player === v ? (a !== dv ? 'TOUR DE ' + tagLab(m.player, a) : 'À TOI DE JOUER') : 'TOUR ADVERSE', small: 'Tour ' + G.duel.turn + ' · ' + tagLab(m.player, a) + ' · ' + tagName(m.player, a), mine: m.player === v, turn: 1 }; });

@@ -1,5 +1,5 @@
 // Versus service worker : coquille hors ligne + cache des images de cartes
-const V = 'versus-v56';
+const V = 'versus-v57';
 const SHELL = ['/', '/index.html', '/app.css?v=46', '/js/app.js?v=46', '/js/core.js', '/js/cards.js', '/js/ui.js', '/js/screens.js', '/js/duel.js', '/js/frcard.js', '/js/fx.js', '/js/online.js', '/js/crest.js', '/js/gen.js', '/manifest.webmanifest', '/img/logo.webp', '/img/smoke.webp', '/img/frame.webp', '/img/splash.webp', '/img/nav.webp', '/fonts/cinzel-latin-700-normal.woff2', '/fonts/inter-latin-400-normal.woff2'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V && k !== 'versus-cards').map(k => caches.delete(k)))).then(() => self.clients.claim())); });

@@ -36,3 +36,6 @@ Demande de Dixxwo (21/12/2026) : reconstruire l'appli pour le paysage, pas seule
 - À faire écran par écran : maquette → validation → code → aperçu → publication. Écrans : accueil, decks, éditeur de deck, collection, palmarès, stats, social (amis, équipes, messagerie, salles), profil, réglages, duel PV, historique, création de compte.
 - À décider avec lui : l'appli reste-t-elle utilisable en portrait, ou tout en paysage avec « Tourne ton téléphone » ?
 - Le duel (1v1, 2v2) est déjà en paysage (v58).
+
+## À faire en premier samedi : attaque vers l'autre terrain (2v2)
+Idée de Dixxwo : si j'attaque le monstre de l'adversaire qui n'est pas en face, l'écran passe sur le terrain de mon coéquipier (face à cet adversaire), mon monstre attaquant s'y affiche (« invité » au bord du terrain), puis la flèche d'attaque et le combat se jouent là. Les 4 joueurs voient la même chose sur ce terrain. Ensuite retour sur son propre terrain.

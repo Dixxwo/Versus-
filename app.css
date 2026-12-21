@@ -1248,3 +1248,9 @@ body[data-page=ygo] #bg::after,body.in-duel #bg::after{display:none}
   .tagm .mhand .hcd{width:44px;height:64px}
   .tagm .sglob{top:auto;bottom:4px;min-height:0;font-size:11px}
 }
+/* v52 : un monstre en défense reste couché quand il active un effet, est ciblé ou réapparaît */
+.scd.def{transform:rotate(90deg) scale(.86)}
+.scd.tgt{animation:tgtPulse .8s ease-in-out infinite,lev 3.6s ease-in-out infinite}
+.scd.def.tgt{animation:tgtPulse .8s ease-in-out infinite,levd 3.6s ease-in-out infinite}
+.scd.def.actg{transform:translateY(-6px) rotate(90deg) scale(.93)!important}
+@media (prefers-reduced-motion:reduce){.scd.tgt,.scd.def.tgt{animation:none}}

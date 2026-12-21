@@ -19,7 +19,7 @@ export function loadAll(onProgress = () => {}) {
     if (typeof DecompressionStream === 'undefined') throw new Error('Ton navigateur est trop ancien pour le simulateur');
     const V = '?v=1';
     const [mod, cards, texts, scripts] = await Promise.all([
-      import(globalThis.__SIM_DIST || '/sim/dist2/index.js'), gzJson('/sim/cards.json.gz' + V, tick), gzJson('/sim/texts.json.gz' + V, tick), gzJson('/sim/scripts.json.gz' + V, tick)]);
+      import(globalThis.__SIM_DIST || '/sim/dist2/engine-t50.js'), gzJson('/sim/cards.json.gz' + V, tick), gzJson('/sim/texts.json.gz' + V, tick), gzJson('/sim/scripts.json.gz' + V, tick)]);
     O = mod; lib = await O.default({ sync: true });
     const CARDS = new Map(); for (const c of cards) CARDS.set(c[0], c);
     DATA = { CARDS, TEXTS: new Map(texts), SCRIPTS: scripts };

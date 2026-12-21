@@ -94,6 +94,11 @@ function spot(root, me, c, l, s, own) {
 // contrôle automatique (tests) : d'où part et où arrive chaque animation
 const desc = el => el && { mini: el.classList?.contains('tmini') || undefined, pile: el.closest('[data-pile]')?.dataset.pile, own: el.closest('[data-own]')?.dataset.own, zone: el.closest('[data-zone]')?.dataset.zone, oh: el.dataset?.oh, hi: el.dataset?.hi, tb: el.closest('[data-tb]')?.dataset.tb };
 function trace(it, a, el) { if (!globalThis.__animTrace) return; const sel = globalThis.__animFrom?.get(it); globalThis.__animTrace.push({ k: it.k, p: it.p, own: it.own, from: it.from, to: it.to, src: sel, dst: desc(el), dbg: !el && it.k === 'draw' ? [...document.querySelectorAll(`[data-hx^="${it.p}:"]`)].map(e => e.dataset.hx + '/' + e.dataset.own + '/' + Math.round(e.getBoundingClientRect().width)).join(' ') + ' tv=' + document.querySelector('[data-tb].cur')?.dataset.tb : undefined }); }
+// place exacte d'une carte en main (taille réelle et inclinaison de l'éventail), pour que la carte volante s'y pose pile
+function geo(el) {
+  const b = box(el); if (!b || !el.classList?.contains('hcd')) return b;
+  try { const m = new DOMMatrix(getComputedStyle(el).transform); const k = Math.hypot(m.a, m.b) || 1; return { x: b.x, y: b.y, w: el.offsetWidth * k, h: el.offsetHeight * k, rot: Math.atan2(m.b, m.a) * 180 / Math.PI }; } catch (e) { return b; }
+}
 const box = el => { if (!el) return null; const r = el.getBoundingClientRect(); return r.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height } : null; };
 
 // positions de départ, lues sur le plateau AVANT qu'il soit redessiné
@@ -170,20 +175,23 @@ function soundOnly(it) {
   else if (it.k === 'flip') sfx('card_flip_up'); else if (it.k === 'pos') sfx(it.down ? 'card_flip_down' : 'card_move');
 }
 // un vol de carte : départ a, arrivée b, avec un arc vers le haut (la carte se soulève)
+let FK = 1; // vitesse choisie (Lentes / Normales / Rapides) : la durée des vols suit le réglage
+// petite pulsation d'une pile ou d'une main : on voit d'où part et où arrive la carte
+function pulse(el, k = 1.08, ms = 280) { if (!el || el.classList.contains('tmini') && k > 1.1) return; const t0 = getComputedStyle(el).transform, base = t0 && t0 !== 'none' ? ' ' + t0 : ''; anim(el, [{ transform: base || 'none' }, { transform: `translateY(-3px) scale(${k})${base}`, offset: .4 }, { transform: base || 'none' }], { duration: ms * FK, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'none' }); }
 function fly(a, b, o) {
   if (!a || !b) return 0;
   const g = ghost(o.code, b.w, b.h, o.back);
-  const s0 = Math.max(.5, Math.min(1.6, a.w / b.w)), lift = o.lift ?? 1.25, dur = o.dur || 620, rot = o.rot || 0;
+  const s0 = Math.max(.5, Math.min(1.6, a.w / b.w)), lift = o.lift ?? 1.25, dur = (o.dur || 620) * FK, rot = o.rot || 0;
   const flipFrom = o.flip ? 'rotateY(180deg)' : '', flipTo = o.flip ? 'rotateY(0deg)' : '';
   const x0 = a.x - b.w / 2, y0 = a.y - b.h / 2, x1 = b.x - b.w / 2, y1 = b.y - b.h / 2;
   const mx = (x0 + x1) / 2, my = Math.min(y0, y1) - 26 * lift;
   const kf = [];
   if (o.destroy) kf.push({ transform: `translate(${x0}px,${y0}px) scale(${s0})`, offset: 0 }, { transform: `translate(${x0 - 3}px,${y0}px) scale(${s0}) rotate(-3deg)`, offset: .08 }, { transform: `translate(${x0 + 3}px,${y0}px) scale(${s0}) rotate(3deg)`, offset: .16 }, { transform: `translate(${x0}px,${y0}px) scale(${s0})`, offset: .24 });
   else kf.push({ transform: `translate(${x0}px,${y0}px) scale(${s0}) rotate(${o.fromRot || 0}deg) ${flipFrom}`, offset: 0 });
-  if (o.flip) kf.push({ transform: `translate(${(x0 + mx) / 2}px,${(y0 + my) / 2 - 8}px) scale(${(s0 + lift) / 2}) rotate(${rot / 4}deg) rotateY(140deg)`, offset: .25 });
-  kf.push({ transform: `translate(${mx}px,${my}px) scale(${lift}) rotate(${rot / 2}deg) ${o.flip ? 'rotateY(60deg)' : ''}`, offset: o.destroy ? .6 : .5 });
+  if (o.flip) kf.push({ transform: `translate(${(x0 + mx) / 2}px,${(y0 + my) / 2 - 8}px) scale(${(s0 + lift) / 2}) rotate(${rot / 4}deg) rotateY(180deg)`, offset: .22 });
+  kf.push({ transform: `translate(${mx}px,${my}px) scale(${lift}) rotate(${rot / 2}deg) ${o.flip ? 'rotateY(0deg)' : ''}`, offset: o.destroy ? .6 : o.flip ? .55 : .5 });
   kf.push({ transform: `translate(${x1}px,${y1}px) scale(${o.shrink ?? 1}) rotate(${rot}deg) ${flipTo}`, opacity: o.fade ? 0 : 1, offset: 1 });
-  const an = anim(g, kf, { duration: dur, delay: o.delay || 0, easing: 'cubic-bezier(.3,.6,.2,1)' });
+  const an = anim(g, kf, { duration: dur, delay: o.delay || 0, easing: 'cubic-bezier(.33,.7,.24,1)' });
   if (o.destroy) { const fl = document.createElement('i'); fl.className = 'flash-red'; g.appendChild(fl); }
   if (o.banish) g.classList.add('banish');
   an.finished.then(() => g.remove(), () => g.remove());
@@ -205,7 +213,9 @@ function attack(root, it, me) {
 // joue la liste ; la promesse se résout quand tout est fini (ou au plus tard après 5 s)
 export function play(list, pre, root, me, speed = 1) {
   if (!list.length) return Promise.resolve();
-  const reduce = rm(); let t = 0, end = 0; const sp = reduce ? 0 : speed * (hurried ? .25 : 1);
+  const reduce = rm(); let t = 0, end = 0; const sp = reduce ? 0 : speed * (hurried ? .25 : 1); FK = speed;
+  // plusieurs cartes à la fois : elles partent l'une après l'autre, un peu plus serrées quand il y en a beaucoup
+  const nMoves = list.filter(x => x.k === 'move' && !x.conv).length; const GAP = nMoves <= 2 ? 460 : nMoves <= 5 ? 340 : nMoves <= 9 ? 240 : 170;
   const at = (ms, fn) => { const d = t; setTimeout(() => { if (root.isConnected) fn(); }, d * sp); return d; };
   const conv = new Set(list.filter(x => x.conv).map(x => x.conv));
   const massDestroy = list.filter(x => x.k === 'move' && x.destroy).length >= 3; if (massDestroy && !reduce) sfx('mass_destroy');
@@ -215,36 +225,39 @@ export function play(list, pre, root, me, speed = 1) {
     if (reduce) { soundOnly(it); if (it.k === 'atk') { const el = root.querySelector(it.to ? `[data-zone="${it.to}"]` : (it.side === me ? '.slp.o' : '.slp:not(.o)')); el?.classList.add('hitme'); setTimeout(() => el?.classList.remove('hitme'), 400); } return; }
     if (it.k === 'draw') {
       const els = it.p === me ? myDrawn(root, it) : oppDrawn(root, it); trace(it, a, els[0]);
-      els.forEach((el, j) => { const b = box(el); const d = t + j * 160; if (!el.classList.contains('tmini')) hide(el, (d + 760) * sp); setTimeout(() => { sfx('card_draw'); fly(a, b, { code: it.codes[j], back: !it.codes[j], flip: !!it.codes[j], dur: 720, lift: 1.25 }); }, d * sp); });
-      t += 160 * els.length + 200; end = Math.max(end, t + 500);
+      const deckEl = spot(root, me, it.p, LOC.DECK, -1, it.own); const DD = 860, DG = els.length > 3 ? 220 : 320;
+      els.forEach((el, j) => { const b = geo(el); const d = t + j * DG; const mini = el.classList.contains('tmini'); if (!mini) hide(el, (d + DD) * sp + 20); setTimeout(() => { sfx('card_draw'); pulse(deckEl?.querySelector('.scd') || deckEl, 1.06, 240); fly(a, b, { code: it.codes[j], back: !it.codes[j], flip: !!it.codes[j], dur: DD, lift: 1.3, rot: b.rot || 0 }); }, d * sp); setTimeout(() => pulse(el, mini ? 1.1 : 1.05, 260), (d + DD) * sp); });
+      t += DG * els.length + 360; end = Math.max(end, t + DD - DG + 120);
     } else if (it.k === 'move') {
       const [tc, tl, ts] = it.to; let dest = isField(tl) ? root.querySelector(`[data-zone="${key(tc, tl, ts)}"]`) : spot(root, me, tc, tl, ts, it.own);
       if (it.conv) dest = root.querySelector(`[data-zone="${it.conv}"]`);
-      const b = box(dest); trace(it, a, dest); if (!a || !b) return;
+      const b = tl === LOC.HAND ? geo(dest) : box(dest); trace(it, a, dest); if (!a || !b) return;
       const real = dest.classList.contains('tmini') ? null : isField(tl) && !it.conv && !it.overlay ? dest.querySelector('.scd') : tl === LOC.HAND ? dest : null;
       const toGy = tl === LOC.GRAVE, toBan = tl === LOC.REMOVED;
       const isSum = !!it.sum && !it.conv;
       const start = isSum && conv.has(key(tc, tl, ts)) ? Math.max(t, matEnd) : t;
-      const dur = it.conv ? 560 : toGy || toBan ? 640 : isSum ? 560 : 600;
-      const o = { code: it.code, back: it.down || !it.code, dur, rot: toGy ? 14 : toBan ? -10 : 0, destroy: !!it.destroy, banish: toBan, fade: !!it.conv || toBan, shrink: it.conv ? .35 : toBan ? .7 : 1, lift: isSum ? 1.45 : 1.2, delay: 0 };
+      const dur = it.conv ? 600 : toGy || toBan ? 760 : isSum ? 640 : 720;
+      const o = { code: it.code, back: it.down || !it.code, dur, rot: toGy ? 14 : toBan ? -10 : (b.rot || 0), destroy: !!it.destroy, banish: toBan, fade: !!it.conv || toBan, shrink: it.conv ? .35 : toBan ? .7 : 1, lift: isSum ? 1.45 : 1.2, delay: 0 };
       if (real) hide(real, (start + dur + (it.destroy ? 260 : 0)) * sp + 30);
       const pileTop = (toGy || toBan) ? dest.querySelector(':scope > .scd') : null; if (pileTop) hide(pileTop, (start + dur) * sp + 30);
       if (tl === LOC.MZONE && it.def && !it.conv && !it.overlay) { o.rot = 90; o.shrink = .86; }
       if (it.fdef) o.fromRot = 90;
       const ev = massDestroy && it.destroy ? null : moveSfx(it); if (ev) { const imp = IMPACT[ev]; const when = imp != null ? Math.max(0, start + dur - imp * 1000) : start; setTimeout(() => sfx(ev), when * sp); }
-      setTimeout(() => { unstand(it); fly(a, b, o); }, start * sp);
+      const fl0 = it.from[1]; const srcPile = !isField(fl0) && fl0 !== LOC.HAND ? spot(root, me, ...it.from, it.own) : null;
+      setTimeout(() => { unstand(it); pulse(srcPile?.querySelector(':scope > .scd') || srcPile, 1.05, 220); fly(a, b, o); }, start * sp);
+      if (!isField(tl) && !it.conv) setTimeout(() => pulse(dest, dest.classList.contains('tmini') ? 1.1 : 1.07, 280), (start + dur) * sp);
       if (isSum) setTimeout(() => { burst(b, SUMC[it.sum] || '#f0cf7f', ['ritual', 'fusion', 'synchro', 'xyz', 'link'].includes(it.sum)); if (real) { const base = tl === LOC.MZONE && it.def ? 'rotate(90deg) scale(.86)' : ''; anim(real, [{ transform: `${base} translateZ(30px) scale(1.18)` }, { transform: `${base} translateZ(0) scale(.96)`, offset: .7 }, { transform: base || 'none' }], { duration: 380, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'none' }); } }, (start + dur) * sp);
       if (it.conv) matEnd = Math.max(matEnd, start + dur);
-      t = start + (it.conv ? 90 : 220); end = Math.max(end, start + dur + (isSum ? 400 : 0));
+      t = start + (it.conv ? 120 : GAP); end = Math.max(end, start + dur + (isSum ? 420 : 140));
     } else if (it.k === 'pos' || it.k === 'flip') {
       at(0, () => { const c = root.querySelector(`[data-zone="${it.at}"] .scd`); sfx(it.k === 'flip' ? 'card_flip_up' : it.down ? 'card_flip_down' : 'card_move'); if (!c) return;
-        if (it.k === 'flip') anim(c, [{ transform: 'rotateY(180deg) translateZ(20px)' }, { transform: 'rotateY(90deg) translateZ(30px) scale(1.15)' }, { transform: 'none' }], { duration: 520, easing: 'ease-out', fill: 'none' });
+        if (it.k === 'flip') { const t0 = getComputedStyle(c).transform, bs = t0 && t0 !== 'none' ? ' ' + t0 : ''; anim(c, [{ transform: 'rotateY(180deg) translateZ(20px)' + bs }, { transform: 'rotateY(90deg) translateZ(30px) scale(1.15)' + bs }, { transform: bs || 'none' }], { duration: 520, easing: 'ease-out', fill: 'none' }); }
         else anim(c, [{ transform: `rotate(${it.def ? 0 : 90}deg) translateZ(14px)` }, { transform: `rotate(${it.def ? 90 : 0}deg) scale(${it.def ? .86 : 1})` }], { duration: 420, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'none' }); });
       t += 260; end = Math.max(end, t + 300);
     } else if (it.k === 'act') {
       { const fr = frame(it.code); sfx(/spell/.test(fr) ? 'act_spell' : /trap/.test(fr) ? 'act_trap' : 'act_effect'); }
       if (it.hand) { at(0, () => { const b = box(root.querySelector('.sboard')); if (!a || !b) return; const w = b.w * .3; const g = { x: b.x, y: b.y, w, h: w / .69 }; fly(a, g, { code: it.code, dur: 700, lift: 1.2, fade: false }); setTimeout(() => burst(g, '#ffffff', true), 650 * sp); }); t += 900; }
-      else at(0, () => { const c = root.querySelector(`[data-zone="${it.at}"] .scd`); if (!c) return; c.classList.add('lifting'); anim(c, [{ transform: 'translateZ(0)' }, { transform: 'translateY(-12px) translateZ(34px) scale(1.16)', offset: .35 }, { transform: 'translateY(-14px) translateZ(36px) scale(1.16)', offset: .7 }, { transform: 'none' }], { duration: 1000, easing: 'ease-in-out', fill: 'none' }).finished.then(() => c.classList.remove('lifting'), () => c.classList.remove('lifting')); }), t += 700;
+      else at(0, () => { const c = root.querySelector(`[data-zone="${it.at}"] .scd`); if (!c) return; c.classList.add('lifting'); const t0 = getComputedStyle(c).transform, bs = t0 && t0 !== 'none' ? ' ' + t0 : ''; anim(c, [{ transform: 'translateZ(0)' + bs }, { transform: 'translateY(-12px) translateZ(34px) scale(1.16)' + bs, offset: .35 }, { transform: 'translateY(-14px) translateZ(36px) scale(1.16)' + bs, offset: .7 }, { transform: bs || 'none' }], { duration: 1000, easing: 'ease-in-out', fill: 'none' }).finished.then(() => c.classList.remove('lifting'), () => c.classList.remove('lifting')); }), t += 700;
       end = Math.max(end, t + 300);
     } else if (it.k === 'atk') { const d = at(0, () => attack(root, it, me)); t = d + 950; end = Math.max(end, t); }
     else if (it.k === 'reveal') {
@@ -259,7 +272,7 @@ export function play(list, pre, root, me, speed = 1) {
     }
   });
   if (reduce) return new Promise(r => setTimeout(r, 120));
-  return timer(Math.min(end, 5000) * (hurried ? .25 : 1) * speed);
+  return timer(Math.min(end + 120, 9000) * (hurried ? .25 : 1) * speed); // petite respiration avant la scène suivante
 }
 // attente qui raccourcit quand on touche l'écran
 function timer(ms) {

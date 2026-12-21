@@ -501,10 +501,17 @@ function mdStats(c, code) { const d = S.cards.get(+code); const lk = d?.linkval;
 const oppMay = () => { if (!land1()) return false; const t = T(); return (G.thinking && [t.SELECT_CHAIN, t.SELECT_EFFECTYN].includes(G.thinkT)) || (G.rask && G.rask.ask?.type === t.SELECT_CHAIN && G.rask.ask.selects?.length); };
 const land1 = () => G && matchMedia('(orientation:landscape)').matches; // 1v1 et 2v2 en paysage
 // panneau de détail à gauche (comme Master Duel) : la carte touchée, son niveau, ATK/DEF, type et texte
+// effets activables maintenant : surlignés en jaune dans le texte du détail
+function detFx(code, desc) {
+  let t = esc(desc); if (!G.menu || !G.ask) return t;
+  const subs = (actionsFor(G.ask)[G.menu] || []).filter(a => +a.code === +code && a.sub).map(a => esc(a.sub.replace(/…$/, '')).trim()).filter(x => x.length > 8);
+  for (const sb of subs) { const i = t.indexOf(sb); if (i >= 0) t = t.slice(0, i) + '<mark class="dfx">' + sb + '</mark>' + t.slice(i + sb.length); }
+  return t;
+}
 function detPanel() {
   const code = G.pop || G.det; if (!code) return ''; // la carte que l'adversaire vient de jouer s'affiche ici (comme Master Duel)
   const c = S.cards.get(+code); const mon = c && /Monstre/.test(typeLine(c));
-  return `<aside class="sdet" aria-label="Détail de ${esc(nameOf(code))}"><button class="sdet-x" data-g="detx" aria-label="Fermer le détail">✕</button><div class="sdet-h">${esc(nameOf(code))}</div><div class="sdet-top"><button class="sdet-img" data-read="${code}" aria-label="Lire la carte en grand"><img src="${img(code)}" alt=""></button><div class="sdet-st">${mon && c.linkval ? `<span>LINK-${c.linkval}</span>` : mon && c.level ? `<span><i class="st">★</i>${c.level}</span>` : ''}${mon ? `<span><i>ATK</i>${c.atk ?? '?'}</span>${c.linkval ? '' : `<span><i>DEF</i>${c.def ?? '?'}</span>`}` : ''}</div></div><div class="sdet-ty">[${esc(c ? typeLine(c) : '')}]</div><div class="sdet-tx">${esc(c?.desc || '')}</div></aside>`;
+  return `<aside class="sdet" aria-label="Détail de ${esc(nameOf(code))}"><button class="sdet-x" data-g="detx" aria-label="Fermer le détail">✕</button><div class="sdet-h">${esc(nameOf(code))}</div><div class="sdet-top"><button class="sdet-img" data-read="${code}" aria-label="Lire la carte en grand"><img src="${img(code)}" alt=""></button><div class="sdet-st">${mon && c.linkval ? `<span>LINK-${c.linkval}</span>` : mon && c.level ? `<span><i class="st">★</i>${c.level}</span>` : ''}${mon ? `<span><i>ATK</i>${c.atk ?? '?'}</span>${c.linkval ? '' : `<span><i>DEF</i>${c.def ?? '?'}</span>`}` : ''}</div></div><div class="sdet-ty">[${esc(c ? typeLine(c) : '')}]</div><div class="sdet-tx">${detFx(code, c?.desc || '')}</div></aside>`;
 }
 function cardEl(c, k, acts, opts = {}) {
   if (!c) return '';

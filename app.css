@@ -1882,3 +1882,4 @@ body:has(#sheet) .chain-ov .ch-res,body:has(#presov) .chain-ov .ch-res{opacity:0
   #sim.tagm.tagm .slog{left:var(--sl)!important;right:auto!important;transform:none!important;text-align:left!important;justify-content:flex-start!important}
   #sim.tagm.tagm .sbar.bot{max-width:min(270px,34vw)!important}
 }
+.sdet-tx mark.dfx{background:rgba(255,214,80,.28);color:#fff3c4;border-radius:3px;padding:0 2px;box-shadow:0 0 0 1px rgba(255,214,80,.45)}

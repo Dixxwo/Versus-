@@ -159,7 +159,7 @@ R.simplay = {
   full: true,
   html: () => G ? `<div class="sim" id="sim"></div>` : `<div class="sim"><div class="onl-load" style="margin:auto">Aucune partie en cours</div></div>`,
   leave: () => { document.body.classList.remove('in-duel'); document.getElementById('chainov')?.remove(); document.getElementById('mdask')?.remove(); document.getElementById('rotwait')?.remove(); landUnlock(); stopMusic(1.2, true); },
-  mount: () => { if (!G) { setTimeout(() => go('#/sim'), 300); return; } document.body.classList.add('in-duel'); landLock(); preload(['cards', 'combat', 'effects', 'summons']); if (!G.started && !G.tag && matchMedia('(orientation:portrait)').matches) return rotWait(R.simplay.mount); if (!G.started) { G.started = true; G.startLp = Math.max(...[0, 1].map(p => G.duel.lp[p] < 999999 ? G.duel.lp[p] : 0)) || 8000; if (G.mode === 'ai' || G.mode === 'train') sfx('duel_start'); } setTimeout(() => duelMusic(), 400); const el = document.getElementById('sim') || document.getElementById('app').appendChild(Object.assign(document.createElement('div'), { className: 'sim', id: 'sim' })); el.innerHTML = ''; draw(); if (G.mode !== 'guest') pump(); }
+  mount: () => { if (!G) { setTimeout(() => go('#/sim'), 300); return; } document.body.classList.add('in-duel'); landLock(); preload(['cards', 'combat', 'effects', 'summons']); if (!G.started && matchMedia('(orientation:portrait)').matches) return rotWait(R.simplay.mount); if (!G.started) { G.started = true; G.startLp = Math.max(...[0, 1].map(p => G.duel.lp[p] < 999999 ? G.duel.lp[p] : 0)) || 8000; if (G.mode === 'ai' || G.mode === 'train') sfx('duel_start'); } setTimeout(() => duelMusic(), 400); const el = document.getElementById('sim') || document.getElementById('app').appendChild(Object.assign(document.createElement('div'), { className: 'sim', id: 'sim' })); el.innerHTML = ''; draw(); if (G.mode !== 'guest') pump(); }
 };
 
 const L = () => getO().OcgLocation, P = () => getO().OcgPosition, T = () => getO().OcgMessageType, RT = () => getO().OcgResponseType;
@@ -223,7 +223,7 @@ function chainMarks() {
   root.querySelectorAll('.cmk').forEach(x => x.remove()); root.querySelectorAll('.chn-on').forEach(x => x.classList.remove('chn-on', 'chn-b', 'chn-r'));
   if (!land1()) return; const used = new Set();
   (G.chain || []).forEach((l, i) => { if (l.st === 'done' || l.st === 'neg') return;
-    const c = [...root.querySelectorAll(`.sboard .scd[data-code="${l.code}"]`)].find(x => !used.has(x) && x.closest('.sz')?.classList.contains('o') === (l.ctrl !== G.me)); if (!c) return;
+    const c = [...root.querySelectorAll(`.sboard .scd[data-code="${l.code}"]`)].find(x => !used.has(x) && x.offsetParent && x.closest('.sz')?.classList.contains('o') === (l.ctrl !== G.me)); if (!c) return;
     used.add(c); c.classList.add('chn-on', l.ctrl === G.me ? 'chn-b' : 'chn-r'); c.insertAdjacentHTML('beforeend', `<span class="cmk ${l.ctrl === G.me ? 'b' : 'r'}" aria-hidden="true">${i + 1}</span>`); });
 }
 function renderChain(fresh) {
@@ -499,7 +499,7 @@ function slideHand(el, before) {
 // Master Duel : ATK/DEF sous la carte et niveau (étoile) sur la carte
 function mdStats(c, code) { const d = S.cards.get(+code); const lk = d?.linkval; const lv = c.level || d?.level || 0; const rk = /XYZ/i.test(d?.type || ''); return `<span class="sad num"><b>${c.attack ?? ''}</b>${lk ? `<small>/LINK-${lk}</small>` : `<small>/${c.defense ?? ''}</small>`}</span>${lk || !lv ? '' : `<span class="slv${rk ? ' rk' : ''}">${lv}</span>`}`; }
 const oppMay = () => { if (!land1()) return false; const t = T(); return (G.thinking && [t.SELECT_CHAIN, t.SELECT_EFFECTYN].includes(G.thinkT)) || (G.rask && G.rask.ask?.type === t.SELECT_CHAIN && G.rask.ask.selects?.length); };
-const land1 = () => G && !G.tag && matchMedia('(orientation:landscape)').matches;
+const land1 = () => G && matchMedia('(orientation:landscape)').matches; // 1v1 et 2v2 en paysage
 // panneau de détail à gauche (comme Master Duel) : la carte touchée, son niveau, ATK/DEF, type et texte
 function detPanel() {
   const code = G.pop || G.det; if (!code) return ''; // la carte que l'adversaire vient de jouer s'affiche ici (comme Master Duel)
@@ -760,7 +760,7 @@ function drawTag(el) {
     const rows = [[so, ai, 's', [4, 3, 2, 1, 0]], [so, ai, 'm', [4, 3, 2, 1, 0]], [sm, me, 'm', [0, 1, 2, 3, 4]], [sm, me, 's', [0, 1, 2, 3, 4]]].map(([sd, p, k, ix]) => `<span>${ix.map(i => cell(sd, p, k, i)).join('')}</span>`).join('');
     if (md !== MYD()) hot ||= sm.hand.some(c => acts[key(me, L().HAND, c._i)]);
     hot ||= [L().GRAVE, L().REMOVED, L().EXTRA].some(loc => Object.keys(acts).some(k => k.startsWith(me + ':' + loc + ':') && ownerAt(me, loc, +k.split(':')[2]) === sm.own));
-    return { hot, html: `<button class="tmini ${hot ? 'hot' : ''}" data-g="tv${md}" aria-label="Voir le terrain de ${tagLab(me, md)} face à ${tagLab(ai, 1 - md)}"><small>${tagLab(ai, 1 - md)}</small>${rows}<small>${tagLab(me, md)}</small></button>` };
+    return { hot, html: `<button class="tmini ${hot ? 'hot' : ''}" data-g="tv${md}" aria-label="Voir le terrain de ${esc(tagName(me, md))} face à ${esc(tagName(ai, 1 - md))}"><small class="o">${esc(tagName(ai, 1 - md))}</small>${rows}<small>${esc(tagName(me, md))}</small><em class="tgo">Toucher pour y aller ›</em></button>` };
   };
   const other = 1 - G.tv, mm = mini(other);
   const ph = PH[d.phase] || ''; const myTurn = d.turnPlayer === me; const meNow = myTurn && tagActive(me) === MYD();
@@ -776,12 +776,15 @@ function drawTag(el) {
   el.innerHTML = `
     <div class="sbar top"><span class="medal" style="width:34px;height:34px;font-size:12px;background:radial-gradient(circle at 35% 30%,#f6c3c8,#a3323f 50%,#4a0f16)">2</span><div class="grow" style="min-width:0"><b class="ell">Équipe adverse</b><div class="mini"><span>${tagLab(ai, 0)} ${esc(tagName(ai, 0))}</span><span>${tagLab(ai, 1)} ${esc(tagName(ai, 1))}</span></div></div><div class="slp o num ${G.hit === ai ? 'hit' : ''}">${d.lp[ai]}</div></div>
     <div class="tsel"><button class="tsa" data-g="tvp" aria-label="Autre terrain">‹</button><div class="tsw" role="tablist">${[MYD(), 1 - MYD()].map(v => `<button role="tab" aria-selected="${v === G.tv}" class="${v === G.tv ? 'on' : ''}" data-g="tv${v}">${v !== MYD() ? 'Terrain de ' + tagLab(me, v) : 'Mon terrain'}${turnOn(v) ? ' <i class="dot" aria-label="on y joue"></i>' : ''}</button>`).join('')}</div><button class="tsa" data-g="tvn" aria-label="Autre terrain">›</button><button class="tfol ${G.follow ? 'on' : ''}" data-g="follow" aria-pressed="${!!G.follow}">👁 Suivre</button><button class="tfol thand" data-g="hands" aria-pressed="${!!G.noHands}" aria-label="${G.noHands ? 'Montrer les mains' : 'Masquer les mains'}">🂠 ${G.noHands ? 'Montrer' : 'Masquer'} les mains</button></div>
-    ${mm.hot ? `<button class="tband" data-g="tv${other}">🎯 Choix possible sur le terrain de ${tagLab(me, other)} · voir ›</button>` : ''}
+    ${mm.hot ? `<button class="tband" data-g="tv${other}">🎯 Choix possible sur le terrain de ${esc(tagName(me, other))} · voir ›</button>` : ''}
     <div class="slog" aria-live="polite">${G.rask || G.thinking ? `<span class="spin"></span> ${esc(G.thinker || G.oppName)} ${G.rask?.many ? 'réfléchissent' : 'réfléchit'}…` : G.waitTeam ? esc(G.waitTeam) : esc(lastLine)}</div>
     <div class="tboards">${[G.tv, other].map(board).join('')}${mm.html}</div>
     <div class="sphase">${['PIOCHE', 'STANDBY', 'MAIN 1', 'COMBAT', 'MAIN 2', 'FIN'].map(p => `<span class="${p === ph ? 'on' : ''}">${p}</span>`).join('')}</div>
     <div class="sglob">${G.ask && ![T().SELECT_IDLECMD, T().SELECT_BATTLECMD].includes(G.ask.type) ? '<button class="pg sm" data-g="reopen">⚡ Répondre</button>' : ''}${!meNow && !G.ask ? `<span class="sb">Tour de ${esc(who)}…</span>` : ''}</div>
     ${phaseBtn(ph, meNow || myTurn, global, meNow ? 'TON TOUR' : myTurn ? 'TOUR DE ' + tagLab(me, 1 - MYD()) : 'ADVERSE')}
+    ${detPanel()}<div class="sbtns"><button class="sbt" data-g="askm" aria-label="Me proposer de répondre"><b>${(S.data.settings?.simAsk || 'all') === 'all' ? 'ON' : 'AUTO'}</b><small>Réponses</small></button><button class="sbt" data-g="log" aria-label="Journal du duel"><b>📜</b><small>Journal</small></button><button class="sbt" data-g="menu" aria-label="Menu du duel"><b>☰</b><small>Menu</small></button></div>
+    <div class="tcur" aria-live="polite"><b>${esc(tagName(me, G.tv))}</b><i>contre</i><b class="o">${esc(tagName(ai, 1 - G.tv))}</b></div>
+    <div class="rotq" role="alert"><i aria-hidden="true">📱</i><b>Tourne ton téléphone</b><span>Le duel se joue en paysage</span></div>
     <div class="shand">${fan(myHand)}</div>
     <div class="sbar bot">${avatar(null, 34)}<div class="grow" style="min-width:0"><b class="ell">Ton équipe</b><div class="mini"><span>${tagLab(me, 0)} ${esc(tagName(me, 0))}</span><span>${tagLab(me, 1)} ${esc(tagName(me, 1))}</span><span>Tour ${d.turn}</span></div></div><div class="slp num ${G.hit === me ? 'hit' : ''}">${d.lp[me]}</div><button class="ib sm smenu" data-g="menu" aria-label="Menu du duel">☰</button></div>
     ${G.menu ? menuHtml() : ''}${G.pop ? `<button class="spop" data-popv="${G.pop}" aria-label="Carte jouée par l’adversaire : ${esc(nameOf(G.pop))}"><img src="${img(G.pop, true)}" data-yc="${G.pop}" alt=""><span class="ell">${esc(nameOf(G.pop))}</span></button>` : ''}`;
@@ -814,7 +817,7 @@ function mdMenu(acts, code) {
 // Master Duel : écran « VS » au début du duel (un toucher le passe)
 function vsIntro() {
   const el = document.createElement('div'); el.className = 'mdvs'; el.setAttribute('role', 'status');
-  const me = esc(G.myName || S.data.profile.pseudo || 'Toi'), op = esc(G.mode === 'ai' ? 'IA ' + LV[G.level] : G.oppName || 'Adversaire');
+  const me = esc(G.tag ? tagName(G.me, 0) + ' & ' + tagName(G.me, 1) : G.myName || S.data.profile.pseudo || 'Toi'), op = esc(G.tag ? tagName(G.ai, 0) + ' & ' + tagName(G.ai, 1) : G.mode === 'ai' ? 'IA ' + LV[G.level] : G.oppName || 'Adversaire');
   el.innerHTML = `<div class="mdvs-s me"><div class="mdvs-av">${avatar(null, 64)}</div><b>${me}</b><small>LP ${G.duel.lp[G.me]}</small></div><div class="mdvs-x" aria-label="contre">VS</div><div class="mdvs-s op"><div class="mdvs-av">${G.oppAv || `<span class="medal" style="width:64px;height:64px;font-size:22px;background:radial-gradient(circle at 35% 30%,#f6c3c8,#a3323f 50%,#4a0f16)">IA</span>`}</div><b>${op}</b><small>LP ${G.duel.lp[G.ai]}</small></div>`;
   const out = () => { if (!el.isConnected) return; el.classList.add('out'); setTimeout(() => el.remove(), 320); };
   el.addEventListener('pointerdown', out); document.body.appendChild(el); setTimeout(out, matchMedia('(prefers-reduced-motion:reduce)').matches ? 1200 : 1900);
@@ -983,12 +986,13 @@ function askNow(m) {
 function mdAsk(m) {
   const t = T(), r = RT(); document.getElementById('mdask')?.remove();
   const ch = m.type === t.SELECT_CHAIN, yn = m.type === t.SELECT_YESNO;
-  const list = ch ? m.selects.map((c, i) => ({ c, i })) : [{ c: { code: m.code || Number(BigInt(m.description || 0) >> 20n), description: m.description, location: 0 }, i: 0 }];
+  const solo = G.tag && G.mode !== 'ai', own = G.tag ? G.me + 2 * MYD() : 0;
+  const list = ch ? m.selects.map((c, i) => ({ c, i })).filter(({ c }) => { const o = solo ? ownerAt(c.controller, c.location, c.sequence) : null; return o == null || o === own; }) : [{ c: { code: m.code || Number(BigInt(m.description || 0) >> 20n), description: m.description, location: 0 }, i: 0 }];
   const cx = G.ctx || {}; const last = (G.chain || []).at(-1);
   const q = ch ? (last ? `L’effet de « <em>${esc(nameOf(last.code))}</em> » est activé.<br>Voulez-vous <span class="b">chaîner</span> une autre carte ou un autre effet ?` : cx.who === 'opp' && cx.text ? `${esc(cx.text)}.<br>Voulez-vous activer une carte ou un effet ?` : 'Voulez-vous activer une carte ou un effet ?')
     : esc(frDesc(m.description) || (m.type === t.SELECT_EFFECTYN ? `Activer l’effet de « ${nameOf(list[0].c.code)} » ?` : 'Confirmer ?'));
   const row = it => { const code = it.c.code, d = S.cards.get(+code); const fx = fxText(it.c.description, code) || d?.desc || ''; return `<div class="mdrow"><button class="mdth" data-read="${code}" aria-label="Lire « ${esc(nameOf(code))} » en grand"><img src="${img(code)}" alt="">${d?.level && !d.linkval ? `<span class="lv">★${d.level}</span>` : ''}</button><div class="mdtx"><b>${esc(nameOf(code))}</b><i>${d ? '[' + esc(typeLine(d)) + ']' : ''}${it.c.location ? ' · ' + (it.c.location === 2 ? 'dans ta main' : locFr(it.c.location)) : ''}</i><p>${esc(fx)}</p></div></div>`; };
-  const multi = ch && list.length > 1; let sel = 0;
+  if (ch && !list.length) return; const multi = ch && list.length > 1; let sel = 0;
   const strip = () => `<div class="mdcards"><button class="mdar" data-ar="-1" aria-label="Cartes précédentes">‹</button><div class="mdstrip">${list.map(it => `<button class="mdc ${it.i === sel ? 'on' : ''}" data-s="${it.i}" aria-pressed="${it.i === sel}" aria-label="${esc(nameOf(it.c.code))}, ${locFr(it.c.location)}"><img src="${img(it.c.code)}" alt=""><span class="ck">${it.i === sel ? '✓' : ''}</span><small>${locFr(it.c.location)}</small></button>`).join('')}</div><button class="mdar" data-ar="1" aria-label="Cartes suivantes">›</button></div>`;
   const el = document.createElement('div'); el.id = 'mdask'; el.className = 'mdask' + (multi ? ' multi' : ''); el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Répondre');
   el.innerHTML = `<i class="mdlt me" aria-hidden="true"></i><div class="mdpan"><button class="mdfold" data-fold aria-label="Réduire ou ouvrir la fenêtre">▾</button><div class="mdq">${q}</div><div class="mdbody">${multi ? strip() : row(list[0])}</div><div class="mdbt">${ch && m.forced ? '' : `<button class="mdno" data-pass><span>${yn ? 'NON' : 'ANNULER'}</span></button>`}<button class="mdyes" data-go>${yn ? 'OUI' : 'ACTIVER L’EFFET'}</button></div></div>`;
@@ -1010,7 +1014,7 @@ function pickCards(m) {
   const min = m.type === t.SELECT_SUM ? 1 : m.min, max = m.type === t.SELECT_SUM ? list.length : m.max;
   if (m.type !== t.SELECT_SUM && min > 0 && list.length === min) chosen = list.map((_, i) => i); // pas de vrai choix : la carte est déjà prise, il reste à valider
   const hint = m.type === t.SELECT_TRIBUTE ? 'Choisis les monstres à Sacrifier' : m.type === t.SELECT_SUM ? `Choisis des cartes pour un total de ${m.amount}` : 'Choisis ' + (min === max ? min : min + ' à ' + max) + ' carte' + (max > 1 ? 's' : '');
-  const el = askSheet(`${askSource()}<div class="gt h2 center" style="margin-bottom:4px">${hint}</div><p class="sb center" style="margin:0 0 10px" id="pkc">0 / ${max}</p><div class="pick-grid">${list.map((c, i) => `<div class="pick-w"><button class="pick ${chosen.includes(i) ? 'on' : ''}" data-i="${i}" ${c.must ? 'disabled' : ''}><img src="${img(c.code)}" alt=""><span class="ell">${esc(nameOf(c.code))}</span><small>${c.controller === G.me ? '' : 'Adv. · '}${locFr(c.location)}</small></button>${readBtn(c.code)}</div>`).join('')}</div><button class="pg md" data-ok style="margin-top:10px">Valider</button>${m.can_cancel ? '<button class="lnk" data-cancel style="display:block;margin:10px auto 0">Annuler</button>' : ''}`);
+  const el = askSheet(`${askSource()}<div class="gt h2 center" style="margin-bottom:4px">${hint}</div><p class="sb center" style="margin:0 0 10px" id="pkc">0 / ${max}</p><div class="pick-grid">${list.map((c, i) => `<div class="pick-w"><button class="pick ${chosen.includes(i) ? 'on' : ''}" data-i="${i}" ${c.must ? 'disabled' : ''}><img src="${img(c.code)}" alt=""><span class="ell">${esc(nameOf(c.code))}</span><small>${G.tag ? (o => o != null ? esc(tagName(c.controller, o >> 1)) + ' · ' : '')(ownerAt(c.controller, c.location, c.sequence)) : c.controller === G.me ? '' : 'Adv. · '}${locFr(c.location)}</small></button>${readBtn(c.code)}</div>`).join('')}</div><button class="pg md" data-ok style="margin-top:10px">Valider</button>${m.can_cancel ? '<button class="lnk" data-cancel style="display:block;margin:10px auto 0">Annuler</button>' : ''}`);
   const upd = () => { el.querySelectorAll('[data-i]').forEach(b => b.classList.toggle('on', chosen.includes(+b.dataset.i))); el.querySelector('#pkc').textContent = chosen.length + ' / ' + max; const ok = el.querySelector('[data-ok]'); const off = chosen.length < min; ok.classList.toggle('off', off); ok.setAttribute('aria-disabled', off); ok.style.filter = off ? 'grayscale(.85) brightness(.55)' : 'none'; ok.textContent = chosen.length < min ? (min - chosen.length > 1 ? 'Touche encore ' + (min - chosen.length) + ' cartes' : 'Touche une carte') : 'Valider'; };
   upd();
   el.addEventListener('click', e => {
@@ -1252,6 +1256,7 @@ async function onlineTag(rm, me, id) {
   if (myDeck.main.filter(hasCard).length < 20) throw new Error('Ton deck doit contenir au moins 20 cartes reconnues');
   const base = { roomId: id, tag: true, myName: me.pseudo, deckId: dk.id, deckName: dk.name, aiName: '', log: [], ask: null, prev: {}, done: false, uid: me.id, level: 'novice', oppName: 'Équipe adverse', mateName: '', oppNames: ['', ''] };
   const got = { [me.id]: myDeck }; let started = false, timer = null, gq = Promise.resolve(), gPend = 0, lastN = 0;
+  wt('Tourne ton téléphone en paysage…'); landLock(); if (!(await landReady())) return; // les 4 joueurs passent en paysage avant le début
   const net = await api.channel('sim:' + id, { broadcast: { m: async p => {
     const x = unpack(p);
     if (host) {

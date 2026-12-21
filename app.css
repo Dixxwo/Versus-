@@ -1287,3 +1287,366 @@ body:has(#sheet) .chain-ov .ch-res,body:has(#presov) .chain-ov .ch-res{opacity:0
   /* v53 : mains masquées : mêmes plateaux et mêmes noms qu'avant, juste remontés vers le milieu de l'écran */
   .tagm.noh .tb .sfield,.tagm.noh .tb .ohand{position:relative;top:-13dvh}
 }
+/* v54 (2 contre 2) : monstres en défense aussi grands qu'en attaque, zones plus écartées, plateaux un peu plus grands */
+@keyframes levdF{0%,100%{transform:rotate(90deg) translateX(3px)}50%{transform:rotate(90deg) translateX(6px)}}
+.tagm .scd.def{transform:rotate(90deg);animation-name:levdF}
+.tagm .scd.def.tgt{animation:tgtPulse .8s ease-in-out infinite,levdF 3.6s ease-in-out infinite}
+.tagm .scd.def.actg{transform:translateY(-6px) rotate(90deg) scale(1.06)!important}
+.tagm .sboard{width:min(calc(100% - 34px),47dvh,390px);gap:6px}
+.tagm .srow{column-gap:16px;row-gap:6px}
+/* mini-carte des terrains : à gauche sous le nom, plus petite, elle ne cache plus l'Extra Deck */
+.tagm .tmini{right:auto;left:8px;top:34px;transform:scale(.72);transform-origin:top left}
+@media (orientation:landscape) and (max-height:560px){
+  .tagm .sboard{width:min(100%,calc(115dvh - 241px),380px);gap:5px;padding:6px 6px 7px}
+  .tagm .srow{column-gap:10px;row-gap:5px}
+  .tagm.noh .sboard{width:min(100%,calc(95dvh - 135px),460px)}
+  /* main du coéquipier : même taille que la tienne */
+  .tagm .tb .mhand,.tagm .tb[data-tb="1"] .mhand{bottom:-82px;gap:8px}
+  .tagm .mhand .hcd{width:54px;height:80px}
+}
+@media (prefers-reduced-motion:reduce){.tagm .scd.def{animation:none}}
+/* défense (2 contre 2) : ATK / DEF écrit en entier, en bas de la carte couchée */
+.tagm .scd.def .sat{left:calc(100% - 6px);right:auto;top:50%;bottom:auto;width:145%;padding:4px 1px 1px;white-space:nowrap;transform:translate(-50%,-50%) rotate(-90deg)}
+.scd .sat b{font:inherit}.scd .sat i{font-style:normal}
+@media (orientation:landscape) and (max-height:560px){
+  /* petites zones du paysage : ATK au-dessus de DEF, sans la barre */
+  .tagm .scd.def .sat{font-size:7px;line-height:1.05;padding:2px 0 1px;white-space:normal}
+  .tagm .scd.def .sat b{display:block}.tagm .scd.def .sat i{display:none}
+}
+@media (orientation:landscape) and (max-height:560px){
+  .tagm .scd .sat{font-size:6.5px}
+  /* question « Activer cet effet ? » : carte à gauche, texte et boutons à droite, tout visible sans défiler */
+  .ask:has(> .center > .ask-img){display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr);column-gap:18px;align-items:start}
+  .ask:has(> .center > .ask-img) > *{grid-column:2}
+  .ask:has(> .center > .ask-img) > .center:first-child{grid-column:1;grid-row:1 / span 9;margin:0}
+  .ask:has(> .center > .ask-img) .ask-img{max-height:calc(100dvh - 110px);width:auto;max-width:100%}
+  .ask:has(> .center > .ask-img) .gt.h2{text-align:left;margin-top:0!important}
+  .ask:has(> .center > .ask-img) .ctx-fx.big{max-height:calc(100dvh - 215px);overflow:auto}
+  .ask:has(> .center > .ask-img) > p.center{text-align:left;margin:8px 0 10px!important}
+}
+@media (orientation:landscape) and (max-height:560px){
+  .sheet:has(> .ask > .center > .ask-img){max-width:min(720px,94vw)}
+  .ask:has(> .center > .ask-img) .ctx-fx.big{max-height:calc(100dvh - 230px)}
+}
+/* v54 : plus de fine ligne dorée autour de l'écran du duel en 1 contre 1 */
+#sim:not(.tagm)::before{display:none}
+/* v54 : 1 contre 1 en portrait : le plateau et son aura (bleue / rouge) restent entièrement dans l'écran */
+#sim:not(.tagm) .sboard{width:min(calc(100% - 34px),49dvh,372px)}
+/* v54 : 1 contre 1 aussi : zones écartées, monstres en défense aussi grands qu'en attaque, ATK / DEF en entier */
+#sim:not(.tagm) .srow{column-gap:14px}
+#sim:not(.tagm) .scd.def{transform:rotate(90deg);animation-name:levdF}
+#sim:not(.tagm) .scd.def.tgt{animation:tgtPulse .8s ease-in-out infinite,levdF 3.6s ease-in-out infinite}
+#sim:not(.tagm) .scd.def.actg{transform:translateY(-6px) rotate(90deg) scale(1.06)!important}
+#sim:not(.tagm) .scd.def .sat{left:calc(100% - 6px);right:auto;top:50%;bottom:auto;width:145%;padding:4px 1px 1px;white-space:nowrap;transform:translate(-50%,-50%) rotate(-90deg)}
+@media (prefers-reduced-motion:reduce){#sim:not(.tagm) .scd.def{animation:none}}
+/* v54 : 1 contre 1 : la main de l'adversaire (dos de cartes) aussi grande que la tienne, en éventail inversé */
+#sim:not(.tagm) .ohand{height:112px;align-items:flex-start;margin-top:0;margin-bottom:-82px;position:relative;z-index:2}
+#sim:not(.tagm) .ohand + .slog,#sim:not(.tagm) .slog:not(.me){position:relative;top:82px;z-index:3}
+#sim:not(.tagm) .ohand i{width:76px;height:111px;margin:0 -12px;border-radius:5px;transform-origin:50% 0;transform:rotate(calc(var(--r) * -1deg));background-size:auto,100% 100%}
+/* ===== v55 : 1 contre 1, arène en paysage (disposition de l'image de référence, style Versus) ===== */
+/* le duel 1 contre 1 se joue en paysage : en portrait, on demande de tourner le téléphone */
+.rotq{display:none}
+@media (orientation:portrait){
+  #sim:not(.tagm) .rotq{display:flex;position:fixed;inset:0;z-index:300;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:radial-gradient(circle at 50% 40%,#1d140a,#050302 70%);text-align:center;padding:24px}
+  #sim:not(.tagm) .rotq i{font-size:56px;font-style:normal;transform:rotate(-90deg)}
+  #sim:not(.tagm) .rotq b{font:700 20px Cinzel,serif;color:#f0cf7f}
+  #sim:not(.tagm) .rotq span{color:var(--muted);font-size:13px}
+}
+/* ===== v55 : 1 contre 1 en paysage = plateau de l'image de référence (img/arene.webp), cases du jeu posées exactement sur les cases peintes ===== */
+@media (orientation:landscape){
+  #sim:not(.tagm){--W:min(100vw,calc(100dvh * 1320 / 742));--H:calc(var(--W) * 742 / 1320);--X0:calc((100vw - var(--W)) / 2);--Y0:calc((100dvh - var(--H)) / 2);--sl:max(env(safe-area-inset-left),12px);--sr:max(env(safe-area-inset-right),12px);background:#050302 url(img/arene-fond.webp) center/cover no-repeat}
+  #sim:not(.tagm) .sfield{position:absolute;left:var(--X0);top:var(--Y0);width:var(--W);height:var(--H);right:auto;bottom:auto;padding:0;margin:0;perspective:none;background:url(img/arene.webp) 0 0/100% 100% no-repeat;z-index:1;-webkit-mask-image:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent),linear-gradient(180deg,transparent,#000 4%,#000 96%,transparent);-webkit-mask-composite:source-in;mask-image:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent),linear-gradient(180deg,transparent,#000 4%,#000 96%,transparent);mask-composite:intersect}
+  #sim:not(.tagm) .sboard{position:absolute;inset:0;display:block;width:auto;height:auto;margin:0;padding:0;transform:none;background:none;box-shadow:none;border:0}
+  #sim:not(.tagm) .sboard::before,#sim:not(.tagm) .sboard::after,#sim:not(.tagm) .sslab{display:none!important}
+  #sim:not(.tagm) .srow{display:contents}
+  #sim:not(.tagm) .srow .sz{position:absolute;aspect-ratio:auto;margin:0;border:0;outline:0;background:none;box-shadow:none;border-radius:6px;transform:none;overflow:visible}
+  #sim:not(.tagm) .srow .sz::before,#sim:not(.tagm) .srow .sz::after{display:none}
+  #sim:not(.tagm) .srow .sz.none{display:none}
+  #sim:not(.tagm) .srow .sz>b{display:none}
+  /* la carte garde ses vraies proportions, centrée dans la case peinte */
+  #sim:not(.tagm) .srow .sz:not(.pile)>.scd{position:relative;inset:auto;height:90%;width:auto;aspect-ratio:.69}
+  #sim:not(.tagm) .srow .sz.pickz,#sim:not(.tagm) .srow .sz.can{box-shadow:inset 0 0 0 2px #f3d27a,0 0 16px rgba(243,210,122,.55)}
+  /* Deck et Extra Deck : piles peintes du décor, le nombre de cartes dessus ; pile vide = emplacement assombri */
+  #sim:not(.tagm) .srow .sz.pile{z-index:3}
+  #sim:not(.tagm) .srow .sz.pile.pk1>.scd,#sim:not(.tagm) .srow .sz.pile.pk64>.scd{display:none}
+  #sim:not(.tagm) .srow .sz.pile em{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:700 clamp(12px,calc(var(--W) * .021),26px) Cinzel,serif;color:#fff6e0;text-shadow:0 1px 3px #000,0 0 8px rgba(0,0,0,.9);background:none;box-shadow:none;padding:0;transform:none}
+  #sim:not(.tagm) .srow .sz.pile.pk1[aria-label$=': 0'],#sim:not(.tagm) .srow .sz.pile.pk64[aria-label$=': 0']{background:rgba(5,4,3,.82);box-shadow:inset 0 0 0 1px rgba(240,207,127,.35)}
+  /* Cimetière et bannies : médaillons peints ; la dernière carte posée dessus, le nombre en pastille */
+  #sim:not(.tagm) .srow .sz.pile.pk16,#sim:not(.tagm) .srow .sz.pile.pk32{border-radius:50%}
+  #sim:not(.tagm) .srow .sz.pile.pk16>.scd,#sim:not(.tagm) .srow .sz.pile.pk32>.scd{position:absolute;inset:14%;width:auto;height:auto;margin:0;border-radius:50%!important;clip-path:circle(50%);overflow:hidden;opacity:.55;box-shadow:none!important;border:0;animation:none;transform:none}
+  #sim:not(.tagm) .srow .sz.pile.pk16>.scd img,#sim:not(.tagm) .srow .sz.pile.pk32>.scd img{width:100%;height:100%;object-fit:cover;object-position:50% 30%}
+  #sim:not(.tagm) .srow .sz.pile.pk16:has(>.scd)>b,#sim:not(.tagm) .srow .sz.pile.pk32:has(>.scd)>b{display:block;position:absolute;inset:auto 0;top:50%;transform:translateY(-50%);text-align:center;font:700 clamp(7px,calc(var(--W) * .0085),11px) Cinzel,serif;letter-spacing:.5px;color:#fff1cf;text-shadow:0 1px 2px #000,0 0 6px #000;z-index:2}
+  #sim:not(.tagm) .srow .sz.pile.pk16 em,#sim:not(.tagm) .srow .sz.pile.pk32 em{inset:auto;top:-10%;right:-14%;width:auto;height:auto;min-width:18px;padding:0 4px;font:700 10px Cinzel,serif;border-radius:9px;background:#0b0805;box-shadow:0 0 0 1px #c9a254}
+  #sim:not(.tagm) .srow .sz.pile.pk16[aria-label$=': 0'] em,#sim:not(.tagm) .srow .sz.pile.pk32[aria-label$=': 0'] em{display:none}
+  #sim:not(.tagm) .srow .sz.side>.scd{height:96%}
+  #sim:not(.tagm) .srow:nth-of-type(1)>:nth-child(2){left:24.09%;top:16.85%;width:10.15%;height:9.43%}
+  #sim:not(.tagm) .srow:nth-of-type(1)>:nth-child(3){left:34.62%;top:16.85%;width:9.85%;height:9.43%}
+  #sim:not(.tagm) .srow:nth-of-type(1)>:nth-child(4){left:45.15%;top:16.85%;width:9.62%;height:9.43%}
+  #sim:not(.tagm) .srow:nth-of-type(1)>:nth-child(5){left:55.53%;top:16.85%;width:9.85%;height:9.43%}
+  #sim:not(.tagm) .srow:nth-of-type(1)>:nth-child(6){left:65.76%;top:16.85%;width:10.23%;height:9.43%}
+  #sim:not(.tagm) .srow:nth-of-type(2)>:nth-child(2){left:22.42%;top:27.63%;width:10.91%;height:10.78%}
+  #sim:not(.tagm) .srow:nth-of-type(2)>:nth-child(3){left:33.71%;top:27.63%;width:10.45%;height:10.78%}
+  #sim:not(.tagm) .srow:nth-of-type(2)>:nth-child(4){left:44.85%;top:27.63%;width:10.23%;height:10.78%}
+  #sim:not(.tagm) .srow:nth-of-type(2)>:nth-child(5){left:55.83%;top:27.63%;width:10.61%;height:10.78%}
+  #sim:not(.tagm) .srow:nth-of-type(2)>:nth-child(6){left:66.82%;top:27.63%;width:10.91%;height:10.78%}
+  #sim:not(.tagm) .srow:nth-of-type(4)>:nth-child(2){left:19.62%;top:51.89%;width:12.05%;height:11.73%}
+  #sim:not(.tagm) .srow:nth-of-type(4)>:nth-child(3){left:31.97%;top:51.89%;width:11.67%;height:11.73%}
+  #sim:not(.tagm) .srow:nth-of-type(4)>:nth-child(4){left:44.39%;top:51.89%;width:11.29%;height:11.73%}
+  #sim:not(.tagm) .srow:nth-of-type(4)>:nth-child(5){left:56.52%;top:51.89%;width:11.67%;height:11.73%}
+  #sim:not(.tagm) .srow:nth-of-type(4)>:nth-child(6){left:68.56%;top:51.89%;width:11.89%;height:11.73%}
+  #sim:not(.tagm) .srow:nth-of-type(5)>:nth-child(2){left:17.95%;top:65.23%;width:12.73%;height:12.67%}
+  #sim:not(.tagm) .srow:nth-of-type(5)>:nth-child(3){left:30.91%;top:65.23%;width:12.35%;height:12.67%}
+  #sim:not(.tagm) .srow:nth-of-type(5)>:nth-child(4){left:44.09%;top:65.23%;width:12.05%;height:12.67%}
+  #sim:not(.tagm) .srow:nth-of-type(5)>:nth-child(5){left:56.97%;top:65.23%;width:12.35%;height:12.67%}
+  #sim:not(.tagm) .srow:nth-of-type(5)>:nth-child(6){left:69.55%;top:65.23%;width:12.73%;height:12.67%}
+  #sim:not(.tagm) .srow:nth-of-type(1)>:nth-child(1){left:16.06%;top:8.89%;width:6.67%;height:12.67%}
+  #sim:not(.tagm) .srow:nth-of-type(1)>:nth-child(7){left:76.89%;top:11.86%;width:6.82%;height:10.78%}
+  #sim:not(.tagm) .srow:nth-of-type(2)>:nth-child(1){left:15.76%;top:24.26%;width:4.85%;height:8.36%}
+  #sim:not(.tagm) .srow:nth-of-type(2)>:nth-child(7){left:78.94%;top:27.36%;width:7.27%;height:9.43%}
+  #sim:not(.tagm) .srow:nth-of-type(3)>:nth-child(1){left:14.32%;top:32.21%;width:4.77%;height:7.95%}
+  #sim:not(.tagm) .srow:nth-of-type(3)>:nth-child(3){left:36.14%;top:40.03%;width:7.88%;height:10.11%}
+  #sim:not(.tagm) .srow:nth-of-type(3)>:nth-child(5){left:56.06%;top:40.03%;width:7.95%;height:10.11%}
+  #sim:not(.tagm) .srow:nth-of-type(3)>:nth-child(7){left:82.73%;top:39.49%;width:5.45%;height:9.43%}
+  #sim:not(.tagm) .srow:nth-of-type(4)>:nth-child(1){left:10.23%;top:52.96%;width:7.73%;height:11.05%}
+  #sim:not(.tagm) .srow:nth-of-type(4)>:nth-child(7){left:83.64%;top:49.87%;width:6.06%;height:10.24%}
+  #sim:not(.tagm) .srow:nth-of-type(5)>:nth-child(1){left:6.97%;top:66.31%;width:9.70%;height:15.63%}
+  #sim:not(.tagm) .srow:nth-of-type(5)>:nth-child(7){left:83.33%;top:63.07%;width:11.06%;height:19.41%}
+  /* bouton de phase : posé sur la plaque « Tour / Main » peinte (même bouton, même menu) */
+  #sim:not(.tagm) .sphb{position:absolute;left:calc(var(--X0) + var(--W) * 0.1136);top:calc(var(--Y0) + var(--H) * 0.4137);width:calc(var(--W) * 0.1083);height:calc(var(--H) * 0.0782);right:auto;bottom:auto;transform:none;border-radius:0;padding:0;background:none;box-shadow:none;border:0;clip-path:polygon(13% 0,87% 0,100% 50%,87% 100%,13% 100%,0 50%);z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05}
+  #sim:not(.tagm) .sphb::before{display:none}
+  #sim:not(.tagm) .sphb b{font:700 clamp(11px,calc(var(--W) * .014),18px) Cinzel,serif;color:#fff1cf}
+  #sim:not(.tagm) .sphb small{font:600 clamp(7px,calc(var(--W) * .0085),11px) Cinzel,serif;color:#e9c97a;letter-spacing:.5px}
+  #sim:not(.tagm) .sphb.opp b{color:#ffc6cd}
+  #sim:not(.tagm) .sphb:active{transform:scale(.95)}
+  #sim:not(.tagm) .sph-pop{left:var(--sl);right:auto}
+  #sim:not(.tagm) .sphase{display:none}
+  /* joueurs dans les coins, comme sur la référence */
+  #sim:not(.tagm) .sbar.top{position:absolute;top:6px;right:var(--sr);left:auto;width:auto;max-width:280px;padding:4px 6px 4px 16px;border-radius:999px;background:linear-gradient(90deg,rgba(8,6,4,.3),rgba(8,6,4,.88) 30%);box-shadow:0 0 0 1px rgba(201,162,84,.55);z-index:6;flex-direction:row-reverse}
+  #sim:not(.tagm) .sbar.top .grow{text-align:right}
+  #sim:not(.tagm) .sbar.bot{position:absolute;bottom:6px;left:var(--sl);right:auto;width:auto;max-width:320px;padding:4px 6px 4px 5px;border-radius:999px;background:linear-gradient(90deg,rgba(8,6,4,.9) 70%,rgba(8,6,4,.3));box-shadow:0 0 0 1px rgba(201,162,84,.55);z-index:6}
+  #sim:not(.tagm) .sbar .slp{font-size:26px}
+  /* mains : celle de l'adversaire en haut, la tienne en bas, coupées par le bord */
+  #sim:not(.tagm) .ohand{position:absolute;top:calc(var(--Y0) + var(--H) * .135 - var(--W) * .09);left:50%;transform:translateX(-50%);height:calc(var(--W) * .09);margin:0;z-index:4;align-items:flex-start}
+  #sim:not(.tagm) .ohand i{width:calc(var(--W) * .062);height:calc(var(--W) * .09);margin:0 calc(var(--W) * -.008);border-radius:5px;transform-origin:50% 0;transform:rotate(calc(var(--r) * -1deg))}
+  #sim:not(.tagm) .shand{position:absolute;top:calc(var(--Y0) + var(--H) * .79);bottom:auto;left:50%;transform:translateX(-50%);width:calc(var(--W) * .56);height:calc(var(--W) * .15);padding:0;align-items:flex-start;z-index:5}
+  #sim:not(.tagm) .shand .hcd{width:calc(var(--W) * .103);height:calc(var(--W) * .15);margin:0 calc(var(--W) * -.004)}
+  #sim:not(.tagm) .slog,#sim:not(.tagm) .ohand + .slog{position:absolute;top:6px;left:var(--sl);width:calc(var(--X0) + var(--W) * .14);max-width:240px;justify-content:flex-start;text-align:left;padding:2px 6px;font-size:11px;z-index:5}
+  #sim:not(.tagm) .slog.me{top:calc(var(--Y0) + var(--H) * .14);bottom:auto}
+  #sim:not(.tagm) .sglob{position:absolute;right:var(--sr);bottom:8px;min-height:0;z-index:6}
+  #sim:not(.tagm) .spop{top:30%;left:var(--sl)}
+  #sim:not(.tagm) .scd.def .sat{font-size:7px;line-height:1.05;padding:2px 0 1px;white-space:normal}
+  #sim:not(.tagm) .scd.def .sat b{display:block}#sim:not(.tagm) .scd.def .sat i{display:none}
+}
+/* ===== v56 : plateau 1 contre 1 façon Master Duel (détail à gauche, ATK/DEF sous les monstres, niveau, boutons ronds, plaques de PV, main droite) ===== */
+.sad,.slv,.sdet,.sbtns{display:none}
+@media (orientation:landscape){
+  /* ATK / DEF sous mes monstres, au-dessus de ceux de l'adversaire ; niveau en étoile sur la carte */
+  #sim:not(.tagm) .srow .sz .scd{overflow:visible}
+  #sim:not(.tagm) .srow .sz .scd>img{border-radius:3px}
+  #sim:not(.tagm) .srow .sz .scd .sat{display:none}
+  #sim:not(.tagm) .srow .sz .sad{display:block;position:absolute;left:50%;top:100%;margin-top:1px;transform:translateX(-50%);white-space:nowrap;font:700 clamp(9px,calc(var(--W) * .0125),15px) Cinzel,serif;color:#fff;text-shadow:0 1px 2px #000,0 0 6px #000;pointer-events:none;z-index:4}
+  #sim:not(.tagm) .srow .sz .sad small{font-size:.72em;color:#e9dcc0}
+  #sim:not(.tagm) .srow .sz.o .sad{top:auto;bottom:100%;margin:0 0 1px}
+  #sim:not(.tagm) .srow .sz .scd.def .sad{top:50%;left:calc(100% + .75em);bottom:auto;margin:0;transform:translate(-50%,-50%) rotate(-90deg)}
+  #sim:not(.tagm) .srow .sz.o .scd.def .sad{left:auto;right:calc(100% + .75em);transform:translate(50%,-50%) rotate(-90deg)}
+  #sim:not(.tagm) .srow .sz .slv{display:flex;align-items:center;justify-content:center;white-space:nowrap;position:absolute;right:-4px;bottom:-3px;min-width:15px;height:15px;padding:0 3px;border-radius:8px;font:700 9px Inter;color:#2a1a06;background:radial-gradient(circle at 35% 30%,#fff3c4,#e2ad3c 60%,#8a5d12);box-shadow:0 0 0 1px #3a2810,0 1px 3px rgba(0,0,0,.7);pointer-events:none;z-index:4}
+  #sim:not(.tagm) .srow .sz .slv::before{content:"★";margin-right:1px;font-size:8px}
+  #sim:not(.tagm) .srow .sz .slv.rk{background:radial-gradient(circle at 35% 30%,#f0f0f0,#6c6c6c 60%,#1d1d1d);color:#fff}
+  #sim:not(.tagm) .srow .sz .scd.def .slv{transform:rotate(-90deg)}
+  /* panneau de détail de la carte touchée, à gauche */
+  #sim:not(.tagm) .sdet{display:flex;flex-direction:column;position:absolute;left:var(--sl);top:calc(var(--Y0) + var(--H) * .16);width:min(230px,calc(var(--W) * .2));max-height:calc(100dvh - var(--Y0) - var(--H) * .16 - 64px);padding:0 0 6px;border-radius:8px;background:linear-gradient(180deg,rgba(22,16,9,.97),rgba(7,5,3,.97));box-shadow:0 0 0 1px #6b4a1c,0 0 0 2px rgba(240,207,127,.75),0 12px 30px rgba(0,0,0,.8);z-index:8;overflow:hidden}
+  #sim:not(.tagm) .sdet-h{font:700 12px Cinzel,serif;color:#f6dc95;padding:7px 26px 6px 9px;background:linear-gradient(90deg,rgba(240,207,127,.18),transparent);border-bottom:1px solid rgba(240,207,127,.35);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #sim:not(.tagm) .sdet-x{position:absolute;top:4px;right:4px;width:22px;height:22px;border:0;border-radius:50%;background:rgba(255,236,190,.08);color:#f0cf7f;font-size:11px;padding:0}
+  #sim:not(.tagm) .sdet-top{display:flex;gap:8px;padding:7px 9px 4px}
+  #sim:not(.tagm) .sdet-img{flex:0 0 42%;padding:0;border:0;background:none;aspect-ratio:.69;border-radius:3px;overflow:hidden;box-shadow:0 0 0 1px #6b4a1c}
+  #sim:not(.tagm) .sdet-img img{width:100%;height:100%;object-fit:cover;display:block}
+  #sim:not(.tagm) .sdet-st{display:flex;flex-direction:column;gap:4px;justify-content:center;font:700 13px Cinzel,serif;color:#fff}
+  #sim:not(.tagm) .sdet-st i{font:600 8px Inter;font-style:normal;color:#c9a254;margin-right:5px;letter-spacing:.5px}
+  #sim:not(.tagm) .sdet-st i.st{font-size:12px;color:#f3c24a}
+  #sim:not(.tagm) .sdet-ty{font:600 10px Inter;color:#f0cf7f;padding:2px 9px 4px;margin:0 6px;border-radius:4px;background:rgba(240,207,127,.1)}
+  #sim:not(.tagm) .sdet-tx{font:400 10.5px/1.4 Inter;color:#e9dcc0;padding:4px 9px 0;overflow-y:auto;white-space:pre-line}
+  /* boutons ronds en bas à droite : réponses (ON / AUTO) et journal */
+  #sim:not(.tagm) .sbtns{display:flex;gap:8px;position:absolute;right:var(--sr);bottom:8px;z-index:6}
+  #sim:not(.tagm) .sbt{width:46px;height:46px;border-radius:50%;padding:0;border:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 35%,#2a1e0e,#0b0805 72%);box-shadow:0 0 0 1px #5e4116,0 0 0 2px #e5bf68,0 4px 10px rgba(0,0,0,.7);color:#f6dc95}
+  #sim:not(.tagm) .sbt b{font:700 11px Cinzel,serif;line-height:1}
+  #sim:not(.tagm) .sbt small{font:600 6.5px Inter;color:#c9a254;margin-top:2px}
+  #sim:not(.tagm) .sbt:active{transform:scale(.94)}
+  #sim:not(.tagm) .sglob{right:calc(var(--sr) + 112px)}
+  /* plaques de PV comme Master Duel : nom au-dessus, « LP » + points en grand */
+  #sim:not(.tagm) .sbar .slp{font-size:28px;letter-spacing:.5px}
+  #sim:not(.tagm) .sbar .slp::before{content:"LP";font:600 11px Inter;color:#c9a254;margin-right:6px;vertical-align:middle}
+  #sim:not(.tagm) .sbar.top,#sim:not(.tagm) .sbar.bot{border-radius:6px;clip-path:polygon(0 0,100% 0,100% 100%,0 100%)}
+  #sim:not(.tagm) .sbar.top{background:linear-gradient(90deg,rgba(8,6,4,.25),rgba(8,6,4,.92) 22%);box-shadow:inset 0 2px 0 #e06070,0 0 0 1px rgba(201,162,84,.45)}
+  #sim:not(.tagm) .sbar.bot{background:linear-gradient(90deg,rgba(8,6,4,.92) 75%,rgba(8,6,4,.25));box-shadow:inset 0 2px 0 #6eafff,0 0 0 1px rgba(201,162,84,.45)}
+  #sim:not(.tagm) .sbar .medal,#sim:not(.tagm) .sbar .av{clip-path:polygon(25% 3%,75% 3%,100% 50%,75% 97%,25% 97%,0 50%);border-radius:0}
+  /* ma main en ligne droite, comme Master Duel */
+  #sim:not(.tagm) .shand .hcd{--r:0!important;--y:0!important}
+  #sim:not(.tagm) .ohand i{--r:0!important}
+}
+/* ===== v56 étape 2 : activation et chaîne façon Master Duel (paysage 1v1) ===== */
+.mdask,.mdopp{display:none}
+@media (orientation:landscape){
+  .mdask{display:block;position:fixed;inset:0;z-index:60;pointer-events:none}
+  .mdlt{position:fixed;left:0;right:0;height:46px;pointer-events:none;z-index:7}
+  .mdlt.me{bottom:0;background:linear-gradient(0deg,rgba(70,150,255,.5),transparent)}
+  .mdlt.op{top:0;background:linear-gradient(180deg,rgba(255,70,90,.42),transparent)}
+  .mdpan{pointer-events:auto;position:absolute;left:50%;bottom:max(6px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(540px,calc(100vw - 2 * max(env(safe-area-inset-left),12px) - 20px));padding:9px 14px 10px;border-radius:10px 10px 6px 6px;background:linear-gradient(180deg,rgba(24,18,10,.97),rgba(7,5,3,.98));box-shadow:0 0 0 1px #6b4a1c,0 0 0 2px rgba(240,207,127,.8),0 -10px 30px rgba(0,0,0,.7);color:#f1e6cf}
+  .mdfold{position:absolute;right:10px;top:-17px;width:34px;height:18px;padding:0;border:0;border-radius:7px 7px 0 0;background:#120c06;box-shadow:0 0 0 1px rgba(240,207,127,.8);color:#f0cf7f;font:700 10px Inter}
+  .mdask.min .mdbody,.mdask.min .mdbt{display:none}.mdask.min .mdfold{transform:rotate(180deg);border-radius:0 0 7px 7px}
+  .mdq{text-align:center;font:600 11.5px/1.4 Inter,sans-serif}.mdq em{font-style:normal;color:#f6dc95;font-weight:700}.mdq .b{color:#9fc6ff;font-weight:700}
+  .mdrow{display:flex;gap:10px;margin:7px 0 8px;padding:6px;border-radius:7px;background:rgba(255,236,190,.05);box-shadow:inset 0 0 0 1px rgba(240,207,127,.25)}
+  .mdth{flex:none;width:46px;aspect-ratio:.69;padding:0;border:0;border-radius:3px;background:#000;box-shadow:0 0 0 1px #c9a254;position:relative}
+  .mdth img{width:100%;height:100%;object-fit:cover;border-radius:3px;display:block}
+  .mdth .lv,.mdc .lv{position:absolute;right:-5px;bottom:-4px;font:700 8px Inter;color:#2a1a06;padding:1px 4px;border-radius:7px;background:radial-gradient(circle at 35% 30%,#fff3c4,#e2ad3c 60%,#8a5d12)}
+  .mdtx{min-width:0;flex:1}.mdtx b{display:block;font:700 11.5px Cinzel,serif;color:#f6dc95;padding:2px 6px;border-radius:3px;background:linear-gradient(90deg,rgba(240,207,127,.2),transparent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mdtx i{display:block;font:600 8.5px Inter;font-style:normal;color:#c9a254;margin:2px 0 2px 6px}
+  .mdtx p{font:400 9.5px/1.35 Inter;color:#e9dcc0;margin-left:6px;max-height:4.1em;overflow-y:auto}
+  .mdcards{display:flex;align-items:center;gap:4px;margin:8px 0 6px}
+  .mdar{flex:none;width:26px;height:40px;padding:0;border:0;background:none;color:#f0cf7f;font:700 20px Inter}
+  .mdstrip{flex:1;display:flex;gap:12px;justify-content:safe center;overflow-x:auto;scrollbar-width:none;padding:6px 4px 16px}.mdstrip::-webkit-scrollbar{display:none}
+  .mdc{flex:none;position:relative;width:58px;aspect-ratio:.69;padding:0;border:0;border-radius:4px;background:#000;box-shadow:0 0 0 1px #c9a254}
+  .mdc img{width:100%;height:100%;object-fit:cover;border-radius:4px;display:block}
+  .mdc.on{box-shadow:0 0 0 2px #f3d27a,0 0 16px rgba(243,210,122,.7)}
+  .mdc .ck{position:absolute;right:-6px;top:-6px;width:17px;height:17px;border-radius:4px;background:#0b0805;box-shadow:0 0 0 1px #c9a254;display:grid;place-items:center;font:700 10px Inter;color:#2a1a06}
+  .mdc.on .ck{background:linear-gradient(#f6dc95,#b9862b)}
+  .mdc small{position:absolute;left:-6px;right:-6px;bottom:-14px;text-align:center;font:600 8px Inter;color:#9fc6ff}
+  .mdbt{display:flex;gap:14px;justify-content:center}
+  .mdbt button{width:min(180px,40%);height:34px;padding:0;border:0;font:700 12px Cinzel,serif;letter-spacing:.8px;clip-path:polygon(6% 0,94% 0,100% 50%,94% 100%,6% 100%,0 50%)}
+  .mdyes{background:linear-gradient(180deg,#f6dc95,#b9862b);color:#2a1a06}
+  .mdno{position:relative;background:linear-gradient(180deg,#f0cf7f,#8a6526);color:#f6dc95}.mdno::before{content:"";position:absolute;inset:1.5px;clip-path:inherit;background:linear-gradient(180deg,#1c150c,#0a0805)}.mdno span{position:relative}
+  .mdbt button:active{filter:brightness(1.15)}
+  /* l'adversaire peut répondre */
+  #sim:not(.tagm) .mdopp{display:flex;align-items:center;gap:8px;position:absolute;right:0;top:calc(var(--Y0) + var(--H) * .27);padding:7px 14px 7px 12px;background:linear-gradient(90deg,rgba(140,20,35,.92),rgba(90,10,20,.95));box-shadow:0 0 0 1px rgba(255,150,160,.6);border-radius:6px 0 0 6px;font:600 10.5px Inter;color:#fff;z-index:7}
+  #sim:not(.tagm) .mdopp i{font-style:normal;font-size:14px}
+  /* chaîne : liste à droite + numéros sur les cartes */
+  .chain-ov.md{display:block;align-items:stretch;gap:0;position:fixed;right:max(env(safe-area-inset-right),10px);top:calc(50% - 100px);left:auto;bottom:auto;transform:none;width:210px;padding:7px 9px;border-radius:8px;background:rgba(8,6,4,.92);box-shadow:0 0 0 1px #6b4a1c,0 0 0 2px rgba(240,207,127,.7);z-index:55;pointer-events:none}
+  .chain-ov.md.quiet{opacity:.35}
+  .mdch-h{font:700 11px Cinzel,serif;color:#f6dc95;margin-bottom:3px}
+  .mdch-l{display:flex;align-items:center;gap:6px;margin-top:4px;font:600 9.5px Inter;color:#f1e6cf}
+  .mdch-l img{width:22px;aspect-ratio:.69;object-fit:cover;border-radius:2px;box-shadow:0 0 0 1px #c9a254}
+  .mdch-l small{display:block;color:#c9a254;font-weight:400;font-size:8px}
+  .mdch-l.done,.mdch-l.neg{opacity:.45}.mdch-l.neg b{text-decoration:line-through}
+  .mdch-fx{margin-top:6px;font:400 9px/1.35 Inter;color:#e9dcc0}
+  .cnum,.cmk{display:grid;place-items:center;border-radius:50%;font:700 11px Cinzel,serif;color:#fff;flex:none}
+  .cnum{width:18px;height:18px;font-size:10px}
+  .cnum.r,.cmk.r{background:radial-gradient(circle at 35% 30%,#ff9aa6,#a3323f 60%,#3a0a10);box-shadow:0 0 0 2px #ffd0d6,0 0 12px rgba(255,90,110,.8)}
+  .cnum.b,.cmk.b{background:radial-gradient(circle at 35% 30%,#bfe0ff,#2f6fd0 60%,#0a1e40);box-shadow:0 0 0 2px #d6ebff,0 0 12px rgba(90,160,255,.8)}
+  #sim:not(.tagm) .cmk{position:absolute;left:-9px;top:-9px;width:22px;height:22px;font-size:12px;z-index:6;pointer-events:none}
+  #sim:not(.tagm) .scd.chn-r{box-shadow:0 0 0 2px #ff9aa6,0 0 16px rgba(255,90,110,.75)}
+  #sim:not(.tagm) .scd.chn-b{box-shadow:0 0 0 2px #9fc6ff,0 0 16px rgba(90,160,255,.75)}
+}
+@media (orientation:landscape){ #sim:not(.tagm) .spop{display:none} }
+/* ===== v56 étape 3 : menu d'une carte façon Master Duel (boutons ronds au-dessus de la carte) ===== */
+.mdmenu{display:none}
+@media (orientation:landscape){
+  #sim:not(.tagm) .mdmenu{display:flex;gap:8px;align-items:flex-end;position:absolute;left:50%;top:50%;transform:translate(-50%,-100%);z-index:30}
+  #sim:not(.tagm) .mdm{width:54px;height:54px;padding:0;border:0;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;background:radial-gradient(circle at 50% 35%,#2a1e0e,#0b0805 72%);box-shadow:0 0 0 1px #5e4116,0 0 0 2px #e5bf68,0 6px 14px rgba(0,0,0,.75);color:#f6dc95}
+  #sim:not(.tagm) .mdm:first-child{width:62px;height:62px;background:radial-gradient(circle at 50% 30%,#4a3412,#120c05 75%);box-shadow:0 0 0 1px #5e4116,0 0 0 2px #f6dc95,0 0 18px rgba(243,210,122,.55),0 6px 14px rgba(0,0,0,.75)}
+  #sim:not(.tagm) .mdm i{font-style:normal;font-size:17px;line-height:1}
+  #sim:not(.tagm) .mdm small{font:600 7px/1.1 Inter;color:#f1e6cf;text-align:center;max-width:52px}
+  #sim:not(.tagm) .mdm.x{width:34px;height:34px}#sim:not(.tagm) .mdm.x i{font-size:12px;color:#c9a254}
+  #sim:not(.tagm) .mdm:active,#sim:not(.tagm) .mdm-l:active{transform:scale(.94)}
+  #sim:not(.tagm) .mdmenu.list{flex-direction:column;align-items:stretch;width:min(300px,40vw)}
+  #sim:not(.tagm) .mdm-l{display:flex;gap:8px;align-items:center;text-align:left;padding:6px 10px;border:0;border-radius:8px;background:linear-gradient(180deg,rgba(28,20,10,.97),rgba(8,6,4,.98));box-shadow:0 0 0 1px #6b4a1c,0 0 0 2px rgba(240,207,127,.75);color:#f1e6cf}
+  #sim:not(.tagm) .mdm-l i{font-style:normal;font-size:15px;color:#f6dc95}
+  #sim:not(.tagm) .mdm-l b{display:block;font:700 10.5px Cinzel,serif;color:#f6dc95}
+  #sim:not(.tagm) .mdm-l small{display:block;font:400 9px/1.3 Inter;color:#e9dcc0}
+  #sim:not(.tagm) .mdmenu.list .mdm.x{align-self:center}
+}
+@media (orientation:landscape){
+  /* plaque de PV compacte comme Master Duel : le menu passe dans les boutons ronds, le tour reste sur la plaque de phase */
+  #sim:not(.tagm) .sbar.bot .smenu,#sim:not(.tagm) .sbar.bot .mini,#sim:not(.tagm) .sbar.top .mini{display:none}
+  #sim:not(.tagm) .sbar.bot{max-width:calc(var(--X0) + var(--W) * .21)}
+  #sim:not(.tagm) .sglob{right:calc(var(--sr) + 166px)}
+}
+/* ===== v56 étape 4 : choix et sélections façon Master Duel (paysage 1v1) : fenêtre au centre, cartes en ligne avec coche ===== */
+@media (orientation:landscape){
+  #sheet.mdsel{align-items:center;background:rgba(0,0,0,.45);backdrop-filter:none}
+  #sheet.mdsel .sheet{width:min(640px,calc(100vw - 2 * max(env(safe-area-inset-left),12px) - 16px));max-width:none;max-height:calc(100dvh - 16px);padding:12px 16px 12px;border:0;border-radius:10px;background:linear-gradient(180deg,rgba(24,18,10,.97),rgba(7,5,3,.98));box-shadow:0 0 0 1px #6b4a1c,0 0 0 2px rgba(240,207,127,.8),0 18px 40px rgba(0,0,0,.8);animation:none}
+  #sheet.mdsel .gt.h2{font-size:14px!important;margin:2px 0 6px!important}
+  #sheet.mdsel .ctx{padding:6px;margin-bottom:6px}#sheet.mdsel .ctx p{display:none}
+  #sheet.mdsel .ask-img{max-height:96px;width:auto}
+  /* cartes à choisir : une ligne qui défile, coche en haut à droite */
+  #sheet.mdsel .pick-grid{display:flex;gap:12px;overflow-x:auto;overflow-y:hidden;max-height:none;padding:8px 6px 6px;scroll-snap-type:x proximity;justify-content:safe center;scrollbar-width:thin}
+  #sheet.mdsel .pick-grid .pick-w{flex:none;width:74px;scroll-snap-align:center}
+  #sheet.mdsel .pick-grid .pick{position:relative;padding:0;gap:2px;border:0;border-radius:4px;background:none}
+  #sheet.mdsel .pick-grid .pick img{width:74px;height:auto;aspect-ratio:.69;object-fit:cover;border-radius:4px;box-shadow:0 0 0 1px #c9a254}
+  #sheet.mdsel .pick-grid .pick .ell{font:600 8.5px Inter;width:74px;text-align:center}
+  #sheet.mdsel .pick-grid .pick small{font:600 8px Inter;color:#9fc6ff}
+  #sheet.mdsel .pick-grid .pick::after{content:"";position:absolute;right:-6px;top:-6px;width:17px;height:17px;border-radius:4px;background:#0b0805;box-shadow:0 0 0 1px #c9a254;display:grid;place-items:center;font:700 10px Inter;color:#2a1a06}
+  #sheet.mdsel .pick-grid .pick.on img{box-shadow:0 0 0 2px #f3d27a,0 0 16px rgba(243,210,122,.7)}
+  #sheet.mdsel .pick-grid .pick.on::after{content:"✓";background:linear-gradient(#f6dc95,#b9862b)}
+  #sheet.mdsel .pick-grid .readb{position:absolute;left:3px;top:3px;padding:1px 5px;font-size:8px}
+  #sheet.mdsel #pkc{margin:0!important}
+  /* boutons hexagonaux : Valider (or) / Annuler (sombre) */
+  #sheet.mdsel .pg.md{display:block;width:min(220px,46%);height:34px;margin:8px auto 0!important;padding:0;border:0;border-radius:0;font:700 12px Cinzel,serif;letter-spacing:.8px;clip-path:polygon(6% 0,94% 0,100% 50%,94% 100%,6% 100%,0 50%);background:linear-gradient(180deg,#f6dc95,#b9862b);color:#2a1a06;box-shadow:none}
+  #sheet.mdsel .pg.md.dark{background:linear-gradient(180deg,#2a1e0e,#0b0805);color:#f6dc95;box-shadow:inset 0 0 0 1.5px #c9a254}
+  #sheet.mdsel .lnk[data-cancel]{margin:6px auto 0!important;font:700 11px Cinzel,serif;color:#f0cf7f}
+  /* position (Attaque / Défense) et choix d'effet côte à côte */
+  #sheet.mdsel .col{display:flex;flex-direction:row;flex-wrap:wrap;gap:10px;justify-content:center}
+  #sheet.mdsel .col .pg.md{margin:0!important;flex:1 1 40%;max-width:260px}
+  #sheet.mdsel .row{justify-content:center}
+  #sheet.mdsel .row .pg.md{margin:0!important;flex:0 1 200px}
+}
+@media (orientation:landscape){ #sheet.mdsel .pick-grid .readb{position:absolute!important;left:3px!important;top:3px!important;right:auto!important;width:auto!important;height:auto!important;padding:1px 5px!important;font:700 7.5px Inter!important;border-radius:6px!important;min-height:0!important} }
+@media (orientation:landscape){
+  #sheet.mdsel .ctx-img img{height:58px!important;width:auto!important}
+  #sheet.mdsel [data-p]::before{content:"";display:inline-block;width:9px;height:13px;margin-right:8px;vertical-align:-2px;border:1.5px solid currentColor;border-radius:2px}
+  #sheet.mdsel [data-p="4"]::before,#sheet.mdsel [data-p="8"]::before{width:13px;height:9px;vertical-align:0}
+}
+/* ===== v56 étapes 5 à 7 : phases, combat, début et fin façon Master Duel (paysage 1v1) ===== */
+.mdarrow{position:fixed;inset:0;width:100vw;height:100dvh;pointer-events:none;z-index:45;overflow:visible}
+.mddmg{position:fixed;left:50%;z-index:46;pointer-events:none;display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-50%)}
+.mddmg.me{top:64%}.mddmg.op{top:34%}
+.mddmg b{font:900 clamp(34px,7vw,64px)/1 Cinzel,serif;font-style:italic;letter-spacing:1px;color:#ffe9e0;-webkit-text-stroke:1.5px #7a0e1a;text-shadow:0 0 18px rgba(255,60,80,.9),0 0 40px rgba(255,120,60,.6),0 3px 6px #000}
+.mddmg span{margin-top:4px;padding:3px 12px;border-radius:999px;background:rgba(8,6,4,.92);box-shadow:0 0 0 1px #c9a254;font:700 12px Cinzel,serif;color:#f6dc95}
+.mddmg em{font-style:normal;color:#ff7a8a}
+.mdvs{display:none}
+@media (orientation:landscape){
+  /* liste des phases à côté de la plaque */
+  #sim:not(.tagm) .sph-pop{left:calc(var(--X0) + var(--W) * .23);right:auto;top:calc(var(--Y0) + var(--H) * .2);bottom:auto;width:190px;padding:5px;gap:2px;border-radius:8px;transform-origin:left center;background:linear-gradient(180deg,rgba(14,22,40,.96),rgba(6,8,14,.98));box-shadow:0 0 0 1px #6b4a1c,0 0 0 2px rgba(240,207,127,.75),0 14px 30px rgba(0,0,0,.8)}
+  #sim:not(.tagm) .sph-it{min-height:30px;padding:0 8px;border-radius:5px;font-size:11.5px}
+  #sim:not(.tagm) .sph-it b{width:26px;font-size:11px}
+  #sim:not(.tagm) .sph-it.on{background:linear-gradient(90deg,rgba(80,150,255,.35),rgba(80,150,255,.08));border-color:rgba(160,200,255,.7);color:#fff}
+  /* bandeau de changement de phase : ruban bleu (toi) ou rouge (adversaire) qui glisse */
+  #sim:not(.tagm) .sban{top:42%;animation:mdbanIn .38s cubic-bezier(.2,.8,.2,1) both}
+  #sim:not(.tagm) .sban .sban-in{width:min(560px,76vw);padding:6px 40px!important;transform:skewX(-14deg);background:linear-gradient(90deg,transparent,rgba(30,90,190,.62) 18%,rgba(30,90,190,.62) 82%,transparent)!important;border-top:1px solid rgba(170,205,255,.75)!important;border-bottom:1px solid rgba(170,205,255,.75)!important}
+  #sim:not(.tagm) .sban.op .sban-in{background:linear-gradient(90deg,transparent,rgba(170,25,45,.62) 18%,rgba(170,25,45,.62) 82%,transparent)!important;border-color:rgba(255,160,170,.75)!important}
+  #sim:not(.tagm) .sban .sban-in>*{transform:skewX(14deg)}
+  #sim:not(.tagm) .sban b{font-style:italic;font-size:28px}
+  #sim:not(.tagm) .sban small{font-style:italic;letter-spacing:2px}
+  @keyframes mdbanIn{from{opacity:0;transform:translateX(-40px)}to{opacity:1;transform:none}}
+  /* écran VS */
+  .mdvs{display:flex;position:fixed;inset:0;z-index:70;align-items:center;justify-content:center;gap:4vw;background:radial-gradient(ellipse at 50% 50%,rgba(20,14,6,.88),rgba(2,1,0,.96));animation:mdvsIn .3s ease-out both}
+  .mdvs.out{animation:mdvsOut .3s ease-in both}
+  .mdvs-s{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:28vw;padding:16px 10px;clip-path:polygon(8% 0,100% 0,92% 100%,0 100%)}
+  .mdvs-s.me{background:linear-gradient(90deg,rgba(30,90,190,.0),rgba(30,90,190,.45));animation:mdvsL .45s cubic-bezier(.2,.8,.2,1) both}
+  .mdvs-s.op{background:linear-gradient(270deg,rgba(170,25,45,.0),rgba(170,25,45,.45));animation:mdvsR .45s cubic-bezier(.2,.8,.2,1) both}
+  .mdvs-av{clip-path:polygon(25% 3%,75% 3%,100% 50%,75% 97%,25% 97%,0 50%);box-shadow:0 0 0 2px #e5bf68}
+  .mdvs-s b{font:700 20px Cinzel,serif;color:#fff1cf;text-shadow:0 2px 6px #000}
+  .mdvs-s small{font:700 12px Cinzel,serif;color:#c9a254}
+  .mdvs-x{font:900 italic 72px/1 Cinzel,serif;background:linear-gradient(180deg,#fff7dc,#f0c766 55%,#a8712a);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 18px rgba(240,207,127,.6));animation:mdvsX .5s .15s cubic-bezier(.2,1.4,.4,1) both}
+  @keyframes mdvsIn{from{opacity:0}to{opacity:1}}@keyframes mdvsOut{to{opacity:0}}
+  @keyframes mdvsL{from{opacity:0;transform:translateX(-60px)}to{opacity:1;transform:none}}
+  @keyframes mdvsR{from{opacity:0;transform:translateX(60px)}to{opacity:1;transform:none}}
+  @keyframes mdvsX{from{opacity:0;transform:scale(2.2)}to{opacity:1;transform:none}}
+  /* Victoire / Défaite */
+  #sim:not(.tagm) .sim-end{overflow:hidden}
+  #sim:not(.tagm) .sim-end::before{content:"";position:absolute;left:50%;top:50%;width:160vmax;height:160vmax;margin:-80vmax 0 0 -80vmax;background:repeating-conic-gradient(from 0deg,rgba(240,207,127,.16) 0 6deg,transparent 6deg 18deg);animation:mdrays 24s linear infinite;pointer-events:none}
+  #sim:not(.tagm) .sim-end.l::before{background:repeating-conic-gradient(from 0deg,rgba(170,40,60,.14) 0 6deg,transparent 6deg 18deg)}
+  #sim:not(.tagm) .sim-end-c{position:relative;width:min(380px,60vw);padding:14px 18px;border-radius:10px;border:0;box-shadow:0 0 0 1px #6b4a1c,0 0 0 2px rgba(240,207,127,.8),0 20px 50px rgba(0,0,0,.85)}
+  #sim:not(.tagm) .sim-end-c .gt{font:900 italic 46px/1.05 Cinzel,serif!important;letter-spacing:2px;animation:mdvsX .5s cubic-bezier(.2,1.4,.4,1) both}
+  #sim:not(.tagm) .sim-end.l .sim-end-c .gt{background:linear-gradient(180deg,#f3e6e8,#c46a78 55%,#5a1a24);-webkit-background-clip:text;background-clip:text;color:transparent}
+  #sim:not(.tagm) .sim-end-c .col{flex-direction:row;flex-wrap:wrap;justify-content:center;gap:8px}
+  @keyframes mdrays{to{transform:rotate(360deg)}}
+}
+@media (prefers-reduced-motion:reduce){.mdvs,.mdvs-s,.mdvs-x,#sim .sban,#sim .sim-end::before,#sim .sim-end-c .gt{animation:none!important}}
+/* avant le duel : message « Tourne ton téléphone » ; le duel attend le paysage */
+.rotwait{position:fixed;inset:0;z-index:300;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;text-align:center;background:radial-gradient(circle at 50% 40%,#1d140a,#050302 70%)}
+.rotwait i{font-size:60px;font-style:normal;animation:rotPh 1.6s ease-in-out infinite}
+.rotwait b{font:700 22px Cinzel,serif;color:#f0cf7f}
+.rotwait span{color:var(--muted);font-size:13px;line-height:1.5}
+.rotwait .pg{margin-top:14px;width:auto;padding:0 28px}
+@keyframes rotPh{0%,25%{transform:rotate(0)}55%,100%{transform:rotate(-90deg)}}
+@media (prefers-reduced-motion:reduce){.rotwait i{animation:none;transform:rotate(-90deg)}}
+@media (orientation:landscape){.land-hint{display:none}}

@@ -198,11 +198,30 @@ function fly(a, b, o) {
   return (o.delay || 0) + dur;
 }
 
+// Master Duel (paysage 1v1) : flèche d'attaque et gros chiffre de dégâts
+const mdLand = root => !root.classList.contains('tagm') && matchMedia('(orientation:landscape)').matches;
+function atkArrow(r1, r2, mine) {
+  const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'); svg.setAttribute('class', 'mdarrow'); svg.setAttribute('aria-hidden', 'true');
+  const x1 = r1.left + r1.width / 2, y1 = r1.top + r1.height / 2, x2 = r2.left + r2.width / 2, y2 = r2.top + r2.height / 2, a = Math.atan2(y2 - y1, x2 - x1);
+  const ex = x2 - Math.cos(a) * 16, ey = y2 - Math.sin(a) * 16, col = mine ? '#7fb8ff' : '#ff7a8a', P = d => `${x2 - Math.cos(a + d) * 24},${y2 - Math.sin(a + d) * 24}`;
+  svg.innerHTML = `<defs><linearGradient id="mdag" gradientUnits="userSpaceOnUse" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"><stop offset="0" stop-color="${col}" stop-opacity=".15"/><stop offset=".6" stop-color="${col}"/><stop offset="1" stop-color="#fff3c4"/></linearGradient></defs><path d="M${x1},${y1} L${ex},${ey}" stroke="url(#mdag)" stroke-width="7" stroke-linecap="round" fill="none" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" style="filter:drop-shadow(0 0 6px ${col})"/><polygon points="${x2},${y2} ${P(.45)} ${P(-.45)}" fill="#fff3c4" opacity="0" style="filter:drop-shadow(0 0 6px ${col})"/>`;
+  document.body.appendChild(svg); const p = svg.querySelector('path'), h = svg.querySelector('polygon');
+  if (rm()) { p.setAttribute('stroke-dashoffset', '0'); h.setAttribute('opacity', '1'); }
+  else { p.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 260, easing: 'ease-out', fill: 'forwards' }); h.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, delay: 200, fill: 'forwards' }); }
+  setTimeout(() => { const f = svg.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' }); f.finished.then(() => svg.remove(), () => svg.remove()); }, 950);
+}
+function dmgPop(n, from, to, mine) {
+  const el = document.createElement('div'); el.className = 'mddmg ' + (mine ? 'me' : 'op'); el.setAttribute('aria-hidden', 'true');
+  el.innerHTML = `<b>-${n}</b><span>LP ${from} → <em>${to}</em></span>`; document.body.appendChild(el);
+  if (!rm()) el.animate([{ transform: 'translate(-50%,-50%) scale(1.6)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: .22 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: .8 }, { transform: 'translate(-50%,-62%) scale(.96)', opacity: 0 }], { duration: 1400, easing: 'ease-out', fill: 'forwards' });
+  setTimeout(() => el.remove(), 1450);
+}
 function attack(root, it, me) {
   const cell = root.querySelector(`[data-zone="${it.from}"]`); if (!cell) return 0;
   let tgt = it.to ? root.querySelector(`[data-zone="${it.to}"]`) : null; if (!tgt) tgt = root.querySelector(it.side === me ? '.slp.o' : '.slp:not(.o)'); if (!tgt) return 0;
   const r1 = cell.getBoundingClientRect(), r2 = tgt.getBoundingClientRect();
   const dx = (r2.left + r2.width / 2) - (r1.left + r1.width / 2), dy = (r2.top + r2.height / 2) - (r1.top + r1.height / 2);
+  if (mdLand(root) && !hurried) atkArrow(r1, r2, it.side === me);
   cell.style.zIndex = 30; sfx('atk_declare'); const ac_ = S.cards.get(+(cell.querySelector('.scd')?.dataset.code || 0)); setTimeout(() => { sfx('atk_launch'); if ((ac_?.atk || 0) >= 2500) sfx('atk_energy'); }, hurried ? 70 : 270);
   const a = anim(cell, [{ transform: 'none' }, { transform: `translate(0,${dy > 0 ? -10 : 10}px) scale(1.2)`, offset: .3 }, { transform: `translate(${dx * .85}px,${dy * .85}px) scale(1.12)`, offset: .58, easing: 'cubic-bezier(.5,0,.75,0)' }, { transform: `translate(${dx * .72}px,${dy * .72}px) scale(1.08)`, offset: .66 }, { transform: 'none' }], { duration: 900, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'none' });
   a.finished.then(() => { cell.style.zIndex = ''; }, () => { cell.style.zIndex = ''; });
@@ -306,7 +325,7 @@ export async function direct(list, pre, root, me, speed, hooks) {
       else if (it.k === 'sfx') { sfx(it.id); await wait(250); }
       else if (it.k === 'lp') {
         const el = root.querySelector(it.p === me ? '.slp:not(.o)' : '.slp.o'); const from = mine.lp ? mine.lp[it.p] : it.to;
-        if (el && from !== it.to) { el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); lpRoll(el, from, it.to); const dlt = it.to - from; if (dlt < 0) { sfx(-dlt >= 2000 ? 'dmg_big' : 'dmg_small'); sfx('lp_down', { delay: .15 }); } else sfx('lp_up'); await wait(650); }
+        if (el && from !== it.to) { el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); lpRoll(el, from, it.to); const dlt = it.to - from; if (dlt < 0 && mdLand(root)) dmgPop(-dlt, from, it.to, it.p === me); if (dlt < 0) { sfx(-dlt >= 2000 ? 'dmg_big' : 'dmg_small'); sfx('lp_down', { delay: .15 }); } else sfx('lp_up'); await wait(650); }
         if (mine.lp) mine.lp[it.p] = it.to;
       } else await play([it], [pre[i]], root, me, speed);
       i++;

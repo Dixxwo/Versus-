@@ -262,7 +262,7 @@ function optFx(lo) {
   const o = lo.opts[lo.i]; if (o == null) return ''; const code = Number(BigInt(o) >> 20n);
   const fr = code ? S.cards.get(+code)?.desc : ''; const bl = fr ? fr.split('●').slice(1).map(x => x.split('\n')[0].trim()).filter(Boolean) : [];
   if (bl.length === lo.opts.length) return bl[lo.i];
-  return frDesc(o) || trOpt(descText(o)) || descText(o);
+  return frDesc(o) || optFr(o, code) || trOpt(descText(o)) || descText(o);
 }
 function fxText(desc, fallbackCode) {
   if (desc == null) return ''; const d = BigInt(desc); const code = Number(d >> 20n) || fallbackCode; const i = Number(d & 0xfffffn);
@@ -270,6 +270,12 @@ function fxText(desc, fallbackCode) {
 }
 // traduction des petits textes de choix les plus courants du moteur
 const TRO = [[/^special summon( it| this card)?$/i, 'Invoquer Spécialement'], [/^add (it |this card )?to (the |your )?hand$/i, 'Ajouter à la main'], [/^add to hand$/i, 'Ajouter à la main'], [/^send (it |this card )?to (the )?(gy|graveyard)$/i, 'Envoyer au Cimetière'], [/^banish( it| this card)?$/i, 'Bannir'], [/^draw( 1 card)?$/i, 'Piocher'], [/^destroy( it)?$/i, 'Détruire'], [/^negate( the effect)?$/i, 'Annuler'], [/^set( it)?$/i, 'Poser'], [/^fusion summon$/i, 'Invoquer par Fusion'], [/^synchro summon$/i, 'Invoquer par Synchro'], [/^xyz summon$/i, 'Invoquer par Xyz'], [/^link summon$/i, 'Invoquer par Lien'], [/^ritual summon$/i, 'Invoquer Rituellement'], [/^return (it )?to (the )?(hand)$/i, 'Renvoyer à la main'], [/^return (it )?to (the )?deck$/i, 'Remettre dans le Deck'], [/^change (its )?battle position$/i, 'Changer de position'], [/^gain lp$/i, 'Gagner des PV'], [/^inflict damage$/i, 'Infliger des dommages'], [/^attach( as material)?$/i, 'Attacher comme Matériel'], [/^equip$/i, 'Équiper'], [/^place (it )?in (the )?(spell|pendulum).*$/i, 'Placer sur le Terrain'], [/^search$/i, 'Chercher dans le Deck']];
+// choix « Activez 1 de ces effets » : la ligne ● de la carte en français qui correspond au texte du moteur
+function optFr(o, code) {
+  try { const d = BigInt(o); const c = Number(d >> 20n) || code; const k = Number(d & 0xfffffn); const desc = S.cards.get(+c)?.desc || '';
+    const bl = desc.split('●').slice(1).map(x => x.trim().replace(/\s+/g, ' ')).filter(Boolean); if (!bl.length) return '';
+    const head = /of these effects|one of the following/i.test(descText(BigInt(c) << 20n) || '') ? 1 : 0; return bl[k - head] || ''; } catch (e) { return ''; }
+}
 function trOpt(en) { const t = String(en || '').trim().replace(/[.!]$/, ''); for (const [re, fr] of TRO) if (re.test(t)) return fr; return ''; }
 const cut = (t, n) => t && t.length > n ? t.slice(0, n - 1) + '…' : t;
 // ce qui vient de se passer, montré quand on te demande si tu veux répondre
@@ -829,8 +835,9 @@ document.addEventListener('click', async e => {
   const pv = e.target.closest('[data-popv]'); if (pv) { viewCard(+pv.dataset.popv); return; }
   const nav = e.target.closest('[data-g]')?.dataset.g; // changer de terrain reste possible pendant un choix de zone (la zone peut être sur l'autre terrain)
   if (G.tag && /^(tv[01pn]|follow|hands)$/.test(nav || '')) { if (nav === 'follow') { G.follow = !G.follow; toast(G.follow ? '👁 Le terrain suit l’action' : 'Le terrain ne change plus tout seul'); if (G.follow) G.viewTurn = null; } else if (nav === 'hands') G.noHands = !G.noHands; else G.tv = nav === 'tv0' ? 0 : nav === 'tv1' ? 1 : 1 - (G.tv || 0); buzz(5); draw(); return; }
-  if (G.place) { const zc = e.target.closest('.sz.pickz'); if (zc) { const [pl, lo, se] = zc.dataset.zone.split(':').map(Number); G.place = null; G.placeAsk = null; answer({ type: RT().SELECT_PLACE, places: [{ player: pl, location: lo, sequence: se }] }); } else toast('Touche une des zones qui brillent'); return; }
+  if (G.place) { const zc = e.target.closest('.sz.pickz'); if (zc) { const [pl, lo, se] = zc.dataset.zone.split(':').map(Number); document.querySelectorAll('.toast').forEach(x => x.remove()); G.place = null; G.placeAsk = null; answer({ type: RT().SELECT_PLACE, places: [{ player: pl, location: lo, sequence: se }] }); } else toast('Touche une des zones qui brillent'); return; }
   if (G.pop) { G.pop = null; root.querySelector('.spop')?.remove(); }
+  if (G.det && !e.target.closest('.sdet, [data-k], [data-code], .mdmenu, [data-g], [data-zone], [data-pile]')) { G.det = null; draw(); } // toucher ailleurs ferme le détail
   if (G.phaseOpen && !e.target.closest('[data-g]')) { G.phaseOpen = false; draw(); }
   const g = e.target.closest('[data-g]'); const O = getO(); const r = RT();
   if (g) {
@@ -876,8 +883,9 @@ function readCard(code) {
 function askSource() {
   const solving = (G.chain || []).find(l => l.st === 'solving');
   const hc = G.selHint != null ? Number(BigInt(G.selHint) >> 20n) : 0;
-  const code = solving?.code || (hc && S.cards.get(hc) ? hc : 0) || G.ctx?.code || 0;
-  if (!code) return '';
+  const code = solving?.code || (hc && S.cards.get(hc) ? hc : 0) || 0;
+  const why0 = G.selHint != null ? frDesc(G.selHint) : '';
+  if (!code) return why0 && !/^\d+$/.test(why0) ? `<div class="lab center" style="margin-bottom:6px">${esc(why0)}</div>` : '';
   const fx = solving?.code === code ? solving.fx : (G.ctx?.code === code ? G.ctx.fx : '');
   const why = G.selHint != null ? frDesc(G.selHint) : '';
   return `<div class="ask-src"><button class="ask-src-img" data-read="${code}" aria-label="Lire ${esc(nameOf(code))}"><img src="${img(code)}" alt=""></button><div class="ask-src-t"><span class="lab">CHOIX DEMANDÉ PAR L'EFFET DE</span><b>${esc(nameOf(code))}</b>${fx ? `<em>⚡ ${esc(cut(fx, 140))}</em>` : ''}${why && !/^\d+$/.test(why) ? `<small>${esc(why)}</small>` : ''}</div></div>`;
@@ -941,7 +949,7 @@ function askNow(m) {
   }
   if (m.type === t.SELECT_OPTION) {
     const oc = Number(BigInt(m.options[0] || 0) >> 20n) || G.lastChain || 0; const desc = oc ? S.cards.get(oc)?.desc : '';
-    const lab = (o, i) => frDesc(o) || trOpt(descText(o)) || 'Choix ' + (i + 1);
+    const lab = (o, i) => frDesc(o) || optFr(o, oc) || trOpt(descText(o)) || descText(o) || 'Choix ' + (i + 1);
     return askSheet(`${oc ? `<div class="ctx"><button class="ctx-img" data-view="${oc}" aria-label="Voir la carte"><img src="${img(oc, true)}" data-yc="${oc}" alt=""></button><div class="ctx-t"><span class="lab">EFFET EN COURS</span><b>${esc(nameOf(oc))}</b>${desc ? `<p>${esc(desc)}</p>` : ''}</div></div>` : ''}<div class="gt h2 center" style="margin:10px 0 12px;font-size:17px">Quel effet appliquer ?</div><div class="col">${m.options.map((o, i) => `<button class="pg md dark" data-o="${i}">${esc(lab(o, i))}</button>`).join('')}</div>`,
       el => el.addEventListener('click', e => { const v = e.target.closest('[data-view]'); if (v) return viewCard(+v.dataset.view); const b = e.target.closest('[data-o]'); if (b) answer({ type: r.SELECT_OPTION, index: +b.dataset.o }); }));
   }

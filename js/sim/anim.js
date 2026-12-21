@@ -252,6 +252,7 @@ export function play(list, pre, root, me, speed = 1) {
       if (it.conv) dest = root.querySelector(`[data-zone="${it.conv}"]`);
       const b = tl === LOC.HAND ? geo(dest) : box(dest); trace(it, a, dest); if (!a || !b) return;
       const real = dest.classList.contains('tmini') ? null : isField(tl) && !it.conv && !it.overlay ? dest.querySelector('.scd') : tl === LOC.HAND ? dest : null;
+      if (real && isField(tl) && real.offsetWidth) { b.w = real.offsetWidth; b.h = real.offsetHeight; } // la carte volante prend la taille de la vraie carte (pas celle de la case, plus large)
       const toGy = tl === LOC.GRAVE, toBan = tl === LOC.REMOVED;
       const isSum = !!it.sum && !it.conv;
       const start = isSum && conv.has(key(tc, tl, ts)) ? Math.max(t, matEnd) : t;

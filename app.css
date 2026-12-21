@@ -1368,7 +1368,7 @@ body:has(#sheet) .chain-ov .ch-res,body:has(#presov) .chain-ov .ch-res{opacity:0
   #sim:not(.tagm) .srow .sz.pickz,#sim:not(.tagm) .srow .sz.can{box-shadow:inset 0 0 0 2px #f3d27a,0 0 16px rgba(243,210,122,.55)}
   /* Deck et Extra Deck : piles peintes du décor, le nombre de cartes dessus ; pile vide = emplacement assombri */
   #sim:not(.tagm) .srow .sz.pile{z-index:3}
-  #sim:not(.tagm) .srow .sz.pile.pk1>.scd,#sim:not(.tagm) .srow .sz.pile.pk64>.scd{display:none}
+  #sim:not(.tagm) .srow .sz.pile.pk1>.scd,#sim:not(.tagm) .srow .sz.pile.pk64>.scd{opacity:0;position:absolute;inset:0;width:auto;height:auto}
   #sim:not(.tagm) .srow .sz.pile em{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:700 clamp(12px,calc(var(--W) * .021),26px) Cinzel,serif;color:#fff6e0;text-shadow:0 1px 3px #000,0 0 8px rgba(0,0,0,.9);background:none;box-shadow:none;padding:0;transform:none}
   #sim:not(.tagm) .srow .sz.pile.pk1[aria-label$=': 0'],#sim:not(.tagm) .srow .sz.pile.pk64[aria-label$=': 0']{background:rgba(5,4,3,.82);box-shadow:inset 0 0 0 1px rgba(240,207,127,.35)}
   /* Cimetière et bannies : médaillons peints ; la dernière carte posée dessus, le nombre en pastille */
@@ -1650,3 +1650,17 @@ body:has(#sheet) .chain-ov .ch-res,body:has(#presov) .chain-ov .ch-res{opacity:0
 @keyframes rotPh{0%,25%{transform:rotate(0)}55%,100%{transform:rotate(-90deg)}}
 @media (prefers-reduced-motion:reduce){.rotwait i{animation:none;transform:rotate(-90deg)}}
 @media (orientation:landscape){.land-hint{display:none}}
+@media (orientation:landscape){
+  /* Cimetière et bannies : on ne voit pas les cartes dans le rond, seulement le nombre ; toucher le rond montre le contenu */
+  #sim:not(.tagm) .srow .sz.pile.pk16>.scd,#sim:not(.tagm) .srow .sz.pile.pk32>.scd{opacity:0!important}
+  #sim:not(.tagm) .srow .sz.pile.pk16>b,#sim:not(.tagm) .srow .sz.pile.pk32>b{display:none!important}
+}
+@media (orientation:landscape){
+  /* cartes plus grandes sur le terrain (elles débordent un peu de la case, sans toucher la rangée voisine) */
+  #sim:not(.tagm) .srow .sz:not(.pile)>.scd{height:114%}
+  #sim:not(.tagm) .srow .sz.side>.scd{height:108%}
+  /* ATK / DEF dans le bas de la carte (rien ne déborde sur la rangée voisine) */
+  #sim:not(.tagm) .srow .sz .sad,#sim:not(.tagm) .srow .sz.o .sad{top:auto;bottom:2px;margin:0;padding:0 3px;border-radius:3px;background:rgba(5,3,2,.78);font-size:clamp(8px,calc(var(--W) * .0105),13px)}
+  #sim:not(.tagm) .srow .sz .scd.def .sad,#sim:not(.tagm) .srow .sz.o .scd.def .sad{left:50%;right:auto;top:50%;bottom:auto;transform:translate(-50%,-50%) rotate(-90deg)}
+}
+@media (orientation:landscape){ #sim:not(.tagm) .srow .sz .slv{top:-4px;bottom:auto;right:-5px} }

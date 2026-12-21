@@ -29,3 +29,10 @@ Références gardées hors du dépôt (/home/claude/maq/refs, captures Konami : 
 
 
 Règle : les duels 1v1 ET 2v2 se jouent seulement en paysage (message « Tourne ton téléphone » en portrait). Ordre : finir tout le 1v1, puis le 2v2.
+
+## Prochaine étape (prévue samedi) : toute l'appli en paysage
+Demande de Dixxwo (21/12/2026) : reconstruire l'appli pour le paysage, pas seulement l'étirer. Bien replacer les onglets et réorganiser chaque écran pour que ce soit agréable.
+- Point de départ validé en aperçu : menu en colonne à gauche (Accueil, Decks, Palmarès, Social, Collection, Stats + bouton ⚔ au milieu), contenu sur 2 colonnes (essai : `maquettes/essai-paysage.css`, aperçu `appli_paysage.jpg` gardé hors du dépôt).
+- À faire écran par écran : maquette → validation → code → aperçu → publication. Écrans : accueil, decks, éditeur de deck, collection, palmarès, stats, social (amis, équipes, messagerie, salles), profil, réglages, duel PV, historique, création de compte.
+- À décider avec lui : l'appli reste-t-elle utilisable en portrait, ou tout en paysage avec « Tourne ton téléphone » ?
+- Le duel (1v1, 2v2) est déjà en paysage (v58).

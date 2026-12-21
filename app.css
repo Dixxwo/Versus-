@@ -1301,3 +1301,9 @@ body:has(#sheet) .chain-ov .ch-res,body:has(#presov) .chain-ov .ch-res{opacity:0
   .tagm .tb[data-tb="1"] .tb-h{left:auto;right:2px;justify-content:flex-end;text-align:right}
   .tagm .tb[data-tb="1"] .tb-h em{text-align:right}
 }
+@media (orientation:landscape) and (max-height:560px){
+  /* mains masquées : les plateaux restent à la même hauteur qu'avec les mains (milieu de l'écran) */
+  .tagm.noh .tboards{bottom:100px}
+  .tagm.noh .sboard{width:min(100%,calc(100dvh - 196px),330px)}
+  .tagm.noh .tb-h{max-width:calc(50% - min(50%,calc(100dvh - 196px),330px) / 2 - 4px)}
+}

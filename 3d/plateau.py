@@ -17,11 +17,12 @@ def bump(m,scale,strength,kind='noise'):
     nt.links.new(n.outputs[0] if kind=='noise' else n.outputs['Distance'],bp.inputs['Height']); nt.links.new(bp.outputs['Normal'],P(m).inputs['Normal'])
 obs=mat('obsidienne',(0.005,0.004,0.004),0,.32,coat=.15); bump(obs,9,.06)
 stone=mat('pierre',(0.035,0.03,0.026),0,.75); bump(stone,4,.35,'vor')
-gold=mat('or',(1.0,0.56,0.16),1,.3)
+gold=mat('or',(1.0,0.5,0.12),1,.3)
 goldd=mat('or_sombre',(0.6,0.36,0.12),1,.45)
-goldlit=mat('or_lumineux',(1.0,0.62,0.2),1,.25,emit=(1,.5,.12),es=0.35)
+goldlit=mat('or_lumineux',(1.0,0.62,0.2),1,.25,emit=(1,.45,.1),es=0.35)
 blue=mat('bleu',(0.2,0.35,1.0),.5,.2,emit=(0.15,0.35,1.0),es=2.5)
 glass=mat('verre_sombre',(0.01,0.012,0.03),0,.08,coat=1)
+paper=mat('tranche',(0.55,0.45,0.32),0,.6)
 pit=mat('creux',(0.006,0.005,0.004),0,.6,emit=(1,.6,.2),es=0.012)
 lamp=mat('lanterne',(1,.8,.5),0,.4,emit=(1,.62,.25),es=18)
 # dos de carte pour les piles
@@ -73,9 +74,9 @@ for sgn in (-1,1): box(f'ligne{sgn}',sgn*(sx*2.3),-0.056,0.006,sx*2.2,0.02,0.01,
 d1=diamond(0,-0.056,0.12,goldlit,0.02); d1.scale=(1,0.7,1)
 # piles : Deck et Extra Deck
 for key in ('11','17','51','57'):
-    x,y,w,h=S[key]; cw,ch=0.66,0.92; th=0.16
+    x,y,w,h=S[key]; cw,ch=0.66,0.92; th=0.3
     rz=random.uniform(-.12,.12); yy=y+(-0.12 if y>0 else 0.1)
-    for n in range(4): o=box(f'pile{key}{n}',x+random.uniform(-.015,.015),yy+random.uniform(-.015,.015),th*(n+.5)/4,cw,ch,th/4*.9,stone if n%2 else goldd,0.006,rz=rz)
+    for n in range(8): o=box(f'pile{key}{n}',x+random.uniform(-.012,.012),yy+random.uniform(-.012,.012),th*(n+.5)/8,cw,ch,th/8*.92,paper if n%2 else goldd,0.004,rz=rz)
     bpy.ops.mesh.primitive_plane_add(size=1,location=(x,yy,th+0.002),rotation=(0,0,rz+(math.pi if y>0 else 0))); p=bpy.context.object; p.scale=(cw*.97,ch*.97,1); p.data.materials.append(back)
     ngon(x,yy,0.62,6,stone,-0.0,0,0.04)
 # cercles CIM. / BANI.
@@ -102,6 +103,13 @@ def wall(x0,y0,x1,y1,hmin,hmax,n,dep=0.9):
         box(f'mur{x0}{i}',x,y,hz/2-0.1,L*.95,random.uniform(dep*.8,dep*1.2),hz,stone,0.05,rz=a)
         box(f'liseret{x0}{i}',x,y,hz-0.12,L*.88,dep*.75,0.03,goldd,0.005,rz=a)
         if random.random()<.5: box(f'fente{x0}{i}',x,y,hz*.55,L*.18,dep*1.25,hz*.35,lamp,0.01,rz=a)
+        # panneau gravé doré sur la face du bloc
+        nx,ny=-math.sin(a),math.cos(a); sgn=-1 if (x*nx+y*ny)>0 else 1
+        px_,py_=x+sgn*nx*(dep*.5+0.012),y+sgn*ny*(dep*.5+0.012)
+        for (ox,oz,ww,hh) in ((0,hz*.5,L*.7,0.025),(0,hz*.2,L*.7,0.025)): box('grav',px_+math.cos(a)*ox,py_+math.sin(a)*ox,oz,ww,0.02,hh,gold,0.003,rz=a)
+        for e in (-1,1): box('gravv',px_+math.cos(a)*e*L*.35,py_+math.sin(a)*e*L*.35,hz*.35,0.025,0.02,hz*.3,gold,0.003,rz=a)
+        for k in range(random.randint(1,3)):
+            box('eclat',x+random.uniform(-L*.4,L*.4)*math.cos(a),y+random.uniform(-L*.4,L*.4)*math.sin(a),hz-0.1+random.uniform(0,.12),random.uniform(.08,.2),random.uniform(.08,.2),random.uniform(.06,.15),stone,0.01,rz=random.uniform(0,3))
 OX=0.55
 for sg in (-1,1): wall(sg*(NX+OX),NY-0.6,sg*(FX+OX),FY+0.4,0.45,1.1,9,0.7)
 wall(-FX-OX,FY+0.9,FX+OX,FY+0.9,1.4,2.6,11,1.0)
@@ -121,6 +129,12 @@ for loc,e,col,sz in [((0,-3,9),220,(1,.85,.65),5),((-7,2,4),90,(1,.65,.3),3),((7
     L=bpy.data.lights.new('l','AREA'); L.energy=e; L.size=sz; L.color=col; o=bpy.data.objects.new('l',L); o.location=loc; sc.collection.objects.link(o)
     o.rotation_euler=(Vector((0,0,0))-Vector(loc)).to_track_quat('-Z','Y').to_euler()
 w=bpy.data.worlds.new('w'); sc.world=w; w.color=(0.003,0.0025,0.002)
-sc.render.engine='CYCLES'; sc.cycles.device='CPU'; sc.cycles.samples=int(sys.argv[-1]) if sys.argv[-1].isdigit() else 32; sc.cycles.use_denoising=True
-sc.render.resolution_x=W; sc.render.resolution_y=H; sc.render.filepath='/home/claude/b3d/plateau2.png'; sc.view_settings.view_transform='AgX'; sc.view_settings.look='AgX - High Contrast'
+sc.render.engine='CYCLES'; sc.cycles.device='CPU'; A=sys.argv; sc.cycles.samples=int(A[-3]) if len(A)>=4 else 32; sc.cycles.use_denoising=True
+SC=float(A[-2]) if len(A)>=4 else 1; MODE=A[-1] if len(A)>=4 else 'base'
+sc.render.resolution_x=int(W*SC); sc.render.resolution_y=int(H*SC); sc.render.filepath=f'/home/claude/b3d/plateau_{MODE}.png'
+if MODE=='glow':
+    for m in (lamp,goldlit,blue,pit):
+        b=P(m); b.inputs['Emission Strength'].default_value*=2.2
+    for o in bpy.data.objects:
+        if o.type=='LIGHT' and o.data.type=='POINT': o.data.energy*=2; sc.view_settings.view_transform='AgX'; sc.view_settings.look='AgX - High Contrast'
 bpy.ops.render.render(write_still=True)

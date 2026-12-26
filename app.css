@@ -1354,8 +1354,8 @@ body:has(#sheet) .chain-ov .ch-res,body:has(#presov) .chain-ov .ch-res{opacity:0
 }
 /* ===== v55 : 1 contre 1 en paysage = plateau de l'image de référence (img/arene.webp), cases du jeu posées exactement sur les cases peintes ===== */
 @media (orientation:landscape){
-  #sim:not(.tagm){--W:min(100vw,calc(100dvh * 1320 / 742));--H:calc(var(--W) * 742 / 1320);--X0:calc((100vw - var(--W)) / 2);--Y0:calc((100dvh - var(--H)) / 2);--sl:max(env(safe-area-inset-left),12px);--sr:max(env(safe-area-inset-right),12px);background:#050302 url(img/arene-fond.webp) center/cover no-repeat}
-  #sim:not(.tagm) .sfield{position:absolute;left:var(--X0);top:var(--Y0);width:var(--W);height:var(--H);right:auto;bottom:auto;padding:0;margin:0;perspective:none;background:url(img/arene.webp) 0 0/100% 100% no-repeat;z-index:1;-webkit-mask-image:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent),linear-gradient(180deg,transparent,#000 4%,#000 96%,transparent);-webkit-mask-composite:source-in;mask-image:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent),linear-gradient(180deg,transparent,#000 4%,#000 96%,transparent);mask-composite:intersect}
+  #sim:not(.tagm){--W:min(100vw,calc(100dvh * 1320 / 742));--H:calc(var(--W) * 742 / 1320);--X0:calc((100vw - var(--W)) / 2);--Y0:calc((100dvh - var(--H)) / 2);--sl:max(env(safe-area-inset-left),12px);--sr:max(env(safe-area-inset-right),12px);background:#050302 url(img/arene3d-fond.webp) center/cover no-repeat}
+  #sim:not(.tagm) .sfield{position:absolute;left:var(--X0);top:var(--Y0);width:var(--W);height:var(--H);right:auto;bottom:auto;padding:0;margin:0;perspective:none;background:url(img/arene3d.webp) 0 0/100% 100% no-repeat;z-index:1;-webkit-mask-image:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent),linear-gradient(180deg,transparent,#000 4%,#000 96%,transparent);-webkit-mask-composite:source-in;mask-image:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent),linear-gradient(180deg,transparent,#000 4%,#000 96%,transparent);mask-composite:intersect}
   #sim:not(.tagm) .sboard{position:absolute;inset:0;display:block;width:auto;height:auto;margin:0;padding:0;transform:none;background:none;box-shadow:none;border:0}
   #sim:not(.tagm) .sboard::before,#sim:not(.tagm) .sboard::after,#sim:not(.tagm) .sslab{display:none!important}
   #sim:not(.tagm) .srow{display:contents}
@@ -1667,8 +1667,8 @@ body:has(#sheet) .chain-ov .ch-res,body:has(#presov) .chain-ov .ch-res{opacity:0
 
 /* ===== v58 : 2 contre 2 en paysage (choix B) : le terrain affiché reprend le plateau du 1v1, l'autre terrain en aperçu ===== */
 @media (orientation:landscape){
-  #sim.tagm.tagm{--W:min(100vw,calc(100dvh * 1320 / 742));--H:calc(var(--W) * 742 / 1320);--X0:calc((100vw - var(--W)) / 2);--Y0:calc((100dvh - var(--H)) / 2);--sl:max(env(safe-area-inset-left),12px);--sr:max(env(safe-area-inset-right),12px);background:#050302 url(img/arene-fond.webp) center/cover no-repeat}
-  #sim.tagm.tagm .tb.cur .sfield{position:absolute;left:var(--X0);top:var(--Y0);width:var(--W);height:var(--H);right:auto;bottom:auto;padding:0;margin:0;perspective:none;background:url(img/arene.webp) 0 0/100% 100% no-repeat;z-index:1;-webkit-mask-image:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent),linear-gradient(180deg,transparent,#000 4%,#000 96%,transparent);-webkit-mask-composite:source-in;mask-image:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent),linear-gradient(180deg,transparent,#000 4%,#000 96%,transparent);mask-composite:intersect}
+  #sim.tagm.tagm{--W:min(100vw,calc(100dvh * 1320 / 742));--H:calc(var(--W) * 742 / 1320);--X0:calc((100vw - var(--W)) / 2);--Y0:calc((100dvh - var(--H)) / 2);--sl:max(env(safe-area-inset-left),12px);--sr:max(env(safe-area-inset-right),12px);background:#050302 url(img/arene3d-fond.webp) center/cover no-repeat}
+  #sim.tagm.tagm .tb.cur .sfield{position:absolute;left:var(--X0);top:var(--Y0);width:var(--W);height:var(--H);right:auto;bottom:auto;padding:0;margin:0;perspective:none;background:url(img/arene3d.webp) 0 0/100% 100% no-repeat;z-index:1;-webkit-mask-image:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent),linear-gradient(180deg,transparent,#000 4%,#000 96%,transparent);-webkit-mask-composite:source-in;mask-image:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent),linear-gradient(180deg,transparent,#000 4%,#000 96%,transparent);mask-composite:intersect}
   #sim.tagm.tagm .tb.cur .sboard{position:absolute;inset:0;display:block;width:auto;height:auto;margin:0;padding:0;transform:none;background:none;box-shadow:none;border:0}
   #sim.tagm.tagm .tb.cur .sboard::before,#sim.tagm.tagm .tb.cur .sboard::after,#sim.tagm.tagm .tb.cur .sslab{display:none!important}
   #sim.tagm.tagm .tb.cur .srow{display:contents}
@@ -1855,7 +1855,7 @@ body:has(#sheet) .chain-ov .ch-res,body:has(#presov) .chain-ov .ch-res{opacity:0
   #sim.tagm.tagm .tcur{display:flex;gap:6px;align-items:center;position:absolute;left:50%;transform:translateX(-50%);top:calc(var(--Y0) + var(--H) * .135 + 2px);z-index:5;padding:2px 10px;border-radius:999px;background:rgba(8,6,4,.82);box-shadow:0 0 0 1px rgba(201,162,84,.5);font:700 10px Cinzel,serif;color:#9fc6ff;white-space:nowrap;pointer-events:none}
   #sim.tagm.tagm .tcur b.o{color:#ff9aa6}#sim.tagm.tagm .tcur i{font:600 8px Inter;font-style:normal;color:#c9a254}
   /* aperçu du terrain du coéquipier, à droite */
-  #sim.tagm.tagm .tmini{display:flex!important;flex-direction:column;gap:2px;position:absolute;right:var(--sr);top:calc(var(--Y0) + var(--H) * .3);width:min(150px,17vw);height:auto;padding:5px;border:0;border-radius:7px;background:rgba(8,6,4,.92) url(img/arene.webp) center/cover;background-blend-mode:multiply;box-shadow:0 0 0 1px #6b4a1c,0 0 0 2px rgba(240,207,127,.7);z-index:7}
+  #sim.tagm.tagm .tmini{display:flex!important;flex-direction:column;gap:2px;position:absolute;right:var(--sr);top:calc(var(--Y0) + var(--H) * .3);width:min(150px,17vw);height:auto;padding:5px;border:0;border-radius:7px;background:rgba(8,6,4,.92) url(img/arene3d.webp) center/cover;background-blend-mode:multiply;box-shadow:0 0 0 1px #6b4a1c,0 0 0 2px rgba(240,207,127,.7);z-index:7}
   #sim.tagm.tagm .tmini.hot{box-shadow:0 0 0 2px #f3d27a,0 0 16px rgba(243,210,122,.7)}
   #sim.tagm.tagm .tmini small{font:700 8.5px Cinzel,serif;color:#9fc6ff;text-align:center}#sim.tagm.tagm .tmini small.o{color:#ff9aa6}
   #sim.tagm.tagm .tmini .tgo{font:600 7.5px Inter;font-style:normal;color:#f0cf7f;text-align:center}
@@ -1935,3 +1935,10 @@ body[data-page=history] main.scr>*,body[data-page=compte] main.scr>*,body[data-p
 }
 @keyframes rotall{0%,25%{transform:rotate(0)}55%,100%{transform:rotate(-90deg)}}
 @media (prefers-reduced-motion:reduce){.rotall i{animation:none;transform:rotate(-90deg)}}
+/* ===== Plateau 3D (Blender) : calque de lumière des lanternes et des zones qui respire, lueur dorée sous les cartes posées ===== */
+@media (orientation:landscape){
+  #sim:not(.tagm) .sfield::after,#sim.tagm.tagm .tb.cur .sfield::after{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;background:url(img/arene3d-lum.webp) 0 0/100% 100% no-repeat;mix-blend-mode:screen;opacity:.35;animation:lum3d 5.5s ease-in-out infinite alternate}
+  #sim:not(.tagm) .sfield .scd,#sim.tagm.tagm .tb.cur .sfield .scd{filter:drop-shadow(0 0 calc(var(--W) * .008) rgba(255,176,72,.5))}
+}
+@keyframes lum3d{0%{opacity:.25}35%{opacity:.55}50%{opacity:.4}75%{opacity:.7}100%{opacity:.45}}
+@media (prefers-reduced-motion:reduce){#sim .sfield::after{animation:none!important;opacity:.4!important}}

@@ -1,0 +1,26 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Versus — rejouer une partie</title>
+<style>body{background:#0b0805;color:#f1e6cf;font:14px/1.5 system-ui;padding:16px}pre{white-space:pre-wrap;font-size:12px}b{color:#f0cf7f}</style></head><body>
+<h1>Rejouer une partie enregistrée</h1>
+<p>Choisis le fichier <code>versus-partie-….json</code>. Le moteur rejoue toutes les réponses dans le même ordre et vérifie qu'il arrive au même tour et aux mêmes PV.</p>
+<input type="file" id="f" accept=".json,application/json"><pre id="out"></pre>
+<script type="module">
+import { loadAll, Duel, getO } from '../../js/sim/engine.js';
+const out = document.getElementById('out'); const say = t => { out.textContent += t + '\n'; };
+const unbig = v => v && typeof v === 'object' ? ('$big' in v && Object.keys(v).length === 1 ? BigInt(v.$big) : Array.isArray(v) ? v.map(unbig) : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, unbig(x)]))) : v;
+export async function replay(rec, verbose = true) {
+  await loadAll(); const O = getO(); const T = O.OcgMessageType, names = Object.fromEntries(Object.entries(T).map(([k, v]) => [v, k]));
+  const opts = { ...rec.opts, decks: rec.opts.decks, lp: rec.opts.lp ?? undefined, field: rec.opts.field || undefined };
+  const d = new Duel(opts); const hist = unbig(rec.history); let i = 0; const steps = [];
+  for (let guard = 0; guard < 20000 && !d.ended; guard++) {
+    const { ask } = d.step(); if (!ask) break;
+    if (i >= hist.length) { steps.push(`… question en attente : ${names[ask.type]} (joueur ${ask.player})`); break; }
+    steps.push(`#${i} tour ${d.turn} ${names[ask.type]} j${ask.player} → ${JSON.stringify(hist[i], (k, v) => typeof v === 'bigint' ? v.toString() : v)}`);
+    d.respond(hist[i++]);
+  }
+  const ok = d.turn === rec.turn && d.lp[0] === rec.lp[0] && d.lp[1] === rec.lp[1];
+  if (verbose) { say(`<b>${rec.mode}${rec.tag ? ' 2v2' : ''}</b> · ${rec.date} · ${hist.length} réponses`); steps.forEach(say); say(`Rejoué : tour ${d.turn}, PV ${d.lp.join(' / ')} — enregistré : tour ${rec.turn}, PV ${rec.lp.join(' / ')} → ${ok ? 'IDENTIQUE' : 'DIFFÉRENT'}`); }
+  return { ok, turn: d.turn, lp: d.lp, used: i, total: hist.length };
+}
+window.replay = replay;
+document.getElementById('f').onchange = async e => { out.textContent = ''; const rec = JSON.parse(await e.target.files[0].text()); await replay(rec); };
+</script></body></html>

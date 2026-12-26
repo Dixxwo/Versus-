@@ -1033,6 +1033,24 @@ function pickCards(m) {
 }
 
 /* ---------- Menu, fin de partie ---------- */
+// Journal de partie : de quoi rejouer la partie à l'identique (graine, decks, toutes les réponses données au moteur)
+function gameRecord() {
+  const big = (k, v) => typeof v === 'bigint' ? { $big: v.toString() } : v;
+  const d = G.duel, o = d.opts;
+  return JSON.parse(JSON.stringify({ format: 'versus-partie', v: 1, date: new Date().toISOString(), app: document.querySelector('script[src*="app.js"]')?.src.split('?v=')[1] || '',
+    mode: G.mode, tag: !!G.tag, me: G.me, level: G.level, names: G.tag ? [[tagName(0, 0), tagName(0, 1)], [tagName(1, 0), tagName(1, 1)]] : [G.myName || 'Moi', G.oppName || 'IA'],
+    opts: { seed: String(o.seed), tag: !!o.tag, lp: o.lp ?? null, decks: o.decks, field: o.field || null },
+    history: d.history, turn: d.turn, lp: d.lp, log: G.log }, big));
+}
+async function exportGame() {
+  try {
+    const txt = JSON.stringify(gameRecord()); const name = `versus-partie-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.json`;
+    const file = new File([txt], name, { type: 'application/json' });
+    if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: 'Partie Versus' }); return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+    toast('Partie enregistrée : envoie le fichier pour le bug');
+  } catch (e) { if (e?.name !== 'AbortError') toast('Impossible d’enregistrer la partie'); }
+}
 function showLog() { sheet(`<div class="gt h2 center" style="margin-bottom:10px">Journal du duel</div><div class="hist">${[...G.log].reverse().map(l => `<div style="padding:6px 0;border-bottom:1px solid rgba(212,166,81,.12)">${esc(l)}</div>`).join('')}</div>`); }
 function duelMenu() {
   const ask = S.data.settings?.simAsk || 'all';
@@ -1042,12 +1060,13 @@ function duelMenu() {
     <div class="lab" style="margin:14px 0 6px">ANIMATIONS</div>${seg('san', [['slow', 'Lentes'], ['normal', 'Normales'], ['fast', 'Rapides']], S.data.settings?.animSpeed || 'normal')}
     <p class="sb" style="margin:6px 0 0;font-size:11.5px">La vitesse ne change jamais tes possibilités de réponse. Touche l’écran pendant une animation pour l’accélérer.</p>
     ${G.mode === 'train' ? '<button class="pg md" data-reset style="margin-top:14px">🔄 Nouvelle main (rebattre le deck)</button>' : ''}
-    <button class="pg md dark" data-log style="margin-top:14px">📜 Journal du duel</button>
+    <button class="pg md dark" data-log style="margin-top:14px">📜 Journal du duel</button>${G.duel?.opts && G.mode !== 'guest' ? '<button class="pg md dark" data-rec style="margin-top:8px">💾 Enregistrer la partie (pour un bug)</button>' : ''}
     <button class="lnk danger" data-ff style="display:block;margin:16px auto 0">${G.mode === 'train' ? 'Quitter l’entraînement' : 'Abandonner le duel'}</button>`);
   el.querySelector('[data-seg=sak]').addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) { S.data.settings ||= {}; S.data.settings.simAsk = v; save(); el.querySelectorAll('[data-seg=sak] button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); } });
   el.querySelector('[data-seg=san]').addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) { S.data.settings ||= {}; S.data.settings.animSpeed = v; save(); el.querySelectorAll('[data-seg=san] button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); } });
   el.querySelector('[data-reset]')?.addEventListener('click', () => { closeSheet(); resetTraining(); });
   el.querySelector('[data-log]').onclick = showLog;
+  el.querySelector('[data-rec]')?.addEventListener('click', exportGame);
   el.querySelector('[data-ff]').onclick = async () => {
     closeSheet();
     if (G.mode === 'train') { G.net?.close(); G = null; go('#/ygo'); return; }
@@ -1337,4 +1356,4 @@ function coinShow(won, onChoose) {
 }
 
 // outils de test locaux (jamais actifs en ligne)
-if (/^(127\.0\.0\.1|localhost)$/.test(location.hostname)) { window.__sim = { draw: () => draw(), fitHands: r => fitHands(r || document), finish: () => finish(), present: it => present(it), chainStep: st => chainStep(st), G: () => G, answer: r => answer(r), decide: (m) => decide('novice', m, G.duel, G.me), safe: m => safe(m), openAsk: m => openAsk(m), tagCheck: () => { const f = tagFrames(), bm = G.duel.side(G.me), bo = G.duel.side(G.ai); let ok = 0, bad = 0, hand = 0; for (const md of [0, 1]) for (const [b, t, du] of [[bm, G.me, md], [bo, G.ai, 1 - md]]) { const sd = tside(b, t, du, f); [...sd.m, ...sd.s].forEach(c => { if (c && c.code) { if (c.owner === sd.own) ok++; else bad++; } }); hand += sd.hand.length; } return { ok, bad, hand, all: bm.hand.length + bo.hand.length }; } }; }
+if (/^(127\.0\.0\.1|localhost)$/.test(location.hostname)) { window.__sim = { record: () => gameRecord(), draw: () => draw(), fitHands: r => fitHands(r || document), finish: () => finish(), present: it => present(it), chainStep: st => chainStep(st), G: () => G, answer: r => answer(r), decide: (m) => decide('novice', m, G.duel, G.me), safe: m => safe(m), openAsk: m => openAsk(m), tagCheck: () => { const f = tagFrames(), bm = G.duel.side(G.me), bo = G.duel.side(G.ai); let ok = 0, bad = 0, hand = 0; for (const md of [0, 1]) for (const [b, t, du] of [[bm, G.me, md], [bo, G.ai, 1 - md]]) { const sd = tside(b, t, du, f); [...sd.m, ...sd.s].forEach(c => { if (c && c.code) { if (c.owner === sd.own) ok++; else bad++; } }); hand += sd.hand.length; } return { ok, bad, hand, all: bm.hand.length + bo.hand.length }; } }; }

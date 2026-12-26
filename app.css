@@ -1883,3 +1883,6 @@ body:has(#sheet) .chain-ov .ch-res,body:has(#presov) .chain-ov .ch-res{opacity:0
   #sim.tagm.tagm .sbar.bot{max-width:min(270px,34vw)!important}
 }
 .sdet-tx mark.dfx{background:rgba(255,214,80,.28);color:#fff3c4;border-radius:3px;padding:0 2px;box-shadow:0 0 0 1px rgba(255,214,80,.45)}
+/* exemplaires identiques regroupés : « ×3 » puis « 1/3 » quand on en choisit */
+.pick .pk-n{position:absolute;left:4px;bottom:22px;z-index:2;font:700 10px Inter,sans-serif;font-style:normal;color:#2a1a06;padding:1px 6px;border-radius:8px;background:linear-gradient(#f6dc95,#b9862b);box-shadow:0 1px 3px rgba(0,0,0,.6)}
+.pick{position:relative}

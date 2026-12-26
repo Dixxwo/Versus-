@@ -976,8 +976,8 @@ function askNow(m) {
   if (m.type === t.SELECT_PLACE) { G.place = freePlaces(m).filter(x => x.mine).map(x => key(x.player, x.location, x.sequence)); G.placeAsk = m; draw(); toast('Touche la zone où poser la carte'); return; }
   if (m.type === t.SELECT_CARD || m.type === t.SELECT_TRIBUTE || m.type === t.SELECT_SUM) return pickCards(m);
   if (m.type === t.SELECT_UNSELECT_CARD) {
-    const list = [...m.select_cards.map((c, i) => ({ c, i, on: false })), ...m.unselect_cards.map((c, i) => ({ c, i: i + m.select_cards.length, on: true }))];
-    return askSheet(`${askSource()}<div class="gt h2 center" style="margin-bottom:4px">Choisis des cartes</div><p class="sb center" style="margin:0 0 10px">${m.min === m.max ? m.min : m.min + ' à ' + m.max} carte(s) · touche pour ajouter ou retirer</p><div class="pick-grid">${list.map(x => `<div class="pick-w"><button class="pick ${x.on ? 'on' : ''}" data-i="${x.i}"><img src="${img(x.c.code)}" alt=""><span class="ell">${esc(nameOf(x.c.code))}</span><small>${locFr(x.c.location)}</small></button>${readBtn(x.c.code)}</div>`).join('')}</div>${m.can_finish ? '<button class="pg md" data-fin style="margin-top:10px">Valider</button>' : ''}${m.can_cancel ? '<button class="lnk" data-cancel style="display:block;margin:10px auto 0">Annuler</button>' : ''}`,
+    const list = [...cardGroups(m.select_cards).map(g => ({ c: g.c, i: g.ids[0], n: g.ids.length, on: false })), ...cardGroups(m.unselect_cards, (c, i) => i + m.select_cards.length).map(g => ({ c: g.c, i: g.ids[0], n: g.ids.length, on: true }))];
+    return askSheet(`${askSource()}<div class="gt h2 center" style="margin-bottom:4px">Choisis des cartes</div><p class="sb center" style="margin:0 0 10px">${m.min === m.max ? m.min : m.min + ' à ' + m.max} carte(s) · touche pour ajouter ou retirer</p><div class="pick-grid">${list.map(x => `<div class="pick-w"><button class="pick ${x.on ? 'on' : ''}" data-i="${x.i}">${x.n > 1 ? `<em class="pk-n">×${x.n}</em>` : ''}<img src="${img(x.c.code)}" alt=""><span class="ell">${esc(nameOf(x.c.code))}</span><small>${locFr(x.c.location)}</small></button>${readBtn(x.c.code)}</div>`).join('')}</div>${m.can_finish ? '<button class="pg md" data-fin style="margin-top:10px">Valider</button>' : ''}${m.can_cancel ? '<button class="lnk" data-cancel style="display:block;margin:10px auto 0">Annuler</button>' : ''}`,
       el => el.addEventListener('click', e => { const rd = e.target.closest('[data-read]'); if (rd) { e.stopPropagation(); return readCard(+rd.dataset.read); } const b = e.target.closest('[data-i]'); if (b) answer({ type: r.SELECT_UNSELECT_CARD, index: +b.dataset.i }); if (e.target.closest('[data-fin]') || e.target.closest('[data-cancel]')) answer({ type: r.SELECT_UNSELECT_CARD, index: null }); }));
   }
   if (m.type === t.ANNOUNCE_RACE || m.type === t.ANNOUNCE_ATTRIB) {
@@ -1021,18 +1021,31 @@ function mdAsk(m) {
   document.body.appendChild(el); return el;
 }
 function askSheet(html, onMount) { const el = sheet(`<div class="ask">${html}</div>`, null, true); if (land1()) document.getElementById('sheet')?.classList.add('mdsel'); if (onMount) onMount(el); return el; }
+// Master Duel : les exemplaires identiques (même carte, même endroit hors terrain) ne forment qu'une vignette « ×3 »
+function cardGroups(list, idx = (c, i) => i) {
+  const l = L(), G2 = [], byKey = {};
+  list.forEach((c, i) => { const loose = [l.DECK, l.HAND, l.GRAVE, l.REMOVED, l.EXTRA].includes(c.location) && !c.must;
+    const k = loose ? [c.code, c.controller, c.location, G.tag ? ownerAt(c.controller, c.location, c.sequence) : ''].join('|') : 'u' + i;
+    if (byKey[k]) byKey[k].ids.push(idx(c, i)); else { byKey[k] = { c, ids: [idx(c, i)] }; G2.push(byKey[k]); } });
+  return G2;
+}
 function pickCards(m) {
   const t = T(), r = RT(); const list = m.type === t.SELECT_SUM ? [...m.selects_must.map(c => ({ ...c, must: true })), ...m.selects] : m.selects;
   let chosen = m.type === t.SELECT_SUM ? m.selects_must.map((_, i) => i) : [];
+  const groups = cardGroups(list);
   const min = m.type === t.SELECT_SUM ? 1 : m.min, max = m.type === t.SELECT_SUM ? list.length : m.max;
   if (m.type !== t.SELECT_SUM && min > 0 && list.length === min) chosen = list.map((_, i) => i); // pas de vrai choix : la carte est déjà prise, il reste à valider
   const hint = m.type === t.SELECT_TRIBUTE ? 'Choisis les monstres à Sacrifier' : m.type === t.SELECT_SUM ? `Choisis des cartes pour un total de ${m.amount}` : 'Choisis ' + (min === max ? min : min + ' à ' + max) + ' carte' + (max > 1 ? 's' : '');
-  const el = askSheet(`${askSource()}<div class="gt h2 center" style="margin-bottom:4px">${hint}</div><p class="sb center" style="margin:0 0 10px" id="pkc">0 / ${max}</p><div class="pick-grid">${list.map((c, i) => `<div class="pick-w"><button class="pick ${chosen.includes(i) ? 'on' : ''}" data-i="${i}" ${c.must ? 'disabled' : ''}><img src="${img(c.code)}" alt=""><span class="ell">${esc(nameOf(c.code))}</span><small>${G.tag ? (o => o != null ? esc(tagName(c.controller, o >> 1)) + ' · ' : '')(ownerAt(c.controller, c.location, c.sequence)) : c.controller === G.me ? '' : 'Adv. · '}${locFr(c.location)}</small></button>${readBtn(c.code)}</div>`).join('')}</div><button class="pg md" data-ok style="margin-top:10px">Valider</button>${m.can_cancel ? '<button class="lnk" data-cancel style="display:block;margin:10px auto 0">Annuler</button>' : ''}`);
-  const upd = () => { el.querySelectorAll('[data-i]').forEach(b => b.classList.toggle('on', chosen.includes(+b.dataset.i))); el.querySelector('#pkc').textContent = chosen.length + ' / ' + max; const ok = el.querySelector('[data-ok]'); const off = chosen.length < min; ok.classList.toggle('off', off); ok.setAttribute('aria-disabled', off); ok.style.filter = off ? 'grayscale(.85) brightness(.55)' : 'none'; ok.textContent = chosen.length < min ? (min - chosen.length > 1 ? 'Touche encore ' + (min - chosen.length) + ' cartes' : 'Touche une carte') : 'Valider'; };
+  const el = askSheet(`${askSource()}<div class="gt h2 center" style="margin-bottom:4px">${hint}</div><p class="sb center" style="margin:0 0 10px" id="pkc">0 / ${max}</p><div class="pick-grid">${groups.map((g, gi) => { const c = g.c, i = g.ids[0]; return `<div class="pick-w"><button class="pick ${g.ids.some(x => chosen.includes(x)) ? 'on' : ''}" data-gp="${gi}" data-i="${i}" ${c.must ? 'disabled' : ''}>${g.ids.length > 1 ? `<em class="pk-n">×${g.ids.length}</em>` : ''}<img src="${img(c.code)}" alt=""><span class="ell">${esc(nameOf(c.code))}</span><small>${G.tag ? (o => o != null ? esc(tagName(c.controller, o >> 1)) + ' · ' : '')(ownerAt(c.controller, c.location, c.sequence)) : c.controller === G.me ? '' : 'Adv. · '}${locFr(c.location)}</small></button>${readBtn(c.code)}</div>`; }).join('')}</div><button class="pg md" data-ok style="margin-top:10px">Valider</button>${m.can_cancel ? '<button class="lnk" data-cancel style="display:block;margin:10px auto 0">Annuler</button>' : ''}`);
+  const upd = () => { el.querySelectorAll('[data-gp]').forEach(b => { const g = groups[+b.dataset.gp], k = g.ids.filter(x => chosen.includes(x)).length; b.classList.toggle('on', k > 0); const n = b.querySelector('.pk-n'); if (n) n.textContent = k ? k + '/' + g.ids.length : '×' + g.ids.length; }); el.querySelector('#pkc').textContent = chosen.length + ' / ' + max; const ok = el.querySelector('[data-ok]'); const off = chosen.length < min; ok.classList.toggle('off', off); ok.setAttribute('aria-disabled', off); ok.style.filter = off ? 'grayscale(.85) brightness(.55)' : 'none'; ok.textContent = chosen.length < min ? (min - chosen.length > 1 ? 'Touche encore ' + (min - chosen.length) + ' cartes' : 'Touche une carte') : 'Valider'; };
   upd();
   el.addEventListener('click', e => {
     const rd = e.target.closest('[data-read]'); if (rd) { e.stopPropagation(); return readCard(+rd.dataset.read); }
-    const b = e.target.closest('[data-i]'); if (b && !b.disabled) { const i = +b.dataset.i; chosen = chosen.includes(i) ? chosen.filter(x => x !== i) : max === 1 ? [i] : chosen.length < max ? [...chosen, i] : chosen; upd(); return; }
+    const b = e.target.closest('[data-gp]'); if (b && !b.disabled) { const g = groups[+b.dataset.gp], free = g.ids.find(x => !chosen.includes(x)), took = g.ids.filter(x => chosen.includes(x));
+      if (max === 1) chosen = took.length ? [] : [g.ids[0]];
+      else if (free != null && chosen.length < max) chosen = [...chosen, free];
+      else if (took.length) chosen = chosen.filter(x => x !== took[took.length - 1]);
+      upd(); return; }
     if (e.target.closest('[data-ok]') && chosen.length >= min) answer({ type: m.type === t.SELECT_TRIBUTE ? r.SELECT_TRIBUTE : m.type === t.SELECT_SUM ? r.SELECT_SUM : r.SELECT_CARD, indicies: chosen });
     if (e.target.closest('[data-cancel]')) answer({ type: m.type === t.SELECT_TRIBUTE ? r.SELECT_TRIBUTE : r.SELECT_CARD, indicies: null });
   });

@@ -399,7 +399,13 @@ const isBig = m => [T().SELECT_IDLECMD, T().SELECT_BATTLECMD, T().SELECT_CHAIN].
 function autoAnswer(m, events, acted) {
   const t = T(), r = RT();
   if (m.type === t.SELECT_CHAIN && !m.forced && !m.selects.length) return { type: r.SELECT_CHAIN, index: null };
-  if (m.type === t.SELECT_CHAIN && !m.forced && S.data.settings?.simAsk === 'opp') { const oppActed = acted ?? events.some(e => (e.type === t.CHAINING || e.type === t.SUMMONING || e.type === t.SPSUMMONING || e.type === t.ATTACK) && (e.controller ?? e.card?.controller) === G.ai); if (!oppActed) return { type: r.SELECT_CHAIN, index: null }; }
+  if (m.type === t.SELECT_CHAIN && !m.forced && S.data.settings?.simAsk === 'opp') {
+    // AUTO (comme Master Duel) : on ne passe tout seul que les fenêtres « vides » (changement de phase sans rien d'autre).
+    // Dès qu'une carte a bougé, été invoquée, activée ou a attaqué (par n'importe qui), tes effets possibles — dont les déclencheurs
+    // « si cette carte est envoyée au Cimetière » — te sont proposés.
+    const oppActed = acted ?? events.some(e => (e.type === t.CHAINING || e.type === t.SUMMONING || e.type === t.SPSUMMONING || e.type === t.ATTACK) && (e.controller ?? e.card?.controller) === G.ai);
+    const ev = [t.CHAINING, t.CHAINED, t.SUMMONING, t.SPSUMMONING, t.FLIPSUMMONING, t.ATTACK, t.MOVE, t.SET, t.CHAIN_SOLVED, t.DAMAGE, t.BATTLE].filter(x => x != null);
+    if (!oppActed && !events.some(e => ev.includes(e.type))) return { type: r.SELECT_CHAIN, index: null }; }
   if (m.type === t.SORT_CARD || m.type === t.SORT_CHAIN) return { type: r.SORT_CARD, order: null };
   if (m.type === t.SELECT_PLACE) { const fp = freePlaces(m).filter(x => x.mine); if (m.count !== 1 || fp.length <= 1 || m.player !== G.me) return { type: r.SELECT_PLACE, places: freePlaces(m).slice(0, m.count).map(({ player, location, sequence }) => ({ player, location, sequence })) }; return null; }
   if (m.type === t.SELECT_DISFIELD) return { type: r.SELECT_DISFIELD, places: freePlaces(m, false).filter(x => !x.mine).concat(freePlaces(m)).slice(0, m.count).map(({ player, location, sequence }) => ({ player, location, sequence })) };

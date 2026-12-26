@@ -1892,3 +1892,35 @@ body:has(#sheet) .chain-ov .ch-res,body:has(#presov) .chain-ov .ch-res{opacity:0
 @keyframes xlab{from{opacity:0;transform:translate(-50%,-80%)}}
 .xswap .tcur{opacity:0}
 @media (prefers-reduced-motion:reduce){.xlab{animation:none}}
+
+/* ===== Appli en paysage (téléphone couché) : menu à gauche, contenu sur toute la largeur ===== */
+@media (orientation:landscape) and (max-height:560px){
+body.with-nav:not(.in-duel) #frame{display:none!important}
+body.with-nav:not(.in-duel) #nav{position:fixed!important;left:0!important;top:0!important;bottom:0!important;right:auto!important;width:92px!important;height:100dvh!important;transform:none!important;display:flex!important;flex-direction:column!important;align-items:center;justify-content:center;gap:2px;padding:6px 0!important;margin:0!important;background:linear-gradient(90deg,rgba(10,7,4,.98),rgba(14,10,5,.94))!important;border:0!important;border-right:1px solid rgba(240,207,127,.45)!important;box-shadow:6px 0 24px rgba(0,0,0,.6)!important;max-width:none!important;border-radius:0!important;z-index:50}
+body.with-nav:not(.in-duel) #nav::before,body.with-nav:not(.in-duel) #nav::after,body.with-nav:not(.in-duel) #nav .ng::before,body.with-nav:not(.in-duel) #nav .ng::after{display:none!important}
+body.with-nav:not(.in-duel) #nav .ng{position:static!important;display:flex!important;flex-direction:column;gap:0;width:100%!important;height:auto!important;background:none!important;border:0!important;transform:none!important;margin:0!important;padding:0!important}
+body.with-nav:not(.in-duel) #nav .ng a{position:relative!important;width:100%!important;left:auto!important;top:auto!important;height:46px!important;display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:7.5px!important}
+body.with-nav:not(.in-duel) #nav .ng a.on{background:linear-gradient(90deg,rgba(240,207,127,.18),transparent)!important;box-shadow:inset 3px 0 0 #f0cf7f}
+body.with-nav:not(.in-duel) #nav .med{position:relative!important;left:auto!important;top:auto!important;bottom:auto!important;transform:none!important;margin:4px 0!important;width:54px!important;height:54px!important}
+body.with-nav:not(.in-duel) main.scr{margin:0 0 0 100px!important;max-width:none!important;width:calc(100vw - 112px)!important;padding:14px 20px 14px!important;columns:2;column-gap:18px}
+body.with-nav:not(.in-duel) main.scr>*{break-inside:avoid;margin-bottom:12px}
+body.with-nav:not(.in-duel) main.scr>:first-child{column-span:all}
+body.with-nav:not(.in-duel) main.scr .hhero,body.with-nav:not(.in-duel) main.scr .homeb{column-span:none}
+body.with-nav:not(.in-duel) #app{max-width:none!important;width:100vw!important;margin:0!important;left:0!important;transform:none!important}
+body.with-nav:not(.in-duel) main.scr{box-sizing:border-box;width:calc(100vw - 100px)!important;padding-right:24px!important}
+body.with-nav:not(.in-duel) main.scr .pn,body.with-nav:not(.in-duel) main.scr .sec{max-width:none!important;width:auto!important}
+}
+@media (orientation:landscape) and (max-height:560px){
+/* écrans sans menu (profil, réglages, préparation du duel…) : pleine largeur, deux colonnes */
+body:not(.with-nav):not(.in-duel) #app{max-width:none!important;width:100vw!important;margin:0!important;left:0!important;transform:none!important}
+body:not(.with-nav):not(.in-duel) main.scr{box-sizing:border-box;max-width:none!important;width:100vw!important;margin:0!important;padding:12px max(24px,env(safe-area-inset-right)) 14px max(24px,env(safe-area-inset-left))!important;columns:2;column-gap:20px}
+body:not(.with-nav):not(.in-duel) main.scr>*{break-inside:avoid;margin-bottom:12px}
+body:not(.with-nav):not(.in-duel) main.scr>:first-child{column-span:all}
+body.with-nav:not(.in-duel) #nav{padding-left:env(safe-area-inset-left)!important;width:calc(92px + env(safe-area-inset-left))!important}
+body.with-nav:not(.in-duel) main.scr{margin-left:calc(100px + env(safe-area-inset-left))!important;width:calc(100vw - 100px - env(safe-area-inset-left))!important;padding-right:max(24px,env(safe-area-inset-right))!important}
+}
+@media (orientation:landscape) and (max-height:560px){
+/* listes et formulaires : une seule colonne, centrée, lisible */
+body[data-page=history] main.scr,body[data-page=compte] main.scr,body[data-page=account] main.scr,body[data-page=welcome] main.scr,body[data-page=chat] main.scr,body[data-page=chats] main.scr,body[data-page=room] main.scr,body[data-page=salle] main.scr,body[data-page=live] main.scr,body[data-page=ami] main.scr,body[data-page=amis] main.scr,body[data-page=match] main.scr,body[data-page=enter] main.scr{columns:1!important}
+body[data-page=history] main.scr>*,body[data-page=compte] main.scr>*,body[data-page=account] main.scr>*,body[data-page=welcome] main.scr>*,body[data-page=chat] main.scr>*,body[data-page=chats] main.scr>*,body[data-page=room] main.scr>*,body[data-page=salle] main.scr>*,body[data-page=live] main.scr>*,body[data-page=ami] main.scr>*,body[data-page=amis] main.scr>*,body[data-page=match] main.scr>*,body[data-page=enter] main.scr>*{max-width:680px;margin-left:auto!important;margin-right:auto!important}
+}

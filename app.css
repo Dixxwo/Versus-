@@ -1924,3 +1924,14 @@ body.with-nav:not(.in-duel) main.scr{margin-left:calc(100px + env(safe-area-inse
 body[data-page=history] main.scr,body[data-page=compte] main.scr,body[data-page=account] main.scr,body[data-page=welcome] main.scr,body[data-page=chat] main.scr,body[data-page=chats] main.scr,body[data-page=room] main.scr,body[data-page=salle] main.scr,body[data-page=live] main.scr,body[data-page=ami] main.scr,body[data-page=amis] main.scr,body[data-page=match] main.scr,body[data-page=enter] main.scr{columns:1!important}
 body[data-page=history] main.scr>*,body[data-page=compte] main.scr>*,body[data-page=account] main.scr>*,body[data-page=welcome] main.scr>*,body[data-page=chat] main.scr>*,body[data-page=chats] main.scr>*,body[data-page=room] main.scr>*,body[data-page=salle] main.scr>*,body[data-page=live] main.scr>*,body[data-page=ami] main.scr>*,body[data-page=amis] main.scr>*,body[data-page=match] main.scr>*,body[data-page=enter] main.scr>*{max-width:680px;margin-left:auto!important;margin-right:auto!important}
 }
+/* Versus se joue en paysage : sur un téléphone tenu droit, on demande de le tourner (l'iPhone ne laisse pas une page bloquer l'écran) */
+.rotall{display:none}
+@media (orientation:portrait) and (max-width:600px){
+  .rotall{display:flex;position:fixed;inset:0;z-index:10000;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:radial-gradient(circle at 50% 40%,#1d140a,#050302 70%);text-align:center;padding:24px}
+  .rotall i{font-size:56px;font-style:normal;animation:rotall 2.4s cubic-bezier(.4,0,.2,1) infinite}
+  .rotall b{font:700 20px Cinzel,serif;color:#f0cf7f}
+  .rotall span{color:var(--muted);font-size:13px}
+  body{overflow:hidden}
+}
+@keyframes rotall{0%,25%{transform:rotate(0)}55%,100%{transform:rotate(-90deg)}}
+@media (prefers-reduced-motion:reduce){.rotall i{animation:none;transform:rotate(-90deg)}}

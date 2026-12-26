@@ -39,3 +39,11 @@ Demande de Dixxwo (21/12/2026) : reconstruire l'appli pour le paysage, pas seule
 
 ## À faire en premier samedi : attaque vers l'autre terrain (2v2)
 Idée de Dixxwo : si j'attaque le monstre de l'adversaire qui n'est pas en face, l'écran passe sur le terrain de mon coéquipier (face à cet adversaire), mon monstre attaquant s'y affiche (« invité » au bord du terrain), puis la flèche d'attaque et le combat se jouent là. Les 4 joueurs voient la même chose sur ce terrain. Ensuite retour sur son propre terrain.
+
+## Décisions du 26/12/2026 (aperçus ChatGPT en paysage)
+- Style : on garde noir et or (touches de violet possibles, pas de passage au violet).
+- À ne PAS reprendre : diamants et pièces (monnaies inventées), « valeur estimée » de la collection (pas pour l'instant), dragons Yeux Bleus / statues et avatar de Yugi (personnages Konami), tout élément décoratif inventé par ChatGPT.
+- Tester / Analyse / Générer existent déjà dans le constructeur de deck : garder.
+- À reprendre : logo V 3D + écran de chargement, accueil avec menu à gauche, decks en grandes cartes, palmarès avec blason, stats avec courbe et cercle, collection en éventail, salle d'attente Équipe 1 / Équipe 2, plateau lumineux (cases bleues chez toi, violettes chez l'adversaire).
+- Références gardées hors du dépôt : /home/claude/maq/refs2.
+- Plan d'audit : doc « Versus — Audit technique et plan d'intervention ». Sauvegarde : branche `sauvegarde-v59` (= v59 en ligne), travail sur la branche `refonte`.

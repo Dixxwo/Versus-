@@ -216,17 +216,41 @@ function dmgPop(n, from, to, mine) {
   if (!rm()) el.animate([{ transform: 'translate(-50%,-50%) scale(1.6)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: .22 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: .8 }, { transform: 'translate(-50%,-62%) scale(.96)', opacity: 0 }], { duration: 1400, easing: 'ease-out', fill: 'forwards' });
   setTimeout(() => el.remove(), 1450);
 }
+// zone visible à l'écran (en 2 contre 2, l'autre terrain existe aussi dans la page, caché)
+const seenZ = (root, k) => [...root.querySelectorAll(`[data-zone="${k}"]`)].find(e => e.offsetWidth) || null;
+const hiddenZ = (root, k) => root.querySelector(`.tb:not(.cur) [data-zone="${k}"]`);
+// même place sur l'autre terrain : les zones 0-6 du moteur répondent aux zones 7-13
+const mirrorKey = k => { const [c, l, q] = k.split(':').map(Number); return [c, l, q < 7 ? q + 7 : q - 7].join(':'); };
+function swapBoards(root, toEl) {
+  const cur = root.querySelector('.tb.cur'), oth = toEl?.closest('.tb'); if (!cur || !oth || cur === oth) return () => {};
+  cur.classList.remove('cur'); oth.classList.add('cur', 'xview'); root.classList.add('xswap'); const lab = document.createElement('div'); lab.className = 'xlab'; lab.textContent = '⚔ Attaque sur l’autre terrain'; const tc = root.querySelector('.tcur')?.getBoundingClientRect(); if (tc?.width) lab.style.top = (tc.top + tc.height / 2) + 'px'; document.body.appendChild(lab);
+  return () => { oth.classList.remove('cur', 'xview'); cur.classList.add('cur'); root.classList.remove('xswap'); lab.remove(); };
+}
 function attack(root, it, me) {
-  const cell = root.querySelector(`[data-zone="${it.from}"]`); if (!cell) return 0;
-  let tgt = it.to ? root.querySelector(`[data-zone="${it.to}"]`) : null; if (!tgt) tgt = root.querySelector(it.side === me ? '.slp.o' : '.slp:not(.o)'); if (!tgt) return 0;
-  const r1 = cell.getBoundingClientRect(), r2 = tgt.getBoundingClientRect();
+  const land = matchMedia('(orientation:landscape)').matches, tag = root.classList.contains('tagm');
+  let cell = seenZ(root, it.from) || root.querySelector(`[data-zone="${it.from}"]`); if (!cell) return 0;
+  const lpSel = it.side === me ? '.slp.o' : '.slp:not(.o)';
+  let back = () => {}, ghost = null, extra = 0;
+  if (tag && it.from && !cell.offsetWidth) {
+    // l'attaquant est sur l'autre terrain
+    if (it.to && hiddenZ(root, it.to)) { back = swapBoards(root, cell); cell = seenZ(root, it.from) || cell; extra = 500; }
+    else { const m = seenZ(root, mirrorKey(it.from)); if (m) { ghost = cell.cloneNode(true); ghost._r = m.getBoundingClientRect(); } }
+  } else if (tag && it.to && !seenZ(root, it.to) && hiddenZ(root, it.to)) {
+    // l'attaquant est ici, la cible sur l'autre terrain : on suit l'attaque là-bas, avec une copie du monstre
+    ghost = cell.cloneNode(true); ghost._r = cell.getBoundingClientRect(); back = swapBoards(root, hiddenZ(root, it.to)); extra = 500;
+  }
+  if (ghost) { const r = ghost._r; Object.assign(ghost.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', margin: 0, zIndex: 60, pointerEvents: 'none' }); ghost.classList.add('xghost'); ghost.removeAttribute('data-zone'); document.body.appendChild(ghost); }
+  const mover = ghost || cell;
+  let tgt = it.to ? seenZ(root, it.to) : null; if (!tgt) tgt = root.querySelector(lpSel); if (!tgt) { back(); ghost?.remove(); return 0; }
+  const r1 = mover.getBoundingClientRect(), r2 = tgt.getBoundingClientRect();
   const dx = (r2.left + r2.width / 2) - (r1.left + r1.width / 2), dy = (r2.top + r2.height / 2) - (r1.top + r1.height / 2);
-  if (mdLand(root) && !hurried) atkArrow(r1, r2, it.side === me);
-  cell.style.zIndex = 30; sfx('atk_declare'); const ac_ = S.cards.get(+(cell.querySelector('.scd')?.dataset.code || 0)); setTimeout(() => { sfx('atk_launch'); if ((ac_?.atk || 0) >= 2500) sfx('atk_energy'); }, hurried ? 70 : 270);
-  const a = anim(cell, [{ transform: 'none' }, { transform: `translate(0,${dy > 0 ? -10 : 10}px) scale(1.2)`, offset: .3 }, { transform: `translate(${dx * .85}px,${dy * .85}px) scale(1.12)`, offset: .58, easing: 'cubic-bezier(.5,0,.75,0)' }, { transform: `translate(${dx * .72}px,${dy * .72}px) scale(1.08)`, offset: .66 }, { transform: 'none' }], { duration: 900, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'none' });
-  a.finished.then(() => { cell.style.zIndex = ''; }, () => { cell.style.zIndex = ''; });
+  if (land && !hurried) atkArrow(r1, r2, it.side === me);
+  mover.style.zIndex = ghost ? 60 : 30; sfx('atk_declare'); const ac_ = S.cards.get(+(mover.querySelector('.scd')?.dataset.code || 0)); setTimeout(() => { sfx('atk_launch'); if ((ac_?.atk || 0) >= 2500) sfx('atk_energy'); }, hurried ? 70 : 270);
+  const a = anim(mover, [{ transform: 'none' }, { transform: `translate(0,${dy > 0 ? -10 : 10}px) scale(1.2)`, offset: .3 }, { transform: `translate(${dx * .85}px,${dy * .85}px) scale(1.12)`, offset: .58, easing: 'cubic-bezier(.5,0,.75,0)' }, { transform: `translate(${dx * .72}px,${dy * .72}px) scale(1.08)`, offset: .66 }, { transform: 'none' }], { duration: 900, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'none' });
+  a.finished.then(() => { mover.style.zIndex = ''; }, () => { mover.style.zIndex = ''; });
   setTimeout(() => { burst(box(tgt), '#ffb86b', true); tgt.classList.add('hitme'); sfx(it.to ? 'atk_clash' : 'atk_direct'); setTimeout(() => tgt.classList.remove('hitme'), 450); const sc = tgt.querySelector('.scd'); if (sc) anim(sc, [{ transform: 'translateX(0)' }, { transform: 'translateX(-4px) rotate(-2deg)' }, { transform: 'translateX(4px) rotate(2deg)' }, { transform: 'translateX(0)' }], { duration: 260, fill: 'none' }); }, hurried ? 130 : 520);
-  return 900;
+  if (ghost || extra) setTimeout(() => { back(); if (ghost) { const f = ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, fill: 'forwards' }); f.finished.then(() => ghost.remove(), () => ghost.remove()); } }, hurried ? 400 : 900 + extra);
+  return 900 + extra;
 }
 
 // joue la liste ; la promesse se résout quand tout est fini (ou au plus tard après 5 s)

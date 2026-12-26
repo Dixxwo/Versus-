@@ -15,7 +15,7 @@ def bump(m,scale,strength,kind='noise'):
     nt=m.node_tree; n=nt.nodes.new('ShaderNodeTexNoise' if kind=='noise' else 'ShaderNodeTexVoronoi'); n.inputs['Scale'].default_value=scale
     bp=nt.nodes.new('ShaderNodeBump'); bp.inputs['Strength'].default_value=strength
     nt.links.new(n.outputs[0] if kind=='noise' else n.outputs['Distance'],bp.inputs['Height']); nt.links.new(bp.outputs['Normal'],P(m).inputs['Normal'])
-obs=mat('obsidienne',(0.005,0.004,0.004),0,.32,coat=.15); bump(obs,9,.06)
+obs=mat('pierre_taillee',(0.005,0.0045,0.004),0,.55); bump(obs,14,.18,'vor')
 stone=mat('pierre',(0.035,0.03,0.026),0,.75); bump(stone,4,.35,'vor')
 gold=mat('or',(1.0,0.5,0.12),1,.3)
 goldd=mat('or_sombre',(0.6,0.36,0.12),1,.45)
@@ -24,7 +24,8 @@ blue=mat('bleu',(0.2,0.35,1.0),.5,.2,emit=(0.15,0.35,1.0),es=2.5)
 glass=mat('verre_sombre',(0.01,0.012,0.03),0,.08,coat=1)
 paper=mat('tranche',(0.55,0.45,0.32),0,.6)
 pit=mat('creux',(0.006,0.005,0.004),0,.6,emit=(1,.6,.2),es=0.012)
-lamp=mat('lanterne',(1,.8,.5),0,.4,emit=(1,.62,.25),es=18)
+lamp=mat('lanterne',(1,.6,.3),0,.4,emit=(1,.45,.12),es=5)
+flame=mat('flamme',(1,.4,.05),0,.5,emit=(1,.38,.05),es=9)
 # dos de carte pour les piles
 back=bpy.data.materials.new('dos'); back.use_nodes=True; nt=back.node_tree; tx=nt.nodes.new('ShaderNodeTexImage')
 tx.image=bpy.data.images.load('/home/claude/b3d/back.png')
@@ -51,7 +52,6 @@ def ngon(x,y,r,n,m,z=0.0,rot=0,depth=0.03):
     bpy.ops.mesh.primitive_cylinder_add(vertices=n,radius=r,depth=depth,location=(x,y,z),rotation=(0,0,rot)); o=bpy.context.object; o.data.materials.append(m); return o
 # ---- plateau
 LX,LY=6.3,4.9
-box('plateau',0,0,-0.09,16,12,0.16,obs,0.05)
 def seg(name,x0,y0,x1,y1,wd,t,m,z):
     L=math.hypot(x1-x0,y1-y0); a=math.atan2(y1-y0,x1-x0); return box(name,(x0+x1)/2,(y0+y1)/2,z,L,wd,t,m,0.006,rz=a)
 NX,FX,NY,FY=4.55,5.35,-4.3,3.9   # bord du plateau : un trapèze (plus large au fond), comme sur l'image
@@ -59,6 +59,13 @@ for sg in (-1,1):
     seg('bordL'+str(sg),sg*NX,NY,sg*FX,FY,0.09,0.04,gold,0.01); seg('bordI'+str(sg),sg*(NX-0.22),NY+0.2,sg*(FX-0.22),FY-0.2,0.02,0.02,goldd,0.008)
 seg('bordF',-FX,FY,FX,FY,0.09,0.04,gold,0.01); seg('bordN',-NX,NY,NX,NY,0.09,0.04,gold,0.01)
 seg('bordFi',-FX+0.22,FY-0.2,FX-0.22,FY-0.2,0.02,0.02,goldd,0.008)
+import bmesh
+me=bpy.data.meshes.new('dalle'); bm=bmesh.new(); E=0.35
+vs=[bm.verts.new(v) for v in [(-NX-E,NY-E,0),(NX+E,NY-E,0),(FX+E,FY+E,0),(-FX-E,FY+E,0)]]; fc=bm.faces.new(vs)
+r=bmesh.ops.extrude_face_region(bm,geom=[fc]); bmesh.ops.translate(bm,vec=(0,0,-0.7),verts=[e for e in r['geom'] if isinstance(e,bmesh.types.BMVert)])
+bmesh.ops.recalc_face_normals(bm,faces=bm.faces); bm.to_mesh(me); bm.free()
+dl=bpy.data.objects.new('dalle',me); sc.collection.objects.link(dl); dl.location=(0,0,-0.005); dl.data.materials.append(obs)
+bv=dl.modifiers.new('b','BEVEL'); bv.width=0.06; bv.segments=3
 zw,zh=sx*.84,sy*.84
 for side in (1,-1):
     for k in (1,2):
@@ -96,45 +103,63 @@ for key in ('27','41'):
 x,y,w,_=S['bp']; hx=ngon(x,y,w*.5,6,obs,0.005,0,0.03); hx.scale=(1,0.62,1)
 bpy.ops.mesh.primitive_circle_add(vertices=6,radius=w*.5,location=(x,y,0.024)); c=bpy.context.object; c.scale=(1,.62,1); bpy.ops.object.convert(target='CURVE'); c.data.bevel_depth=0.02; c.data.materials.append(goldlit)
 # ---- parois de pierre sur les côtés et au fond, piliers et lanternes
-def wall(x0,y0,x1,y1,hmin,hmax,n,dep=0.9):
-    a=math.atan2(y1-y0,x1-x0); L=math.hypot(x1-x0,y1-y0)/n
-    for i in range(n):
-        t=(i+.5)/n; x=x0+(x1-x0)*t; y=y0+(y1-y0)*t; hz=random.uniform(hmin,hmax)
-        box(f'mur{x0}{i}',x,y,hz/2-0.1,L*.95,random.uniform(dep*.8,dep*1.2),hz,stone,0.05,rz=a)
-        box(f'liseret{x0}{i}',x,y,hz-0.12,L*.88,dep*.75,0.03,goldd,0.005,rz=a)
-        if random.random()<.5: box(f'fente{x0}{i}',x,y,hz*.55,L*.18,dep*1.25,hz*.35,lamp,0.01,rz=a)
-        # panneau gravé doré sur la face du bloc
-        nx,ny=-math.sin(a),math.cos(a); sgn=-1 if (x*nx+y*ny)>0 else 1
-        px_,py_=x+sgn*nx*(dep*.5+0.012),y+sgn*ny*(dep*.5+0.012)
-        for (ox,oz,ww,hh) in ((0,hz*.5,L*.7,0.025),(0,hz*.2,L*.7,0.025)): box('grav',px_+math.cos(a)*ox,py_+math.sin(a)*ox,oz,ww,0.02,hh,gold,0.003,rz=a)
-        for e in (-1,1): box('gravv',px_+math.cos(a)*e*L*.35,py_+math.sin(a)*e*L*.35,hz*.35,0.025,0.02,hz*.3,gold,0.003,rz=a)
-        for k in range(random.randint(1,3)):
-            box('eclat',x+random.uniform(-L*.4,L*.4)*math.cos(a),y+random.uniform(-L*.4,L*.4)*math.sin(a),hz-0.1+random.uniform(0,.12),random.uniform(.08,.2),random.uniform(.08,.2),random.uniform(.06,.15),stone,0.01,rz=random.uniform(0,3))
-OX=0.55
-for sg in (-1,1): wall(sg*(NX+OX),NY-0.6,sg*(FX+OX),FY+0.4,0.45,1.1,9,0.7)
-wall(-FX-OX,FY+0.9,FX+OX,FY+0.9,1.4,2.6,11,1.0)
-for (px,py,hz) in [(-FX-OX,FY+0.9,3.0),(FX+OX,FY+0.9,3.0),(-(NX+FX)/2-OX,0.0,2.0),((NX+FX)/2+OX,0.0,2.0),(-NX-OX,NY-0.4,1.7),(NX+OX,NY-0.4,1.7)]:
-    box('pilier',px,py,hz/2-0.1,0.95,0.95,hz,stone,0.06); box('chap',px,py,hz-0.05,1.1,1.1,0.12,goldd,0.02)
-    box('lanterne',px,py,hz+0.2,0.28,0.28,0.34,lamp,0.03)
-    L=bpy.data.lights.new('pt','POINT'); L.energy=25; L.color=(1,.62,.28); L.shadow_soft_size=.4; o=bpy.data.objects.new('pt',L); o.location=(px,py,hz+0.7); sc.collection.objects.link(o)
-# marche devant soi
 
+rock=mat('roche',(0.03,0.026,0.022),0,.85); bump(rock,2.5,.6,'vor')
+# veines d'or dans la roche : un masque Voronoï qui devient de l'or lumineux
+nt=rock.node_tree; v=nt.nodes.new('ShaderNodeTexVoronoi'); v.feature='DISTANCE_TO_EDGE'; v.inputs['Scale'].default_value=1.6
+cr=nt.nodes.new('ShaderNodeValToRGB'); cr.color_ramp.elements[0].position=0.0; cr.color_ramp.elements[0].color=(1,1,1,1); cr.color_ramp.elements[1].position=0.03; cr.color_ramp.elements[1].color=(0,0,0,1)
+mx=nt.nodes.new('ShaderNodeMixShader'); g2=nt.nodes.new('ShaderNodeBsdfPrincipled'); g2.inputs['Base Color'].default_value=(1,.55,.15,1); g2.inputs['Metallic'].default_value=1; g2.inputs['Roughness'].default_value=.3
+g2.inputs['Emission Color'].default_value=(1,.42,.06,1); g2.inputs['Emission Strength'].default_value=0.7
+out=nt.nodes['Material Output']; nt.links.new(v.outputs['Distance'],cr.inputs['Fac']); nt.links.new(cr.outputs['Color'],mx.inputs['Fac'])
+nt.links.new(P(rock).outputs[0],mx.inputs[1]); nt.links.new(g2.outputs[0],mx.inputs[2]); nt.links.new(mx.outputs[0],out.inputs['Surface'])
+tex=bpy.data.textures.new('rocher','VORONOI'); tex.noise_scale=1.2
+tex2=bpy.data.textures.new('rocher2','CLOUDS'); tex2.noise_scale=0.6
+def rocky(o,strength,sub=4,t=tex):
+    m=o.modifiers.new('s','SUBSURF'); m.levels=sub; m.render_levels=sub; m.subdivision_type='SIMPLE'
+    d=o.modifiers.new('d','DISPLACE'); d.texture=t; d.strength=strength
+    d2=o.modifiers.new('d2','DISPLACE'); d2.texture=tex2; d2.strength=strength*.6
+    o.data.materials.append(rock)
+# voûte de la grotte : une grande sphère retournée, déformée
+bpy.ops.mesh.primitive_uv_sphere_add(segments=64,ring_count=32,radius=1,location=(0,-1,0)); c=bpy.context.object; c.scale=(13,17,15)
+bpy.ops.object.transform_apply(scale=True); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.flip_normals(); bpy.ops.object.mode_set(mode='OBJECT')
+rocky(c,2.2,2)
+# parois de roche proches : au fond derrière l'adversaire et sur les côtés
+for (loc,rot,sz) in [((0,4.75,2),(math.pi/2,0,0),(20,8)),((-5.75,0,2),(math.pi/2,0,math.pi/2+0.0973),(16,8)),((5.75,0,2),(math.pi/2,0,-math.pi/2-0.0973),(16,8))]:
+    bpy.ops.mesh.primitive_plane_add(size=1,location=loc,rotation=rot); o=bpy.context.object; o.scale=(*sz,1); bpy.ops.object.transform_apply(scale=True); rocky(o,1.1,6)
+# sol de roche autour du plateau
+bpy.ops.mesh.primitive_plane_add(size=1,location=(0,0,-0.5)); fl=bpy.context.object; fl.scale=(26,24,1); bpy.ops.object.transform_apply(scale=True); rocky(fl,0.35,6)
+# rochers : en bordure, plus gros sur les côtés et au fond
+for k in range(26):
+    sg=random.choice((-1,1)); y=random.uniform(-4.5,4.3); x=sg*(random.uniform(5.0,5.6)+(y+4.3)*.1)
+    if k<8: x=random.uniform(-6,6); y=random.uniform(4.2,4.7)
+    r=random.uniform(.35,.9)
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3,radius=r,location=(x,y,-0.5+r*.35)); o=bpy.context.object; o.scale=(1,random.uniform(.7,1.3),random.uniform(.6,1.2)); rocky(o,r*.45,1)
+# colonnes de roche qui montent dans le noir, avec un brasero au pied
+for (px,py) in [(-5.9,4.3),(5.9,4.3),(-5.6,-1.5),(5.6,-1.5)]:
+    bpy.ops.mesh.primitive_cylinder_add(vertices=24,radius=.9,depth=9,location=(px,py,4)); o=bpy.context.object; rocky(o,.5,2)
+for (px,py) in [(-4.95,3.5),(4.95,3.5),(-4.7,-0.6),(4.7,-0.6)]:
+    bpy.ops.mesh.primitive_cylinder_add(vertices=8,radius=.32,depth=.9,location=(px,py,-0.05)); o=bpy.context.object; o.data.materials.append(goldd)
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=.34,location=(px,py,0.42)); o=bpy.context.object; o.scale=(1,1,.35); o.data.materials.append(gold)
+    for k in range(3):
+        bpy.ops.mesh.primitive_cone_add(radius1=.17-.04*k,depth=.5-.1*k,location=(px+random.uniform(-.05,.05),py+random.uniform(-.05,.05),0.68+.04*k)); o=bpy.context.object; o.data.materials.append(flame)
+    L=bpy.data.lights.new('feu','POINT'); L.energy=140; L.color=(1,.55,.22); L.shadow_soft_size=.35; o=bpy.data.objects.new('feu',L); o.location=(px,py,1.0); sc.collection.objects.link(o)
 # ---- export, caméra, lumières, rendu
-bpy.ops.export_scene.gltf(filepath='/home/claude/b3d/plateau2.glb',export_format='GLB',export_apply=True,export_lights=False,export_cameras=False)
+
 R,_=cv2.Rodrigues(d['rv']); C=(-R.T@d['tv']).ravel(); Rb=R.T@np.diag([1,-1,-1])
 cam=bpy.data.cameras.new('cam'); cam.sensor_fit='HORIZONTAL'; cam.sensor_width=36; cam.lens=f*36/W; cam.clip_end=200
 co=bpy.data.objects.new('cam',cam); sc.collection.objects.link(co); sc.camera=co
 co.matrix_world=Matrix([[*Rb[0],C[0]],[*Rb[1],C[1]],[*Rb[2],C[2]],[0,0,0,1]])
-for loc,e,col,sz in [((0,-3,9),220,(1,.85,.65),5),((-7,2,4),90,(1,.65,.3),3),((7,2,4),90,(1,.65,.3),3),((0,2,12),80,(.55,.5,1),6)]:
+for loc,e,col,sz in [((0,-2,7),38,(1,.8,.55),4),((0,3,5.5),18,(1,.7,.4),3)]:
     L=bpy.data.lights.new('l','AREA'); L.energy=e; L.size=sz; L.color=col; o=bpy.data.objects.new('l',L); o.location=loc; sc.collection.objects.link(o)
     o.rotation_euler=(Vector((0,0,0))-Vector(loc)).to_track_quat('-Z','Y').to_euler()
-w=bpy.data.worlds.new('w'); sc.world=w; w.color=(0.003,0.0025,0.002)
+w=bpy.data.worlds.new('w'); sc.world=w; w.color=(0.0,0.0,0.0)
+bpy.ops.mesh.primitive_cube_add(location=(0,1,2.5)); fog=bpy.context.object; fog.location=(0,1,2); fog.scale=(9,4.5,3); fm=bpy.data.materials.new('brume'); fm.use_nodes=True; fn=fm.node_tree.nodes; fn.remove(fn['Principled BSDF']); pv=fn.new('ShaderNodeVolumePrincipled'); pv.inputs['Density'].default_value=0.002; pv.inputs['Color'].default_value=(1,.75,.5,1); fm.node_tree.links.new(pv.outputs[0],fn['Material Output'].inputs['Volume']); fog.data.materials.append(fm)
 sc.render.engine='CYCLES'; sc.cycles.device='CPU'; A=sys.argv; sc.cycles.samples=int(A[-3]) if len(A)>=4 else 32; sc.cycles.use_denoising=True
 SC=float(A[-2]) if len(A)>=4 else 1; MODE=A[-1] if len(A)>=4 else 'base'
-sc.render.resolution_x=int(W*SC); sc.render.resolution_y=int(H*SC); sc.render.filepath=f'/home/claude/b3d/plateau_{MODE}.png'
+sc.render.resolution_x=int(W*SC); sc.render.resolution_y=int(H*SC); sc.render.filepath=f'/home/claude/b3d/grotte_{MODE}.png'
 if MODE=='glow':
-    for m in (lamp,goldlit,blue,pit):
+    for m in (lamp,goldlit,blue,pit,flame):
         b=P(m); b.inputs['Emission Strength'].default_value*=2.2
     for o in bpy.data.objects:
-        if o.type=='LIGHT' and o.data.type=='POINT': o.data.energy*=2; sc.view_settings.view_transform='AgX'; sc.view_settings.look='AgX - High Contrast'
+        if o.type=='LIGHT' and o.data.type=='POINT': o.data.energy*=2; sc.view_settings.view_transform='AgX'; sc.view_settings.look='AgX - High Contrast'; sc.view_settings.exposure=-0.6
 bpy.ops.render.render(write_still=True)

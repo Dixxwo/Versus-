@@ -448,10 +448,35 @@ function tagWaitText() {
   const others = P.wait.filter(du => !(P.ask.player === G.me && du === MYD()));
   G.rask = others.length ? { seq: P.seq, many: others.length > 1 } : null; G.thinker = others.map(du => tagName(P.ask.player, du)).join(' et ');
 }
+// l'hôte vérifie chaque réponse : bon type, choix qui existent, et en chaîne une carte qui appartient vraiment au duelliste qui répond
+function tagValid(m, du, team, resp) {
+  const t = T(), r = RT(); if (!resp || typeof resp !== 'object') return false;
+  const want = { [t.SELECT_CHAIN]: r.SELECT_CHAIN, [t.SELECT_IDLECMD]: r.SELECT_IDLECMD, [t.SELECT_BATTLECMD]: r.SELECT_BATTLECMD, [t.SELECT_EFFECTYN]: r.SELECT_EFFECTYN, [t.SELECT_YESNO]: r.SELECT_YESNO, [t.SELECT_CARD]: r.SELECT_CARD, [t.SELECT_PLACE]: r.SELECT_PLACE, [t.SELECT_OPTION]: r.SELECT_OPTION }[m.type];
+  if (want != null && resp.type !== want) return false;
+  const inR = (i, n) => Number.isInteger(i) && i >= 0 && i < n;
+  if (m.type === t.SELECT_CHAIN) {
+    if (resp.index == null) return !m.forced;
+    if (!inR(resp.index, m.selects.length)) return false;
+    const c = m.selects[resp.index], o = c?.location ? ownerAt(c.controller ?? team, c.location, c.sequence) : null;
+    return o == null || o % 2 !== team || (o >> 1) === du;
+  }
+  if (m.type === t.SELECT_IDLECMD || m.type === t.SELECT_BATTLECMD) {
+    if (du !== tagActive(team)) return false;
+    if (resp.index == null) return true;
+    const O = getO(), A = m.type === t.SELECT_IDLECMD ? O.SelectIdleCMDAction : O.SelectBattleCMDAction;
+    const lists = m.type === t.SELECT_IDLECMD ? { [A.SELECT_SUMMON]: m.summons, [A.SELECT_SPECIAL_SUMMON]: m.special_summons, [A.SELECT_POS_CHANGE]: m.pos_changes, [A.SELECT_MONSTER_SET]: m.monster_sets, [A.SELECT_SPELL_SET]: m.spell_sets, [A.SELECT_ACTIVATE]: m.activates } : { [A.SELECT_BATTLE]: m.attacks, [A.SELECT_CHAIN]: m.chains };
+    const l = lists[resp.action]; return !l || inR(resp.index, l.length);
+  }
+  if (m.type === t.SELECT_CARD && resp.indicies) { const n = m.selects.length, ix = resp.indicies; return Array.isArray(ix) && new Set(ix).size === ix.length && ix.every(i => inR(i, n)) && ix.length >= m.min && ix.length <= m.max; }
+  if (m.type === t.SELECT_OPTION) return inR(resp.index, m.options.length);
+  return true;
+}
 // réponse d'un duelliste ; « Laisser passer » attend l'autre coéquipier, la première activation l'emporte
 function tagAnswer(du, team, seq, resp) {
   const P = G.P; if (!P || P.seq !== seq || P.ask.player !== team || !P.wait.includes(du)) return;
   const t = T(), m = P.ask;
+  // réponse refusée (carte du coéquipier, choix qui n'existe pas…) : la question est reposée au même duelliste
+  if (!tagValid(m, du, team, resp)) { P.seq = ++G.seq; if (team === G.me && du === MYD()) { G.ask = m; openAsk(m); toast('Ce choix n’est pas le tien'); } draw(); pushView(true); return; }
   if (m.type === t.SELECT_CHAIN && resp.index == null && !m.forced && P.wait.length > 1) {
     P.wait = P.wait.filter(x => x !== du); if (team === G.me && du === MYD()) G.ask = null;
     G.waitTeam = tagName(team, du) + ' laisse passer'; setTimeout(() => { if (G) { G.waitTeam = null; } }, 2500);
@@ -1375,4 +1400,4 @@ function coinShow(won, onChoose) {
 }
 
 // outils de test locaux (jamais actifs en ligne)
-if (/^(127\.0\.0\.1|localhost)$/.test(location.hostname)) { window.__sim = { record: () => gameRecord(), draw: () => draw(), fitHands: r => fitHands(r || document), finish: () => finish(), present: it => present(it), chainStep: st => chainStep(st), G: () => G, answer: r => answer(r), decide: (m) => decide('novice', m, G.duel, G.me), safe: m => safe(m), openAsk: m => openAsk(m), tagCheck: () => { const f = tagFrames(), bm = G.duel.side(G.me), bo = G.duel.side(G.ai); let ok = 0, bad = 0, hand = 0; for (const md of [0, 1]) for (const [b, t, du] of [[bm, G.me, md], [bo, G.ai, 1 - md]]) { const sd = tside(b, t, du, f); [...sd.m, ...sd.s].forEach(c => { if (c && c.code) { if (c.owner === sd.own) ok++; else bad++; } }); hand += sd.hand.length; } return { ok, bad, hand, all: bm.hand.length + bo.hand.length }; } }; }
+if (/^(127\.0\.0\.1|localhost)$/.test(location.hostname)) { window.__sim = { record: () => gameRecord(), tagValid: (...a) => tagValid(...a), draw: () => draw(), fitHands: r => fitHands(r || document), finish: () => finish(), present: it => present(it), chainStep: st => chainStep(st), G: () => G, answer: r => answer(r), decide: (m) => decide('novice', m, G.duel, G.me), safe: m => safe(m), openAsk: m => openAsk(m), tagCheck: () => { const f = tagFrames(), bm = G.duel.side(G.me), bo = G.duel.side(G.ai); let ok = 0, bad = 0, hand = 0; for (const md of [0, 1]) for (const [b, t, du] of [[bm, G.me, md], [bo, G.ai, 1 - md]]) { const sd = tside(b, t, du, f); [...sd.m, ...sd.s].forEach(c => { if (c && c.code) { if (c.owner === sd.own) ok++; else bad++; } }); hand += sd.hand.length; } return { ok, bad, hand, all: bm.hand.length + bo.hand.length }; } }; }

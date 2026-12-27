@@ -370,6 +370,7 @@ export async function direct(list, pre, root, me, speed, hooks) {
   SPEED = speed; hurried = false; cur = { list, idx: 0, root, me, lp: hooks.lp0 ? [...hooks.lp0] : null };
   const mine = cur;
   try {
+    await hooks.ready; // écran « VS » : on attend, cartes déjà cachées
     let i = 0;
     while (i < list.length) {
       if (!root.isConnected || cur !== mine) break;

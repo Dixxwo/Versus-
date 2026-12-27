@@ -609,7 +609,7 @@ function fitHands(root) {
 function afterDraw(el, { an, pre, lp0, handBefore, sides }) {
   if (G?.chain?.length) chainMarks();
   if (G?.menu && land1()) { placeMenu(); setTimeout(placeMenu, 240); }
-  if (G && land1() && !G.vs && !G.done && G.mode !== 'train' && (G.duel?.turn || 0) <= 1) { G.vs = true; vsIntro(); }
+  if (G && land1() && !G.vs && !G.done && G.mode !== 'train' && (G.duel?.turn || 0) <= 1) { G.vs = true; G.vsP = vsIntro(); }
   if (!G?.ask) document.getElementById('mdask')?.remove();
   fitHands(el);
   const d = G.duel, me = G.me, ai = G.ai;
@@ -621,7 +621,7 @@ function afterDraw(el, { an, pre, lp0, handBefore, sides }) {
     conceal(an, el, me, pre); const lpd = v => v >= 999999 ? '∞' : v;
     if (an.some(x => x.k === 'lp')) { const a = el.querySelector('.slp:not(.o)'), b = el.querySelector('.slp.o'); if (a) a.textContent = lpd(lp0[me]); if (b) b.textContent = lpd(lp0[ai]); }
     const g = G; const prev = G.animP || Promise.resolve();
-    G.animP = prev.then(() => g === G && direct(an, pre, document.getElementById('sim') || el, me, animSpeed(), { lp0, ban: showBanner, chain: chainStep, present, end: () => { if (g !== G) return; g.lpShown = [...g.duel.lp]; duelMusic(); const r = document.getElementById('sim'); if (r && !busy()) { const a = r.querySelector('.slp:not(.o)'), b = r.querySelector('.slp.o'); if (a) a.textContent = lpd(g.duel.lp[me]); if (b) b.textContent = lpd(g.duel.lp[ai]); } } })).catch(e => console.warn(e));
+    G.animP = prev.then(() => g === G && direct(an, pre, document.getElementById('sim') || el, me, animSpeed(), { lp0, ready: g.vsP, ban: showBanner, chain: chainStep, present, end: () => { if (g !== G) return; g.lpShown = [...g.duel.lp]; duelMusic(); const r = document.getElementById('sim'); if (r && !busy()) { const a = r.querySelector('.slp:not(.o)'), b = r.querySelector('.slp.o'); if (a) a.textContent = lpd(g.duel.lp[me]); if (b) b.textContent = lpd(g.duel.lp[ai]); } } })).catch(e => console.warn(e));
   } else {
     afterRender(el);
     if (!busy()) { if (lp0[ai] !== d.lp[ai]) lpRoll(el.querySelector('.slp.o'), lp0[ai], d.lp[ai]); if (lp0[me] !== d.lp[me]) lpRoll(el.querySelector('.slp:not(.o)'), lp0[me], d.lp[me]); G.lpShown = [...d.lp]; }
@@ -852,13 +852,16 @@ function mdMenu(acts, code) {
   const many = acts.filter(a => a.sub).length > 1; // plusieurs effets : on montre le texte de chacun
   return `<div class="mdmenu ${many ? 'list' : ''}" role="menu" aria-label="Actions pour ${esc(nameOf(code))}">${acts.map((a, i) => many && a.sub ? `<button class="mdm-l" role="menuitem" data-a="${i}"><i>${ACT_IC(a.label)}</i><span><b>${esc(lab(a.label))}</b><small>${esc(cut(a.sub, 90))}</small></span></button>` : `<button class="mdm" role="menuitem" data-a="${i}"><i>${ACT_IC(a.label)}</i><small>${esc(lab(a.label))}</small></button>`).join('')}<button class="mdm x" role="menuitem" data-a="x" aria-label="Fermer"><i>✕</i></button></div>`;
 }
-// Master Duel : écran « VS » au début du duel (un toucher le passe)
+// Master Duel : écran « VS » au début du duel (un toucher le passe) ; la promesse se termine quand le plateau est bien visible : les cartes ne sont distribuées qu'ensuite
 function vsIntro() {
   const el = document.createElement('div'); el.className = 'mdvs'; el.setAttribute('role', 'status');
   const me = esc(G.tag ? tagName(G.me, 0) + ' & ' + tagName(G.me, 1) : G.myName || S.data.profile.pseudo || 'Toi'), op = esc(G.tag ? tagName(G.ai, 0) + ' & ' + tagName(G.ai, 1) : G.mode === 'ai' ? 'IA ' + LV[G.level] : G.oppName || 'Adversaire');
   el.innerHTML = `<div class="mdvs-s me"><div class="mdvs-av">${avatar(null, 64)}</div><b>${me}</b><small>LP ${G.duel.lp[G.me]}</small></div><div class="mdvs-x" aria-label="contre">VS</div><div class="mdvs-s op"><div class="mdvs-av">${G.oppAv || `<span class="medal" style="width:64px;height:64px;font-size:22px;background:radial-gradient(circle at 35% 30%,#f6c3c8,#a3323f 50%,#4a0f16)">IA</span>`}</div><b>${op}</b><small>LP ${G.duel.lp[G.ai]}</small></div>`;
-  const out = () => { if (!el.isConnected) return; el.classList.add('out'); setTimeout(() => el.remove(), 320); };
-  el.addEventListener('pointerdown', out); document.body.appendChild(el); setTimeout(out, matchMedia('(prefers-reduced-motion:reduce)').matches ? 1200 : 1900);
+  document.body.appendChild(el);
+  return new Promise(res => {
+    let gone = false; const out = () => { if (gone) return; gone = true; el.classList.add('out'); setTimeout(() => { el.remove(); setTimeout(res, 350); }, 320); };
+    el.addEventListener('pointerdown', out); setTimeout(out, matchMedia('(prefers-reduced-motion:reduce)').matches ? 1200 : 1900);
+  });
 }
 function placeMenu() {
   const root = document.getElementById('sim'); const mm = root?.querySelector('.mdmenu'); if (!mm || !G?.menu) return;

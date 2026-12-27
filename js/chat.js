@@ -1,7 +1,7 @@
 // Versus — messagerie entre amis (à deux, en groupe, par équipe) et decks entre amis (voir, demander l'accès, partager, ajouter)
 import { S, esc, save, toast, sheet, closeSheet, confirmBox, uid, buzz } from './core.js';
 import { R, render } from './screens.js';
-import { hdr, sec, avatar, medal, curVer, deckCounts } from './ui.js';
+import { cols, hdr, sec, avatar, medal, curVer, deckCounts } from './ui.js';
 import { ensure, cname, img } from './cards.js';
 import { sound } from './fx.js';
 import { api, ON, whoami, pav, refreshNotif } from './online.js';
@@ -31,7 +31,7 @@ R.chats = {
   mount: run(async () => {
     const me = await needMe(); if (!me) return; const el = box(); if (!el) return;
     const list = await api.chats();
-    el.innerHTML = `<button class="pg dark md" data-act="grp" style="margin-bottom:12px">＋ Nouveau groupe</button>` + (list.length ? `<div class="list">${list.map(c => chatRow(c, me)).join('')}</div>` : `<div class="pn empty"><b>Aucune discussion</b>Ouvre la page d’un ami dans Social et touche « Message », ou crée un groupe.</div>`);
+    el.innerHTML = cols('one', `<button class="pg dark md port-only" data-act="grp" style="margin-bottom:12px">＋ Nouveau groupe</button>` + (list.length ? `<div class="list duo-l">${list.map(c => chatRow(c, me)).join('')}</div>` : `<div class="pn empty"><b>Aucune discussion</b>Ouvre la page d’un ami dans Social et touche « Message », ou crée un groupe.</div>`));
   }),
   act: { grp: () => groupSheet() }
 };
@@ -169,13 +169,12 @@ R.ami = {
     const [decks, reqs] = await Promise.all([api.friendShared(id).catch(() => []), api.deckReqs().catch(() => [])]);
     const myReq = Object.fromEntries(reqs.filter(r => r.owner === id && r.requester === me.id).map(r => [r.deck_id, r]));
     await ensure(decks.map(d => d.cover).filter(Boolean)).catch(() => {});
-    el.innerHTML = `<div class="center">${pav(f.who, 92)}<div class="gt" style="font-size:24px;margin-top:8px">${esc(f.who.pseudo)}</div><div class="sb">Ami</div></div>
-      <button class="pg big" data-dm style="margin-top:14px">💬 Message</button>
-      ${sec('Ses decks', decks.length ? `<span class="lab" style="order:3">${decks.length}</span>` : '')}
+    el.innerHTML = cols('mid ami', `<div class="center">${pav(f.who, 92)}<div class="gt" style="font-size:24px;margin-top:8px">${esc(f.who.pseudo)}</div><div class="sb">Ami</div></div>
+      <button class="pg big" data-dm style="margin-top:14px">💬 Message</button>`, `${sec('Ses decks', decks.length ? `<span class="lab" style="order:3">${decks.length}</span>` : '')}
       ${decks.length ? `<div class="list">${decks.map(d => { const r = myReq[d.id]; const st = r?.status;
         return `<div class="pn row-p fdeck">${d.cover ? `<img class="fd-img" src="${img(d.cover)}" alt="">` : '<span class="fd-img ph">🃏</span>'}<div class="grow" style="min-width:0"><div class="nm ell">${esc(d.name)}</div><div class="sb">${d.cards} cartes${d.hidden ? ' · 🔒 contenu masqué' : d.valid ? ' · ✓ valide' : ''}</div>
           <div class="fd-a">${d.hidden ? '' : `<button class="pg sm dark" data-view="${esc(d.id)}">Voir</button>`}${st === 'pending' ? '<span class="md-st">Demande envoyée…</span>' : st === 'refused' ? '<span class="md-st refused">✕ Accès refusé</span>' : st === 'accepted' ? '<span class="md-st accepted">✓ Accès accepté · voir vos messages</span>' : `<button class="pg sm" data-req="${esc(d.id)}">🔑 Demander une copie</button>`}</div></div></div>`; }).join('')}</div>`
-        : '<div class="pn empty">Aucun deck partagé pour l’instant. Ses decks apparaissent quand il ouvre Versus avec la nouvelle version.</div>'}`;
+        : '<div class="pn empty">Aucun deck partagé pour l’instant. Ses decks apparaissent quand il ouvre Versus avec la nouvelle version.</div>'}`);
     el.onclick = async e => {
       const b = e.target.closest('button'); if (!b) return;
       try {

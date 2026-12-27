@@ -47,6 +47,8 @@ export function hdr(title, sub = '', left = 'back', right = '') {
   const l = left === 'back' ? `<button class="ib back" data-act="back" aria-label="Retour"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>` : left || '<span class="ib ghost"></span>';
   return `<div class="hdr">${l}<div class="t"><div class="gt">${esc(title)}</div>${sub ? `<div class="sub">${sub}</div>` : ''}</div>${right || '<span class="ib ghost"></span>'}</div>`;
 }
+// Panneaux d'un écran : l'un sous l'autre en portrait, côte à côte en paysage (disposition dans paysage.css, chaque panneau défile seul)
+export const cols = (k, ...p) => `<div class="cols ${k}">${p.map((x, i) => x ? `<div class="pan p${'abcd'[i]}" id="pan-${'abcd'[i]}" data-keep>${x}</div>` : '').join('')}</div>`;
 export const sec = (t, extra = '') => `<div class="sec"><span class="gt">${esc(t)}</span>${extra}</div>`;
 const IC = {
   home: '<path d="M4 10.5L12 4l8 6.5V20H4z"/>', decks: '<rect x="5" y="3" width="11" height="15" rx="1.5"/><path d="M9 21h9.5a1.5 1.5 0 0 0 1.5-1.5V7"/>',
@@ -70,8 +72,10 @@ export function repaint(el) {
   if (!el) return el; const again = el.dataset.painted === '1'; const segX = {};
   if (again) el.querySelectorAll('.seg[data-seg] > .hl').forEach(h => { segX[h.parentElement.dataset.seg] = h.getBoundingClientRect().left; });
   el.dataset.painted = '1';
+  const top = {}; if (again) el.querySelectorAll('[data-keep]').forEach(x => { top[x.id] = x.scrollTop; });
   if (again) queueMicrotask(() => {
     el.querySelectorAll('.enter').forEach(x => x.classList.remove('enter'));
+    el.querySelectorAll('[data-keep]').forEach(x => { if (top[x.id]) x.scrollTop = top[x.id]; });
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     el.querySelectorAll('.seg[data-seg] > .hl').forEach(h => { const x0 = segX[h.parentElement.dataset.seg]; if (x0 == null) return; const dx = x0 - h.getBoundingClientRect().left; if (Math.abs(dx) > 1) h.animate([{ transform: `translateX(${dx}px)` }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' }); });
   });

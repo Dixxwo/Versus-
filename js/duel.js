@@ -3,7 +3,7 @@ import { S, esc, save, toast, sheet, closeSheet, confirmBox, uid, kvGet, kvSet, 
 import { archetypes } from './cards.js';
 import { R, render, checkBadges } from './screens.js';
 import { sound } from './fx.js';
-import { hdr, seg, avatar, medal, toneOf, curVer, deckById, mstats, streak, deckCounts } from './ui.js';
+import { cols, hdr, seg, avatar, medal, toneOf, curVer, deckById, mstats, streak, deckCounts } from './ui.js';
 
 const go = h => { location.hash = h; };
 let L = null; // duel en cours
@@ -25,19 +25,17 @@ R.new = {
     const names = [...new Set(S.data.matches.flatMap(m => [...m.opps.map(o => o.name), m.mate?.name]).filter(Boolean))];
     const oppField = i => `<div class="row" style="gap:8px"><label class="fld grow"><span>${two ? 'Adversaire ' + (i + 1) : 'Adversaire'}</span><input class="inp" data-o="${i}" data-f="name" list="dl-names" maxlength="24" placeholder="Prénom ou pseudo" value="${esc(P.opps[i].name)}"></label>
       <label class="fld grow"><span>Son deck</span><input class="inp" data-o="${i}" data-f="deck" list="dl-arch" maxlength="30" placeholder="ex. Snake-Eye" value="${esc(P.opps[i].deck)}"></label></div>`;
-    return hdr('Nouveau duel', 'PRÉPARE LE MATCH') + `
-    <div class="pn form" style="padding:20px">
+    return hdr('Nouveau duel', 'PRÉPARE LE MATCH') + cols('foot-r', `<div class="pn form" style="padding:20px">
       <div class="lab" style="margin-bottom:6px">FORMAT</div>${seg('fmt', [['1v1', '1 contre 1'], ['2v2', '2 contre 2']], P.format)}
       <div class="lab" style="margin:12px 0 6px">TYPE DE MATCH</div>${seg('bo', [['1', '1 manche'], ['3', '2 manches gagnantes']], String(P.bo))}
       <div class="sp"></div>
-      <label class="fld"><span>Mon deck</span>${D.length ? `<select class="inp" id="md">${D.map(d => `<option value="${d.id}" ${d.id === P.deckId ? 'selected' : ''}>${esc(d.name)} · v${d.vers.length}</option>`).join('')}<option value="" ${!P.deckId ? 'selected' : ''}>Sans deck enregistré</option></select>` : `<div class="sb">Aucun deck : le match sera enregistré sans deck. <a href="#/decks">Créer un deck</a></div>`}</label>
+      <label class="fld"><span>Mon deck</span>${D.length ? `<select class="inp" id="md">${D.map(d => `<option value="${d.id}" ${d.id === P.deckId ? 'selected' : ''}>${esc(d.name)} · v${d.vers.length}</option>`).join('')}<option value="" ${!P.deckId ? 'selected' : ''}>Sans deck enregistré</option></select>` : `<div class="sb">Aucun deck : le match sera enregistré sans deck. <a href="#/decks">Créer un deck</a></div>`}</label></div>`, `<div class="pn form" style="padding:20px">
       ${two ? `<div class="row" style="gap:8px"><label class="fld grow"><span>Coéquipier</span><input class="inp" data-m="name" list="dl-names" maxlength="24" placeholder="Prénom" value="${esc(P.mate.name)}"></label><label class="fld grow"><span>Son deck</span><input class="inp" data-m="deck" list="dl-arch" maxlength="30" value="${esc(P.mate.deck)}"></label></div>` : ''}
       ${oppField(0)}${two ? oppField(1) : ''}
       <label class="fld"><span>Points de vie de départ</span><select class="inp" id="lp0">${[8000, 4000].map(v => `<option ${v === P.start ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
       <datalist id="dl-names">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist><datalist id="dl-arch"></datalist>
-    </div>
-    <div class="sp"></div><button class="pg" data-act="start">⚔ Lancer le duel</button>
-    <button class="pg dark md" style="margin-top:10px" data-act="quick">Enregistrer un match déjà joué</button>`;
+    </div>`, `<div class="sp"></div><button class="pg" data-act="start">⚔ Lancer le duel</button>
+    <button class="pg dark md" style="margin-top:10px" data-act="quick">Enregistrer un match déjà joué</button>`);
   },
   mount: () => {
     const sync = () => {
@@ -102,12 +100,12 @@ function tokensSheet() {
   const who = i => i ? esc(oppName()) : 'Toi';
   const row = (t, i) => `<div class="cs-row"><div class="grow"><b class="cz" style="color:var(--cream)">${esc(t.name)}</b><div class="sb">${who(t.p)}</div></div><div class="stepper"><button data-tk="${i}" data-d="-1" aria-label="Moins">−</button><b class="num">${t.v}</b><button data-tk="${i}" data-d="1" aria-label="Plus">+</button></div><button class="lnk" data-del="${i}" aria-label="Retirer ce jeton">✕</button></div>`;
   const el = sheet(`<div class="gt h2 center" style="margin-bottom:10px">Jetons et compteurs</div>
-    <div id="tkl">${L.tokens.map(row).join('') || '<div class="empty">Aucun jeton pour ce duel</div>'}</div>
+    <div class="two"><div><div id="tkl">${L.tokens.map(row).join('') || '<div class="empty">Aucun jeton pour ce duel</div>'}</div></div><div>
     <div class="lab" style="margin:14px 0 6px">AJOUTER</div>
     <div style="margin-bottom:8px">${['Jeton monstre', 'Compteur magique', 'Compteur', 'Compteur de Tour'].map(n => `<button class="chip" data-pre="${n}">${n}</button>`).join('')}</div>
     <div class="row" style="gap:8px"><input class="inp grow" id="tkn" maxlength="24" placeholder="Nom (ex. Jeton Mouton)"><select class="inp" id="tkp" style="width:110px"><option value="0">Toi</option><option value="1">Adversaire</option></select></div>
     <button class="pg md" style="margin-top:10px" id="tka">Ajouter</button>
-    <div class="row" style="justify-content:space-between;margin-top:16px"><span class="cz">Tour actuel : <b id="trs">${L.turn || 1}</b></span><div class="stepper"><button data-turn="-1" aria-label="Tour précédent">−</button><button data-turn="1" aria-label="Tour suivant">+</button></div></div>`);
+    <div class="row" style="justify-content:space-between;margin-top:16px"><span class="cz">Tour actuel : <b id="trs">${L.turn || 1}</b></span><div class="stepper"><button data-turn="-1" aria-label="Tour précédent">−</button><button data-turn="1" aria-label="Tour suivant">+</button></div></div></div></div>`);
   const redraw = () => { el.querySelector('#tkl').innerHTML = L.tokens.map(row).join('') || '<div class="empty">Aucun jeton pour ce duel</div>'; saveLive(); const b = document.querySelector('[data-x=tokens]'); if (b) b.textContent = 'Jetons' + (L.tokens.length ? ' · ' + L.tokens.length : ''); };
   el.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
@@ -211,12 +209,12 @@ function endGameSheet(iWon) {
   const g = L.games.length + 1; let win = iWon, first = L.games.length ? !L.games[L.games.length - 1].win : true, side = L.games.length > 0;
   // la règle : le perdant de la manche précédente choisit, souvent de commencer
   const el = sheet(`<div class="gt h2 center">Fin de la manche ${g}</div><p class="center sb" style="margin:4px 0 14px">${L.quick ? 'Saisis le résultat de chaque manche.' : `Toi ${L.lp[0]} · ${esc(oppName())} ${L.lp[1]}`}</p>
-    <div class="lab" style="margin-bottom:6px">QUI A GAGNÉ ?</div><div class="row" style="gap:8px"><button class="pg md ${win === true ? '' : 'dark'}" data-w="1" style="flex:1">Moi</button><button class="pg md ${win === false ? 'red' : 'dark'}" data-w="0" style="flex:1">${esc(L.opps.length > 1 ? 'Eux' : oppName())}</button></div>
+    <div class="two"><div><div class="lab" style="margin-bottom:6px">QUI A GAGNÉ ?</div><div class="row" style="gap:8px"><button class="pg md ${win === true ? '' : 'dark'}" data-w="1" style="flex:1">Moi</button><button class="pg md ${win === false ? 'red' : 'dark'}" data-w="0" style="flex:1">${esc(L.opps.length > 1 ? 'Eux' : oppName())}</button></div>
     <div class="lab" style="margin:14px 0 6px">J’AI JOUÉ</div><div id="sg1">${seg('first', [['1', 'Premier'], ['0', 'Second']], first ? '1' : '0')}</div>
     <div class="row" style="justify-content:space-between;margin-top:14px"><span class="cz" style="font-size:13px">Side deck utilisé</span><button class="chk ${side ? 'on' : ''}" id="sd" aria-pressed="${side}">${side ? '✓' : ''}</button></div>
-    <div class="sp"></div><button class="pg" id="vg" ${win == null ? 'disabled' : ''}>Valider la manche</button>
+    </div><div><div class="sp"></div><button class="pg" id="vg" ${win == null ? 'disabled' : ''}>Valider la manche</button>
     ${L.games.length ? '<button class="lnk" id="cancelg" style="display:block;margin:8px auto 0">Annuler la dernière manche</button>' : ''}
-    <button class="lnk danger" id="canceld" style="display:block;margin:10px auto 0">✕ Annuler le duel (ni victoire ni défaite)</button>`);
+    <button class="lnk danger" id="canceld" style="display:block;margin:10px auto 0">✕ Annuler le duel (ni victoire ni défaite)</button></div></div>`);
   el.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.w) { win = b.dataset.w === '1'; el.querySelectorAll('[data-w]').forEach(x => { x.className = 'pg md ' + ((x.dataset.w === '1') === win ? (win ? '' : 'red') : 'dark'); }); el.querySelector('#vg').disabled = false; }

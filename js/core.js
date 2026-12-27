@@ -69,7 +69,8 @@ export function sheet(html, onMount, lock) { // lock : une question du duel ne s
   document.body.appendChild(ov);
   if (!lock) dragClose(ov.firstElementChild);
   onMount && onMount(ov.firstElementChild);
-  const f = ov.querySelector('input,select,textarea'); f && setTimeout(() => f.focus(), 250);
+  const f = matchMedia('(orientation:landscape) and (pointer:coarse)').matches ? null : ov.querySelector('input,select,textarea'); // téléphone couché : le clavier cacherait toute la fiche
+  f && setTimeout(() => f.focus(), 250);
   return ov.firstElementChild;
 }
 // Glisser la fiche vers le bas (depuis la poignée ou quand elle est en haut) pour la fermer

@@ -1,7 +1,7 @@
 // Simulateur Versus : plateau jouable 1 contre 1 — contre l'IA, en entraînement ou en ligne contre un ami
 import { S, esc, save, toast, sheet, closeSheet, confirmBox, uid, buzz } from '../core.js';
 import { R, render } from '../screens.js';
-import { hdr, seg, sec, avatar } from '../ui.js';
+import { cols, hdr, seg, sec, avatar } from '../ui.js';
 import { ensure, cname, typeLine, refreshEnglish } from '../cards.js';
 import { sound } from '../fx.js';
 import { loadAll, Duel, getO, enName, descText, frDesc, hasCard, freePlaces, stat } from './engine.js';
@@ -29,19 +29,19 @@ R.sim = {
     const cnt = d => Object.values(verOf(d).main).reduce((a, b) => a + b, 0);
     const opt = sel => D.map(d => `<option value="${d.id}" ${sel === d.id ? 'selected' : ''}>${esc(d.name)} · ${cnt(d)} cartes</option>`).join('');
     const tag = SET.mode === '2v2';
-    return hdr('Duel contre l’IA', 'SIMULATEUR · EFFETS AUTOMATIQUES') + `
+    return hdr('Duel contre l’IA', 'SIMULATEUR · EFFETS AUTOMATIQUES') + cols('foot-r', `
     <div class="pn sim-hero enter"><div class="sim-bot" aria-hidden="true">🤖</div><div><div class="gt" style="font-size:19px">${tag ? 'Ton équipe contre l’ordinateur' : 'Toi contre l’ordinateur'}</div><div class="sb">${tag ? '2 contre 2 européen : 16 000 PV par équipe, un terrain par duelliste, tours 1A, 2A, 1B, 2B. Ton coéquipier est une IA.' : 'Le moteur applique toutes les règles et les effets de plus de 13 000 cartes. Joue tes vrais decks.'}</div></div></div>
     <div class="lab" style="margin:0 0 6px">MODE</div>${seg('smo', [['1v1', '1 contre 1'], ['2v2', '2 contre 2']], SET.mode)}
     ${D.length ? `<label class="fld" style="margin-top:12px"><span>Ton deck${tag ? ' (1A)' : ''}</span><select class="inp" id="sm">${opt(SET.mine)}</select></label>` : `<div class="pn empty">Crée d’abord un deck (ou génère-en un) pour jouer.</div>`}
     ${tag ? `<div class="lab" style="margin:14px 0 6px">DECK DE TON COÉQUIPIER IA (1B)</div>${seg('smt', [['gen', '✦ Généré'], ['same', 'Le même'], ['pick', 'Mes decks'], ['friend', '👥 D’un ami']], SET.mate)}
     ${SET.mate === 'pick' && D.length ? `<label class="fld" style="margin-top:10px"><span>Deck de 1B</span><select class="inp" id="st">${opt(SET.mateMine || D[0].id)}</select></label>` : ''}${SET.mate === 'friend' ? friendPick('sft', 'mateFd', 'Deck de 1B') : ''}` : ''}
     <div class="lab" style="margin:14px 0 6px">${tag ? 'DECKS DES ADVERSAIRES (2A ET 2B)' : 'DECK DE L’IA'}</div>${seg('sad', [['gen', '✦ Généré'], ['same', 'Le même'], ['pick', 'Mes decks'], ['friend', '👥 D’un ami']], SET.aiDeck)}
-    ${SET.aiDeck === 'pick' && D.length ? `<label class="fld" style="margin-top:10px"><span>${tag ? 'Deck des adversaires' : 'Deck de l’IA'}</span><select class="inp" id="sa">${opt(SET.aiMine || D[0].id)}</select></label>` : SET.aiDeck === 'friend' ? friendPick('sfd', 'aiFd', tag ? 'Deck des adversaires' : 'Deck de l’IA') : `<p class="sb" style="margin:8px 0 0">${SET.aiDeck === 'gen' ? (tag ? 'Chaque adversaire reçoit un deck d’un archétype au hasard.' : 'Un deck d’un archétype au hasard est construit pour l’IA.') : 'Duel miroir : même deck des deux côtés.'}</p>`}
+    ${SET.aiDeck === 'pick' && D.length ? `<label class="fld" style="margin-top:10px"><span>${tag ? 'Deck des adversaires' : 'Deck de l’IA'}</span><select class="inp" id="sa">${opt(SET.aiMine || D[0].id)}</select></label>` : SET.aiDeck === 'friend' ? friendPick('sfd', 'aiFd', tag ? 'Deck des adversaires' : 'Deck de l’IA') : `<p class="sb" style="margin:8px 0 0">${SET.aiDeck === 'gen' ? (tag ? 'Chaque adversaire reçoit un deck d’un archétype au hasard.' : 'Un deck d’un archétype au hasard est construit pour l’IA.') : 'Duel miroir : même deck des deux côtés.'}</p>`}`, `
     <div class="lab" style="margin:16px 0 6px">NIVEAU DE L’IA</div>${seg('slv', [['facile', '🟢 Facile'], ['novice', '🟡 Novice'], ['expert', '🔴 Expert']], SET.level)}
     <p class="sb" style="margin:8px 0 0">${{ facile: 'Joue simplement et fait des erreurs. Idéal pour découvrir.', novice: 'Joue proprement : invoque ses meilleurs monstres, attaque quand elle gagne, utilise ses Pièges.', expert: 'Joue comme un joueur expérimenté : garde ses contres pour tes meilleurs coups, cherche le K.O., protège ses monstres. Ne voit jamais tes cartes cachées.' }[SET.level]}</p>
-    <div class="lab" style="margin:16px 0 6px">${tag ? 'QUELLE ÉQUIPE COMMENCE ?' : 'QUI COMMENCE ?'}</div>${seg('sfi', [['rand', '🪙 Au hasard'], ['me', tag ? 'La mienne' : 'Moi'], ['ai', tag ? 'L’adverse' : 'L’IA']], SET.first)}
+    <div class="lab" style="margin:16px 0 6px">${tag ? 'QUELLE ÉQUIPE COMMENCE ?' : 'QUI COMMENCE ?'}</div>${seg('sfi', [['rand', '🪙 Au hasard'], ['me', tag ? 'La mienne' : 'Moi'], ['ai', tag ? 'L’adverse' : 'L’IA']], SET.first)}`, `
     <button class="pg big" id="sgo" style="margin-top:18px" ${D.length ? '' : 'disabled'}>⚔ Lancer le duel</button><p class="sb center land-hint" style="margin:8px 0 0">📱 Le duel se joue en paysage : prépare-toi à tourner ton téléphone.</p>
-    <div id="sld" class="sim-load" hidden><div class="sb center" id="sldt">Chargement du moteur…</div><div class="sim-bar"><i id="sldb"></i></div><div class="sb center" style="font-size:11px">Environ 6 Mo la première fois, ensuite instantané.</div></div>`;
+    <div id="sld" class="sim-load" hidden><div class="sb center" id="sldt">Chargement du moteur…</div><div class="sim-bar"><i id="sldb"></i></div><div class="sb center" style="font-size:11px">Environ 6 Mo la première fois, ensuite instantané.</div></div>`);
   },
   mount: () => {
     const el = document.getElementById('app');
@@ -1157,14 +1157,14 @@ R.train = {
   html: () => {
     const D = decks(); const qd = new URLSearchParams(location.hash.split('?')[1] || '').get('deck'); if (qd && D.some(d => d.id === qd)) TR.mine = qd;
     TR.mine ||= S.data.profile.favDeck && D.find(d => d.id === S.data.profile.favDeck) ? S.data.profile.favDeck : D[0]?.id || null;
-    return hdr('Entraînement', 'TESTE TES COMBOS') + `
+    return hdr('Entraînement', 'TESTE TES COMBOS') + cols('foot-r', `
     <div class="pn sim-hero enter"><div class="sim-bot" aria-hidden="true">🎯</div><div><div class="gt" style="font-size:19px">Arène d’entraînement</div><div class="sb">Pas d’adversaire : un mannequin qui ne joue jamais. Pioche ta main, fais tes combos, attaque, puis rebats pour une nouvelle main de 5 cartes.</div></div></div>
-    ${D.length ? `<label class="fld"><span>Ton deck</span><select class="inp" id="tm">${D.map(d => `<option value="${d.id}" ${TR.mine === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select></label>` : '<div class="pn empty">Crée d’abord un deck pour t’entraîner.</div>'}
+    ${D.length ? `<label class="fld"><span>Ton deck</span><select class="inp" id="tm">${D.map(d => `<option value="${d.id}" ${TR.mine === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select></label>` : '<div class="pn empty">Crée d’abord un deck pour t’entraîner.</div>'}`, `
     <div class="lab" style="margin:14px 0 6px">TERRAIN EN FACE</div>${seg('tfl', Object.entries(FIELDS).map(([k, f]) => [k, f.label]), TR.field)}
     <p class="sb" style="margin:8px 0 0">${TR.field === 'full' ? 'Les cartes posées ne s’activent jamais : elles servent à tester tes destructions.' : TR.field === 'mons' ? 'Elfe Gémeaux (1900), Crâne Invoqué (2500) et Elfe Mystique en défense (2000).' : 'Rien en face : idéal pour tester tes enchaînements.'}</p>
-    <div class="lab" style="margin:16px 0 6px">PV DU MANNEQUIN</div>${seg('tlp', [['inf', '∞ Infinis'], ['8000', '8 000'], ['16000', '16 000']], TR.lp)}
+    <div class="lab" style="margin:16px 0 6px">PV DU MANNEQUIN</div>${seg('tlp', [['inf', '∞ Infinis'], ['8000', '8 000'], ['16000', '16 000']], TR.lp)}`, `
     <button class="pg big" id="tgo" style="margin-top:18px" ${D.length ? '' : 'disabled'}>🎯 Commencer</button>
-    <div id="sld" class="sim-load" hidden><div class="sb center" id="sldt">Chargement du moteur…</div><div class="sim-bar"><i id="sldb"></i></div><div class="sb center" style="font-size:11px">Environ 6 Mo la première fois, ensuite instantané.</div></div>`;
+    <div id="sld" class="sim-load" hidden><div class="sb center" id="sldt">Chargement du moteur…</div><div class="sim-bar"><i id="sldb"></i></div><div class="sb center" style="font-size:11px">Environ 6 Mo la première fois, ensuite instantané.</div></div>`);
   },
   mount: () => {
     const el = document.getElementById('app');

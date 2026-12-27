@@ -8,7 +8,7 @@ import './sim/ui.js';
 import { nav } from './ui.js';
 import { hydrate } from './frcard.js';
 import { particles, sound } from './fx.js';
-import { play as sfx } from './audio.js';
+import { play as sfx, pageMusic } from './audio.js';
 
 const app = document.getElementById('app');
 let cur = null; let prevName = '';
@@ -22,6 +22,7 @@ function render(keepScroll) {
   const r = R[name] || R.splash;
   if (cur && cur !== r && cur.leave) cur.leave();
   const changed = cur !== r; cur = r; if (changed && ['simplay', 'simon', 'room', 'salle', 'sim', 'train'].includes(name)) sfx('transition');
+  if (changed) pageMusic(R[name] ? name : 'splash');
   const y = window.scrollY;
   document.body.classList.remove('in-duel'); document.body.dataset.page = r === R.splash ? 'splash' : name; document.body.classList.toggle('with-nav', !!r.nav && !r.full);
   const body = r.html(arg);

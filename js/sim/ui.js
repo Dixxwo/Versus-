@@ -170,7 +170,7 @@ const PHN = { 1: ['DRAW PHASE', 'Phase de pioche'], 2: ['STANDBY PHASE', 'Phase 
 // puis la résolution se fait du dernier maillon au premier
 // musique du duel : calme, intense en combat, tendue quand mes PV sont bas
 function duelMusic(phaseBig) {
-  if (!G || G.done) return; if (phaseBig) G.inBattle = /BATTLE/.test(phaseBig);
+  if (!G || G.done || document.body.dataset.page !== 'simplay') return; if (phaseBig) G.inBattle = /BATTLE/.test(phaseBig);
   const lp = G.duel.lp[G.me]; const danger = lp < 999999 && lp <= Math.max(2000, (G.startLp || 8000) * .25);
   playMusic(danger ? 'danger' : G.inBattle ? 'intense' : 'calm');
 }

@@ -1,11 +1,11 @@
 // Gestionnaire audio central de Versus : un seul endroit décide si un son joue, à quel volume, et sans saturer.
 // Web Audio : sons décodés une fois, pistes de volume (interface, effets, musique), musique en boucle avec fondus enchaînés.
 import { S, save } from './core.js';
-import { SOUNDS, MUSIC, CATS, LEGACY, DEFAULTS } from './audio-map.js';
+import { SOUNDS, MUSIC, MUSIC_OLD, PAGE_MUSIC, SCEAU, CATS, LEGACY, DEFAULTS } from './audio-map.js';
 
 const BASE = '/assets/audio/';
 const VER = '1';
-let ac = null, buses = null; const buf = new Map(), loading = new Map(), last = new Map(); let voices = [];
+let ac = null, buses = null, duck = null; const buf = new Map(), loading = new Map(), last = new Map(); let voices = [];
 const MAX_VOICES = 12;
 const DEV = /^(127\.0\.0\.1|localhost)$/.test(location.hostname); const devLog = [];
 
@@ -19,12 +19,12 @@ let syncT = 0;
 export function setPref(kind, key, val) {
   const a = prefs(); a[kind][key] = val; a.t = Date.now(); save(); applyVolumes();
   if (kind === 'on' && (key === 'music' || key === 'master') && !val) stopMusic(.3);
-  if (kind === 'on' && (key === 'music' || key === 'master') && val && musicWanted) playMusic(musicWanted);
+  if (kind === 'on' && ((key === 'music' || key === 'master') && val || key === 'musicOld') && musicWanted) playMusic(musicWanted);
   clearTimeout(syncT); syncT = setTimeout(() => dispatchEvent(new CustomEvent('audio-prefs', { detail: a })), 1200);
 }
 export function resetPrefs() { S.data.settings.audio = { ...JSON.parse(JSON.stringify(DEFAULTS)), t: Date.now() }; save(); applyVolumes(); if (musicWanted) playMusic(musicWanted); dispatchEvent(new CustomEvent('audio-prefs', { detail: prefs() })); }
 // réglages venus du compte en ligne (s'ils sont plus récents)
-export function mergeRemote(r) { if (!r || !r.on) return; const a = prefs(); if ((r.t || 0) > (a.t || 0)) { S.data.settings.audio = { on: { ...DEFAULTS.on, ...r.on }, vol: { ...DEFAULTS.vol, ...r.vol }, t: r.t }; save(); applyVolumes(); } }
+export function mergeRemote(r) { if (!r || !r.on) return; const a = prefs(); if ((r.t || 0) > (a.t || 0)) { S.data.settings.audio = { on: { ...DEFAULTS.on, ...r.on }, vol: { ...DEFAULTS.vol, ...r.vol }, t: r.t }; save(); applyVolumes(); if (!enabled('music')) stopMusic(.3); else if (musicWanted) playMusic(musicWanted); } }
 const enabled = cat => { const a = prefs(); return a.on.master && a.on[cat] !== false; };
 
 // ---------- moteur ----------
@@ -36,6 +36,7 @@ function ctx() {
   const comp = ac.createDynamicsCompressor(); comp.threshold.value = -10; comp.knee.value = 8; comp.ratio.value = 6; comp.attack.value = .003; comp.release.value = .2; comp.connect(master);
   buses = { master, ui: ac.createGain(), sfx: ac.createGain(), music: ac.createGain() };
   ['ui', 'sfx', 'music'].forEach(k => buses[k].connect(comp));
+  duck = ac.createGain(); buses.music.disconnect(); buses.music.connect(duck).connect(comp);
   applyVolumes(); return ac;
 }
 function applyVolumes() {
@@ -54,12 +55,13 @@ async function load(path) {
   loading.set(path, p); return p;
 }
 // précharger une catégorie (ex. au début d'un duel) pour que les sons partent sans attente
-export function preload(cats) { if (!prefs().on.master) return; Object.values(SOUNDS).filter(s => cats.includes(s[1])).forEach(s => load(s[0])); }
+export function preload(cats) { if (!prefs().on.master) return; Object.keys(SOUNDS).filter(id => cats.includes(SOUNDS[id][1])).forEach(id => load(file(id))); }
+const file = id => SCEAU.includes(id) && !prefs().on.musicOld ? 'sceau/' + id : SOUNDS[id][0];
 
 // jouer un événement sonore
 export async function play(id, opt = {}) {
   try {
-    id = LEGACY[id] || id; const s = SOUNDS[id]; if (!s) return; const [path, cat, gap = 80, vary = 0] = s;
+    id = LEGACY[id] || id; const s = SOUNDS[id]; if (!s) return; const [, cat, gap = 80, vary = 0] = s, path = file(id);
     if (!enabled(cat)) return;
     const now = performance.now(); if (last.has(id) && now - last.get(id) < gap) return; last.set(id, now);
     const a = ctx(); if (!a || a.state !== 'running') { if (a) a.resume().catch(() => {}); }
@@ -70,24 +72,35 @@ export async function play(id, opt = {}) {
     const src = ac.createBufferSource(); src.buffer = b; src.playbackRate.value = 1 + (vary ? (Math.random() * 2 - 1) * vary : 0) + (opt.rate || 0);
     const g = ac.createGain(); g.gain.value = opt.vol ?? 1; src.connect(g).connect(buses[CATS[cat].bus]);
     voices = voices.filter(v => v.end > ac.currentTime); if (voices.length >= MAX_VOICES) { const o = voices.shift(); try { o.g.gain.setTargetAtTime(0, ac.currentTime, .02); o.src.stop(ac.currentTime + .1); } catch (e) {} }
+    if (path.startsWith('sceau/') && b.duration > 4) { const t = ac.currentTime + (opt.delay || 0), g = duck.gain; g.cancelScheduledValues(t); g.setTargetAtTime(.4, t, .12); g.setTargetAtTime(1, t + b.duration * .55, .7); } // la musique s'efface un instant derrière les grands moments
     src.start(ac.currentTime + (opt.delay || 0)); voices.push({ src, g, end: ac.currentTime + b.duration / src.playbackRate.value });
   } catch (e) {}
 }
 
-// ---------- musique des duels : 3 ambiances enchaînées en fondu ----------
+// ---------- musique : menus, préparation, et 3 ambiances de duel, enchaînées en fondu ----------
 let musicWanted = null, mcur = null;
 export async function playMusic(level = 'calm') {
   musicWanted = level; if (!enabled('music')) return;
-  const a = ctx(); if (!a) return; if (mcur && mcur.level === level) return;
-  const b = await load(MUSIC[level]); if (!b || musicWanted !== level || !enabled('music')) return; if (mcur && mcur.level === level) return;
-  const src = ac.createBufferSource(); src.buffer = b; src.loop = true; const g = ac.createGain(); g.gain.value = 0; src.connect(g).connect(buses.music);
-  const t = ac.currentTime; src.start(t, mcur ? (ac.currentTime - mcur.t0) % b.duration : 0); g.gain.linearRampToValueAtTime(1, t + 2.2);
-  if (mcur) { const o = mcur; o.g.gain.cancelScheduledValues(t); o.g.gain.setValueAtTime(o.g.gain.value, t); o.g.gain.linearRampToValueAtTime(0, t + 2.2); try { o.src.stop(t + 2.4); } catch (e) {} }
-  mcur = { src, g, level, t0: mcur ? mcur.t0 : t };
+  const a = ctx(); if (!a) return; const track = () => (prefs().on.musicOld ? MUSIC_OLD : MUSIC)[level], m = track();
+  if (!m) return stopMusic(1.2); // l'ancienne bande-son n'a rien pour les menus
+  if (mcur && mcur.f === m.f) return;
+  const b = await load(m.f); if (!b || musicWanted !== level || track() !== m || !enabled('music') || (mcur && mcur.f === m.f)) return;
+  const d = m.d || b.duration, src = ac.createBufferSource(); src.buffer = b; src.loop = true; const g = ac.createGain(); g.gain.value = 0; src.connect(g).connect(buses.music);
+  // boucle prise à l'intérieur de la marge : le silence ajouté par l'encodage MP3 n'est jamais entendu
+  const from = m.d ? .25 : 0; if (m.d) { src.loopStart = from; src.loopEnd = from + d; }
+  const t = ac.currentTime, sync = mcur && mcur.duel && level in MUSIC_OLD && mcur.d === d, t0 = sync ? mcur.t0 : t;
+  src.start(t, from + (t - t0 + from) % d); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + 1.4);
+  if (mcur) fadeOut(mcur, 2.4);
+  mcur = { src, g, level, f: m.f, d, duel: level in MUSIC_OLD, t0 };
+  // une musique décodée pèse ~23 Mo : on ne garde que la famille en cours (duel ou menus)
+  const keep = mcur.duel ? Object.keys(MUSIC_OLD).map(k => (prefs().on.musicOld ? MUSIC_OLD : MUSIC)[k].f) : [m.f];
+  for (const k of [...buf.keys()]) if (k.startsWith('music/') && !keep.includes(k)) buf.delete(k);
 }
+function fadeOut(o, s) { const t = ac.currentTime; o.g.gain.cancelScheduledValues(t); o.g.gain.setValueAtTime(o.g.gain.value, t); o.g.gain.linearRampToValueAtTime(0, t + s); try { o.src.stop(t + s + .1); } catch (e) {} }
+// à chaque changement d'écran
+export function pageMusic(page) { if (page === 'simplay') return; const l = page in PAGE_MUSIC ? PAGE_MUSIC[page] : 'menu'; if (l) playMusic(l); else stopMusic(1.2, true); }
 export function stopMusic(fade = 1.5, forget = false) {
-  if (forget) musicWanted = null; if (!mcur || !ac) return; const o = mcur; mcur = null; const t = ac.currentTime;
-  o.g.gain.cancelScheduledValues(t); o.g.gain.setValueAtTime(o.g.gain.value, t); o.g.gain.linearRampToValueAtTime(0, t + fade); try { o.src.stop(t + fade + .1); } catch (e) {}
+  if (forget) musicWanted = null; if (!mcur || !ac) return; fadeOut(mcur, fade); mcur = null;
 }
 export const musicLevel = () => musicWanted;
 // l'appli passe en arrière-plan : on coupe la musique, on la reprend au retour
@@ -116,4 +129,4 @@ addEventListener('sheet-close', () => play('ui_close'));
 document.addEventListener('scrollend', e => { const t = e.target; if (t && t.nodeType === 1 && getComputedStyle(t).scrollSnapType.includes('x')) play('ui_scroll'); }, true);
 
 // outils de test locaux (jamais actifs en ligne)
-if (DEV) window.__audio = { log: devLog, bus: () => buses && Object.fromEntries(Object.entries(buses).map(([k, g]) => [k, +g.gain.value.toFixed(3)])), music: () => mcur && mcur.level, state: () => ac && ac.state };
+if (DEV) window.__audio = { log: devLog, bus: () => buses && Object.fromEntries(Object.entries(buses).map(([k, g]) => [k, +g.gain.value.toFixed(3)])), music: () => mcur && mcur.level, piste: () => mcur && { f: mcur.f, pos: (ac.currentTime - mcur.t0) % mcur.d, gain: +mcur.g.gain.value.toFixed(3), enMemoire: [...buf.keys()].filter(k => k.startsWith('music/')) }, sortie: () => buses.music, duck: () => duck && duck.gain.value, state: () => ac && ac.state };

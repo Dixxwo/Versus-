@@ -1,7 +1,7 @@
 // Écrans Versus
 import { S, esc, save, toast, sheet, closeSheet, confirmBox, uid, pct, fmtDate, resetAll, buzz } from './core.js';
 import { sound } from './fx.js';
-import { prefs, setPref, resetPrefs, play, playMusic, stopMusic } from './audio.js';
+import { prefs, setPref, resetPrefs, play, playMusic } from './audio.js';
 import { CATS } from './audio-map.js';
 import { search, ensure, img, cname, typeLine, attrFr, isExtra, kind, KIND_FR, BAN_FR, maxCopies } from './cards.js';
 import { ICON, cols, hdr, sec, nav, seg, avatar, medal, toneOf, PORTRAITS, EMBLEMS, emblemSvg, RINGS, curVer, deckCounts, allIds, needs, missing, deckIssues, diff, changesTxt, coverOf, vcard, mcard, deckCardHtml, mstats, streak, bestStreak, deckById, heat, zoneCount, banIssues, repaint } from './ui.js';
@@ -875,20 +875,20 @@ let demo = false;
 const AUD_SAMPLE = { ui: 'ui_click_main', cards: 'card_draw', combat: 'atk_clash', effects: 'act_spell', summons: 'sum_synchro', transitions: 'duel_start', endings: 'victory' };
 const VOLS = [['master', 'Volume général'], ['ui', 'Volume de l’interface'], ['sfx', 'Volume des effets de jeu'], ['music', 'Volume de la musique']];
 R.audio = {
-  html: () => { const a = prefs(); const tg = (k, on) => `<button class="tgl ${on ? 'on' : ''}" data-tg="${k}" role="switch" aria-checked="${on}" aria-label="${esc(k === 'master' ? 'Audio général' : CATS[k].label)}"><i></i></button>`;
+  html: () => { const a = prefs(); const tg = (k, on) => `<button class="tgl ${on ? 'on' : ''}" data-tg="${k}" role="switch" aria-checked="${on}" aria-label="${esc(k === 'master' ? 'Audio général' : k === 'musicOld' ? 'Ancienne bande-son' : CATS[k].label)}"><i></i></button>`;
     return hdr('Paramètres audio', 'TON EXPÉRIENCE SONORE') + cols('even', `<div class="pn form aud-main ${a.on.master ? '' : 'off'}"><div class="row" style="justify-content:space-between;gap:12px"><div><div class="gt h3">Audio général</div><div class="sb">Active ou coupe tous les sons de Versus</div></div>${tg('master', a.on.master)}</div></div>
     <div class="lab" style="margin:18px 4px 8px">CATÉGORIES</div>
-    <div class="pn form aud-list ${a.on.master ? '' : 'dim'}">${Object.entries(CATS).map(([k, c]) => `<div class="aud-row"><div class="grow" style="min-width:0"><b>${esc(c.label)}</b><small>${esc(c.sub)}</small></div>${k === 'music' ? `<button class="aud-try" data-mus aria-label="Écouter la musique">${demo ? '■' : '▶'}</button>` : `<button class="aud-try" data-try="${k}" data-sfx="none" aria-label="Écouter un exemple : ${esc(c.label)}">▶</button>`}${tg(k, a.on[k])}</div>`).join('')}</div>`, `<div class="lab" style="margin:18px 4px 8px">VOLUMES</div>
+    <div class="pn form aud-list ${a.on.master ? '' : 'dim'}">${Object.entries(CATS).map(([k, c]) => `<div class="aud-row"><div class="grow" style="min-width:0"><b>${esc(c.label)}</b><small>${esc(c.sub)}</small></div>${k === 'music' ? `<button class="aud-try" data-mus aria-label="Écouter la musique de duel">${demo ? '■' : '▶'}</button>` : `<button class="aud-try" data-try="${k}" data-sfx="none" aria-label="Écouter un exemple : ${esc(c.label)}">▶</button>`}${tg(k, a.on[k])}</div>${k === 'music' ? `<div class="aud-row"><div class="grow" style="min-width:0"><b>Ancienne bande-son</b><small>Remet la musique de duel et tous les sons d’avant</small></div>${tg('musicOld', a.on.musicOld)}</div>` : ''}`).join('')}</div>`, `<div class="lab" style="margin:18px 4px 8px">VOLUMES</div>
     <div class="pn form aud-list ${a.on.master ? '' : 'dim'}">${VOLS.map(([k, l]) => `<label class="aud-vol"><span><b>${l}</b><em class="num" id="vv-${k}">${Math.round(a.vol[k] * 100)} %</em></span><input type="range" min="0" max="100" step="1" value="${Math.round(a.vol[k] * 100)}" data-vol="${k}" aria-label="${l}"></label>`).join('')}</div>
     <p class="sb center" style="margin:14px 8px 0">Tes réglages sont enregistrés automatiquement${S.data.profile?.pseudo ? ' et suivent ton compte en ligne' : ''}.</p>
     <button class="pg dark md" data-reset-audio style="margin-top:14px">Réinitialiser les paramètres audio</button>`); },
-  leave: () => { if (demo) { stopMusic(.6, true); demo = false; } },
+  leave: () => { demo = false; }, // l'écran suivant remet sa propre musique
   mount: () => {
     const el = document.getElementById('app');
     el.querySelectorAll('[data-tg]').forEach(b => b.addEventListener('click', () => { const k = b.dataset.tg; const v = !prefs().on[k]; setPref('on', k, v); b.classList.toggle('on', v); b.setAttribute('aria-checked', v);
       if (k === 'master') { el.querySelector('.aud-main').classList.toggle('off', !v); el.querySelectorAll('.aud-list').forEach(x => x.classList.toggle('dim', !v)); } }));
     el.querySelectorAll('[data-try]').forEach(b => b.addEventListener('click', () => { const k = b.dataset.try; if (!prefs().on[k] || !prefs().on.master) return toast('Cette catégorie est désactivée'); play(AUD_SAMPLE[k]); }));
-    el.querySelector('[data-mus]')?.addEventListener('click', e => { const b = e.currentTarget; if (demo) { stopMusic(.6, true); demo = false; b.textContent = '▶'; } else { if (!prefs().on.music || !prefs().on.master) return toast('La musique est désactivée'); playMusic('calm'); demo = true; b.textContent = '■'; } });
+    el.querySelector('[data-mus]')?.addEventListener('click', e => { const b = e.currentTarget; if (demo) { playMusic('menu'); demo = false; b.textContent = '▶'; } else { if (!prefs().on.music || !prefs().on.master) return toast('La musique est désactivée'); playMusic('calm'); demo = true; b.textContent = '■'; } });
     el.querySelectorAll('[data-vol]').forEach(r => { r.addEventListener('input', () => { setPref('vol', r.dataset.vol, r.value / 100); document.getElementById('vv-' + r.dataset.vol).textContent = r.value + ' %'; });
       r.addEventListener('change', () => { const k = r.dataset.vol; if (k === 'ui') play('ui_click_main'); else if (k === 'sfx' || k === 'master') play('card_draw'); }); });
     el.querySelector('[data-reset-audio]').addEventListener('click', async () => { if (await confirmBox('Remettre tous les réglages audio par défaut ?', 'Réinitialiser')) { resetPrefs(); render(); toast('Réglages audio réinitialisés'); } });

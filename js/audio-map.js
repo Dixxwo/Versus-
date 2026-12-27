@@ -7,7 +7,7 @@ export const CATS = {
   combat: { label: 'Sons de combat', sub: 'Attaques, impacts, destructions, dégâts', bus: 'sfx' },
   effects: { label: 'Sons des effets', sub: 'Magies, Pièges, effets de monstres, chaînes', bus: 'sfx' },
   summons: { label: 'Sons des invocations', sub: 'Normale, Spéciale, Fusion, Synchro, Xyz, Lien, Rituel', bus: 'sfx' },
-  music: { label: 'Musique des duels', sub: 'Musique de fond pendant les duels', bus: 'music' },
+  music: { label: 'Musique', sub: 'Menus, préparation et duels', bus: 'music' },
   transitions: { label: 'Sons des transitions', sub: 'Lancement, chargement, changements d’écran, début de duel', bus: 'sfx' },
   endings: { label: 'Victoire et défaite', sub: 'Sons de fin de duel', bus: 'sfx' }
 };
@@ -46,9 +46,21 @@ export const SOUNDS = {
   victory: ['victory-defeat/victory', 'endings', 3000], defeat: ['victory-defeat/defeat', 'endings', 3000], draw_game: ['victory-defeat/draw_game', 'endings', 3000]
 };
 
-export const MUSIC = { calm: 'music/duel_calm', intense: 'music/duel_intense', danger: 'music/duel_danger' };
+// Bande-son « Le Sceau des Pharaons » (partition : labo/audio2). d = durée exacte de la boucle (s) ; chaque fichier porte 0,5 s de musique en plus de chaque côté.
+// Les trois musiques de duel ont la même durée : on passe de l'une à l'autre sans perdre la mesure.
+export const MUSIC = {
+  menu: { f: 'music/sceau/menu', d: 2940000 / 44100 }, arene: { f: 'music/sceau/arene', d: 2442462 / 44100 },
+  calm: { f: 'music/sceau/duel_calme', d: 60 }, intense: { f: 'music/sceau/duel_combat', d: 60 }, danger: { f: 'music/sceau/duel_danger', d: 60 }
+};
+// sons joués par l'orchestre du Sceau (assets/audio/sceau/), à la place de ceux de SOUNDS sauf si « Ancienne bande-son » est choisie ; mêmes instants d'impact (IMPACT dans sim/anim.js)
+// tous les sons, sauf l'identité (logo, chargement, transition), qui garde ses fichiers
+export const SCEAU = Object.keys(SOUNDS).filter(id => !['logo', 'logo_whoosh', 'loading', 'transition'].includes(id));
+// l'ancienne bande-son (duels seulement), au choix dans Paramètres audio
+export const MUSIC_OLD = { calm: { f: 'music/duel_calm' }, intense: { f: 'music/duel_intense' }, danger: { f: 'music/duel_danger' } };
+// musique de chaque écran ; menu par défaut, null = silence (compteur de PV d'un vrai duel, spectateur) ; le duel simulé gère la sienne
+export const PAGE_MUSIC = { sim: 'arene', train: 'arene', simon: 'arene', salle: 'arene', room: 'arene', new: 'arene', lp: null, duel: null, live: null };
 
 // anciens noms de sons de l'appli -> nouveaux événements
 export const LEGACY = { tap: 'ui_click', card: 'card_move', hit: 'dmg_small', heal: 'lp_up', win: 'victory', lose: 'defeat', coin: 'ui_notify', badge: 'ui_confirm' };
 
-export const DEFAULTS = { on: { master: true, ui: true, cards: true, combat: true, effects: true, summons: true, music: true, transitions: true, endings: true }, vol: { master: .85, ui: .55, sfx: .85, music: .4 } };
+export const DEFAULTS = { on: { master: true, ui: true, cards: true, combat: true, effects: true, summons: true, music: true, musicOld: false, transitions: true, endings: true }, vol: { master: .85, ui: .55, sfx: .85, music: .4 } };

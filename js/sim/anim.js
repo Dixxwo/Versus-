@@ -142,8 +142,10 @@ export function conceal(list, root, me, pre) {
       // la carte reste visible à son point de départ (terrain ou main) jusqu'à son animation : pas de « doublure »
       const a = pre && pre[i]; const fl = it.from[1];
       if (a && (isField(fl) || fl === LOC.HAND) && !STAND.has(it)) {
-        const g = ghost(it.fcode ?? it.code, a.w, a.h, it.fdown || !(it.fcode ?? it.code)); g.classList.add('stand');
-        g.style.transform = `translate(${a.x - a.w / 2}px,${a.y - a.h / 2}px)${it.fdef ? ' rotate(90deg) scale(.86)' : ''}`; STAND.set(it, g);
+        // toujours une vraie forme de carte : une carte en défense mesurée couchée est redressée puis tournée, sinon on retrouve sa largeur
+        let w = a.w, h = a.h, rot = it.fdef; if (h / w < 1.3) { if (w / h > 1.2) { [w, h] = [h, w]; rot = true; } else w = h / 1.45; }
+        const g = ghost(it.fcode ?? it.code, w, h, it.fdown || !(it.fcode ?? it.code)); g.classList.add('stand');
+        g.style.transform = `translate(${a.x - w / 2}px,${a.y - h / 2}px)${rot ? ' rotate(90deg)' + (w === a.w ? ' scale(.86)' : '') : ''}`; STAND.set(it, g);
       }
     }
   });

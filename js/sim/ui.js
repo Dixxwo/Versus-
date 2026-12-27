@@ -373,7 +373,7 @@ async function pump() {
   if (!G || G.busy) return; G.busy = true;
   try {
     for (let guard = 0; guard < 5000 && G && !G.done; guard++) {
-      const { events, ask } = G.duel.step();
+      let { events, ask } = G.duel.step();
       const visible = logEv(events); const retry = events.some(e => e.type === T().RETRY);
       if (G.duel.ended) { draw(); await G.animP; if (!G) return; finish(); break; }
       if (!ask) { draw(); break; }
@@ -385,6 +385,20 @@ async function pump() {
       if (ask.player === G.ai && G.mode === 'host') { // c'est à l'ami de répondre : on lui envoie la question
         const acted = events.some(e => (e.type === T().CHAINING || e.type === T().SUMMONING || e.type === T().SPSUMMONING || e.type === T().ATTACK) && (e.controller ?? e.card?.controller) === G.me);
         G.rask = { seq: ++G.seq, ask, acted, retry }; draw(); break;
+      }
+      // 2 contre 2 contre l'IA : en chaîne, chacun ne décide que de SES cartes. L'IA coéquipière d'abord pour les siennes,
+      // puis on ne te montre que les tiennes (jamais une carte de la main de ton coéquipier)
+      if (G.tag && G.mode === 'ai' && ask.player === G.me && ask.type === T().SELECT_CHAIN && ask.selects.length && !ask._mine) {
+        const mine = [], mate = []; ask.selects.forEach((c, i) => (whoDid(c) === MYD() ? mine : mate).push(i));
+        if (mate.length) {
+          const sub = { ...ask, selects: mate.map(i => ask.selects[i]), forced: ask.forced && !mine.length };
+          G.aiDeciding = true; G.thinker = tagName(G.me, 1 - MYD()); if (G.anim?.length) { draw(); await G.animP; if (!G) return; }
+          let a; try { a = retry ? safe(sub) : decide(G.level, sub, G.duel, ask.player); } catch (e) { a = safe(sub); }
+          G.aiDeciding = false;
+          if (a && a.index != null) { (G.actor ||= {})[G.me] = 1 - MYD(); G.lastPick = { t: G.me, du: 1 - MYD() }; G.duel.respond({ ...a, index: mate[a.index] }); continue; }
+          if (!mine.length) { G.duel.respond({ type: RT().SELECT_CHAIN, index: null }); continue; }
+        }
+        if (mate.length) { ask = { ...ask, selects: mine.map(i => ask.selects[i]), _mine: mine }; }
       }
       const mateTurn = G.tag && ask.player === G.me && mateDecides(ask);
       if (ask.player === G.ai || mateTurn) {
@@ -505,11 +519,12 @@ function tagAnswer(du, team, seq, resp) {
   G.duel.respond(resp); pump();
 }
 function answer(resp) {
-  if (!G || !G.ask) return;
+  if (!G || !G.ask) return; const mineMap = G.ask._mine;
   if (G.tag && G.mode === 'ai') { const tt = T(); if (G.ask.type === tt.SELECT_CHAIN && resp.index != null) { const c = G.ask.selects[resp.index]; const o = c ? ownerAt(c.controller, c.location, c.sequence) : null; (G.actor ||= {})[G.me] = o != null && o % 2 === G.me ? o >> 1 : MYD(); G.lastPick = { t: G.me, du: G.actor[G.me] }; } else if ([tt.SELECT_IDLECMD, tt.SELECT_BATTLECMD].includes(G.ask.type) || (G.ask.type === tt.SELECT_EFFECTYN && resp.yes)) (G.actor ||= {})[G.me] = MYD(); }
   if (G.tag && G.ask.type === T().SELECT_CHAIN && resp.index != null) { const c = G.ask.selects[resp.index]; if (G.mode === 'ai' && c && ownerAt(c.controller, c.location, c.sequence) === G.me + 2 * (1 - MYD())) toast('✓ ' + tagName(G.me, 1 - MYD()) + ' est d’accord : sa carte est utilisée'); } closeSheet(); document.getElementById('mdask')?.remove(); if (G.askSel) { G.askSel = null; G.det = null; } G.ask = null; G.menu = null; buzz(6);
   if (G.mode === 'guest') { G.sent = G.askSeq; const msg = pack({ t: 'resp', seq: G.askSeq, resp, from: G.uid }); G.lastResp = { seq: G.askSeq, msg }; G.net.send('m', msg); draw(); return; }
   if (G.tag && G.mode === 'host') return tagAnswer(MYD(), G.me, G.P?.seq, resp);
+  if (mineMap && resp.index != null) resp = { ...resp, index: mineMap[resp.index] }; // seules tes cartes étaient montrées : on revient à la liste du moteur
   G.duel.respond(resp); pump();
 }
 

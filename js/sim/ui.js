@@ -704,6 +704,7 @@ function ownerAt(p, loc, seq) {
 // pendant le tour de 1B, c'est l'IA coéquipière qui joue ; mais c'est toi qui décides quand une de tes cartes peut répondre
 // les choix d'un effet (cible, place, carte à chercher…) reviennent au duelliste qui l'a activé, même pendant le tour de l'autre
 function mateDecides(m) {
+  if (m._mine) return false; // liste déjà réduite à tes cartes : toi seul réponds (et answer() retrouve le bon numéro)
   const t = T(); const mateTurn = G.duel.turnPlayer === G.me && tagActive(G.me) !== MYD();
   if (m.type === t.SELECT_IDLECMD || m.type === t.SELECT_BATTLECMD) return mateTurn;
   if (m.type === t.SELECT_CHAIN) return mateTurn && !m.selects.some(c => ownerAt(c.controller, c.location, c.sequence) === G.me + 2 * MYD());

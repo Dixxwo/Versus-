@@ -118,9 +118,21 @@ export function capture(list, root, me) {
   });
 }
 
+// le chiffre des piles suit l'animation, pas le moteur (déjà en avance) : cartes pas encore parties (src) ou pas encore arrivées (dst)
+const DUE = new Map(); const isPile = l => l === LOC.DECK || l === LOC.EXTRA || l === LOC.GRAVE || l === LOC.REMOVED;
+function pileCounts(root, me) {
+  const diff = new Map(); const add = (c, l, own, n) => { const e = n && isPile(l) && spot(root, me, c, l, -1, own)?.querySelector(':scope > .num'); if (e) diff.set(e, (diff.get(e) || 0) + n); };
+  DUE.forEach((w, it) => { if (it.k === 'draw') add(it.p, LOC.DECK, it.own, w.src); else { add(it.from[0], it.from[1], it.own, w.src); add(it.to[0], it.to[1], it.own, -w.dst); } });
+  root.querySelectorAll('[data-pile] > .num').forEach(e => { const n = +(e.dataset.n ??= e.textContent); if (!isNaN(n)) e.textContent = Math.max(0, n + (diff.get(e) || 0)); });
+}
+const moved = (it, side, root, me) => { const w = DUE.get(it); if (w && w[side] > 0) { w[side]--; pileCounts(root, me); } };
+export const release = list => list.forEach(it => DUE.delete(it));
+
 // pendant les bandeaux de tour/phase : on cache les cartes qui vont arriver, pour ne pas les montrer avant leur animation
 const STAND = new WeakMap();
 export function conceal(list, root, me, pre) {
+  if (pre) list.forEach(it => { if (it.k === 'draw') DUE.set(it, { src: it.codes.length, dst: 0 }); else if (it.k === 'move') DUE.set(it, { src: 1, dst: it.overlay ? 0 : 1 }); });
+  pileCounts(root, me);
   list.forEach((it, i) => {
     if (it.k === 'draw') (it.p === me ? myDrawn(root, it) : oppDrawn(root, it)).filter(e => !e.classList.contains('tmini')).forEach(e => { e.style.visibility = 'hidden'; });
     else if (it.k === 'move') {
@@ -298,7 +310,7 @@ export function play(list, pre, root, me, speed = 1) {
     if (it.k === 'draw') {
       const els = it.p === me ? myDrawn(root, it) : oppDrawn(root, it); trace(it, a, els[0]);
       const deckEl = spot(root, me, it.p, LOC.DECK, -1, it.own); const DD = 860, DG = els.length > 3 ? 220 : 320;
-      els.forEach((el, j) => { const b = geo(el); const d = t + j * DG; const mini = el.classList.contains('tmini'); if (!mini) hide(el, (d + DD) * sp + 20); setTimeout(() => { sfx('card_draw'); pulse(deckEl?.querySelector('.scd') || deckEl, 1.06, 240); fly(a, b, { code: it.codes[j], back: !it.codes[j], flip: !!it.codes[j], dur: DD, lift: 1.3, rot: b.rot || 0 }); }, d * sp); setTimeout(() => pulse(el, mini ? 1.1 : 1.05, 260), (d + DD) * sp); });
+      els.forEach((el, j) => { const b = geo(el); const d = t + j * DG; const mini = el.classList.contains('tmini'); if (!mini) hide(el, (d + DD) * sp + 20); setTimeout(() => { moved(it, 'src', root, me); sfx('card_draw'); pulse(deckEl?.querySelector('.scd') || deckEl, 1.06, 240); fly(a, b, { code: it.codes[j], back: !it.codes[j], flip: !!it.codes[j], dur: DD, lift: 1.3, rot: b.rot || 0 }); }, d * sp); setTimeout(() => pulse(el, mini ? 1.1 : 1.05, 260), (d + DD) * sp); });
       t += DG * els.length + 360; end = Math.max(end, t + DD - DG + 120);
     } else if (it.k === 'move') {
       const [tc, tl, ts] = it.to; let dest = isField(tl) ? root.querySelector(`[data-zone="${key(tc, tl, ts)}"]`) : spot(root, me, tc, tl, ts, it.own);
@@ -319,7 +331,8 @@ export function play(list, pre, root, me, speed = 1) {
       if (it.fdef) o.fromRot = 90;
       const ev = massDestroy && it.destroy ? null : moveSfx(it); if (ev) { const imp = IMPACT[ev]; const when = imp != null ? Math.max(0, start + dur - imp * 1000) : start; setTimeout(() => sfx(ev), when * sp); }
       const fl0 = it.from[1]; const srcPile = !isField(fl0) && fl0 !== LOC.HAND ? spot(root, me, ...it.from, it.own) : null;
-      setTimeout(() => { unstand(it); pulse(srcPile?.querySelector(':scope > .scd') || srcPile, 1.05, 220); fly(a, b, o); }, start * sp);
+      setTimeout(() => { moved(it, 'src', root, me); unstand(it); pulse(srcPile?.querySelector(':scope > .scd') || srcPile, 1.05, 220); fly(a, b, o); }, start * sp);
+      if (isPile(tl)) setTimeout(() => moved(it, 'dst', root, me), (start + dur) * sp);
       if (!isField(tl) && !it.conv) setTimeout(() => pulse(dest, dest.classList.contains('tmini') ? 1.1 : 1.07, 280), (start + dur) * sp);
       if (isField(tl) && !it.conv && !it.overlay) setTimeout(() => ring(b, SUMC[it.sum] || '#f0cf7f', ['ritual', 'fusion', 'synchro', 'xyz', 'link', 'special'].includes(it.sum)), (start + dur - 40) * sp);
       if (isSum) setTimeout(() => { burst(b, SUMC[it.sum] || '#f0cf7f', ['ritual', 'fusion', 'synchro', 'xyz', 'link'].includes(it.sum)); if (real) { const base = tl === LOC.MZONE && it.def ? 'rotate(90deg) scale(.86)' : ''; anim(real, [{ transform: `${base} translateZ(30px) scale(1.18)` }, { transform: `${base} translateZ(0) scale(.96)`, offset: .7 }, { transform: base || 'none' }], { duration: 380, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'none' }); } }, (start + dur) * sp);
@@ -388,7 +401,7 @@ export async function direct(list, pre, root, me, speed, hooks) {
       } else await play([it], [pre[i]], root, me, speed);
       i++;
     }
-  } finally { list.forEach(unstand); if (cur === mine) { cur = null; hurried = false; } hooks.end?.(); }
+  } finally { list.forEach(unstand); release(list); pileCounts(root, me); if (cur === mine) { cur = null; hurried = false; } hooks.end?.(); }
 }
 // le plateau a été redessiné pendant une scène : on recache ce qui n'est pas encore arrivé
 export function afterRender(root) {

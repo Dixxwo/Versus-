@@ -7,7 +7,7 @@ import { sound } from '../fx.js';
 import { matchFx } from './fx.js';
 import { loadAll, Duel, getO, enName, descText, frDesc, fxHints, hasCard, freePlaces, stat } from './engine.js';
 import { decide, safe } from './ai.js';
-import { collect, capture, hurry, lpRoll, conceal, direct, afterRender, wait, busy, animHooks } from './anim.js';
+import { collect, capture, hurry, lpRoll, conceal, direct, afterRender, release, wait, busy, animHooks } from './anim.js';
 import { play as sfx, playMusic, stopMusic, preload } from '../audio.js';
 import { api, whoami, pav } from '../online.js';
 
@@ -639,7 +639,7 @@ function afterDraw(el, { an, pre, lp0, handBefore, sides }) {
     conceal(an, el, me, pre); const lpd = v => v >= 999999 ? '∞' : v;
     if (an.some(x => x.k === 'lp')) { const a = el.querySelector('.slp:not(.o)'), b = el.querySelector('.slp.o'); if (a) a.textContent = lpd(lp0[me]); if (b) b.textContent = lpd(lp0[ai]); }
     const g = G; const prev = G.animP || Promise.resolve();
-    G.animP = prev.then(() => g === G && direct(an, pre, document.getElementById('sim') || el, me, animSpeed(), { lp0, ready: g.vsP, ban: showBanner, chain: chainStep, present, end: () => { if (g !== G) return; g.lpShown = [...g.duel.lp]; duelMusic(); const r = document.getElementById('sim'); if (r && !busy()) { const a = r.querySelector('.slp:not(.o)'), b = r.querySelector('.slp.o'); if (a) a.textContent = lpd(g.duel.lp[me]); if (b) b.textContent = lpd(g.duel.lp[ai]); } } })).catch(e => console.warn(e));
+    G.animP = prev.then(() => g !== G ? release(an) : direct(an, pre, document.getElementById('sim') || el, me, animSpeed(), { lp0, ready: g.vsP, ban: showBanner, chain: chainStep, present, end: () => { if (g !== G) return; g.lpShown = [...g.duel.lp]; duelMusic(); const r = document.getElementById('sim'); if (r && !busy()) { const a = r.querySelector('.slp:not(.o)'), b = r.querySelector('.slp.o'); if (a) a.textContent = lpd(g.duel.lp[me]); if (b) b.textContent = lpd(g.duel.lp[ai]); } } })).catch(e => console.warn(e));
   } else {
     afterRender(el);
     if (!busy()) { if (lp0[ai] !== d.lp[ai]) lpRoll(el.querySelector('.slp.o'), lp0[ai], d.lp[ai]); if (lp0[me] !== d.lp[me]) lpRoll(el.querySelector('.slp:not(.o)'), lp0[me], d.lp[me]); G.lpShown = [...d.lp]; }

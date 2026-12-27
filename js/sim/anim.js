@@ -99,13 +99,19 @@ function geo(el) {
   const b = box(el); if (!b || !el.classList?.contains('hcd')) return b;
   try { const m = new DOMMatrix(getComputedStyle(el).transform); const k = Math.hypot(m.a, m.b) || 1; return { x: b.x, y: b.y, w: el.offsetWidth * k, h: el.offsetHeight * k, rot: Math.atan2(m.b, m.a) * 180 / Math.PI }; } catch (e) { return b; }
 }
+// taille de la vraie carte posée dans une case (pas celle de la case, plus large) : la doublure et la carte volante gardent la forme d'une carte
+function cardBox(z) {
+  const c = z?.querySelector('.scd'); if (!c || !c.offsetWidth) return box(z);
+  const r = c.getBoundingClientRect(); let k = 1; try { const m = new DOMMatrix(getComputedStyle(c).transform); k = Math.hypot(m.a, m.b) || 1; } catch {}
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: c.offsetWidth * k, h: c.offsetHeight * k };
+}
 const box = el => { if (!el) return null; const r = el.getBoundingClientRect(); return r.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height } : null; };
 
 // positions de départ, lues sur le plateau AVANT qu'il soit redessiné
 export function capture(list, root, me) {
   return list.map(it => {
     if (globalThis.__animTrace) { (globalThis.__animFrom ||= new WeakMap()).set(it, desc(it.k === 'move' ? (it.from[2] < 0 ? null : spot(root, me, ...it.from, it.own)) : it.k === 'draw' ? spot(root, me, it.p, LOC.DECK, -1, it.own) : null)); }
-    if (it.k === 'move') return box(it.from[2] < 0 ? root.querySelector(`[data-zone="${key(it.from[0], LOC.MZONE, 0)}"]`) : spot(root, me, ...it.from, it.own));
+    if (it.k === 'move') { const z = it.from[2] < 0 ? root.querySelector(`[data-zone="${key(it.from[0], LOC.MZONE, 0)}"]`) : spot(root, me, ...it.from, it.own); return isField(it.from[1]) ? cardBox(z) : box(z); }
     if (it.k === 'draw') return box(spot(root, me, it.p, LOC.DECK, -1, it.own));
     if (it.k === 'act' && it.hand) return box(spot(root, me, it.p, LOC.HAND, +String(it.at).split(':')[2], it.own));
     return null;
@@ -196,6 +202,7 @@ let FK = 1; // vitesse choisie (Lentes / Normales / Rapides) : la durée des vol
 function pulse(el, k = 1.08, ms = 280) { if (!el || el.classList.contains('tmini') && k > 1.1) return; const t0 = getComputedStyle(el).transform, base = t0 && t0 !== 'none' ? ' ' + t0 : ''; anim(el, [{ transform: base || 'none' }, { transform: `translateY(-3px) scale(${k})${base}`, offset: .4 }, { transform: base || 'none' }], { duration: ms * FK, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'none' }); }
 function fly(a, b, o) {
   if (!a || !b) return 0;
+  if (b.w && b.h / b.w < 1.3) { const cw = Math.min(b.w, b.h / 1.45 * 1.25); b = { ...b, w: cw, h: cw * 1.45 }; } // toujours la forme d'une carte, jamais écrasée
   const g = ghost(o.code, b.w, b.h, o.back);
   const s0 = Math.max(.5, Math.min(1.6, a.w / b.w)), lift = o.lift ?? 1.25, dur = (o.dur || 620) * FK, rot = o.rot || 0;
   const flipFrom = o.flip ? 'rotateY(180deg)' : '', flipTo = o.flip ? 'rotateY(0deg)' : '';
@@ -300,6 +307,8 @@ export function play(list, pre, root, me, speed = 1) {
       const real = dest.classList.contains('tmini') ? null : isField(tl) && !it.conv && !it.overlay ? dest.querySelector('.scd') : tl === LOC.HAND ? dest : null;
       if (real && isField(tl) && real.offsetWidth) { b.w = real.offsetWidth; b.h = real.offsetHeight; } // la carte volante prend la taille de la vraie carte (pas celle de la case, plus large)
       const toGy = tl === LOC.GRAVE, toBan = tl === LOC.REMOVED;
+      // vers une pile (cimetière, bannis, Deck…) : la carte garde sa forme de carte, sinon elle est écrasée dans le rond et paraît coupée
+      if (!isField(tl) && tl !== LOC.HAND && b.w && b.h / b.w < 1.3) { const cw = Math.min(b.w * .78, b.h / 1.45 * 1.25); b.h = cw * 1.45; b.w = cw; }
       const isSum = !!it.sum && !it.conv;
       const start = isSum && conv.has(key(tc, tl, ts)) ? Math.max(t, matEnd) : t;
       const dur = it.conv ? 600 : toGy || toBan ? 760 : isSum ? 640 : 720;

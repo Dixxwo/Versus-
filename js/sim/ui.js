@@ -4,7 +4,8 @@ import { R, render } from '../screens.js';
 import { cols, hdr, seg, sec, avatar } from '../ui.js';
 import { ensure, cname, typeLine, refreshEnglish } from '../cards.js';
 import { sound } from '../fx.js';
-import { loadAll, Duel, getO, enName, descText, frDesc, hasCard, freePlaces, stat } from './engine.js';
+import { matchFx } from './fx.js';
+import { loadAll, Duel, getO, enName, descText, frDesc, fxHints, hasCard, freePlaces, stat } from './engine.js';
 import { decide, safe } from './ai.js';
 import { collect, capture, hurry, lpRoll, conceal, direct, afterRender, wait, busy, animHooks } from './anim.js';
 import { play as sfx, playMusic, stopMusic, preload } from '../audio.js';
@@ -250,12 +251,6 @@ function lineOf(m, viewer, opp, vdu = MYD()) {
   if (m.type === t.WIN) return [m.player === viewer ? '🏆 Victoire !' : 'Défaite', 0];
   return null;
 }
-// Phrases d'effet du texte français d'une carte, dans l'ordre (les restrictions « Vous ne pouvez… » sont mises de côté)
-function fxParts(desc) {
-  if (!desc) return [];
-  return String(desc).split(/\n+/).flatMap(l => l.split(/(?<=[.!])\s+(?=[A-ZÀ-ÝÉ●«"(])/)).map(x => x.trim())
-    .filter(x => x && !/^(Vous ne pouvez (utiliser|activer|Invoquer)|Ne peut |Doit |Vous ne pouvez contrôler)/i.test(x) && /[:;]|vous pouvez/i.test(x));
-}
 // texte de l'effet activé (description = code << 20 | numéro du texte)
 // texte de l'effet choisi : la ligne « ● » de la carte (en français) qui correspond au choix, sinon le petit texte du moteur
 function optFx(lo) {
@@ -264,10 +259,32 @@ function optFx(lo) {
   if (bl.length === lo.opts.length) return bl[lo.i];
   return frDesc(o) || optFr(o, code) || trOpt(descText(o)) || descText(o);
 }
-function fxText(desc, fallbackCode) {
-  if (desc == null) return ''; const d = BigInt(desc); const code = Number(d >> 20n) || fallbackCode; const i = Number(d & 0xfffffn);
-  const parts = fxParts(S.cards.get(+code)?.desc); if (i >= 1000) return parts[0] || ''; return parts[i] || (parts.length === 1 ? parts[0] : '');
+const FXM = new Map();
+// phrase française de l'effet (description = code << 20 | numéro) ; '' quand on ne peut pas l'identifier avec certitude (fx.js)
+function fxText(desc, fallbackCode, loc = 0) { // loc : endroit de la carte, seulement pour un effet déclenché (question Oui/Non du moteur)
+  if (desc == null) return ''; const d = BigInt(desc), own = Number(d >> 20n), code = own || fallbackCode, n = Number(d & 0xfffffn);
+  if (own) loc = 0; if (!code || (!own && n && n !== 1150 && !loc)) return ''; // texte système (« Activer en Zone Pendule »…) : ce n'est pas un effet de la carte
+  const i = own ? n : null, txt = S.cards.get(+code)?.desc || '', k = [code, i, loc, txt.length].join('|');
+  if (!FXM.has(k)) FXM.set(k, matchFx(txt, fxHints(code, i, loc), i)); return FXM.get(k);
 }
+// petit nom que le moteur donne à l'effet : affiché quand la phrase française n'est pas identifiée
+const fxLab = desc => desc == null ? '' : frDesc(desc) || trOpt(descText(desc)) || descText(desc);
+const fxOn = (desc, code, loc) => { const fx = fxText(desc, code, loc), lab = fx ? '' : fxLab(desc); return fx ? `<span class="fxon">${esc(fx)}</span>` : `<span class="fxon lab0">${lab ? 'Effet proposé : ' + esc(lab) : 'Utiliser l’effet de cette carte'}</span>`; };
+// réponses de chaîne qui sont à moi (2 contre 2 en ligne : chacun ne voit que ses propres cartes) ; i = numéro attendu par le moteur
+function chainList(m) {
+  const solo = G.tag && G.mode !== 'ai', own = G.tag ? G.me + 2 * MYD() : 0;
+  return m.selects.map((c, i) => ({ c, i })).filter(({ c }) => { const o = solo ? ownerAt(c.controller, c.location, c.sequence) : null; return o == null || o === own; });
+}
+// cartes dont le moteur propose un effet EN CE MOMENT : clé → nombre d'effets. Seule source du surlignage jaune.
+function fxKeys() {
+  const m = G.ask, t = T(), out = {}; if (!m || (m.player != null && m.player !== G.me)) return out;
+  const l = m.type === t.SELECT_CHAIN ? chainList(m).map(x => x.c) : m.type === t.SELECT_IDLECMD ? m.activates : m.type === t.SELECT_BATTLECMD ? m.chains : m.type === t.SELECT_EFFECTYN && m.location ? [m] : [];
+  for (const c of l) { const k = key(c.controller, c.location, c.sequence); out[k] = (out[k] || 0) + 1; }
+  return out;
+}
+const fxCls = k => G.fxk?.[k] ? ' fxa' + (G.askSel?.m === G.ask && G.askSel.k === k ? ' fxs' : '') : '';
+const fxBdg = n => n ? `<em class="fxb" aria-hidden="true">⚡${n > 1 ? n : ''}</em>` : '';
+const fxPile = (p, loc, own = null) => Object.entries(G.fxk || {}).reduce((s, [k, n]) => s + (k.startsWith(p + ':' + loc + ':') && (own == null || ownerAt(p, loc, +k.split(':')[2]) === own) ? n : 0), 0);
 // traduction des petits textes de choix les plus courants du moteur
 const TRO = [[/^special summon( it| this card)?$/i, 'Invoquer Spécialement'], [/^add (it |this card )?to (the |your )?hand$/i, 'Ajouter à la main'], [/^add to hand$/i, 'Ajouter à la main'], [/^send (it |this card )?to (the )?(gy|graveyard)$/i, 'Envoyer au Cimetière'], [/^banish( it| this card)?$/i, 'Bannir'], [/^draw( 1 card)?$/i, 'Piocher'], [/^destroy( it)?$/i, 'Détruire'], [/^negate( the effect)?$/i, 'Annuler'], [/^set( it)?$/i, 'Poser'], [/^fusion summon$/i, 'Invoquer par Fusion'], [/^synchro summon$/i, 'Invoquer par Synchro'], [/^xyz summon$/i, 'Invoquer par Xyz'], [/^link summon$/i, 'Invoquer par Lien'], [/^ritual summon$/i, 'Invoquer Rituellement'], [/^return (it )?to (the )?(hand)$/i, 'Renvoyer à la main'], [/^return (it )?to (the )?deck$/i, 'Remettre dans le Deck'], [/^change (its )?battle position$/i, 'Changer de position'], [/^gain lp$/i, 'Gagner des PV'], [/^inflict damage$/i, 'Infliger des dommages'], [/^attach( as material)?$/i, 'Attacher comme Matériel'], [/^equip$/i, 'Équiper'], [/^place (it )?in (the )?(spell|pendulum).*$/i, 'Placer sur le Terrain'], [/^search$/i, 'Chercher dans le Deck']];
 // choix « Activez 1 de ces effets » : la ligne ● de la carte en français qui correspond au texte du moteur
@@ -490,7 +507,7 @@ function tagAnswer(du, team, seq, resp) {
 function answer(resp) {
   if (!G || !G.ask) return;
   if (G.tag && G.mode === 'ai') { const tt = T(); if (G.ask.type === tt.SELECT_CHAIN && resp.index != null) { const c = G.ask.selects[resp.index]; const o = c ? ownerAt(c.controller, c.location, c.sequence) : null; (G.actor ||= {})[G.me] = o != null && o % 2 === G.me ? o >> 1 : MYD(); G.lastPick = { t: G.me, du: G.actor[G.me] }; } else if ([tt.SELECT_IDLECMD, tt.SELECT_BATTLECMD].includes(G.ask.type) || (G.ask.type === tt.SELECT_EFFECTYN && resp.yes)) (G.actor ||= {})[G.me] = MYD(); }
-  if (G.tag && G.ask.type === T().SELECT_CHAIN && resp.index != null) { const c = G.ask.selects[resp.index]; if (G.mode === 'ai' && c && ownerAt(c.controller, c.location, c.sequence) === G.me + 2 * (1 - MYD())) toast('✓ ' + tagName(G.me, 1 - MYD()) + ' est d’accord : sa carte est utilisée'); } closeSheet(); document.getElementById('mdask')?.remove(); G.ask = null; G.menu = null; buzz(6);
+  if (G.tag && G.ask.type === T().SELECT_CHAIN && resp.index != null) { const c = G.ask.selects[resp.index]; if (G.mode === 'ai' && c && ownerAt(c.controller, c.location, c.sequence) === G.me + 2 * (1 - MYD())) toast('✓ ' + tagName(G.me, 1 - MYD()) + ' est d’accord : sa carte est utilisée'); } closeSheet(); document.getElementById('mdask')?.remove(); if (G.askSel) { G.askSel = null; G.det = null; } G.ask = null; G.menu = null; buzz(6);
   if (G.mode === 'guest') { G.sent = G.askSeq; const msg = pack({ t: 'resp', seq: G.askSeq, resp, from: G.uid }); G.lastResp = { seq: G.askSeq, msg }; G.net.send('m', msg); draw(); return; }
   if (G.tag && G.mode === 'host') return tagAnswer(MYD(), G.me, G.P?.seq, resp);
   G.duel.respond(resp); pump();
@@ -499,17 +516,17 @@ function answer(resp) {
 /* ---------- Dessin du plateau ---------- */
 const key = (c, l, s) => c + ':' + l + ':' + s;
 function actionsFor(ask) {
-  const map = {}; if (!ask) return map; const t = T(), r = RT(), O = getO(); const add = (c, label, resp, sub) => { const k = key(c.controller, c.location, c.sequence); (map[k] ||= []).push({ label, resp, sub, code: c.code }); };
+  const map = {}; if (!ask) return map; const t = T(), r = RT(), O = getO(); const add = (c, label, resp, sub, lab) => { const k = key(c.controller, c.location, c.sequence); (map[k] ||= []).push({ label, resp, sub, lab, fx: sub != null, code: c.code }); };
   if (ask.type === t.SELECT_IDLECMD) {
     ask.summons.forEach((c, i) => add(c, 'Invoquer', { type: r.SELECT_IDLECMD, action: O.SelectIdleCMDAction.SELECT_SUMMON, index: i }));
     ask.special_summons.forEach((c, i) => add(c, 'Invocation Spéciale', { type: r.SELECT_IDLECMD, action: O.SelectIdleCMDAction.SELECT_SPECIAL_SUMMON, index: i }));
     ask.monster_sets.forEach((c, i) => add(c, 'Poser', { type: r.SELECT_IDLECMD, action: O.SelectIdleCMDAction.SELECT_MONSTER_SET, index: i }));
     ask.spell_sets.forEach((c, i) => add(c, 'Poser', { type: r.SELECT_IDLECMD, action: O.SelectIdleCMDAction.SELECT_SPELL_SET, index: i }));
-    ask.activates.forEach((c, i) => add(c, '⚡ Activer l’effet', { type: r.SELECT_IDLECMD, action: O.SelectIdleCMDAction.SELECT_ACTIVATE, index: i }, fxText(c.description, c.code)));
+    ask.activates.forEach((c, i) => add(c, '⚡ Activer l’effet', { type: r.SELECT_IDLECMD, action: O.SelectIdleCMDAction.SELECT_ACTIVATE, index: i }, fxText(c.description, c.code), fxLab(c.description)));
     ask.pos_changes.forEach((c, i) => add(c, 'Changer de position', { type: r.SELECT_IDLECMD, action: O.SelectIdleCMDAction.SELECT_POS_CHANGE, index: i }));
   } else if (ask.type === t.SELECT_BATTLECMD) {
     ask.attacks.forEach((c, i) => add(c, c.can_direct ? '⚔ Attaquer directement' : '⚔ Attaquer', { type: r.SELECT_BATTLECMD, action: O.SelectBattleCMDAction.SELECT_BATTLE, index: i }));
-    ask.chains.forEach((c, i) => add(c, '⚡ Activer l’effet', { type: r.SELECT_BATTLECMD, action: O.SelectBattleCMDAction.SELECT_CHAIN, index: i }, fxText(c.description, c.code)));
+    ask.chains.forEach((c, i) => add(c, '⚡ Activer l’effet', { type: r.SELECT_BATTLECMD, action: O.SelectBattleCMDAction.SELECT_CHAIN, index: i }, fxText(c.description, c.code), fxLab(c.description)));
   }
   // plusieurs effets sur la même carte : on les numérote
   for (const l of Object.values(map)) { const fx = l.filter(x => x.label === '⚡ Activer l’effet'); if (fx.length > 1) fx.forEach((x, n) => { x.label = '⚡ Activer l’effet ' + (n + 1); }); }
@@ -534,8 +551,8 @@ const land1 = () => G && matchMedia('(orientation:landscape)').matches; // 1v1 e
 // panneau de détail à gauche (comme Master Duel) : la carte touchée, son niveau, ATK/DEF, type et texte
 // effets activables maintenant : surlignés en jaune dans le texte du détail
 function detFx(code, desc) {
-  let t = esc(desc); if (!G.menu || !G.ask) return t;
-  const subs = (actionsFor(G.ask)[G.menu] || []).filter(a => +a.code === +code && a.sub).map(a => esc(a.sub.replace(/…$/, '')).trim()).filter(x => x.length > 8);
+  let t = esc(desc); if (!G.ask) return t; const sel = G.askSel?.m === G.ask ? G.askSel : null;
+  const subs = [...new Set(sel ? [sel] : (actionsFor(G.ask)[G.menu] || []))].filter(a => +a.code === +code && a.sub).map(a => esc(a.sub).trim()).filter(x => x.length > 8);
   for (const sb of subs) { const i = t.indexOf(sb); if (i >= 0) t = t.slice(0, i) + '<mark class="dfx">' + sb + '</mark>' + t.slice(i + sb.length); }
   return t;
 }
@@ -548,19 +565,20 @@ function cardEl(c, k, acts, opts = {}) {
   if (!c) return '';
   const pos = c.position || 0; const down = pos & P().FACEDOWN; const def = pos & P().DEFENSE; const mon = opts.mon;
   const hide = down && opts.opp; const code = c.code;
-  const changed = G.prev[k] !== (code + ':' + pos); const cls = `scd ${G.glow === k ? 'actg' : ''} ${G.tgt?.includes(k) ? 'tgt' : ''} ${down ? 'down' : ''} ${def && mon ? 'def' : ''} ${acts ? 'can' : ''} ${changed ? 'pop' : ''} ${G.flash === code ? 'flash' : ''}`;
-  return `<button class="${cls}" data-k="${k}" data-code="${hide ? '' : code}" style="--d:${(code % 37) / 10}" aria-label="${hide ? 'Carte face cachée' : esc(nameOf(code))}">${hide || down && !opts.mine ? '' : `<img src="${img(code)}" alt="" loading="lazy">`}${down && opts.mine ? '<i class="peek">👁</i>' : ''}${mon && !down ? `<span class="sat num">${def ? `<b>${c.attack ?? ''}</b><i> / </i><b>${c.defense ?? ''}</b>` : c.attack ?? ''}</span>` : ''}${mon && !down ? mdStats(c, code) : ''}${(c.overlayCards || []).length ? `<span class="xyz">${c.overlayCards.length}</span>` : ''}</button>`;
+  const changed = G.prev[k] !== (code + ':' + pos); const cls = `scd ${G.glow === k ? 'actg' : ''} ${G.tgt?.includes(k) ? 'tgt' : ''} ${down ? 'down' : ''} ${def && mon ? 'def' : ''} ${acts ? 'can' : ''} ${changed ? 'pop' : ''} ${G.flash === code ? 'flash' : ''}${fxCls(k)}`;
+  return `<button class="${cls}" data-k="${k}" data-code="${hide ? '' : code}" style="--d:${(code % 37) / 10}" aria-label="${hide ? 'Carte face cachée' : esc(nameOf(code))}">${hide || down && !opts.mine ? '' : `<img src="${img(code)}" alt="" loading="lazy">`}${down && opts.mine ? '<i class="peek">👁</i>' : ''}${mon && !down ? `<span class="sat num">${def ? `<b>${c.attack ?? ''}</b><i> / </i><b>${c.defense ?? ''}</b>` : c.attack ?? ''}</span>` : ''}${mon && !down ? mdStats(c, code) : ''}${(c.overlayCards || []).length ? `<span class="xyz">${c.overlayCards.length}</span>` : ''}${fxBdg(G.fxk?.[k])}</button>`;
 }
 function draw() {
   const el = document.getElementById('sim'); if (!el || !G) return;
+  G.fxk = fxKeys();
   if (G.tag) return drawTag(el);
   el.classList.remove('tagm', 'noh');
   const d = G.duel, me = G.me, ai = G.ai; const sm = d.side(me), so = d.side(ai); const acts = actionsFor(G.ask && G.ask.player === me ? G.ask : null);
   const z = (side, p, kind, seq, opts) => { const c = side[kind][seq]; const loc = kind === 'm' ? L().MZONE : L().SZONE; const k = key(p, loc, seq); return `<div class="sz ${opts.opp ? 'o' : ''} ${G.place?.includes(k) ? 'pickz' : ''}" data-zone="${k}">${cardEl(c, k, acts[k], { ...opts, mon: kind === 'm' })}</div>`; };
-  const pile = (label, arr, p, loc, opts = {}) => { const top = Array.isArray(arr) ? arr.filter(Boolean).slice(-1)[0] : null; const n = typeof arr === 'number' ? arr : arr.filter(Boolean).length; const can = Object.keys(acts).some(k => k.startsWith(p + ':' + loc + ':')); const th = Math.min(9, Math.ceil(n / 5)); return `<button class="sz pile pk${loc} ${opts.opp ? 'o' : ''} ${can ? 'can' : ''}" style="--th:${th}" data-pile="${p}:${loc}" aria-label="${label} : ${n}">${opts.back ? (n ? '<span class="scd down"></span>' : '') : top ? `<span class="scd"><img src="${img(top.code)}" alt=""></span>` : ''}<b>${label}</b><em class="num">${n}</em></button>`; };
+  const pile = (label, arr, p, loc, opts = {}) => { const top = Array.isArray(arr) ? arr.filter(Boolean).slice(-1)[0] : null; const n = typeof arr === 'number' ? arr : arr.filter(Boolean).length; const can = Object.keys(acts).some(k => k.startsWith(p + ':' + loc + ':')); const th = Math.min(9, Math.ceil(n / 5)), fn = fxPile(p, loc); return `<button class="sz pile pk${loc} ${opts.opp ? 'o' : ''} ${can ? 'can' : ''} ${fn ? 'fxa' : ''}" style="--th:${th}" data-pile="${p}:${loc}" aria-label="${label} : ${n}">${opts.back ? (n ? '<span class="scd down"></span>' : '') : top ? `<span class="scd"><img src="${img(top.code)}" alt=""></span>` : ''}<b>${label}</b><em class="num">${n}</em>${fxBdg(fn)}</button>`; };
   const rowO = arr => [4, 3, 2, 1, 0].map(i => arr(i)).join(''); const rowM = arr => [0, 1, 2, 3, 4].map(i => arr(i)).join('');
   const handActs = k => acts[k];
-  const myHand = sm.hand.map((c, i) => { const k = key(me, L().HAND, i); const a = handActs(k); const n = sm.hand.length; const r = (i - (n - 1) / 2) * Math.min(7, 40 / n); return `<button class="hcd ${a ? 'can' : ''} ${G.menu === k ? 'up' : ''}" data-k="${k}" data-hi="${i}" data-code="${c?.code}" style="--r:${r};--y:${Math.abs(r) * .9}"><img src="${img(c?.code)}" alt="${esc(nameOf(c?.code))}"></button>`; }).join('');
+  const myHand = sm.hand.map((c, i) => { const k = key(me, L().HAND, i); const a = handActs(k); const n = sm.hand.length; const r = (i - (n - 1) / 2) * Math.min(7, 40 / n); return `<button class="hcd ${a ? 'can' : ''} ${G.menu === k ? 'up' : ''}${fxCls(k)}" data-k="${k}" data-hi="${i}" data-code="${c?.code}" style="--r:${r};--y:${Math.abs(r) * .9}"><img src="${img(c?.code)}" alt="${esc(nameOf(c?.code))}">${fxBdg(G.fxk[k])}</button>`; }).join('');
   const ph = PH[d.phase] || ''; const myTurn = d.turnPlayer === me;
   const ask = G.ask; const global = [];
   if (ask?.type === T().SELECT_IDLECMD) { if (ask.to_bp) global.push(['bp', '⚔ Combat']); if (ask.to_ep) global.push(['ep', 'Fin du tour']); }
@@ -759,21 +777,21 @@ function drawTag(el) {
   // suivre l'action : au début de chaque tour, on montre le terrain du duelliste qui joue
   if (G.tv == null) G.tv = MYD();
   if (G.follow && G.viewTurn !== d.turn) { G.viewTurn = d.turn; const a = tagActive(d.turnPlayer); G.tv = d.turnPlayer === me ? a : 1 - a; }
-  const hotKeys = new Set([...Object.keys(acts), ...(G.place || [])]); // seulement ce que TU peux choisir
+  const hotKeys = new Set([...Object.keys(acts), ...Object.keys(G.fxk), ...(G.place || [])]); // seulement ce que TU peux choisir
   const z = (side, p, kind, seq, opts) => { const real = (kind === 'm' ? side.mi : side.si)[seq]; if (real < 0) return '<div class="sz none"></div>'; const c = side[kind][seq]; const loc = kind === 'm' ? L().MZONE : L().SZONE; const k = key(p, loc, real); return `<div class="sz ${opts.opp ? 'o' : ''} ${G.place?.includes(k) ? 'pickz' : ''}" data-zone="${k}">${cardEl(c, k, acts[k], { ...opts, mon: kind === 'm' })}</div>`; };
   const fz = (side, p, opts) => { const real = side.si[5]; if (real < 0) return `<div class="sz side ${opts.opp ? 'o' : ''} shared" title="Zone Terrain partagée par l’équipe"><b>TERRAIN</b></div>`; const k = key(p, L().SZONE, real); return `<div class="sz side ${opts.opp ? 'o' : ''}" data-zone="${k}">${cardEl(side.s[5], k, acts[k], opts)}<b>TERRAIN</b></div>`; };
   const pile = (label, side, p, loc, cur, opts = {}) => {
     const arr = loc === L().DECK ? side.deck : loc === L().EXTRA ? side.extra : loc === L().GRAVE ? side.grave : side.banished;
     const n = typeof arr === 'number' || arr === '?' ? arr : arr.length; const top = Array.isArray(arr) ? arr.slice(-1)[0] : null;
-    const can = Object.keys(acts).some(k => k.startsWith(p + ':' + loc + ':') && ownerAt(p, loc, +k.split(':')[2]) === side.own); const th = Math.min(9, Math.ceil((+n || 0) / 5));
-    return `<button class="sz pile pk${loc} ${opts.opp ? 'o' : ''} ${can ? 'can' : ''}" style="--th:${th}" data-pile="${p}:${loc}${cur ? '' : ':x'}" data-own="${side.own}" aria-label="${label} de ${esc(tagName(side.team, side.du))} : ${n}">${opts.back ? (n ? '<span class="scd down"></span>' : '') : top ? `<span class="scd"><img src="${img(top.code)}" alt=""></span>` : ''}<b>${label}</b><em class="num">${n}</em></button>`;
+    const can = Object.keys(acts).some(k => k.startsWith(p + ':' + loc + ':') && ownerAt(p, loc, +k.split(':')[2]) === side.own); const th = Math.min(9, Math.ceil((+n || 0) / 5)), fn = fxPile(p, loc, side.own);
+    return `<button class="sz pile pk${loc} ${opts.opp ? 'o' : ''} ${can ? 'can' : ''} ${fn ? 'fxa' : ''}" style="--th:${th}" data-pile="${p}:${loc}${cur ? '' : ':x'}" data-own="${side.own}" aria-label="${label} de ${esc(tagName(side.team, side.du))} : ${n}">${opts.back ? (n ? '<span class="scd down"></span>' : '') : top ? `<span class="scd"><img src="${img(top.code)}" alt=""></span>` : ''}<b>${label}</b><em class="num">${n}</em>${fxBdg(fn)}</button>`;
   };
   const rowO = fn => [4, 3, 2, 1, 0].map(fn).join(''), rowM = fn => [0, 1, 2, 3, 4].map(fn).join('');
   const turnOn = md => d.turnPlayer === me ? tagActive(me) === md : tagActive(ai) === 1 - md;
   const waits = G.mode === 'guest' ? (G.thinkDu || []) : G.P ? G.P.wait.map(du => [G.P.ask.player, du]) : G.ask ? [[me, MYD()]] : G.aiDeciding && G.thinker ? [[G.duel.turnPlayer === me && tagActive(me) !== MYD() ? me : ai, G.duel.turnPlayer === ai ? tagActive(ai) : 1 - tagActive(d.turnPlayer)]] : [];
   if (G.mode !== 'guest' && G.ask && !waits.some(([t2, d2]) => t2 === me && d2 === MYD())) waits.push([me, MYD()]);
   const aur = (t2, d2) => { const c = []; if (t2 === d.turnPlayer && tagActive(t2) === d2) c.push('turn'); if (G.fxBy && G.fxBy.t === t2 && G.fxBy.du === d2 && Date.now() - G.fxBy.at < 3500) c.push('fx'); if (waits.some(([a, b]) => a === t2 && b === d2)) c.push('wait'); return c.join(' '); };
-  const handCard = (c, small) => { const k = key(me, L().HAND, c._i); const a = acts[k]; return `<button class="hcd ${a ? 'can' : ''} ${G.menu === k ? 'up' : ''}" data-k="${k}" data-hi="${c._i}" data-hx="${me}:${c._i}" data-own="${c.owner}" data-code="${c.code}"${small ? '' : ` style="--r:0;--y:0"`}><img src="${img(c.code)}" alt="${esc(nameOf(c.code))}"></button>`; };
+  const handCard = (c, small) => { const k = key(me, L().HAND, c._i); const a = acts[k]; return `<button class="hcd ${a ? 'can' : ''} ${G.menu === k ? 'up' : ''}${fxCls(k)}" data-k="${k}" data-hi="${c._i}" data-hx="${me}:${c._i}" data-own="${c.owner}" data-code="${c.code}"${small ? '' : ` style="--r:0;--y:0"`}><img src="${img(c.code)}" alt="${esc(nameOf(c.code))}">${fxBdg(G.fxk[k])}</button>`; };
   const fan = (list) => list.map((c, i) => { const n = list.length; const r = (i - (n - 1) / 2) * Math.min(7, 40 / n); return handCard(c).replace('style="--r:0;--y:0"', `style="--r:${r};--y:${Math.abs(r) * .9}"`); }).join('');
   const board = md => {
     const sm = tside(bm, me, md, f), so = tside(bo, ai, 1 - md, f), cur = md === G.tv, od = 1 - md;
@@ -796,8 +814,8 @@ function drawTag(el) {
     const sm = tside(bm, me, md, f), so = tside(bo, ai, 1 - md, f); let hot = false;
     const cell = (side, p, kind, i) => { const real = (kind === 'm' ? side.mi : side.si)[i]; const k = key(p, kind === 'm' ? L().MZONE : L().SZONE, real); const c = side[kind][i]; const h = hotKeys.has(k); hot ||= h; return `<i class="${c ? ((c.position & P().FACEDOWN) ? 'c dn' : 'c') : ''} ${h ? 'hot' : ''}">${c && !(c.position & P().FACEDOWN) ? `<img src="${img(c.code)}" alt="">` : ''}</i>`; };
     const rows = [[so, ai, 's', [4, 3, 2, 1, 0]], [so, ai, 'm', [4, 3, 2, 1, 0]], [sm, me, 'm', [0, 1, 2, 3, 4]], [sm, me, 's', [0, 1, 2, 3, 4]]].map(([sd, p, k, ix]) => `<span>${ix.map(i => cell(sd, p, k, i)).join('')}</span>`).join('');
-    if (md !== MYD()) hot ||= sm.hand.some(c => acts[key(me, L().HAND, c._i)]);
-    hot ||= [L().GRAVE, L().REMOVED, L().EXTRA].some(loc => Object.keys(acts).some(k => k.startsWith(me + ':' + loc + ':') && ownerAt(me, loc, +k.split(':')[2]) === sm.own));
+    if (md !== MYD()) hot ||= sm.hand.some(c => hotKeys.has(key(me, L().HAND, c._i)));
+    hot ||= [L().GRAVE, L().REMOVED, L().EXTRA].some(loc => [...hotKeys].some(k => k.startsWith(me + ':' + loc + ':') && ownerAt(me, loc, +k.split(':')[2]) === sm.own));
     return { hot, html: `<button class="tmini ${hot ? 'hot' : ''}" data-g="tv${md}" aria-label="Voir le terrain de ${esc(tagName(me, md))} face à ${esc(tagName(ai, 1 - md))}"><small class="o">${esc(tagName(ai, 1 - md))}</small>${rows}<small>${esc(tagName(me, md))}</small><em class="tgo">Toucher pour y aller ›</em></button>` };
   };
   const other = 1 - G.tv, mm = mini(other);
@@ -849,8 +867,8 @@ function aura() { if (!G || G.done) return ''; if (G.ask && G.ask.player === G.m
 const ACT_IC = l => /Attaquer/.test(l) ? '⚔' : /Activer/.test(l) ? '⚡' : /Spéciale/.test(l) ? '✦' : /Invoquer/.test(l) ? '⬆' : /Poser/.test(l) ? '▭' : /position/.test(l) ? '⟲' : '•';
 function mdMenu(acts, code) {
   const lab = l => l.replace(/^[⚡⚔]\s*/, '');
-  const many = acts.filter(a => a.sub).length > 1; // plusieurs effets : on montre le texte de chacun
-  return `<div class="mdmenu ${many ? 'list' : ''}" role="menu" aria-label="Actions pour ${esc(nameOf(code))}">${acts.map((a, i) => many && a.sub ? `<button class="mdm-l" role="menuitem" data-a="${i}"><i>${ACT_IC(a.label)}</i><span><b>${esc(lab(a.label))}</b><small>${esc(cut(a.sub, 90))}</small></span></button>` : `<button class="mdm" role="menuitem" data-a="${i}"><i>${ACT_IC(a.label)}</i><small>${esc(lab(a.label))}</small></button>`).join('')}<button class="mdm x" role="menuitem" data-a="x" aria-label="Fermer"><i>✕</i></button></div>`;
+  const many = acts.filter(a => a.fx).length > 1; // plusieurs effets : on montre le texte de chacun
+  return `<div class="mdmenu ${many ? 'list' : ''}" role="menu" aria-label="Actions pour ${esc(nameOf(code))}">${acts.map((a, i) => many && a.fx ? `<button class="mdm-l fx" role="menuitem" data-a="${i}"><i>${ACT_IC(a.label)}</i><span><b>${esc(lab(a.label))}</b><small>${esc(cut(a.sub || a.lab || 'Lis la carte pour le détail', 110))}</small></span></button>` : `<button class="mdm${a.fx ? ' fx' : ''}" role="menuitem" data-a="${i}"><i>${ACT_IC(a.label)}</i><small>${esc(lab(a.label))}</small></button>`).join('')}<button class="mdm x" role="menuitem" data-a="x" aria-label="Fermer"><i>✕</i></button></div>`;
 }
 // Master Duel : écran « VS » au début du duel (un toucher le passe) ; la promesse se termine quand le plateau est bien visible : les cartes ne sont distribuées qu'ensuite
 function vsIntro() {
@@ -871,7 +889,7 @@ function placeMenu() {
 function menuHtml() {
   const acts = actionsFor(G.ask)[G.menu] || []; const code = G.menuCode || acts[0]?.code; const c = S.cards.get(+code);
   if (land1()) return mdMenu(acts, code);
-  return `<div class="smenu-pop" role="menu">${code ? `<div class="smenu-det"><button class="smenu-img" data-view="${code}" aria-label="Voir en grand"><img src="${img(code, true)}" data-yc="${code}" alt=""></button><div class="smenu-txt"><b>${esc(nameOf(code))}</b><small>${esc(c ? typeLine(c) : '')}${c?.atk != null ? ` · ATK ${c.atk}${c.def != null ? ' / DEF ' + c.def : ''}` : ''}</small><p>${esc(c?.desc || '')}</p></div></div>` : ''}<div class="smenu-acts">${acts.map((a, i) => a.sub ? `<div class="act-fx"><p>${esc(a.sub)}</p><button class="pg sm" data-a="${i}">${esc(a.label)}</button></div>` : `<button class="pg sm" data-a="${i}">${esc(a.label)}</button>`).join('')}<button class="pg sm dark" data-a="x">Fermer</button></div></div>`;
+  return `<div class="smenu-pop" role="menu">${code ? `<div class="smenu-det"><button class="smenu-img" data-view="${code}" aria-label="Voir en grand"><img src="${img(code, true)}" data-yc="${code}" alt=""></button><div class="smenu-txt"><b>${esc(nameOf(code))}</b><small>${esc(c ? typeLine(c) : '')}${c?.atk != null ? ` · ATK ${c.atk}${c.def != null ? ' / DEF ' + c.def : ''}` : ''}</small><p>${esc(c?.desc || '')}</p></div></div>` : ''}<div class="smenu-acts">${acts.map((a, i) => a.sub || a.lab ? `<div class="act-fx"><p class="fxon">${esc(a.sub || a.lab)}</p><button class="pg sm" data-a="${i}">${esc(a.label)}</button></div>` : `<button class="pg sm" data-a="${i}">${esc(a.label)}</button>`).join('')}<button class="pg sm dark" data-a="x">Fermer</button></div></div>`;
 }
 // Interactions sur le plateau
 document.addEventListener('click', async e => {
@@ -910,6 +928,7 @@ document.addEventListener('click', async e => {
   const c = e.target.closest('[data-k]'); if (c) {
     const k = c.dataset.k; const has = actionsFor(G.ask)[k];
     if (land1() && c.dataset.code) G.det = +c.dataset.code;
+    if (document.getElementById('mdask')?.pick?.(k)) return;
     if (has) { G.menu = G.menu === k ? null : k; G.menuCode = +c.dataset.code || null; draw(); buzz(5); }
     else if (land1() && c.dataset.code) draw();
     else if (c.dataset.code) viewCard(+c.dataset.code);
@@ -943,7 +962,7 @@ function pileSheet(p, loc, own = null) {
   const pa = Object.entries(actionsFor(G.ask?.player === G.me ? G.ask : null)).filter(([k]) => k.startsWith(p + ':' + loc + ':') && (own == null || ownerAt(p, loc, +k.split(':')[2]) === own));
   if (pa.length) { // cartes jouables depuis cette zone (Invocation Lien/Synchro/Xyz/Fusion, effets au cimetière…)
     const title = { [L().EXTRA]: 'Extra Deck', [L().GRAVE]: 'Cimetière', [L().REMOVED]: 'Cartes bannies', [L().DECK]: 'Deck' }[loc];
-    const el = sheet(`<div class="gt h2 center" style="margin-bottom:4px">${title}</div><p class="sb center" style="margin:0 0 12px">Cartes que tu peux jouer maintenant</p><div class="pick-list">${pa.map(([k, list]) => list.map((a, i) => `<div class="pile-act"><button class="pick wide" data-view="${a.code}" aria-label="Lire ${esc(nameOf(a.code))}"><img src="${img(a.code)}" alt=""><span><b class="ell">${esc(nameOf(a.code))}</b><small>${esc(a.sub || '')}</small><em class="readl">Toucher pour lire l’effet</em></span></button><button class="pg sm" data-pk="${k}" data-pi="${i}">${esc(a.label.replace('Invocation Spéciale', 'Invoquer'))}</button></div>`).join('')).join('')}</div>${loc !== L().DECK ? '<button class="lnk" data-all style="display:block;margin:12px auto 0">Voir toute la zone</button>' : ''}`);
+    const el = sheet(`<div class="gt h2 center" style="margin-bottom:4px">${title}</div><p class="sb center" style="margin:0 0 12px">Cartes que tu peux jouer maintenant</p><div class="pick-list">${pa.map(([k, list]) => list.map((a, i) => `<div class="pile-act"><button class="pick wide" data-view="${a.code}" aria-label="Lire ${esc(nameOf(a.code))}"><img src="${img(a.code)}" alt=""><span><b class="ell">${esc(nameOf(a.code))}</b>${a.fx ? `<small class="fxon">${esc(a.sub || a.lab || 'Effet activable')}</small>` : ''}<em class="readl">Toucher pour lire l’effet</em></span></button><button class="pg sm" data-pk="${k}" data-pi="${i}">${esc(a.label.replace('Invocation Spéciale', 'Invoquer'))}</button></div>`).join('')).join('')}</div>${loc !== L().DECK ? '<button class="lnk" data-all style="display:block;margin:12px auto 0">Voir toute la zone</button>' : ''}`);
     el.addEventListener('click', ev => {
       const b = ev.target.closest('[data-pk]'); if (b) { const a = actionsFor(G.ask)[b.dataset.pk]?.[+b.dataset.pi]; if (a) answer(a.resp); return; }
       const v = ev.target.closest('[data-view]'); if (v) return readCard(+v.dataset.view);
@@ -977,8 +996,8 @@ function askNow(m) {
   if (m.type === t.SELECT_IDLECMD || m.type === t.SELECT_BATTLECMD) return; // le plateau suffit
   if (land1() && (m.type === t.SELECT_CHAIN || m.type === t.SELECT_EFFECTYN || m.type === t.SELECT_YESNO)) return mdAsk(m);
   if (m.type === t.SELECT_CHAIN) {
-    const solo = G.tag && G.mode !== 'ai', own = G.me + 2 * MYD(); // 2 contre 2 en ligne : chacun ne voit que ses propres cartes
-    const opts = m.selects.map((c, i) => solo && ownerAt(c.controller, c.location, c.sequence) !== own && ownerAt(c.controller, c.location, c.sequence) != null ? '' : `<div class="pick-w wide">${readBtn(c.code)}<button class="pick wide" data-i="${i}"><img src="${img(c.code)}" alt=""><span><b class="ell">${esc(nameOf(c.code))}</b><small>${esc(fxText(c.description, c.code) || frDesc(c.description) || (m.selects.filter(x => x.code === c.code).length > 1 ? 'Activer l’effet ' + (m.selects.filter((x, j) => x.code === c.code && j <= i).length) : 'Activer l’effet'))}</small></span></button></div>`).join('');
+    const solo = G.tag && G.mode !== 'ai';
+    const opts = chainList(m).map(({ c, i }) => `<div class="pick-w wide">${readBtn(c.code)}<button class="pick wide" data-i="${i}"><img src="${img(c.code)}" alt=""><span><b class="ell">${esc(nameOf(c.code))}</b><small>${fxOn(c.description, c.code)}</small></span></button></div>`).join('');
     const cx = G.ctx || { text: G.log[G.log.length - 1] || '' }; const cd = cx.code ? S.cards.get(+cx.code) : null;
     const head = cx.code ? `<div class="ctx ${cx.who === 'opp' ? 'opp' : ''}"><button class="ctx-img" data-view="${cx.code}" aria-label="Voir la carte"><img src="${img(cx.code, true)}" data-yc="${cx.code}" alt=""></button><div class="ctx-t"><span class="lab">${cx.who === 'opp' ? 'L’ADVERSAIRE AGIT' : 'TU AS JOUÉ'}</span><b>${esc(cx.who === 'opp' && cx.tg?.length ? cx.text.replace(' active ', ' tente d’activer ') : cx.text)}</b>${cx.fx ? `<em class="ctx-fx">⚡ ${esc(cx.fx)}</em>` : ''}${cx.tg?.length ? `<em class="ctx-tg ${cx.tg.some(x => x.mine) ? 'mine' : ''}">🎯 Sur ${cx.tg.map(x => (x.mine ? 'ton ' : 'son ') + '« ' + esc(x.name) + ' »').join(', ')}</em>` : ''}${cd?.desc ? `<p>${esc(cd.desc)}</p>` : ''}</div></div>` : `<div class="gt h2 center" style="margin:4px 0">${esc(cx.text)}</div>`;
     const oppAct = cx.who === 'opp'; const chainN = (G.chain || []).length;
@@ -987,8 +1006,8 @@ function askNow(m) {
       el => el.addEventListener('click', e => { const rd = e.target.closest('[data-read]'); if (rd) { e.stopPropagation(); return readCard(+rd.dataset.read); } const v = e.target.closest('[data-view]'); if (v) return readCard(+v.dataset.view); const b = e.target.closest('[data-i]'); if (b) answer({ type: r.SELECT_CHAIN, index: +b.dataset.i }); if (e.target.closest('[data-pass]')) answer({ type: r.SELECT_CHAIN, index: null }); }), !m.forced);
   }
   if (m.type === t.SELECT_EFFECTYN || m.type === t.SELECT_YESNO) {
-    const code = m.code || Number(BigInt(m.description || 0) >> 20n); const q = frDesc(m.description); const fxq = fxText(m.description, code);
-    return askSheet(`${code ? `<div class="center"><img class="ask-img" src="${img(code)}" alt=""></div><div class="gt h2 center" style="margin:8px 0 2px">${esc(nameOf(code))}</div>${S.cards.get(+code)?.untr ? '<div class="nofr center">Pas encore sortie en France · texte original</div>' : ''}${fxq ? `<div class="ctx-fx big">⚡ Effet proposé :<br>${esc(fxq)}</div><details class="ask-more"><summary>Texte complet de la carte</summary><p class="ask-desc">${esc(S.cards.get(+code)?.desc || '')}</p></details>` : `<div class="ctx-fx big ask-scroll">⚡ Effet de la carte :<br>${esc(S.cards.get(+code)?.desc || '')}</div>`}` : ''}<p class="center" style="margin:6px 0 14px">${esc(q || (m.type === t.SELECT_EFFECTYN ? 'Activer cet effet ?' : 'Confirmer ?'))}</p><div class="row" style="gap:10px"><button class="pg md grow" data-y="1">Oui</button><button class="pg md dark grow" data-y="0">Non</button></div>`,
+    const code = m.code || Number(BigInt(m.description || 0) >> 20n); const q = frDesc(m.description); const fxq = fxText(m.description, code, m.location);
+    return askSheet(`${code ? `<div class="center"><img class="ask-img" src="${img(code)}" alt=""></div><div class="gt h2 center" style="margin:8px 0 2px">${esc(nameOf(code))}</div>${S.cards.get(+code)?.untr ? '<div class="nofr center">Pas encore sortie en France · texte original</div>' : ''}${fxq ? `<div class="ctx-fx big">⚡ Effet proposé :<br><span class="fxon">${esc(fxq)}</span></div><details class="ask-more"><summary>Texte complet de la carte</summary><p class="ask-desc">${esc(S.cards.get(+code)?.desc || '')}</p></details>` : `<div class="ctx-fx big ask-scroll">⚡ Effet de la carte :<br>${esc(S.cards.get(+code)?.desc || '')}</div>`}` : ''}<p class="center" style="margin:6px 0 14px">${esc(q || (m.type === t.SELECT_EFFECTYN ? 'Activer cet effet ?' : 'Confirmer ?'))}</p><div class="row" style="gap:10px"><button class="pg md grow" data-y="1">Oui</button><button class="pg md dark grow" data-y="0">Non</button></div>`,
       el => el.addEventListener('click', e => { const b = e.target.closest('[data-y]'); if (b) answer({ type: m.type === t.SELECT_EFFECTYN ? r.SELECT_EFFECTYN : r.SELECT_YESNO, yes: b.dataset.y === '1' }); }));
   }
   if (m.type === t.SELECT_OPTION) {
@@ -1027,26 +1046,36 @@ function askNow(m) {
 function mdAsk(m) {
   const t = T(), r = RT(); document.getElementById('mdask')?.remove();
   const ch = m.type === t.SELECT_CHAIN, yn = m.type === t.SELECT_YESNO;
-  const solo = G.tag && G.mode !== 'ai', own = G.tag ? G.me + 2 * MYD() : 0;
-  const list = ch ? m.selects.map((c, i) => ({ c, i })).filter(({ c }) => { const o = solo ? ownerAt(c.controller, c.location, c.sequence) : null; return o == null || o === own; }) : [{ c: { code: m.code || Number(BigInt(m.description || 0) >> 20n), description: m.description, location: 0 }, i: 0 }];
-  const cx = G.ctx || {}; const last = (G.chain || []).at(-1);
+  const list = ch ? chainList(m) : [{ c: { code: m.code || Number(BigInt(m.description || 0) >> 20n), description: m.description, controller: m.controller, location: m.location || 0, sequence: m.sequence }, i: 0 }];
+  if (!list.length) return;
+  const cx = G.ctx || {}; const last = (G.chain || []).at(-1); const multi = list.length > 1;
   const q = ch ? (last ? `L’effet de « <em>${esc(nameOf(last.code))}</em> » est activé.<br>Voulez-vous <span class="b">chaîner</span> une autre carte ou un autre effet ?` : cx.who === 'opp' && cx.text ? `${esc(cx.text)}.<br>Voulez-vous activer une carte ou un effet ?` : 'Voulez-vous activer une carte ou un effet ?')
-    : esc(frDesc(m.description) || (m.type === t.SELECT_EFFECTYN ? `Activer l’effet de « ${nameOf(list[0].c.code)} » ?` : 'Confirmer ?'));
-  const row = it => { const code = it.c.code, d = S.cards.get(+code); const fx = fxText(it.c.description, code) || d?.desc || ''; return `<div class="mdrow"><button class="mdth" data-read="${code}" aria-label="Lire « ${esc(nameOf(code))} » en grand"><img src="${img(code)}" alt="">${d?.level && !d.linkval ? `<span class="lv">★${d.level}</span>` : ''}</button><div class="mdtx"><b>${esc(nameOf(code))}</b><i>${d ? '[' + esc(typeLine(d)) + ']' : ''}${it.c.location ? ' · ' + (it.c.location === 2 ? 'dans ta main' : locFr(it.c.location)) : ''}</i><p>${esc(fx)}</p></div></div>`; };
-  if (ch && !list.length) return; const multi = ch && list.length > 1; let sel = 0;
-  const strip = () => `<div class="mdcards"><button class="mdar" data-ar="-1" aria-label="Cartes précédentes">‹</button><div class="mdstrip">${list.map(it => `<button class="mdc ${it.i === sel ? 'on' : ''}" data-s="${it.i}" aria-pressed="${it.i === sel}" aria-label="${esc(nameOf(it.c.code))}, ${locFr(it.c.location)}"><img src="${img(it.c.code)}" alt=""><span class="ck">${it.i === sel ? '✓' : ''}</span><small>${locFr(it.c.location)}</small></button>`).join('')}</div><button class="mdar" data-ar="1" aria-label="Cartes suivantes">›</button></div>`;
-  const el = document.createElement('div'); el.id = 'mdask'; el.className = 'mdask' + (multi ? ' multi' : ''); el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Répondre');
-  el.innerHTML = `<i class="mdlt me" aria-hidden="true"></i><div class="mdpan"><button class="mdfold" data-fold aria-label="Réduire ou ouvrir la fenêtre">▾</button><div class="mdq">${q}</div><div class="mdbody">${multi ? strip() : row(list[0])}</div><div class="mdbt">${ch && m.forced ? '' : `<button class="mdno" data-pass><span>${yn ? 'NON' : 'ANNULER'}</span></button>`}<button class="mdyes" data-go>${yn ? 'OUI' : 'ACTIVER L’EFFET'}</button></div></div>`;
-  if (multi) { G.det = +list[0].c.code; draw(); }
+    : esc(frDesc(m.description) || (m.type === t.SELECT_EFFECTYN ? `Activer l’effet de « ${nameOf(list[0].c.code)} » ?` : list[0].c.code ? `« ${nameOf(list[0].c.code)} » te demande :` : 'Confirmer ?'));
+  const kOf = c => c.location ? key(c.controller, c.location, c.sequence) : null;
+  const where = c => { if (!c.location) return ''; const o = G.tag ? ownerAt(c.controller, c.location, c.sequence) : null; const ally = o != null && o !== G.me + 2 * MYD(); return ' · ' + (c.location === L().HAND ? (ally ? 'main' : 'dans ta main') : locFr(c.location)) + (ally ? ' de ton coéquipier' : ''); };
+  let sel = multi ? -1 : 0; // plusieurs effets possibles : rien n'est choisi d'avance
+  const row = (it, n) => { const c = it.c, d = S.cards.get(+c.code), same = list.filter(x => x.c.code === c.code && kOf(x.c) === kOf(c));
+    const body = `<b>${esc(nameOf(c.code))}</b><i>${d ? '[' + esc(typeLine(d)) + ']' : ''}${where(c)}</i>${multi ? '' : `<u>${yn ? 'CHOIX PROPOSÉ' : 'EFFET ACTIVABLE'}</u>`}${same.length > 1 ? `<u>EFFET ${same.indexOf(it) + 1} SUR ${same.length}</u>` : ''}<p>${fxOn(c.description, c.code, ch ? 0 : c.location)}</p>${!multi && c.code && !fxText(c.description, c.code, ch ? 0 : c.location) && d?.desc ? `<p class="fxall">${esc(d.desc)}</p>` : ''}`;
+    const th = `<button class="mdth" data-read="${c.code}" aria-label="Lire « ${esc(nameOf(c.code))} » en grand"><img src="${img(c.code)}" alt="">${d?.level && !d.linkval ? `<span class="lv">★${d.level}</span>` : ''}</button>`;
+    return `<div class="mdrow ${sel === n ? 'on' : ''}">${c.code ? th : ''}${multi ? `<button class="mdtx" data-s="${n}" aria-pressed="${sel === n}">${body}</button><span class="ck" aria-hidden="true">${sel === n ? '✓' : ''}</span>` : `<div class="mdtx">${body}</div>`}</div>`; };
+  const el = document.createElement('div'); el.id = 'mdask'; el.className = 'mdask' + (multi ? ' multi' : '') + (list.some(x => x.c.location && x.c.controller === G.me) ? ' top' : ''); // en haut : mes cartes surlignées restent visibles el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Répondre');
+  el.innerHTML = `<i class="mdlt me" aria-hidden="true"></i><div class="mdpan"><button class="mdfold" data-fold aria-label="Réduire ou ouvrir la fenêtre">▾</button><div class="mdq">${q}</div>${multi ? `<div class="mdn">${list.length} EFFETS POSSIBLES · TOUCHE CELUI QUE TU VEUX</div>` : ''}<div class="mdbody"></div><div class="mdbt">${ch && m.forced ? '' : `<button class="mdno" data-pass><span>${yn ? 'NON' : 'ANNULER'}</span></button>`}<button class="mdyes" data-go>${yn ? 'OUI' : 'ACTIVER L’EFFET'}</button></div></div>`;
+  const body = el.querySelector('.mdbody'), go = el.querySelector('[data-go]');
+  // la carte choisie est mise en avant sur le plateau et dans le détail à gauche
+  const show = first => {
+    const y = body.scrollTop; body.innerHTML = list.map(row).join(''); body.scrollTop = y; body.children[Math.max(sel, 0)]?.scrollIntoView({ block: 'nearest' }); go.disabled = sel < 0;
+    const c = list[sel]?.c; G.askSel = { m, k: c && kOf(c), code: c?.code, sub: c && fxText(c.description, c.code, ch ? 0 : c.location) };
+    if (c?.code) { G.det = +c.code; if (!first) G.pop = null; } draw();
+  };
+  el.pick = k => { const n = list.findIndex(x => kOf(x.c) === k); if (n < 0 || !multi) return false; if (kOf(list[sel]?.c || {}) !== k) sel = n; show(); return true; };
   el.addEventListener('click', e => {
     const rd = e.target.closest('[data-read]'); if (rd) return readCard(+rd.dataset.read);
     if (e.target.closest('[data-fold]')) { el.classList.toggle('min'); return; }
-    const ar = e.target.closest('[data-ar]'); if (ar) { el.querySelector('.mdstrip').scrollBy({ left: +ar.dataset.ar * 150, behavior: 'smooth' }); return; }
-    const c = e.target.closest('[data-s]'); if (c) { sel = +c.dataset.s; const sx = el.querySelector('.mdstrip').scrollLeft; el.querySelector('.mdbody').innerHTML = strip(); el.querySelector('.mdstrip').scrollLeft = sx; G.det = +list[sel].c.code; draw(); buzz(5); return; }
-    if (e.target.closest('[data-go]')) return answer(ch ? { type: r.SELECT_CHAIN, index: list[sel].i } : { type: m.type === t.SELECT_EFFECTYN ? r.SELECT_EFFECTYN : r.SELECT_YESNO, yes: true });
+    const c = e.target.closest('[data-s]'); if (c) { sel = +c.dataset.s; show(); buzz(5); return; }
+    if (e.target.closest('[data-go]')) { if (sel < 0) return; return answer(ch ? { type: r.SELECT_CHAIN, index: list[sel].i } : { type: m.type === t.SELECT_EFFECTYN ? r.SELECT_EFFECTYN : r.SELECT_YESNO, yes: true }); }
     if (e.target.closest('[data-pass]')) return answer(ch ? { type: r.SELECT_CHAIN, index: null } : { type: m.type === t.SELECT_EFFECTYN ? r.SELECT_EFFECTYN : r.SELECT_YESNO, yes: false });
   });
-  document.body.appendChild(el); return el;
+  document.body.appendChild(el); show(true); return el;
 }
 function askSheet(html, onMount) { const el = sheet(`<div class="ask">${html}</div>`, null, true); if (land1()) document.getElementById('sheet')?.classList.add('mdsel'); if (onMount) onMount(el); return el; }
 // Master Duel : les exemplaires identiques (même carte, même endroit hors terrain) ne forment qu'une vignette « ×3 »

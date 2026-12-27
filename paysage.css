@@ -130,17 +130,22 @@ body[data-page=welcome] .pn.text{align-self:center;margin:0!important;padding:20
 
 /* ---------- hub ---------- */
 .hubpage{--hh:min(calc(100dvh - 92px),46vw,560px);flex:1 1 0!important;min-height:0;height:100%}
-.hub1{flex-direction:row;gap:var(--gx);padding:0;min-height:0}
-.hub-t{flex:0 1 44%;text-align:left;margin:0;position:relative;z-index:3}
-.hub-t .gt{font-size:clamp(28px,5.2vw,54px);text-wrap:balance}
-.hub-t .pg{margin-top:clamp(12px,5dvh,30px);max-width:300px}
-.hub-stage{flex:0 1 46%;height:100%;align-items:center;padding:0}
-.arena.solo{width:calc(var(--hh) / 1.697);height:var(--hh)}
 .arena .in .gt{font-size:clamp(13px,calc(var(--hh) * .062),25px)!important}
 .arena .in .lab{font-size:clamp(6.5px,calc(var(--hh) * .023),9px)!important;margin-top:2px!important}
 .arena .go{font-size:clamp(9px,calc(var(--hh) * .034),13px);letter-spacing:2px}
-.hub-halo{width:min(60vw,150dvh)}.hub-rays{width:min(66vw,170dvh)}
-.hub-floor{bottom:2%;width:calc(var(--hh) * .6)}
+
+.hub1{min-height:0;padding:0 0 6dvh}
+.hub-t h1.gt{font-size:clamp(34px,min(6.9vw,16dvh),84px);white-space:nowrap}
+.hub-t .cta{margin-top:clamp(14px,6.5dvh,40px)}
+.ygp{flex:1 1 0!important;min-height:0;height:100%;padding-bottom:var(--gy)}
+.ygm{gap:clamp(8px,3.4dvh,26px);max-width:min(700px,86%)}
+.hhero-t{padding:0}
+.hhero-t h1{font-size:clamp(34px,min(14dvh,7.6vw),84px);margin:0;letter-spacing:2px}
+.hhero-t .orn{margin-top:clamp(2px,1.4dvh,10px);margin-bottom:clamp(2px,1.4dvh,10px)}
+body[data-page=ygo] .s-seal,body[data-page=ygo] .s-rays{left:calc(50% + var(--rail) / 2)}
+body[data-page=ygo] .s-pil.l{left:calc(var(--rail) + var(--sl))}
+body[data-page=ygo] .s-pil{width:clamp(26px,5vw,58px)}
+body[data-page=ygo] .s-card.c1{left:18%}body[data-page=ygo] .s-card.c2{right:9%}body[data-page=ygo] .s-card.c3{left:21%}body[data-page=ygo] .s-card.c4{right:13%}body[data-page=ygo] :is(.c5,.c6){display:none}
 
 /* ---------- « C'est l'heure du duel » ---------- */
 body[data-page=enter] main.scr{justify-content:safe center;padding-bottom:var(--gy)}
@@ -154,21 +159,9 @@ body[data-page=enter] main.scr{justify-content:safe center;padding-bottom:var(--
 .tr-scr>.enter-b{margin-top:12px!important}
 
 /* ---------- accueil ---------- */
-.cols.ygo{grid-template-columns:minmax(0,46fr) minmax(0,54fr)}
-.cols.ygo>.pa{display:flex;flex-direction:column;gap:clamp(6px,2dvh,14px)}
-.cols.ygo>.pa>*{margin:0!important;flex:none}
-.cols.ygo .hhero{flex:1 0 auto;min-height:0}
-.hhero-t{margin:auto 0;padding:clamp(4px,1.6dvh,16px) 0}
-.hhero-t h1{font-size:clamp(30px,10.5dvh,60px);margin:0 0 2px}
 .homeb{gap:clamp(6px,2dvh,12px)}
-.mini-st{padding:7px 14px}
-.mini-st b{font-size:19px}
 .resume .nm,.resume .sb,.resume .lab{white-space:nowrap}
 .resume .pg.sm{padding:0 10px;letter-spacing:.4px}
-.hhero-bg{height:100dvh}
-.hhero-bg::before{top:-14%;width:min(92vw,980px);margin-left:calc(min(92vw,980px) / -2)}
-.hdeck,.hdeck .dk.hdk,.hdeck.add .hplus{width:clamp(92px,27dvh,124px)}
-.hdeck.add .hplus{height:auto;aspect-ratio:59/82}
 
 /* ---------- decks ---------- */
 .cols.decks>.pa .dc-row,.cols.decks>.pa .dc-x{display:none}
@@ -364,7 +357,6 @@ body:not([data-page=simplay]):not([data-page=simon]) .sheet:has(.two,.dch,.card-
 .dh{flex-direction:row;justify-content:center;gap:16px;padding:0 0 4px}.dh .gt{margin:0!important}.dh .ph-wl{margin:0}.dh .wl.big{font-size:26px}
 .hist{max-height:none}
 }
-@media (orientation:landscape) and (max-height:430px){.cols.ygo>.pa:has(.resume) .hhero-t{display:none}}
 @keyframes dotP{50%{opacity:.35}}
 @media (orientation:landscape) and (prefers-reduced-motion:reduce){#nav a svg,#nav .med i{transition:none}}
 /* téléphones à encoche : 844 px de large, mais ~750 utiles */

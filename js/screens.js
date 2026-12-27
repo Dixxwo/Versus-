@@ -68,16 +68,20 @@ R.account = {
   }
 };
 
+/* ---------- décor des accueils : sanctuaire gravé ---------- */
+// signes inventés pour Versus, tracés dans une case de 20 × 20
+const GLYPH = ['M10 2v16M4 8h12M10 2a3 3 0 1 0 .1 0', 'M2 10q8-8 16 0q-8 8-16 0M10 7.5a2.5 2.5 0 1 0 .1 0M10 15v4', 'M10 2l8 15H2zM10 8v5', 'M2 6q4-4 8 0t8 0M2 12q4-4 8 0t8 0M2 18q4-4 8 0t8 0', 'M10 6a4 4 0 1 0 .1 0M10 0v3M10 17v3M0 10h3M17 10h3', 'M4 18V6l6-4l6 4v12M10 8v10', 'M3 4h14M5 4v14M15 4v14M5 11h10', 'M10 2q8 5 0 9q-8 4 0 8M3 11h14'];
+const around = (n, f) => Array.from({ length: n }, (_, i) => f(i, i * 360 / n)).join('');
+const SEAL_OUT = `<svg class="s-out" viewBox="-200 -200 400 400"><circle r="196"/><circle r="190" class="w"/><circle r="150" class="w"/><circle r="145"/>${around(72, (i, a) => `<path transform="rotate(${a})" d="M0-190v${i % 6 ? 5 : 11}"/>`)}${around(24, (i, a) => `<path class="g" transform="rotate(${a}) translate(-10 -181)" d="${GLYPH[i * 5 % 8]}"/>`)}</svg>`;
+const SEAL_IN = `<svg class="s-in" viewBox="-200 -200 400 400"><circle r="136"/><circle r="131"/><path class="w" d="M0-131L113 65.500H-113ZM0 131L113-65.500H-113Z"/>${around(12, (i, a) => `<path transform="rotate(${a})" d="M0-131l5-9l-5-9l-5 9z"/>`)}<circle r="64" class="w"/><circle r="59"/></svg>`;
+const PILLAR = `<svg viewBox="0 0 60 400" preserveAspectRatio="xMidYMid slice"><path d="M8 0v400M52 0v400M13 0v400M47 0v400"/>${Array.from({ length: 12 }, (_, i) => `<path class="g" transform="translate(18 ${8 + i * 33}) scale(1.2)" d="${GLYPH[(i * 3 + 1) % 8]}"/><path d="M13 ${i * 33}h34"/>`).join('')}</svg>`;
+const sanctum = () => `<div class="sanct" aria-hidden="true"><i class="s-floor"></i><i class="s-rays"></i><div class="s-seal">${SEAL_OUT}${SEAL_IN}</div>${[1, 2, 3, 4, 5, 6].map(i => `<i class="s-card c${i}"></i>`).join('')}<div class="s-pil l">${PILLAR}</div><div class="s-pil r">${PILLAR}</div><i class="s-mist"></i></div>`;
+const orn = '<i class="orn" aria-hidden="true"></i>';
+
 /* ---------- 4. Hub ---------- */
 R.hub = {
-  html: () => { const st = mstats(S.data.matches); return `<div class="hubpage"><div class="row" style="margin-bottom:6px"><a href="#/profile">${avatar(null, 46)}</a><div class="grow"><div class="lab" style="color:var(--gold2)">BON RETOUR, DUELLISTE</div><div class="nm ell" style="font-size:17px">${esc(pseudo())}</div><div class="sb">${st.n} duel${st.n > 1 ? 's' : ''} · ${st.rate} % de victoires</div></div><a href="#/settings" class="ib gear" aria-label="Réglages">${ICON.gear}</a></div>
-    <div class="hubmid hub1">
-      <div class="hub-t"><div class="lab">TON ARÈNE T’ATTEND</div><div class="gt">Prêt pour le duel ?</div><button class="pg big land-only" data-act="ygo">Entrer</button></div>
-      <div class="hub-stage"><i class="hub-rays" aria-hidden="true"></i><i class="hub-halo" aria-hidden="true"></i>
-        <button class="arena solo" data-act="ygo" style="background-image:url(img/arena_ygo.webp)" aria-label="Entrer dans l’arène Yu-Gi-Oh!"><span class="in"><span class="gt" style="font-size:clamp(18px,5.8vw,25px);display:block;white-space:nowrap">Yu-Gi-Oh!</span><span class="lab" style="display:block;margin-top:4px;font-size:9px;white-space:nowrap">CARTES PHYSIQUES</span><span class="lab" style="display:block;font-size:9px;color:var(--gold2)">${S.data.decks.length} DECK${S.data.decks.length > 1 ? 'S' : ''}</span></span><span class="go">ENTRER</span></button>
-        <i class="hub-floor" aria-hidden="true"></i>
-      </div>
-      </div></div>`; },
+  html: () => { const st = mstats(S.data.matches); return `${sanctum()}<div class="hubpage"><div class="row hub-top"><a href="#/profile">${avatar(null, 46)}</a><div class="grow"><div class="lab" style="color:var(--gold2)">BON RETOUR, DUELLISTE</div><div class="nm ell" style="font-size:17px">${esc(pseudo())}</div><div class="sb">${st.n} duel${st.n > 1 ? 's' : ''} · ${st.rate} % de victoires</div></div><a href="#/settings" class="ib gear" aria-label="Réglages">${ICON.gear}</a></div>
+    <div class="hubmid hub1"><div class="hub-t"><div class="lab">TON ARÈNE T’ATTEND</div><h1 class="gt">Prêt pour le duel ?</h1>${orn}<span class="cta"><button class="pg big" data-act="ygo">Entrer</button></span></div></div></div>`; },
   act: { ygo: async () => { const nx = introOn() ? 'enter' : 'ygo'; if (!S.data.accSkip) { const { whoami } = await import('./online.js'); const me = await whoami().catch(() => null); if (!me) return go('#/compte?first=1&next=' + nx); } go('#/' + nx); } }
 };
 
@@ -122,26 +126,17 @@ function favDeck() {
 R.ygo = {
   nav: 'home',
   html: () => {
-    const M = [...S.data.matches].sort((a, b) => b.date - a.date); const st = mstats(M); const last = M.slice(0, 10).reverse(); const fav = favDeck();
-    const lw = last.filter(m => m.result === 'W').length;
-    const fs = fav ? mstats(S.data.matches.filter(m => m.deckId === fav.id)) : null;
-    const D = S.data.decks.filter(d => !d.archived);
-    const B = S.data.badges || {}; const next = BADGES.find(x => !B[x[0]]); const nb = BADGES.filter(x => B[x[0]]).length;
+    const M = [...S.data.matches].sort((a, b) => b.date - a.date); const st = mstats(M);
     const hour = new Date().getHours(); const hello = hour < 6 ? 'Bonne nuit' : hour < 18 ? 'Bonjour' : 'Bonsoir';
-    return cols('ygo', `<section class="hhero">
-      <div class="hhero-bg" aria-hidden="true"></div>
-      <div class="row hhero-top"><a href="#/profile">${avatar(null, 46)}</a><div class="grow"><div class="lab" style="color:var(--gold2)">${hello},</div><div class="nm ell" style="font-size:18px">${esc(pseudo())}</div></div><a href="#/hub" class="ib" aria-label="Changer d’arène"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg></a></div>
-      <div class="hhero-t"><div class="lab" style="letter-spacing:4px">ARÈNE</div><h1 class="gt">Yu-Gi-Oh!</h1><div class="hhero-sub">${st.n ? `${st.rate} % de victoires · série de ${streak(M)}` : 'Prêt pour ton premier duel ?'}</div></div>
-    </section>
-    ${S.live && (S.live.free || S.live.games) ? `<div class="pn row-p resume enter"><a class="res-go" href="#/${S.live.free ? 'lp' : 'duel'}" aria-label="Reprendre le duel"></a><span class="medal" style="width:38px;height:38px">⚔</span><div class="grow"><div class="lab" style="color:var(--gold2)">DUEL EN COURS</div><div class="nm ell" style="font-size:14px">${S.live.free ? 'Duel libre' : 'contre ' + esc(S.live.opps.map(o => o.name).join(' & '))}</div><div class="sb num">${S.live.lp[0]} – ${S.live.lp[1]} PV</div></div><span class="pg sm" aria-hidden="true">Reprendre</span><button class="res-x" data-act="cancellive" aria-label="Annuler le duel en cours">✕</button></div>` : ''}
+    return `${sanctum()}<div class="ygp">
+    <div class="row hhero-top"><a href="#/profile">${avatar(null, 46)}</a><div class="grow"><div class="lab" style="color:var(--gold2)">${hello},</div><div class="nm ell" style="font-size:18px">${esc(pseudo())}</div></div><a href="#/hub" class="ib" aria-label="Changer d’arène"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg></a></div>
+    <div class="ygm"><div class="hhero-t"><h1><span class="lab">ARÈNE</span><span class="gt">Yu-Gi-Oh!</span></h1>${orn}<div class="hhero-sub">${st.n ? `${st.rate} % de victoires · série de ${streak(M)}` : 'Prêt pour ton premier duel ?'}</div></div>
     <div class="homeb enter">
-      <button class="pg big" data-act="duel"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3.5 3.5 L15 15 M13 17 L17 13 M15.5 15.5 L19.5 19.5 M20.5 3.5 L9 15 M7 13 L11 17 M8.5 15.5 L4.5 19.5"/></svg>Nouveau duel</button>
+      <span class="cta"><button class="pg big" data-act="duel"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3.5 3.5 L15 15 M13 17 L17 13 M15.5 15.5 L19.5 19.5 M20.5 3.5 L9 15 M7 13 L11 17 M8.5 15.5 L4.5 19.5"/></svg>Nouveau duel</button></span>
       <div class="row" style="gap:10px"><a class="pg dark big2" href="#/lp">Points de vie</a><button class="pg dark big2" data-act="newdeck">Créer un deck</button></div>
     </div>
-    ${st.n ? `<a href="#/stats" class="mini-st enter"><div><b class="gt num">${st.rate}%</b><span>victoires</span></div><i></i><div><b class="gt num">${st.n}</b><span>match${st.n > 1 ? 's' : ''}</span></div><i></i><div><b class="gt num">${streak(M)}</b><span>série</span></div><i></i><div class="bars" style="height:30px;flex:1.4">${last.map(m => `<i class="${m.result === 'W' ? '' : 'l'}" style="height:${m.result === 'W' ? 100 : 45}%"></i>`).join('')}</div></a>` : ''}`, `${D.length ? sec('Mes decks', '<a class="x" href="#/decks">TOUT VOIR</a>') + `<div class="hdecks">${D.map(d => `<a href="#/deck/${d.id}" class="hdeck">${deckCardHtml(d.name, coverOf(d) || sampleOf(d), 'hdk', fitName(d.name, 13, 96))}<span class="hdm">${dMini(d)}</span></a>`).join('')}<button class="hdeck add" data-act="newdeck" aria-label="Créer un deck"><span class="hplus">+</span><span class="sb">Nouveau deck</span></button></div>` : ''}
-    ${sec('Derniers duels', M.length ? '<a class="x" href="#/history">TOUT VOIR</a>' : '')}
-    ${M.length ? `<div class="pn list">${M.slice(0, 4).map(matchRow).join('')}</div>` : `<div class="pn hempty"><span class="medal" style="width:44px;height:44px;font-size:20px">⚔</span><div><b class="cz">Aucun duel enregistré</b><div class="sb">Lance un duel : il apparaîtra ici avec le score.</div></div></div>`}
-    ${next ? sec('Prochain succès', `<span class="lab" style="order:3">${nb} / ${BADGES.length}</span>`) + `<a href="#/stats" class="pn row-p nextb"><span class="nb-ic">🏅</span><div class="grow"><div class="nm" style="font-size:14px">${esc(next[1])}</div><div class="sb">${esc(next[2])}</div><div class="nbar"><i style="width:${Math.round(nb / BADGES.length * 100)}%"></i></div></div></a>` : ''}`);
+    ${S.live && (S.live.free || S.live.games) ? `<div class="pn row-p resume enter"><a class="res-go" href="#/${S.live.free ? 'lp' : 'duel'}" aria-label="Reprendre le duel"></a><span class="medal" style="width:38px;height:38px">⚔</span><div class="grow"><div class="lab" style="color:var(--gold2)">DUEL EN COURS</div><div class="nm ell" style="font-size:14px">${S.live.free ? 'Duel libre' : 'contre ' + esc(S.live.opps.map(o => o.name).join(' & '))}</div><div class="sb num">${S.live.lp[0]} – ${S.live.lp[1]} PV</div></div><span class="pg sm" aria-hidden="true">Reprendre</span><button class="res-x" data-act="cancellive" aria-label="Annuler le duel en cours">✕</button></div>` : ''}
+    </div></div>`;
   },
   act: { newdeck: () => newDeck(), duel: () => duelChoice(), cancellive: async () => { if (await confirmBox('Annuler ce duel ? Il ne comptera ni comme victoire ni comme défaite.', 'Annuler le duel', true, 'Continuer')) { const { cancelLive } = await import('./duel.js'); await cancelLive(); toast('Duel annulé'); render(); } } }
 };

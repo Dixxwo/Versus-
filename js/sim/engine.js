@@ -1,5 +1,6 @@
 // Simulateur Versus : moteur de règles (EDOPro ocgcore en WebAssembly) + données des cartes
 // Le moteur gère toutes les règles et les effets ; ce module charge les données et rejoue une partie à l'identique.
+import { hintsOf } from './fx.js';
 let O = null, lib = null, DATA = null, loading = null;
 export const getO = () => O;
 
@@ -36,6 +37,12 @@ export function descText(desc) {
   const d = BigInt(desc); const code = Number(d >> 20n), i = Number(d & 0xfffffn);
   if (code) { const t = DATA?.TEXTS.get(code); return (t && t[i + 1]) || ''; }
   return SYS[i] || '';
+}
+// ce que le script du moteur déclare pour l'effet n° i d'une carte (i = null : effet sans texte)
+export function fxHints(code, i, loc) {
+  const lua = DATA?.SCRIPTS['c' + code + '.lua'] ?? DATA?.SCRIPTS['c' + DATA.CARDS.get(+code)?.[1] + '.lua'];
+  if (loc) return hintsOf(lua, null, '', loc);
+  return hintsOf(lua, i, i == null ? '' : descText(BigInt(code) << 20n | BigInt(i)));
 }
 // texte en français seulement quand il vient des textes système (sinon rien : les textes des cartes du moteur sont en anglais)
 export function frDesc(desc) { if (desc == null) return ''; const d = BigInt(desc); return Number(d >> 20n) ? '' : SYS[Number(d & 0xfffffn)] || ''; }

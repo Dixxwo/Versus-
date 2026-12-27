@@ -1942,3 +1942,8 @@ body[data-page=history] main.scr>*,body[data-page=compte] main.scr>*,body[data-p
 }
 @keyframes lum3d{0%{opacity:.25}35%{opacity:.55}50%{opacity:.4}75%{opacity:.7}100%{opacity:.45}}
 @media (prefers-reduced-motion:reduce){#sim .sfield::after{animation:none!important;opacity:.4!important}}
+/* cartes en 3D : ombre portée, onde de choc à plat, éclats */
+.flyl .fshadow{position:absolute;left:0;top:0;border-radius:6px;background:radial-gradient(closest-side,rgba(0,0,0,.75),rgba(0,0,0,0));filter:blur(4px);pointer-events:none;transform-origin:50% 50%}
+.flyl .ring3d{position:absolute;border-radius:50%;border:2px solid var(--c,#f0cf7f);box-shadow:0 0 14px var(--c,#f0cf7f),inset 0 0 10px var(--c,#f0cf7f);pointer-events:none}
+.flyl .ring3d.big{border-width:3px}
+.flyl .shard{position:absolute;background-size:100% 100%;border-radius:2px;pointer-events:none;filter:drop-shadow(0 4px 6px rgba(0,0,0,.6))}

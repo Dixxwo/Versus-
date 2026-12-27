@@ -149,6 +149,22 @@ function burst(at, color, big) {
   getLayer().appendChild(b); const a = anim(b, [{ transform: 'translate(-50%,-50%) scale(.3)', opacity: .95 }, { transform: `translate(-50%,-50%) scale(${big ? 2.6 : 1.8})`, opacity: 0 }], { duration: big ? 700 : 520, easing: 'cubic-bezier(.2,.7,.3,1)' }); a.finished.then(() => b.remove(), () => b.remove());
 }
 
+// onde de choc posée à plat sur le plateau quand une carte arrive (plus forte pour une Invocation)
+function ring(at, color, big) {
+  if (!at) return; const r = document.createElement('i'); r.className = 'ring3d' + (big ? ' big' : ''); r.style.left = at.x + 'px'; r.style.top = at.y + 'px'; r.style.width = r.style.height = Math.max(at.w, at.h) + 'px'; r.style.setProperty('--c', color);
+  getLayer().appendChild(r); const a = anim(r, [{ transform: 'translate(-50%,-50%) scaleY(.42) scale(.35)', opacity: .9 }, { transform: `translate(-50%,-50%) scaleY(.42) scale(${big ? 2.4 : 1.6})`, opacity: 0 }], { duration: big ? 760 : 480, easing: 'cubic-bezier(.15,.7,.3,1)' }); a.finished.then(() => r.remove(), () => r.remove());
+}
+// carte détruite : elle se brise en éclats qui tombent
+function shatter(at, code) {
+  const P = [[0,0,50,0,38,35,0,28],[50,0,100,0,100,30,62,40,38,35],[0,28,38,35,30,68,0,62],[38,35,62,40,70,70,30,68],[62,40,100,30,100,66,70,70],[0,62,30,68,42,100,0,100],[30,68,70,70,58,100,42,100],[70,70,100,66,100,100,58,100]];
+  P.forEach((pt, i) => { const e = document.createElement('i'); e.className = 'shard'; e.style.width = at.w + 'px'; e.style.height = at.h + 'px'; e.style.left = (at.x - at.w / 2) + 'px'; e.style.top = (at.y - at.h / 2) + 'px';
+    e.style.backgroundImage = `url(${img(code)})`; const poly = []; for (let k = 0; k < pt.length; k += 2) poly.push(pt[k] + '% ' + pt[k + 1] + '%'); e.style.clipPath = `polygon(${poly.join(',')})`;
+    getLayer().appendChild(e); let cx = 0, cy = 0; for (let k = 0; k < pt.length; k += 2) { cx += pt[k]; cy += pt[k + 1]; } cx = cx / (pt.length / 2) - 50; cy = cy / (pt.length / 2) - 50;
+    const dx = cx * (1.4 + Math.random()), dy = cy * 1.2 + 40 + Math.random() * 30, rz = (Math.random() - .5) * 90, rx = (Math.random() - .5) * 140;
+    const an = anim(e, [{ transform: 'translate(0,0) rotate(0) rotateX(0)', opacity: 1 }, { transform: `translate(${dx * .5}px,${dy * .2 - 14}px) rotate(${rz * .5}deg) rotateX(${rx * .5}deg)`, opacity: 1, offset: .35 }, { transform: `translate(${dx}px,${dy}px) rotate(${rz}deg) rotateX(${rx}deg)`, opacity: 0 }], { duration: 720 + i * 25, easing: 'cubic-bezier(.3,.6,.5,1)' });
+    an.finished.then(() => e.remove(), () => e.remove()); });
+}
+
 // quel son pour ce déplacement de carte (et à quel moment de son vol se trouve l'impact)
 const IMPACT = { sum_normal: .11, sum_special: .33, sum_big: .88, sum_fusion: .98, sum_synchro: .8, sum_xyz: 1.08, sum_link: .62, sum_ritual: .65, monster_appear: .35, card_place: .09, card_gy: .25 };
 function moveSfx(it) {
@@ -192,6 +208,12 @@ function fly(a, b, o) {
   kf.push({ transform: `translate(${mx}px,${my}px) scale(${lift}) rotate(${rot / 2}deg) ${o.flip ? 'rotateY(0deg)' : ''}`, offset: o.destroy ? .6 : o.flip ? .55 : .5 });
   kf.push({ transform: `translate(${x1}px,${y1}px) scale(${o.shrink ?? 1}) rotate(${rot}deg) ${flipTo}`, opacity: o.fade ? 0 : 1, offset: 1 });
   const an = anim(g, kf, { duration: dur, delay: o.delay || 0, easing: 'cubic-bezier(.33,.7,.24,1)' });
+  // ombre sur le plateau : elle suit la carte au sol, s'élargit et pâlit quand la carte monte (impression de hauteur réelle)
+  if (!o.noShadow) { const sh = document.createElement('i'); sh.className = 'fshadow'; sh.style.width = b.w + 'px'; sh.style.height = b.h + 'px'; getLayer().insertBefore(sh, g);
+    const gx = (x0 + x1) / 2, gy = (y0 + y1) / 2 + 18 * lift;
+    const sa = anim(sh, [{ transform: `translate(${x0}px,${y0 + 4}px) scale(${s0})`, opacity: 0 }, { transform: `translate(${gx}px,${gy}px) scale(${lift * 1.05})`, opacity: .55, offset: o.destroy ? .6 : .5 }, { transform: `translate(${x1}px,${y1 + 3}px) scale(${o.shrink ?? 1})`, opacity: o.fade ? 0 : .35, offset: .95 }, { transform: `translate(${x1}px,${y1 + 3}px) scale(${o.shrink ?? 1})`, opacity: 0 }], { duration: dur, delay: o.delay || 0, easing: 'cubic-bezier(.33,.7,.24,1)' });
+    sa.finished.then(() => sh.remove(), () => sh.remove()); }
+  if (o.destroy && o.code) setTimeout(() => shatter({ x: a.x, y: a.y, w: b.w * s0, h: b.h * s0 }, o.code), (o.delay || 0) + dur * .24);
   if (o.destroy) { const fl = document.createElement('i'); fl.className = 'flash-red'; g.appendChild(fl); }
   if (o.banish) g.classList.add('banish');
   an.finished.then(() => g.remove(), () => g.remove());
@@ -290,6 +312,7 @@ export function play(list, pre, root, me, speed = 1) {
       const fl0 = it.from[1]; const srcPile = !isField(fl0) && fl0 !== LOC.HAND ? spot(root, me, ...it.from, it.own) : null;
       setTimeout(() => { unstand(it); pulse(srcPile?.querySelector(':scope > .scd') || srcPile, 1.05, 220); fly(a, b, o); }, start * sp);
       if (!isField(tl) && !it.conv) setTimeout(() => pulse(dest, dest.classList.contains('tmini') ? 1.1 : 1.07, 280), (start + dur) * sp);
+      if (isField(tl) && !it.conv && !it.overlay) setTimeout(() => ring(b, SUMC[it.sum] || '#f0cf7f', ['ritual', 'fusion', 'synchro', 'xyz', 'link', 'special'].includes(it.sum)), (start + dur - 40) * sp);
       if (isSum) setTimeout(() => { burst(b, SUMC[it.sum] || '#f0cf7f', ['ritual', 'fusion', 'synchro', 'xyz', 'link'].includes(it.sum)); if (real) { const base = tl === LOC.MZONE && it.def ? 'rotate(90deg) scale(.86)' : ''; anim(real, [{ transform: `${base} translateZ(30px) scale(1.18)` }, { transform: `${base} translateZ(0) scale(.96)`, offset: .7 }, { transform: base || 'none' }], { duration: 380, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'none' }); } }, (start + dur) * sp);
       if (it.conv) matEnd = Math.max(matEnd, start + dur);
       t = start + (it.conv ? 120 : GAP); end = Math.max(end, start + dur + (isSum ? 420 : 140));

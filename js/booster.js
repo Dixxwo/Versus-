@@ -20,9 +20,16 @@ export function makePack(rows) {
   return out.map(x => ({ id: +x.card_id, r: x.real || x.rarity }));
 }
 // ajoute à la collection (quantité) et retient la version (édition et rareté) de chaque exemplaire
+// 3 exemplaires au plus par carte (comme dans un deck) ; au-delà, la carte n'est pas ajoutée, sauf si elle est plus rare qu'une version déjà gardée (elle la remplace)
+export const MAXC = 3;
+// une fois : ramène les collections déjà gonflées à 3 exemplaires (on garde les versions les plus rares)
+export function capCollection() { const C = S.data.collection || {}; let n = 0; for (const id of Object.keys(C)) if (C[id] > MAXC || S.data.prints?.[id]) { if (C[id] > MAXC) { C[id] = MAXC; n++; } keepBest(id); } if (n) save(); return n; }
+const RANK = r => ['', 'r', 'sr', 'ur', 'scr', 'fx'].indexOf(FIN(r) || '');
+function keepBest(id) { const e = S.data.prints?.[id]; if (!e) return; let left = Math.min(MAXC, S.data.collection[id] || 0); const out = {};
+  for (const r of Object.keys(e).sort((a, b) => RANK(b) - RANK(a))) { const k = Math.min(e[r], left); if (k > 0) out[r] = k; left -= k; } S.data.prints[id] = out; }
 export function addToCollection(pack, set) {
   const P = S.data.prints ||= {};
-  for (const c of pack) { S.data.collection[c.id] = (S.data.collection[c.id] || 0) + 1; const e = (P[c.id] ||= {}); e[c.r] = (e[c.r] || 0) + 1; }
+  for (const c of pack) { const had = S.data.collection[c.id] || 0, before = P[c.id]?.[c.r] || 0; S.data.collection[c.id] = Math.min(MAXC, had + 1); const e = (P[c.id] ||= {}); e[c.r] = before + 1; keepBest(c.id); c.over = had >= MAXC && (P[c.id][c.r] || 0) <= before; } // over : rien gagné (ni exemplaire ni meilleure version)
   (S.data.boosters ||= []).unshift({ set, date: Date.now(), cards: pack.length }); S.data.boosters.length = Math.min(S.data.boosters.length, 50); save();
 }
 const SETS = { list: null };
@@ -75,7 +82,7 @@ function reveal(stage, pack, set) {
     <div class="bres" hidden><p class="sb center" id="bsum"></p><div class="row" style="gap:8px;justify-content:center"><button class="pg md" id="badd" disabled>Ajouté à ta collection ✓</button><button class="pg md dark" id="bagain">Ouvrir un autre</button></div></div>`;
   stage.dataset.set = set;
   let n = 0; const flip = b => { if (b.classList.contains('up')) return zoom(pack[+b.dataset.i]); b.classList.add('up'); const c = pack[+b.dataset.i]; b.setAttribute('aria-label', `${cname(c.id)} · ${rfr(c.r)}`); if (FIN(c.r) && FIN(c.r) !== 'r') b.classList.add('shine'); import('./audio.js').then(a => a.play(FIN(c.r) ? 'card_flip_up' : 'card_move')).catch(() => {});
-    if (++n === pack.length) { const best = pack.filter(c => FIN(c.r) && FIN(c.r) !== 'r'); stage.querySelector('#bsum').textContent = best.length ? 'Brillantes : ' + best.map(c => `${cname(c.id)} (${rfr(c.r)})`).join(', ') : 'Pas de carte brillante cette fois.'; stage.querySelector('.bres').hidden = false; } };
+    if (++n === pack.length) { const best = pack.filter(c => FIN(c.r) && FIN(c.r) !== 'r'); const over = pack.filter(c => c.over).length; stage.querySelector('#bsum').textContent = (best.length ? 'Brillantes : ' + best.map(c => `${cname(c.id)} (${rfr(c.r)})`).join(', ') : 'Pas de carte brillante cette fois.') + (over ? ` · ${over} carte${over > 1 ? 's' : ''} déjà en ${MAXC} exemplaires, non ajoutée${over > 1 ? 's' : ''}` : ''); stage.querySelector('.bres').hidden = false; } };
   stage.querySelectorAll('.bcard').forEach(b => b.onclick = () => flip(b));
   stage.querySelector('.brow').insertAdjacentHTML('afterend', '<p class="sb center bflipall"><button class="lnk" id="ball">Tout retourner</button></p>');
   stage.querySelector('#ball').onclick = () => stage.querySelectorAll('.bcard:not(.up)').forEach((b, i) => setTimeout(() => flip(b), i * 160));

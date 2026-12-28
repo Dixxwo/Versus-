@@ -529,7 +529,7 @@ function cardSheet(id) {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.z) { addCard(id, +b.dataset.d, b.dataset.z); const q = el.querySelector('#q-' + b.dataset.z); if (q) q.textContent = B.dirty.v[b.dataset.z][id] || 0; }
     if (b.dataset.fin != null) { const d = deckById(B.dirty.id); if (!d) return; d.finish ||= {}; if (b.dataset.fin) d.finish[id] = b.dataset.fin; else delete d.finish[id]; save(); el.querySelectorAll('[data-fin]').forEach(x => x.classList.toggle('on', x === b)); toast(b.dataset.fin ? 'Cette carte sera brillante dans ce deck' : 'Version normale'); return; }
-    if (b.dataset.own) { const n = Math.max(0, (S.data.collection[id] || 0) + +b.dataset.own); if (n) S.data.collection[id] = n; else delete S.data.collection[id]; save(); el.querySelector('#own').textContent = n; }
+    if (b.dataset.own) { const n = Math.min(BOO.MAXC, Math.max(0, (S.data.collection[id] || 0) + +b.dataset.own)); if (+b.dataset.own > 0 && n === (S.data.collection[id] || 0)) toast(`${BOO.MAXC} exemplaires au maximum par carte`); if (n) S.data.collection[id] = n; else delete S.data.collection[id]; save(); el.querySelector('#own').textContent = n; }
     if (b.hasAttribute('data-cover')) { const d = deckById(B.dirty.id); d.cover = id; save(); toast('Couverture changée'); closeSheet(); render(); }
   });
 }

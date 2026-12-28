@@ -73,7 +73,7 @@ const pre = src => new Promise(r => { const i = new Image(); i.onload = i.onerro
 (async () => {
   const t0 = performance.now(); step(8);
   const imgs = ['img/splash.webp', 'img/smoke.webp', 'img/hub_card.webp', 'img/field.webp'];
-  const tasks = [load().then(() => { step(prog + 22); sfx('logo', { late: true }); }), loadLive().then(() => step(prog + 10)), document.fonts?.ready?.then(() => step(prog + 15)), ...imgs.map(s => pre(s).then(() => step(prog + 10)))];
+  const tasks = [load().then(() => { import('./booster.js').then(m => m.capCollection()); step(prog + 22); sfx('logo', { late: true }); }), loadLive().then(() => step(prog + 10)), document.fonts?.ready?.then(() => step(prog + 15)), ...imgs.map(s => pre(s).then(() => step(prog + 10)))];
   await Promise.all(tasks.filter(Boolean));
   const left = 1800 - (performance.now() - t0); if (left > 0) { step(90); await new Promise(r => setTimeout(r, left)); }
   step(100);

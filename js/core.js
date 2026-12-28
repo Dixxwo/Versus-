@@ -73,10 +73,10 @@ export function sheet(html, onMount, lock) { // lock : une question du duel ne s
   f && setTimeout(() => f.focus(), 250);
   return ov.firstElementChild;
 }
-// Glisser la fiche vers le bas (depuis la poignée ou quand elle est en haut) pour la fermer
+// Glisser la fiche vers le bas (depuis la poignée ou quand elle est en haut) pour la fermer ; pas depuis une carte qui s'incline (.tilt)
 function dragClose(sh) {
   let y0 = null, dy = 0;
-  sh.addEventListener('touchstart', e => { const onGrab = e.target.closest('.grab'); if (!onGrab && sh.scrollTop > 0) return; if (e.target.closest('input,textarea,select,button,.stepper')) return; y0 = e.touches[0].clientY; dy = 0; }, { passive: true });
+  sh.addEventListener('touchstart', e => { const onGrab = e.target.closest('.grab'); if (!onGrab && sh.scrollTop > 0) return; if (e.target.closest('input,textarea,select,button,.stepper,.tilt')) return; y0 = e.touches[0].clientY; dy = 0; }, { passive: true });
   sh.addEventListener('touchmove', e => { if (y0 == null) return; dy = e.touches[0].clientY - y0; if (dy <= 0) { sh.style.transform = ''; return; } if (e.cancelable) e.preventDefault(); sh.classList.add('drag'); sh.style.transform = `translateY(${dy}px)`; }, { passive: false });
   sh.addEventListener('touchend', () => { if (y0 == null) return; y0 = null; sh.classList.remove('drag');
     if (dy > 110) { sh.style.transition = 'transform .2s ease-in'; sh.style.transform = 'translateY(110%)'; setTimeout(closeSheet, 190); }

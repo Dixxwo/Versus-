@@ -623,8 +623,15 @@ function cardEl(c, k, acts, opts = {}) {
   const cs = cosSide(c, opts), cx = cs && COS()[cs].card;
   return `<button class="${cls}" data-k="${k}"${cs ? ` data-sv="${cs}"` : ''}${cx ? ` data-cfx-f="${cx}"` : ''} data-code="${hide ? '' : code}" style="--d:${(code % 37) / 10}" aria-label="${hide ? 'Carte face cachée' : esc(nameOf(code))}">${hide || down && !opts.mine ? '' : `<img src="${img(code)}" alt="" loading="lazy">`}${down && opts.mine ? '<i class="peek">👁</i>' : ''}${mon && !down ? `<span class="sat num">${def ? `<b>${c.attack ?? ''}</b><i> / </i><b>${c.defense ?? ''}</b>` : c.attack ?? ''}</span>` : ''}${mon && !down ? mdStats(c, code) : ''}${(c.overlayCards || []).length ? `<span class="xyz">${c.overlayCards.length}</span>` : ''}${fxBdg(G.fxk?.[k])}</button>`;
 }
+// statistiques de deck : la vraie main de départ et les cartes réellement vues pendant le duel (lues dans le moteur, rien d'inventé)
+function seeCards() {
+  if (!G || G.replay || G.watch || G.puzzle || !G.duel?.turn) return;
+  const s = G.duel.side(G.me), own = G.tag ? G.me + 2 * MYD() : null, mine = c => c && c.code && (own == null || c.owner === own);
+  const hand = (s.hand || []).filter(mine).map(c => c.code); if (!G.hand0 && hand.length) G.hand0 = hand;
+  const seen = G.seen ||= new Set(); hand.forEach(x => seen.add(x)); [...(s.m || []), ...(s.s || [])].filter(mine).forEach(c => seen.add(c.code));
+}
 function draw() {
-  const el = document.getElementById('sim'); if (!el || !G) return;
+  const el = document.getElementById('sim'); if (!el || !G) return; try { seeCards(); } catch (e) {}
   G.fxk = fxKeys();
   if (G.tag) return drawTag(el);
   el.classList.remove('tagm', 'noh'); cosRoot(el);
@@ -1253,6 +1260,7 @@ function finish() {
   const dk = decks().find(d => d.id === G.deckId); const online = G.mode === 'host' || G.mode === 'guest';
   const m = { id: online ? 'sim-' + G.roomId : uid(), date: Date.now(), format: '1v1', bo: 1, deckId: G.deckId, deckName: G.deckName, deckVer: dk ? dk.vers.length : 1, opps: [{ name: online ? G.oppName : 'IA ' + LV[G.level], deck: G.aiName }], mate: null, games: [{ win, first: G.me === 0, side: false, lp: G.duel.lp[G.me] }], result: win ? 'W' : 'L', note: online ? 'Simulateur en ligne' : 'Simulateur contre l’IA ' + LV[G.level], sim: true, online };
   // seuls les duels en ligne contre un ami comptent dans les stats (pas l'IA, pas l'entraînement)
+  if (online && G.hand0) m.cards = { hand0: G.hand0, seen: [...(G.seen || [])] };
   if (online && !S.data.matches.some(x => x.id === m.id)) { S.data.matches.push(m); save(); import('../screens.js').then(x => x.checkBadges && x.checkBadges()); }
   sfx(G.duel.winner == null || G.duel.winner > 1 ? 'draw_game' : win ? 'victory' : 'defeat');
   if (online && G.mode === 'host') api.updateRoom(G.roomId, { status: 'done' }).catch(() => {});

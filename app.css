@@ -2092,3 +2092,12 @@ body:has(#mdask:not(.min)) #sim [data-g=reopen]{display:none}
 .qbar i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,#a8761f,#f3d58a)}
 .qc.done .qbar i{background:linear-gradient(90deg,#3f8a4c,#7fd08a)}
 .qn{margin-top:2px}.qc.done .qn{color:#7fd08a}
+/* Statistiques d'un deck */
+.dc-more{display:block;text-align:right;margin-top:8px;font-size:12.5px;color:var(--gold2,#f3d58a);text-decoration:none}
+.ds-k{padding:12px}
+.ds-two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.ds-two>div{display:flex;flex-direction:column;align-items:center;padding:8px;border-radius:8px;background:rgba(255,255,255,.03)}
+.ds-two b{font-size:20px}.ds-two small{font-size:11px;opacity:.7}
+.ds-l{display:flex;flex-direction:column;gap:6px}
+.ds-c{display:flex;align-items:center;gap:10px;padding:6px 10px;border-radius:8px;background:linear-gradient(90deg,rgba(240,207,127,.08),rgba(240,207,127,.02));border:1px solid rgba(240,207,127,.16);font-size:13.5px}
+.ds-c img{width:30px;aspect-ratio:.69;object-fit:cover;border-radius:2px;flex:none}

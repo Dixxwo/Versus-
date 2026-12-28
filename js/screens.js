@@ -217,6 +217,7 @@ function deckCard(d, isFav) {
       <div class="hbtn"><a href="#/deck/${d.id}" class="pg sm dark">Modifier</a><button class="pg sm" data-act="duel" data-v="${d.id}">⚔ Duel</button></div><button class="pg sm dark dshare" data-act="share" data-v="${d.id}">📤 Partager</button></div></div>
       <div class="dc-stats"><div><b class="gt num">${st.n ? st.rate + '%' : '—'}</b><span>taux</span></div><i></i><div><b class="num win">${st.w}</b><span>vict.</span></div><i></i><div><b class="num loss">${st.l}</b><span>déf.</span></div><i></i><div><b class="num">${st.n}</b><span>match${st.n > 1 ? 's' : ''}</span></div>
       ${last.length ? `<i></i><div class="bars" style="height:28px">${last.map(m => `<i class="${m.result === 'W' ? '' : 'l'}" style="height:${m.result === 'W' ? 100 : 45}%"></i>`).join('')}</div>` : ''}</div>
+      <a class="dc-more" href="#/dstats/${d.id}">Statistiques détaillées ›</a>
     </div></div>`;
 }
 document.addEventListener('click', e => { const m = e.target.closest('#nav a.med'); if (m) { e.preventDefault(); duelChoice(); } });
@@ -798,6 +799,34 @@ function teamSheet(key) {
     + recList('Contre qui', group(r.ms, m => [m.opps.map(o => o.name).filter(Boolean).join(' & ')]), '')
     + '</div><div>' + sec('Derniers duels') + `<div class="pn list">${r.ms.slice(0, 6).map(matchRow).join('')}</div></div></div>`);
 }
+
+/* ---------- Statistiques d'un deck : tes vraies parties (les duels contre l'IA ne comptent pas) ---------- */
+R.dstats = {
+  nav: 'decks',
+  mount: id => { const M = S.data.matches.filter(m => m.deckId === id && m.cards); const ids = [...new Set(M.flatMap(m => [...m.cards.seen, ...m.cards.hand0]))].filter(x => !S.cards.has(+x)); if (ids.length) ensure(ids.map(Number)).then(() => location.hash === '#/dstats/' + id && render()).catch(() => {}); },
+  html: id => {
+    const d = deckById(id); if (!d) return hdr('Statistiques') + '<div class="pn empty">Deck introuvable</div>';
+    const M = S.data.matches.filter(m => m.deckId === id).sort((a, b) => a.date - b.date), st = mstats(M);
+    const G = M.flatMap(m => m.games || []), g1 = G.filter(g => g.first), g2 = G.filter(g => !g.first), gr = l => l.length ? pct(l.filter(g => g.win).length, l.length) + ' %' : '—';
+    const kpi = (v, l, c = '') => `<div class="kpi"><b class="num ${c}">${v}</b><span>${l}</span></div>`;
+    // decks adverses : du plus difficile au plus facile
+    const opp = {}; M.forEach(m => (m.opps || []).forEach(o => { const k = (o.deck || '').trim(); if (!k) return; (opp[k] ||= []).push(m); }));
+    const hard = Object.entries(opp).map(([k, l]) => [k, mstats(l)]).sort((a, b) => a[1].rate - b[1].rate || b[1].n - a[1].n).slice(0, 6);
+    // cartes : seulement les duels du simulateur en ligne, où le moteur connaît ta main et tes cartes jouées
+    const C = M.filter(m => m.cards), W = C.filter(m => m.result === 'W'), L = C.filter(m => m.result !== 'W');
+    const freq = list => { const f = {}; list.forEach(m => new Set(m.cards.seen).forEach(x => f[x] = (f[x] || 0) + 1)); return Object.entries(f).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([x, n]) => [x, pct(n, list.length)]); };
+    const row = ([x, p]) => `<div class="ds-c"><img src="${img(+x)}" alt="" loading="lazy"><span class="grow ell">${esc(cname(x))}</span><b class="num">${p} %</b></div>`;
+    const h0 = C.map(m => m.cards.hand0), n0 = h0.length, avg = k => n0 ? (h0.reduce((a, h) => a + h.filter(x => kind(S.cards.get(+x)) === k).length, 0) / n0).toFixed(1).replace('.', ',') : '—';
+    const of = {}; h0.forEach(h => new Set(h).forEach(x => of[x] = (of[x] || 0) + 1)); const topOpen = Object.entries(of).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([x, n]) => [x, pct(n, n0)]);
+    const noCards = `<p class="sb">Joue ce deck dans le <b>simulateur en ligne</b> contre un ami : le moteur enregistre ta vraie main de départ et les cartes que tu as vues. Les duels avec tes vraies cartes ne donnent que le résultat.</p>`;
+    return hdr(d.name, 'STATISTIQUES') + cols('even', `<div class="pn ds-k"><div class="kpis">${kpi(st.n, 'Parties')}<div class="vsep"></div>${kpi(st.w, 'Victoires', 'win')}<div class="vsep"></div>${kpi(st.l, 'Défaites', 'loss')}<div class="vsep"></div>${kpi(st.n ? st.rate + ' %' : '—', 'Taux')}</div>
+      <div class="ds-two"><div><span class="lab">EN PREMIER</span><b class="num">${gr(g1)}</b><small>${g1.length} manche${g1.length > 1 ? 's' : ''}</small></div><div><span class="lab">EN SECOND</span><b class="num">${gr(g2)}</b><small>${g2.length} manche${g2.length > 1 ? 's' : ''}</small></div></div></div>
+      ${sec('Decks adverses les plus difficiles')}${hard.length ? `<div class="list">${hard.map(([k, s]) => `<div class="pn row-p"><div class="grow"><div class="nm" style="font-size:14px">${esc(k)}</div><div class="sb num">${s.w} V – ${s.l} D · ${s.n} partie${s.n > 1 ? 's' : ''}</div></div><b class="num ${s.rate < 50 ? 'loss' : 'win'}">${s.rate} %</b></div>`).join('')}</div>` : '<p class="sb">Note le deck de ton adversaire à la fin d’un duel pour voir tes adversaires les plus difficiles.</p>'}`,
+      `${sec('Cartes dans tes victoires')}${W.length ? `<div class="ds-l">${freq(W).map(row).join('')}</div>` : C.length ? '<p class="sb">Pas encore de victoire enregistrée par le simulateur.</p>' : noCards}
+      ${sec('Cartes dans tes défaites')}${L.length ? `<div class="ds-l">${freq(L).map(row).join('')}</div>` : C.length ? '<p class="sb">Pas encore de défaite enregistrée par le simulateur.</p>' : ''}
+      ${sec('Main de départ')}${n0 ? `<div class="pn ds-k"><div class="kpis">${kpi(avg('monster'), 'Monstres')}<div class="vsep"></div>${kpi(avg('spell'), 'Magies')}<div class="vsep"></div>${kpi(avg('trap'), 'Pièges')}</div><p class="sb center" style="margin:6px 0 0">Moyenne sur ${n0} main${n0 > 1 ? 's' : ''} de départ</p></div><div class="ds-l" style="margin-top:8px">${topOpen.map(row).join('')}</div>` : C.length ? '' : '<p class="sb">Disponible après un duel dans le simulateur en ligne.</p>'}`);
+  }
+};
 
 R.cosmetiques = {
   nav: 'home',

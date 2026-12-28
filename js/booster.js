@@ -23,39 +23,54 @@ export function addToCollection(pack, set) {
   (S.data.boosters ||= []).unshift({ set, date: Date.now(), cards: pack.length }); S.data.boosters.length = Math.min(S.data.boosters.length, 50); save();
 }
 const SETS = { list: null };
+const cardImg = id => `/card-img/big/${id}.jpg`;
 async function api() { return (await import('./online.js')).boosterApi; }
 export async function setsList() { if (!SETS.list) SETS.list = await (await api()).sets(); return SETS.list; }
 
 export function pageHtml(hdr) {
-  return hdr('Boosters', 'OUVRE UN PAQUET') + `<div class="bst"><div class="bst-pick pn"><label class="lab" for="bset">ÉDITION</label><input id="bset" class="inp" list="bsetl" placeholder="Chercher une édition (ex. Legend of Blue Eyes)" autocomplete="off"><datalist id="bsetl"></datalist>
-    <div class="row" style="gap:8px;margin-top:10px"><button class="pg md" id="bgo">Ouvrir un booster</button><button class="pg md dark" id="brnd">Édition au hasard</button></div><p class="sb" id="binfo" style="margin-top:8px">Chargement des éditions…</p></div>
-    <div class="bst-stage" id="bstage" aria-live="polite"></div></div>`;
+  return hdr('Boosters', 'TOUTES LES ÉDITIONS') + `<div class="bst"><div class="bst-stage" id="bstage" aria-live="polite" hidden></div>
+    <div class="bst-top"><label class="search"><span class="sr">Filtrer les éditions</span><input id="bset" type="search" placeholder="Filtrer : nom ou code (ex. LOB, Phantom)" autocomplete="off"></label><button class="pg sm dark" id="brnd">Au hasard</button></div>
+    <p class="sb" id="binfo">Chargement des éditions…</p><div id="blist"></div></div>`;
 }
-const cardImg = id => `/card-img/big/${id}.jpg`;
+const norm = s => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 export async function pageMount() {
-  const inp = document.getElementById('bset'), info = document.getElementById('binfo'), stage = document.getElementById('bstage'); if (!inp) return;
+  const inp = document.getElementById('bset'), info = document.getElementById('binfo'), stage = document.getElementById('bstage'), box = document.getElementById('blist'); if (!inp) return;
   let list = []; try { list = await setsList(); } catch (e) { info.textContent = 'Impossible de charger les éditions (connexion ?)'; return; }
-  document.getElementById('bsetl').innerHTML = list.map(s => `<option value="${esc(s.set_name)}">${esc(s.prefix)} · ${s.n} cartes</option>`).join('');
-  info.textContent = `${list.length} éditions réelles disponibles · 9 cartes par booster : 7 communes, 1 rare, 1 brillante.`;
+  // toutes les éditions, de la plus ancienne à la plus récente, rangées par année
+  const show = () => { const q = norm(inp.value.trim()); const L = q ? list.filter(s => norm(s.set_name).includes(q) || norm(s.prefix).includes(q)) : list;
+    info.textContent = `${L.length} édition${L.length > 1 ? 's' : ''}${q ? ' trouvée' + (L.length > 1 ? 's' : '') : ' · de la plus ancienne à la plus récente · 9 cartes par booster : 7 communes, 1 rare, 1 brillante'}`;
+    const by = {}; L.forEach(s => (by[(s.released || '').slice(0, 4) || '?'] ||= []).push(s));
+    box.innerHTML = Object.entries(by).map(([y, l]) => `<div class="lab bst-y">${y === '?' ? 'DATE INCONNUE' : y}</div><div class="bst-grid">${l.map(s => `<button class="pn bset" data-set="${esc(s.set_name)}"><img src="/card-img/small/${s.cover}.jpg" alt="" loading="lazy"><span class="grow"><span class="nm">${esc(s.set_name)}</span><span class="sb">${esc(s.prefix)} · ${s.n} cartes</span></span></button>`).join('')}</div>`).join('') || '<p class="sb">Aucune édition ne correspond.</p>'; };
+  inp.oninput = show; show();
   const open = async name => {
-    const s = list.find(x => x.set_name.toLowerCase() === (name || '').trim().toLowerCase()); if (!s) return toast('Choisis une édition dans la liste');
-    stage.innerHTML = `<div class="bpack" role="button" tabindex="0" aria-label="Ouvrir le booster ${esc(s.set_name)}"><i class="bp-foil"></i><span class="bp-top"></span><span class="bp-lab">${esc(s.prefix)}</span><span class="bp-nm">${esc(s.set_name)}</span><span class="bp-hint">Touche pour ouvrir</span></div>`;
+    const s = list.find(x => x.set_name === name); if (!s) return;
+    stage.hidden = false; stage.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    stage.innerHTML = `<div class="bpack" role="button" tabindex="0" aria-label="Ouvrir le booster ${esc(s.set_name)}"><i class="bp-foil"></i><span class="bp-top"></span><img class="bp-art" src="/card-img/big/${s.cover}.jpg" alt=""><span class="bp-lab">${esc(s.prefix)}</span><span class="bp-nm">${esc(s.set_name)}</span><span class="bp-hint">Touche pour ouvrir</span></div>`;
     let rows; try { rows = await (await api()).cards(s.set_name); } catch (e) { return toast('Impossible de charger les cartes'); }
     const pack = makePack(rows); ensure(pack.map(c => c.id)).catch(() => {});
     const el = stage.querySelector('.bpack');
     const go = () => { el.onclick = null; el.classList.add('torn'); setTimeout(() => reveal(stage, pack, s.set_name), matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 650); };
     el.onclick = go; el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') go(); };
   };
-  document.getElementById('bgo').onclick = () => open(inp.value);
-  document.getElementById('brnd').onclick = () => { const s = pick(list); inp.value = s.set_name; open(s.set_name); };
+  box.onclick = e => { const b = e.target.closest('[data-set]'); if (b) open(b.dataset.set); };
+  document.getElementById('brnd').onclick = () => open(pick(list).set_name);
+  stage.addEventListener('click', e => { if (e.target.id === 'bagain') { const n = stage.dataset.set; if (n) open(n); } });
+}
+// carte en grand (avec sa finition) : toucher une carte déjà retournée
+function zoom(c) {
+  const ov = document.createElement('div'); ov.className = 'bzoom'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', cname(c.id));
+  ov.innerHTML = `<div class="bz-card fin-${FIN(c.r) || 'n'}"><img src="${cardImg(c.id)}" alt=""></div><div class="bz-t"><b>${esc(cname(c.id))}</b><span>${esc(rfr(c.r))}</span></div><button class="pg md dark bz-x">Fermer</button>`;
+  document.body.appendChild(ov); const close = () => ov.remove(); ov.onclick = e => { if (e.target === ov || e.target.closest('.bz-x')) close(); };
 }
 function reveal(stage, pack, set) {
   stage.innerHTML = `<div class="brow">${pack.map((c, i) => `<button class="bcard" data-i="${i}" style="--i:${i}" aria-label="Retourner la carte ${i + 1}"><span class="bc-in"><span class="bc-back"></span><span class="bc-face fin-${FIN(c.r) || 'n'}"><img src="${cardImg(c.id)}" alt="" decoding="async"></span></span></button>`).join('')}</div>
     <div class="bres" hidden><p class="sb center" id="bsum"></p><div class="row" style="gap:8px;justify-content:center"><button class="pg md" id="badd">Ajouter à ma collection</button><button class="pg md dark" id="bagain">Ouvrir un autre</button></div></div>`;
-  let n = 0; const flip = b => { if (b.classList.contains('up')) return; b.classList.add('up'); const c = pack[+b.dataset.i]; b.setAttribute('aria-label', `${cname(c.id)} · ${rfr(c.r)}`); if (FIN(c.r) && FIN(c.r) !== 'r') b.classList.add('shine'); import('./audio.js').then(a => a.play(FIN(c.r) ? 'card_flip_up' : 'card_move')).catch(() => {});
+  stage.dataset.set = set;
+  let n = 0; const flip = b => { if (b.classList.contains('up')) return zoom(pack[+b.dataset.i]); b.classList.add('up'); const c = pack[+b.dataset.i]; b.setAttribute('aria-label', `${cname(c.id)} · ${rfr(c.r)}`); if (FIN(c.r) && FIN(c.r) !== 'r') b.classList.add('shine'); import('./audio.js').then(a => a.play(FIN(c.r) ? 'card_flip_up' : 'card_move')).catch(() => {});
     if (++n === pack.length) { const best = pack.filter(c => FIN(c.r) && FIN(c.r) !== 'r'); stage.querySelector('#bsum').textContent = best.length ? 'Brillantes : ' + best.map(c => `${cname(c.id)} (${rfr(c.r)})`).join(', ') : 'Pas de carte brillante cette fois.'; stage.querySelector('.bres').hidden = false; } };
   stage.querySelectorAll('.bcard').forEach(b => b.onclick = () => flip(b));
   stage.querySelector('.brow').insertAdjacentHTML('afterend', '<p class="sb center bflipall"><button class="lnk" id="ball">Tout retourner</button></p>');
   stage.querySelector('#ball').onclick = () => stage.querySelectorAll('.bcard:not(.up)').forEach((b, i) => setTimeout(() => flip(b), i * 160));
-  stage.addEventListener('click', e => { if (e.target.id === 'badd') { addToCollection(pack, set); e.target.disabled = true; e.target.textContent = 'Ajouté ✓'; toast('9 cartes ajoutées à ta collection'); } if (e.target.id === 'bagain') document.getElementById('bgo').click(); });
+  stage.querySelector('#badd').onclick = e => { addToCollection(pack, set); e.target.disabled = true; e.target.textContent = 'Ajouté ✓'; toast('9 cartes ajoutées à ta collection'); };
+  stage.querySelector('.bres').insertAdjacentHTML('beforeend', '<p class="sb center" style="margin-top:6px">Touche une carte retournée pour la voir en grand.</p>');
 }

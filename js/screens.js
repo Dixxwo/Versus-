@@ -4,6 +4,8 @@ import { sound } from './fx.js';
 import { prefs, setPref, resetPrefs, play, playMusic } from './audio.js';
 import { CATS } from './audio-map.js';
 import { search, ensure, img, cname, typeLine, attrFr, isExtra, kind, KIND_FR, BAN_FR, maxCopies } from './cards.js';
+import { avatar0 } from './ui.js';
+import * as COS from './cosmetics.js';
 import { ICON, cols, hdr, sec, nav, seg, avatar, medal, toneOf, PORTRAITS, EMBLEMS, emblemSvg, RINGS, curVer, deckCounts, allIds, needs, missing, deckIssues, diff, changesTxt, coverOf, vcard, mcard, deckCardHtml, mstats, streak, bestStreak, deckById, heat, zoneCount, banIssues, repaint } from './ui.js';
 
 export const R = {}; // route -> {html, mount}
@@ -72,10 +74,7 @@ R.account = {
 // signes inventés pour Versus, tracés dans une case de 20 × 20
 const GLYPH = ['M10 2v16M4 8h12M10 2a3 3 0 1 0 .1 0', 'M2 10q8-8 16 0q-8 8-16 0M10 7.5a2.5 2.5 0 1 0 .1 0M10 15v4', 'M10 2l8 15H2zM10 8v5', 'M2 6q4-4 8 0t8 0M2 12q4-4 8 0t8 0M2 18q4-4 8 0t8 0', 'M10 6a4 4 0 1 0 .1 0M10 0v3M10 17v3M0 10h3M17 10h3', 'M4 18V6l6-4l6 4v12M10 8v10', 'M3 4h14M5 4v14M15 4v14M5 11h10', 'M10 2q8 5 0 9q-8 4 0 8M3 11h14'];
 const around = (n, f) => Array.from({ length: n }, (_, i) => f(i, i * 360 / n)).join('');
-const SEAL_OUT = `<svg class="s-out" viewBox="-200 -200 400 400"><circle r="196"/><circle r="190" class="w"/><circle r="150" class="w"/><circle r="145"/>${around(72, (i, a) => `<path transform="rotate(${a})" d="M0-190v${i % 6 ? 5 : 11}"/>`)}${around(24, (i, a) => `<path class="g" transform="rotate(${a}) translate(-10 -181)" d="${GLYPH[i * 5 % 8]}"/>`)}</svg>`;
-const SEAL_IN = `<svg class="s-in" viewBox="-200 -200 400 400"><circle r="136"/><circle r="131"/><path class="w" d="M0-131L113 65.500H-113ZM0 131L113-65.500H-113Z"/>${around(12, (i, a) => `<path transform="rotate(${a})" d="M0-131l5-9l-5-9l-5 9z"/>`)}<circle r="64" class="w"/><circle r="59"/></svg>`;
-const PILLAR = `<svg viewBox="0 0 60 400" preserveAspectRatio="xMidYMid slice"><path d="M8 0v400M52 0v400M13 0v400M47 0v400"/>${Array.from({ length: 12 }, (_, i) => `<path class="g" transform="translate(18 ${8 + i * 33}) scale(1.2)" d="${GLYPH[(i * 3 + 1) % 8]}"/><path d="M13 ${i * 33}h34"/>`).join('')}</svg>`;
-const sanctum = () => `<div class="sanct" aria-hidden="true"><i class="s-floor"></i><i class="s-rays"></i><div class="s-seal">${SEAL_OUT}${SEAL_IN}</div>${[1, 2, 3, 4, 5, 6].map(i => `<i class="s-card c${i}"></i>`).join('')}<div class="s-pil l">${PILLAR}</div><div class="s-pil r">${PILLAR}</div><i class="s-mist"></i></div>`;
+const sanctum = () => `<div class="sanct" aria-hidden="true"><i class="s-room"></i><i class="s-rays"></i><div class="s-seal"><i class="s-disc o"></i><i class="s-disc i"></i><i class="s-lit"></i></div>${[1, 2, 3, 4, 5, 6].map(i => `<i class="s-card c${i}"></i>`).join('')}<i class="s-vig"></i><i class="s-mist"></i></div>`;
 const orn = '<i class="orn" aria-hidden="true"></i>';
 
 /* ---------- 4. Hub ---------- */
@@ -94,7 +93,7 @@ R.enter = {
     ${D.length ? `<div class="lab" style="margin-top:26px">TON DECK FÉTICHE</div><div style="margin-top:8px">${D.map(d => `<button class="chip ${fav && fav.id === d.id ? 'on' : ''}" data-act="deck" data-v="${d.id}">${esc(d.name)}</button>`).join('')}</div>`
       : '<p class="mut" style="margin-top:26px;font-size:13px">Crée un deck pour choisir ton deck fétiche.</p>'}
     <button class="pg enter-b" style="max-width:240px;margin:22px auto 0" data-act="go">Entrer</button>
-    <p class="sb" style="margin-top:14px">${P().introDone ? 'Tu peux masquer cet écran dans ton profil.' : 'Cet écran ne s’affichera plus ensuite. Tu pourras tout changer dans ton profil.'}</p></div>`; },
+    <p class="sb" style="margin-top:14px">${P().introDone ? 'Tu peux masquer cet écran dans les réglages.' : 'Cet écran ne s’affichera plus ensuite. Tu pourras le changer dans les réglages.'}</p></div>`; },
   act: {
     deck: (e, b) => { P().favDeck = b.dataset.v; save(); render(); },
     card: () => pickFavCard(),
@@ -800,26 +799,25 @@ function teamSheet(key) {
     + '</div><div>' + sec('Derniers duels') + `<div class="pn list">${r.ms.slice(0, 6).map(matchRow).join('')}</div></div></div>`);
 }
 
+R.cosmetiques = {
+  nav: 'home',
+  html: () => COS.pageHtml(hdr, avatar0(null, 64)),
+  mount: () => COS.pageMount(render)
+};
+
 R.profile = {
   nav: 'home',
-  mount: () => { const id = Number(favCardId(favDeck())); if (id && !S.cards.has(id)) ensure([id]).then(() => S.cards.has(id) && location.hash === '#/profile' && render()); },
-  html: () => { const st = mstats(S.data.matches); const fav = favDeck(); return hdr('Mon profil', 'SUR CE TÉLÉPHONE', 'back', `<a href="#/settings" class="ib gear" aria-label="Réglages">${ICON.gear}</a>`) + cols('prof', `<div class="center enter"><a href="#/avatar" style="display:inline-block">${avatar(null, 112)}</a><div class="gt" style="font-size:28px;margin-top:12px">${esc(pseudo())}</div>
-    <div class="sb">membre depuis ${new Date(S.data.created).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}</div>
-    <button class="lnk" data-act="ps">Modifier le pseudo</button> · <a class="lnk" href="#/avatar">Changer d’avatar</a></div>
-    <div class="kpis" style="margin-top:12px"><div class="kpi"><b class="num">${st.n}</b><span>Duels</span></div><div class="vsep"></div><div class="kpi"><b class="num">${st.rate} %</b><span>Victoires</span></div><div class="vsep"></div><div class="kpi"><b class="num">${streak(S.data.matches)}</b><span>Série</span></div><div class="vsep"></div><div class="kpi"><b class="num">${S.data.decks.length}</b><span>Decks</span></div></div>
-    <a href="#/palmares" class="pn row-p palbtn enter"><span class="pal-ic">🏆</span><span class="grow"><span class="nm" style="display:block">Palmarès</span><span class="sb" style="display:block">Bilan en 1 contre 1, en 2 contre 2 et par équipe</span></span><span class="pg sm">Voir</span></a>
-    <button class="pn row-p palbtn enter" data-act="cos" style="width:100%;text-align:left"><span class="pal-ic">✨</span><span class="grow"><span class="nm" style="display:block">Mes cosmétiques</span><span class="sb" style="display:block">Anneaux, sleeves, effets et flèches</span></span><span class="pg sm">Voir</span></button>`, `${sec('Deck et carte fétiches')}<div class="pn row-p"><img src="${favCardId(fav) ? img(favCardId(fav)) : 'img/fire.webp'}" alt="" style="width:40px;height:56px;object-fit:cover;border-radius:3px"><div class="grow"><div class="nm">${fav ? esc(fav.name) : 'Aucun deck'}</div><div class="sb ell">${esc(S.cards.get(Number(favCardId(fav)))?.name || '')}</div></div><button class="pg sm dark" data-act="fcard">Carte</button></div>
-    ${S.data.decks.filter(d => !d.archived).length > 1 ? `<div style="margin:8px 0 4px">${S.data.decks.filter(d => !d.archived).map(d => `<button class="chip ${fav && fav.id === d.id ? 'on' : ''}" data-act="fdeck" data-v="${d.id}">${esc(d.name)}</button>`).join('')}</div>` : ''}
-    <button class="pn row-p" data-act="intro" style="margin-top:8px;width:100%;text-align:left"><div class="grow"><div class="nm" style="font-size:14px">Écran « C’est l’heure du duel »</div><div class="sb">Afficher à chaque entrée dans Yu-Gi-Oh!</div></div><span class="chk ${P().showIntro ? 'on' : ''}">${P().showIntro ? '✓' : ''}</span></button>
-
+  html: () => { const st = mstats(S.data.matches);
+    return hdr('Mon profil', 'SUR CE TÉLÉPHONE', 'back', `<a href="#/settings" class="ib gear" aria-label="Réglages">${ICON.gear}</a>`) + cols('prof', `<div class="pn pid enter">
+      <a href="#/avatar" class="pid-av" aria-label="Changer d’avatar">${avatar(null, 88)}</a>
+      <div class="gt pid-nm ell">${esc(pseudo())}</div><div class="sb">Duelliste depuis ${new Date(S.data.created).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}</div>
+      <div class="row pid-act"><button class="chip" data-act="ps">Modifier le pseudo</button><a class="chip" href="#/avatar">Changer d’avatar</a></div>
+      <div class="kpis pid-k"><div class="kpi"><b class="num">${st.n}</b><span>Duels</span></div><div class="vsep"></div><div class="kpi"><b class="num">${st.rate} %</b><span>Victoires</span></div><div class="vsep"></div><div class="kpi"><b class="num">${streak(S.data.matches)}</b><span>Série</span></div><div class="vsep"></div><div class="kpi"><b class="num">${S.data.decks.length}</b><span>Decks</span></div></div></div>`,
+    `<a href="#/cosmetiques" class="pn pcos enter"><span class="pcos-gl" aria-hidden="true"></span><span class="pcos-sl" aria-hidden="true"></span><span class="grow"><span class="lab" style="color:var(--gold2)">COLLECTION</span><span class="gt pcos-t">Mes cosmétiques</span><span class="sb">${COS.summary()}</span></span><span class="pg sm">Ouvrir</span></a>
     ${sec('Social')}<div class="list duo-l">${[['#/compte', 'Mon compte en ligne', 'Pseudo et mot de passe, sans e-mail', 'C'], ['#/amis', 'Mes amis', 'Ajoute tes amis par pseudo', 'A'], ['#/salle', 'Salle de duel', 'Duel en direct, 1 contre 1 ou 2 contre 2', 'S']].map(([h, t, s, l], i) => `<a class="pn row-p" href="${h}">${medal(l, 32, i + 1)}<div class="grow"><div class="nm" style="font-size:14px">${t}</div><div class="sb">${s}</div></div><span class="chev2">›</span></a>`).join('')}<a class="pn row-p" href="#/equipes">${medal('E', 32, 0)}<div class="grow"><div class="nm" style="font-size:14px">Mes équipes</div><div class="sb">Ton duo pour les 2 contre 2, invitations</div></div><span class="chev2">›</span></a></div>`); },
   act: {
     ps: () => { const el = sheet(`<div class="gt h2 center" style="margin-bottom:12px">Ton pseudo</div><input class="inp" id="np" maxlength="20" value="${esc(S.data.profile.pseudo)}"><div class="sp"></div><button class="pg" id="ok">Enregistrer</button>`); el.querySelector('#ok').onclick = () => { const v = el.querySelector('#np').value.trim(); if (v.length < 3) return toast('3 caractères minimum'); S.data.profile.pseudo = v; save(); closeSheet(); render(); }; },
     soon: () => toast('Les comptes en ligne arrivent dans la prochaine version'),
-    fcard: () => pickFavCard(),
-    fdeck: (e, b) => { P().favDeck = b.dataset.v; save(); render(); },
-    intro: () => { P().showIntro = !P().showIntro; save(); render(); },
-    cos: () => import('./cosmetics.js').then(m => m.openCosmetics())
   }
 };
 
@@ -858,7 +856,7 @@ function hideBox() {
     <div class="hide-list">${D.map(d => `<div class="row hide-it"><span class="grow nm ell">${esc(d.name)}</span>${tg(d.id, d.hidden, 'Masquer le deck ' + d.name)}</div>`).join('')}</div>` : '<p class="sb">Tu n’as pas encore de deck.</p>'}</div>`;
 }
 R.settings = {
-  html: () => hdr('Réglages') + cols('even', `<a class="pn form arow" href="#/audio" style="padding:16px 20px;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;text-decoration:none;color:inherit"><div><div class="gt h3">🔊 Paramètres audio</div><div class="sb">${prefs().on.master ? 'Son activé' : 'Son coupé'} · musique, bruitages, volumes</div></div><span class="gt" aria-hidden="true">›</span></a><div class="pn form" style="padding:20px"><div class="gt h3">Sauvegarde</div><p class="sb">Tes données sont sur ce téléphone. Exporte une sauvegarde de temps en temps (fichier à garder dans tes fichiers ou ton cloud).</p>
+  html: () => hdr('Réglages') + cols('even', `<a class="pn form arow" href="#/audio" style="padding:16px 20px;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;text-decoration:none;color:inherit"><div><div class="gt h3">🔊 Paramètres audio</div><div class="sb">${prefs().on.master ? 'Son activé' : 'Son coupé'} · musique, bruitages, volumes</div></div><span class="gt" aria-hidden="true">›</span></a><button class="pn row-p" data-act="intro" style="width:100%;text-align:left;margin-bottom:14px"><div class="grow"><div class="nm" style="font-size:14px">Écran « C’est l’heure du duel »</div><div class="sb">Afficher à chaque entrée dans Yu-Gi-Oh!</div></div><span class="chk ${P().showIntro ? 'on' : ''}">${P().showIntro ? '✓' : ''}</span></button><div class="pn form" style="padding:20px"><div class="gt h3">Sauvegarde</div><p class="sb">Tes données sont sur ce téléphone. Exporte une sauvegarde de temps en temps (fichier à garder dans tes fichiers ou ton cloud).</p>
       <div class="col"><button class="pg md" data-act="exp">Exporter une sauvegarde</button><label class="pg dark md" style="cursor:pointer">Importer une sauvegarde<input type="file" accept=".json,application/json" id="imp" class="sr"></label></div></div>`, `${hideBox()}
     <div class="sp"></div><div class="pn"><div class="gt h3">À propos</div><p class="sb">Versus 1.0 · données de cartes : YGOPRODeck (noms français non officiels). Appli non affiliée à Konami.</p>
       <p class="sb">${S.data.decks.length} decks · ${S.data.matches.length} matchs · ${Object.keys(S.data.collection).length} cartes en collection</p></div>
@@ -870,6 +868,7 @@ R.settings = {
       S.data = Object.assign(S.data, d); save(); toast('Sauvegarde importée'); render(); } catch (err) { toast('Fichier de sauvegarde invalide'); }
   }),
   act: {
+    intro: () => { P().showIntro = !P().showIntro; save(); render(); },
     hide: (e, b) => { const all = b.dataset.v === '*'; const D = S.data.decks.filter(d => !d.archived); if (all) { const on = !D.every(d => d.hidden); D.forEach(d => { d.hidden = on; }); } else { const d = S.data.decks.find(x => x.id === b.dataset.v); if (d) d.hidden = !d.hidden; }
       save(); document.querySelectorAll('[data-act=hide]').forEach(t => { const d = S.data.decks.find(x => x.id === t.dataset.v); const on = t.dataset.v === '*' ? D.length && D.every(x => x.hidden) : !!d?.hidden; t.classList.toggle('on', !!on); t.setAttribute('aria-checked', !!on); });
       const n = D.filter(d => d.hidden).length; const s2 = document.getElementById('hidn'); if (s2) s2.textContent = n ? n + ' masqué' + (n > 1 ? 's' : '') : 'aucun masqué';

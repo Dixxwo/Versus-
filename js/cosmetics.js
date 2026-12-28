@@ -1,5 +1,5 @@
 // Cosmétiques : catalogue, ce qui est débloqué, et l'accès « tout débloqué » donné par le compte créateur (vérifié par le serveur).
-import { S, esc, save, toast, sheet } from './core.js';
+import { S, esc, save, toast } from './core.js';
 import { PUZZLES } from './sim/puzzles.js';
 
 export const KINDS = [['ring', 'Anneaux d’avatar'], ['sleeve', 'Sleeves'], ['card', 'Effets sur les cartes'], ['arrow', 'Flèches d’attaque']];
@@ -58,25 +58,39 @@ async function api() { const o = await import('./online.js'); return (await o.wh
 export async function refreshAccess() { try { const a = await api(); if (a) { C().access = await a.cosMe(); save(); } } catch (e) {} return C().access; }
 
 const tg = (act, v, on, lab) => `<button class="tgl ${on ? 'on' : ''}" data-cos="${act}" data-v="${esc(v)}" role="switch" aria-checked="${!!on}" aria-label="${esc(lab)}"><i></i></button>`;
-function grid() {
-  return KINDS.map(([k, lab]) => `<div class="lab" style="margin:14px 0 6px">${lab.toUpperCase()}</div><div class="cos-g">${CATALOG.filter(x => x.kind === k).map(x => { const o = owned(x.id), on = C().equipped[k] === x.id && o;
-    return `<button class="pn cos-i ${o ? '' : 'lock'} ${on ? 'on' : ''}" data-cos="eq" data-v="${x.id}" ${o ? '' : 'aria-disabled="true"'}><span class="nm">${esc(x.name)}</span><span class="sb">${o ? (on ? 'Équipé' : 'Débloqué') : '🔒 ' + esc(x.how) + (progress(x.id)[1] > 1 ? ` · ${progress(x.id).join('/')}` : '')}</span><span class="r r${x.rare}">${RARE[x.rare]}</span></button>`; }).join('')}</div>`).join('');
+export const summary = () => { const n = CATALOG.filter(x => owned(x.id)).length, e = Object.keys(myCos()).length; return `${n} sur ${CATALOG.length} débloqués · ${e} équipé${e > 1 ? 's' : ''}`; };
+// aperçu de chaque objet, dessiné en vrai (effets en direct)
+const SAMPLE = 46986414; // carte d'exemple pour les effets
+function preview(x, av) {
+  if (x.kind === 'ring') return `<span class="avw" data-cfx="${x.id}" style="width:64px;height:64px">${av}</span>`;
+  if (x.kind === 'sleeve') return `<img class="cos-sl" src="img/cos/${x.id}.webp" alt="">`;
+  if (x.kind === 'card') return `<span class="cos-cd" data-cfx="${x.id}"><img src="/card-img/small/${SAMPLE}.jpg" alt="" loading="lazy"></span>`;
+  return `<span class="cos-ar" data-cfx="${x.id}"></span>`;
 }
-export async function openCosmetics() {
-  checkQuests(); const a = await refreshAccess(); let friends = [];
+export function pageHtml(hdr, av) {
+  checkQuests();
+  const head = `<div class="cos-top" id="cosadm"></div><div class="pn row-p cos-opt"><div class="grow"><div class="nm" style="font-size:14px">Voir les cosmétiques des autres joueurs</div><div class="sb">Anneaux, sleeves, effets et flèches de tes amis</div></div>${tg('oth', '', !C().hideOthers, 'Voir les cosmétiques des autres')}</div>`;
+  return hdr('Mes cosmétiques', summary().toUpperCase()) + `<div class="cospage">${head}${KINDS.map(([k, lab]) => `<div class="lab cos-h">${lab.toUpperCase()}</div><div class="cos-grid">${CATALOG.filter(x => x.kind === k).map(x => { const o = owned(x.id), on = C().equipped[k] === x.id && o, [p, q] = progress(x.id);
+    return `<div class="pn cos-c ${o ? '' : 'lock'} ${on ? 'on' : ''}"><div class="cos-pv">${preview(x, av)}${o ? '' : '<span class="cos-lk" aria-hidden="true">🔒</span>'}</div><div class="cos-b"><span class="r r${x.rare}">${RARE[x.rare]}</span><span class="nm">${esc(x.name)}</span><span class="sb">${o ? (on ? 'Équipé' : 'Débloqué') : esc(x.how) + (q > 1 ? ` · ${p}/${q}` : '')}</span></div>${o ? `<button class="pg sm ${on ? 'dark' : ''}" data-cos="eq" data-v="${x.id}">${on ? 'Désactiver' : 'Activer'}</button>` : ''}</div>`; }).join('')}</div>`).join('')}</div>`;
+}
+async function fillAdmin() {
+  const box = document.getElementById('cosadm'); if (!box) return; const a = await refreshAccess(); let friends = [];
   if (a?.admin) { try { friends = await (await api()).cosGrants(); } catch (e) {} }
-  const n = CATALOG.filter(x => owned(x.id)).length;
-  const head = a?.admin ? `<div class="pn row-p"><div class="grow"><div class="nm" style="font-size:14px">Tout débloquer (créateur)</div><div class="sb">Coupe-le pour débloquer les cosmétiques comme tout le monde</div></div>${tg('all', '', a.enabled, 'Tout débloquer')}</div>
-      <div class="lab" style="margin:14px 0 6px">DONNER L’ACCÈS À MES AMIS</div>${friends.length ? friends.map(f => `<div class="pn row-p"><div class="grow nm" style="font-size:14px">${esc(f.pseudo)}</div>${tg('fr', f.id, f.granted, 'Accès pour ' + f.pseudo)}</div>`).join('') : '<p class="sb">Aucun ami pour l’instant.</p>'}`
+  if (!document.body.contains(box)) return;
+  box.innerHTML = a?.admin ? `<div class="pn row-p"><div class="grow"><div class="nm" style="font-size:14px">Tout débloquer (créateur)</div><div class="sb">Coupe-le pour débloquer les cosmétiques comme tout le monde</div></div>${tg('all', '', a.enabled, 'Tout débloquer')}</div>
+      <div class="lab cos-h">DONNER L’ACCÈS À MES AMIS</div><div class="cos-fr">${friends.length ? friends.map(f => `<div class="pn row-p"><div class="grow nm" style="font-size:14px">${esc(f.pseudo)}</div>${tg('fr', f.id, f.granted, 'Accès pour ' + f.pseudo)}</div>`).join('') : '<p class="sb">Aucun ami pour l’instant.</p>'}</div>`
     : a?.granted ? `<div class="pn row-p"><div class="grow"><div class="nm" style="font-size:14px">Tout débloqué (accès offert)</div><div class="sb">Coupe-le pour les débloquer toi-même</div></div>${tg('all', '', a.enabled, 'Tout débloqué')}</div>` : '';
-  const el = sheet(`<div class="gt h2 center">Mes cosmétiques</div><p class="sb center" style="margin:2px 0 12px">${n} sur ${CATALOG.length} débloqués</p><div style="max-height:62dvh;overflow:auto">${head}<div class="pn row-p" style="margin-top:8px"><div class="grow"><div class="nm" style="font-size:14px">Voir les cosmétiques des autres joueurs</div><div class="sb">Anneaux, sleeves, effets et flèches de tes amis</div></div>${tg('oth', '', !C().hideOthers, 'Voir les cosmétiques des autres')}</div>${grid()}</div>`);
-  el.onclick = async e => { const b = e.target.closest('[data-cos]'); if (!b) return; const { cos } = b.dataset, v = b.dataset.v;
-    if (cos === 'eq') { const it = CATALOG.find(x => x.id === v); if (!owned(v)) return toast(it.how); const eq = C().equipped; eq[it.kind] = eq[it.kind] === v ? null : v; save(); share(); return openCosmetics(); }
-    if (cos === 'oth') { C().hideOthers = !C().hideOthers; save(); return openCosmetics(); }
+}
+export function pageMount(rerender) {
+  fillAdmin();
+  const root = document.querySelector('.cospage'); if (!root) return;
+  root.onclick = async e => { const b = e.target.closest('[data-cos]'); if (!b) return; const { cos } = b.dataset, v = b.dataset.v;
+    if (cos === 'eq') { const it = CATALOG.find(x => x.id === v); if (!owned(v)) return toast(it.how); const eq = C().equipped; eq[it.kind] = eq[it.kind] === v ? null : v; save(); share(); return rerender(); }
+    if (cos === 'oth') { C().hideOthers = !C().hideOthers; save(); return rerender(); }
     const on = !b.classList.contains('on'); b.disabled = true;
     try { const o = await api(); if (!o) return toast('Connecte-toi d’abord à ton compte en ligne');
       if (cos === 'all') await o.cosSetEnabled(on); else await o.cosGrant(v, on);
       if (cos === 'all') { await refreshAccess(); share(); }
-      toast(cos === 'all' ? (on ? 'Tout est débloqué' : 'Cosmétiques à débloquer') : (on ? 'Accès donné' : 'Accès retiré')); openCosmetics();
+      toast(cos === 'all' ? (on ? 'Tout est débloqué' : 'Cosmétiques à débloquer') : (on ? 'Accès donné' : 'Accès retiré')); rerender();
     } catch (err) { toast('Impossible pour le moment'); b.disabled = false; } };
 }

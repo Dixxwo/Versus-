@@ -2020,9 +2020,9 @@ body:has(#mdask:not(.min)) #sim [data-g=reopen]{display:none}
 /* cosmétiques : anneau autour de l'avatar, calque des effets du duel, flèche */
 .avw{position:relative;display:inline-block;flex:none;vertical-align:middle}
 .avw>.av{width:100%!important;height:100%!important}
-.avw>.cfx{position:absolute;inset:-30%;width:160%;height:160%;pointer-events:none;z-index:1}
-.avw>img.cfx{inset:-44%;width:188%;height:188%;filter:drop-shadow(0 0 5px rgba(90,220,110,.35))}
-.avw>span.cfx{inset:-22%;width:144%;height:144%}
+.avw>.cfx{position:absolute;inset:-12%;width:124%;height:124%;pointer-events:none;z-index:1}
+.avw>img.cfx{inset:-17.5%;width:135%;height:135%;filter:drop-shadow(0 0 5px rgba(90,220,110,.35))}
+.avw>span.cfx{inset:-9.75%;width:119.5%;height:119.5%}
 .cfx-runes{width:100%;height:100%;display:block;animation:cfxspin 14s linear infinite reverse}
 .cfx-runes text{font-family:Cinzel,serif;fill:#f3d58a;font-size:9px;filter:drop-shadow(0 0 3px #ffcc66)}
 @keyframes cfxspin{to{transform:rotate(360deg)}}
@@ -2032,3 +2032,48 @@ body:has(#mdask:not(.min)) #sim [data-g=reopen]{display:none}
 /* sleeves : dos des cartes de chaque joueur (moi = m, adversaire en ligne = o) */
 #sim.svm [data-sv=m].down,#sim.svm .ohand i[data-sv=m]{background:var(--sv-m) center/100% 100% no-repeat;border-color:rgba(0,0,0,.6)}
 #sim.svo [data-sv=o].down,#sim.svo .ohand i[data-sv=o]{background:var(--sv-o) center/100% 100% no-repeat;border-color:rgba(0,0,0,.6)}
+/* Accueil : salle intérieure d'une pyramide (rendu Blender) et sceau d'or en relief fixé au mur, qui tourne */
+.s-room{inset:0;background:#0b0704 url(img/salle-pyramide.webp) center 46%/cover no-repeat}
+.s-room::after{content:"";position:absolute;inset:0;background:radial-gradient(60% 70% at 50% 44%,transparent 30%,rgba(5,3,2,.55) 75%,rgba(3,2,1,.9))}
+.sanct .s-seal{opacity:.82;width:min(80vw,118dvh,820px);filter:drop-shadow(0 18px 26px rgba(0,0,0,.75)) drop-shadow(0 0 2px rgba(0,0,0,.9))}
+.sanct .s-seal::before{inset:6%;background:radial-gradient(circle,rgba(255,196,110,.22),transparent 68%)}
+.s-disc{position:absolute;inset:0;background:center/100% 100% no-repeat}
+.s-disc.o{background-image:url(img/sceau-out.webp);animation:sSpin 220s linear infinite}
+.s-disc.i{background-image:url(img/sceau-in.webp);animation:sSpin 150s linear infinite reverse}
+/* la lumière de la pièce reste fixe pendant que le sceau tourne : reflet en haut, ombre en bas */
+.s-lit{position:absolute;inset:0;border-radius:50%;background:radial-gradient(55% 45% at 50% 18%,rgba(255,226,170,.22),transparent 70%),radial-gradient(70% 55% at 50% 100%,rgba(0,0,0,.5),transparent 70%);mix-blend-mode:normal}
+.s-vig{inset:0;background:linear-gradient(180deg,rgba(0,0,0,.35),transparent 22%,transparent 72%,rgba(0,0,0,.55))}
+/* Profil : carte d'identité à gauche, cosmétiques et social à droite */
+.pid{display:flex;flex-direction:column;align-items:center;text-align:center;padding:22px 18px 16px;background:radial-gradient(80% 60% at 50% 0,rgba(240,207,127,.14),transparent 70%),linear-gradient(180deg,rgba(28,20,11,.95),rgba(10,7,4,.95))}
+.pid-av{display:inline-block;margin:6px 0 10px;border-radius:50%;box-shadow:0 0 0 1px rgba(240,207,127,.3),0 0 40px rgba(240,190,90,.22)}
+.pid-nm{font-size:28px;max-width:100%}
+.pid-act{gap:8px;justify-content:center;margin:10px 0 2px;flex-wrap:nowrap}.pid-act .chip{white-space:nowrap;margin:0}
+.pid-k{margin-top:12px;width:100%}
+.pn.pcos{position:relative;display:flex;align-items:center;gap:14px;padding:16px 18px;min-height:92px;overflow:hidden;text-decoration:none;color:inherit}
+.pcos .grow{display:flex;flex-direction:column;gap:2px;position:relative;z-index:1;min-width:0}
+.pcos-t{font-size:20px}
+.pcos-gl{position:absolute;right:-30px;top:-40px;width:200px;height:200px;border-radius:50%;background:radial-gradient(circle,rgba(255,170,60,.35),transparent 65%);pointer-events:none}
+.pcos-sl{display:block;flex:none;width:44px;aspect-ratio:59/86;border-radius:4px;background:url(img/cos/sl-pharaon.webp) center/cover;box-shadow:0 6px 14px rgba(0,0,0,.6),0 0 0 1px rgba(240,207,127,.4);transform:rotate(-8deg);position:relative;z-index:1}
+.pcos>.pg{position:relative;z-index:1;flex:none;width:auto;min-width:96px}
+@media (orientation:landscape) and (max-height:560px){.pid{padding:12px 12px 10px}.pid-nm{font-size:22px}.pid-av{margin:4px 0 6px}.pid-k{margin-top:8px}}
+/* Page des cosmétiques */
+.cospage{padding:0 4px 40px;width:100%;max-width:1200px;margin:0 auto;align-self:stretch;box-sizing:border-box}
+.cos-top .pn,.cos-opt{margin-bottom:8px}
+.cos-fr{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
+.cos-h{margin:18px 0 8px}
+.cos-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+.pn.cos-c{display:flex;flex-direction:column;gap:8px;padding:10px;text-align:left}
+.cos-c.on{box-shadow:0 0 0 2px var(--gold2,#f3d58a) inset,0 0 18px rgba(243,213,138,.25)}
+.cos-pv{position:relative;height:112px;display:flex;align-items:center;justify-content:center;border-radius:8px;background:radial-gradient(70% 70% at 50% 45%,rgba(255,255,255,.05),rgba(0,0,0,.35))}
+.cos-c.lock .cos-pv>*:not(.cos-lk){filter:saturate(.35) brightness(.55)}
+.cos-lk{position:absolute;right:6px;top:6px;font-size:14px}
+.cos-b{display:flex;flex-direction:column;gap:1px;min-width:0}.cos-b .nm{font-size:14px}.cos-b .sb{font-size:11.5px}
+.cos-b .r{font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;opacity:.85}.cos-b .r2{color:#8fd3ff}.cos-b .r3{color:#d6a8ff}.cos-b .r4{color:#ffd166}
+.cos-c .pg{align-self:stretch;margin-top:auto}
+.cos-sl{height:100px;aspect-ratio:59/86;border-radius:4px;box-shadow:0 6px 14px rgba(0,0,0,.6)}
+.cos-cd{position:relative;display:block;height:84px;aspect-ratio:59/86}
+.cos-cd>img:not(.cfx){width:100%;height:100%;object-fit:cover;border-radius:3px;display:block;background:#2a1d10}
+.cos-cd>canvas.cfx{position:absolute;left:50%;top:50%;width:161.3%;height:147%;transform:translate(-50%,-50%);pointer-events:none}
+.cos-cd>img.cfx{position:absolute;left:50%;top:50%;width:132.3%;height:123.5%;transform:translate(-50%,-50%);pointer-events:none}
+.cos-ar{position:relative;display:block;width:100%;height:100%}
+.cos-ar>.cfx{position:absolute;left:50%;top:50%;width:100%;aspect-ratio:2.3;height:auto;transform:translate(-50%,-50%)}

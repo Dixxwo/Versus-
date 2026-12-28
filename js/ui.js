@@ -33,7 +33,7 @@ export function avatar(av, size = 44) {
   const ring = (av ? othersCos(av) : myCos()).ring, h = avatar0(av, size);
   return ring ? `<span class="avw" data-cfx="${ring}" style="width:${size}px;height:${size}px">${h}</span>` : h;
 }
-function avatar0(av, size) {
+export function avatar0(av, size) {
   av = av || S.data.profile.avatar;
   const ring = RINGS[av.ring || 0];
   const st = `width:${size}px;height:${size}px;background:linear-gradient(145deg,#fff,${ring} 45%,#3a2a12)`;

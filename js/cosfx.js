@@ -13,7 +13,7 @@ float fbm(vec3 p){float f=0.,a=.5;for(int i=0;i<5;i++){f+=a*sn(p);p=p*2.03+vec3(
 float sdSeg(vec2 p,vec2 a,vec2 b){vec2 pa=p-a,ba=b-a;float h=clamp(dot(pa,ba)/dot(ba,ba),0.,1.);return length(pa-ba*h);}
 float sdBox(vec2 p,vec2 b,float r){vec2 q=abs(p)-b+r;return length(max(q,0.))+min(max(q.x,q.y),0.)-r;}
 vec3 fireRamp(float x){x=clamp(x,0.,1.4);vec3 c=mix(vec3(.25,.02,.0),vec3(.95,.22,.02),smoothstep(.05,.45,x));c=mix(c,vec3(1.,.62,.12),smoothstep(.4,.8,x));c=mix(c,vec3(1.,.93,.7),smoothstep(.85,1.3,x));return c*(.4+x);}
-void main(){vec2 p=v*asp;float d;vec3 q;float R=.74;
+void main(){vec2 p=v*asp;float d;vec3 q;float R=shape==0?.81:.74;
  if(shape==0){float r=length(p);float a=atan(p.y,p.x);d=r-R;q=vec3(cos(a),sin(a),0.);}
  else if(shape==1){d=sdBox(p,vec2(asp.x*.62,asp.y*.68),.05);q=vec3(p,0.);}
  else{ // flèche : arc de cercle + pointe
@@ -29,7 +29,7 @@ void main(){vec2 p=v*asp;float d;vec3 q;float R=.74;
   vec3 w=vec3(sn(fp*1.1+vec3(0.,0.,t*.2)),sn(fp*1.1+vec3(7.3,2.1,t*.15)),0.)*.55;
   float big=sn(fp+w)*.5+.5;float det=fbm(fp*3.1+w*2.)*.5+.5;
   float n=big*.72+det*.38;
-  float reach=shape==0?.24:.27; if(shape==2) reach=.3; if(shape==1) reach*=.7+.8*clamp(p.y/asp.y*.5+.6,0.,1.2);
+  float reach=shape==0?.15:.27; if(shape==2) reach=.3; if(shape==1) reach*=.7+.8*clamp(p.y/asp.y*.5+.6,0.,1.2);
   float h=max(d,0.);
   float f=clamp(n*1.6-.34-h/reach,0.,1.2)*smoothstep(-.045,-.008,d);
   float coal=exp(-pow((d+.012)/.02,2.))*(.25+.75*big*det);

@@ -436,7 +436,11 @@ function autoAnswer(m, events, acted) {
     // « si cette carte est envoyée au Cimetière » — te sont proposés.
     const oppActed = acted ?? events.some(e => (e.type === t.CHAINING || e.type === t.SUMMONING || e.type === t.SPSUMMONING || e.type === t.ATTACK) && (e.controller ?? e.card?.controller) === G.ai);
     const ev = [t.CHAINING, t.CHAINED, t.SUMMONING, t.SPSUMMONING, t.FLIPSUMMONING, t.ATTACK, t.MOVE, t.SET, t.CHAIN_SOLVED, t.DAMAGE, t.BATTLE].filter(x => x != null);
-    if (!oppActed && !events.some(e => ev.includes(e.type))) return { type: r.SELECT_CHAIN, index: null }; }
+    // le moteur dit aussi CE qui vient d'arriver (hint_timing) : la fenêtre des déclencheurs arrive souvent une étape après
+    // l'Invocation ou l'envoi au Cimetière, sans événement à elle. Seules les fenêtres de simple changement de phase passent seules.
+    const PHASE_ONLY = 0x1 | 0x2 | 0x4 | 0x8 | 0x10 | 0x20 | 0x1000000; // pioche, préparation, fin de Main, début/fin de combat, fin, Battle Phase
+    const happened = ((m.hint_timing || 0) | (m.hint_timing_other || 0)) & ~PHASE_ONLY;
+    if (!oppActed && !happened && !events.some(e => ev.includes(e.type))) return { type: r.SELECT_CHAIN, index: null }; }
   if (m.type === t.SORT_CARD || m.type === t.SORT_CHAIN) return { type: r.SORT_CARD, order: null };
   if (m.type === t.SELECT_PLACE) { const fp = freePlaces(m).filter(x => x.mine); if (m.count !== 1 || fp.length <= 1 || m.player !== G.me) return { type: r.SELECT_PLACE, places: freePlaces(m).slice(0, m.count).map(({ player, location, sequence }) => ({ player, location, sequence })) }; return null; }
   if (m.type === t.SELECT_DISFIELD) return { type: r.SELECT_DISFIELD, places: freePlaces(m, false).filter(x => !x.mine).concat(freePlaces(m)).slice(0, m.count).map(({ player, location, sequence }) => ({ player, location, sequence })) };
@@ -1448,4 +1452,4 @@ function coinShow(won, onChoose) {
 }
 
 // outils de test locaux (jamais actifs en ligne)
-if (/^(127\.0\.0\.1|localhost)$/.test(location.hostname)) { window.__sim = { record: () => gameRecord(), tagValid: (...a) => tagValid(...a), draw: () => draw(), fitHands: r => fitHands(r || document), finish: () => finish(), present: it => present(it), chainStep: st => chainStep(st), G: () => G, answer: r => answer(r), decide: (m) => decide('novice', m, G.duel, G.me), safe: m => safe(m), openAsk: m => openAsk(m), tagCheck: () => { const f = tagFrames(), bm = G.duel.side(G.me), bo = G.duel.side(G.ai); let ok = 0, bad = 0, hand = 0; for (const md of [0, 1]) for (const [b, t, du] of [[bm, G.me, md], [bo, G.ai, 1 - md]]) { const sd = tside(b, t, du, f); [...sd.m, ...sd.s].forEach(c => { if (c && c.code) { if (c.owner === sd.own) ok++; else bad++; } }); hand += sd.hand.length; } return { ok, bad, hand, all: bm.hand.length + bo.hand.length }; } }; }
+if (/^(127\.0\.0\.1|localhost)$/.test(location.hostname)) { window.__sim = { record: () => gameRecord(), autoAnswer: (...a) => autoAnswer(...a), tagValid: (...a) => tagValid(...a), draw: () => draw(), fitHands: r => fitHands(r || document), finish: () => finish(), present: it => present(it), chainStep: st => chainStep(st), G: () => G, answer: r => answer(r), decide: (m) => decide('novice', m, G.duel, G.me), safe: m => safe(m), openAsk: m => openAsk(m), tagCheck: () => { const f = tagFrames(), bm = G.duel.side(G.me), bo = G.duel.side(G.ai); let ok = 0, bad = 0, hand = 0; for (const md of [0, 1]) for (const [b, t, du] of [[bm, G.me, md], [bo, G.ai, 1 - md]]) { const sd = tside(b, t, du, f); [...sd.m, ...sd.s].forEach(c => { if (c && c.code) { if (c.owner === sd.own) ok++; else bad++; } }); hand += sd.hand.length; } return { ok, bad, hand, all: bm.hand.length + bo.hand.length }; } }; }

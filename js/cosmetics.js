@@ -62,7 +62,7 @@ export const summary = () => { const n = CATALOG.filter(x => owned(x.id)).length
 // aperçu de chaque objet, dessiné en vrai (effets en direct)
 const SAMPLE = 46986414; // carte d'exemple pour les effets
 function preview(x, av) {
-  if (x.kind === 'ring') return `<span class="avw" data-cfx="${x.id}" style="width:64px;height:64px">${av}</span>`;
+  if (x.kind === 'ring') return `<span class="avw" data-cfx="${x.id}">${av}</span>`;
   if (x.kind === 'sleeve') return `<img class="cos-sl" src="img/cos/${x.id}.webp" alt="">`;
   if (x.kind === 'card') return `<span class="cos-cd" data-cfx="${x.id}"><img src="/card-img/small/${SAMPLE}.jpg" alt="" loading="lazy"></span>`;
   return `<span class="cos-ar" data-cfx="${x.id}"></span>`;

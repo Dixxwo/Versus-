@@ -31,7 +31,7 @@ export function emblemSvg(key, size = 34) {
 }
 export function avatar(av, size = 44) {
   const ring = (av ? othersCos(av) : myCos()).ring, h = avatar0(av, size);
-  return ring ? `<span class="avw" data-cfx="${ring}" style="width:${size}px;height:${size}px">${h}</span>` : h;
+  return ring ? `<span class="avw" data-cfx="${ring}">${h}</span>` : h;
 }
 export function avatar0(av, size) {
   av = av || S.data.profile.avatar;

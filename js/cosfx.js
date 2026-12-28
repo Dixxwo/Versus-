@@ -100,7 +100,7 @@ function paint(ctx, s, w, h, x, y, dw, dh) {
   gl.uniform1f(U.t, (performance.now() - T0) / 1000 + 3); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   ctx.drawImage(cv0, 0, SZ - h, w, h, x, y, dw, dh);
 }
-const locals = new Set(), IMG = {}; let layer = null, lctx = null, raf = 0, last = 0;
+const locals = new Set(); let raf = 0, last = 0;
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const DPR = () => Math.min(2, devicePixelRatio || 1);
 function frame(now) {
@@ -109,27 +109,11 @@ function frame(now) {
   for (const t of locals) {
     if (!t.cv.isConnected) { locals.delete(t); continue; }
     const r = t.cv.getBoundingClientRect(); if (!r.width || r.bottom < 0 || r.top > innerHeight) continue;
-    const d = DPR(), w = Math.round(r.width * d), h = Math.round(r.height * d);
+    const d = DPR(), w = Math.round(t.cv.offsetWidth * d), h = Math.round(t.cv.offsetHeight * d); if (!w || !h) continue;
     if (t.cv.width !== w || t.cv.height !== h) { t.cv.width = w; t.cv.height = h; }
     const c = t.cv.getContext('2d'); c.clearRect(0, 0, w, h); paint(c, t.s, w, h, 0, 0, w, h);
   }
-  const fol = layer ? [...document.querySelectorAll('[data-cfx-f]')] : [];
-  if (layer) {
-    const d = DPR(), W = Math.round(innerWidth * d), H = Math.round(innerHeight * d);
-    if (layer.width !== W || layer.height !== H) { layer.width = W; layer.height = H; }
-    lctx.clearRect(0, 0, W, H);
-    for (const el of fol) {
-      const s = SPECS[el.dataset.cfxF]; if (!s) continue;
-      const r = el.getBoundingClientRect(); if (r.width < 4 || r.bottom < 0 || r.top > innerHeight || getComputedStyle(el).visibility === 'hidden' || el.closest('[hidden]')) continue;
-      if (s.img) { const im = IMG[s.img] ||= Object.assign(new Image(), { src: s.img }); if (!im.complete || !im.naturalWidth) continue;
-        const rot = r.width > r.height, cw = rot ? r.height : r.width, ch = rot ? r.width : r.height, iw = cw / .756, ih = ch / .81;  // cadre de lianes rendu autour d'une carte debout
-        lctx.save(); lctx.translate((r.left + r.width / 2) * d, (r.top + r.height / 2) * d); if (rot) lctx.rotate(Math.PI / 2); lctx.drawImage(im, -iw / 2 * d, -ih / 2 * d, iw * d, ih * d); lctx.restore(); continue; }
-      const bw = r.width / .62, bh = r.height / .68, x = r.left + r.width / 2 - bw / 2, y = r.top + r.height / 2 - bh / 2;
-      if (gl) paint(lctx, s.gl, Math.round(bw * d), Math.round(bh * d), x * d, y * d, bw * d, bh * d);
-    }
-    if (!fol.length) { layer.remove(); layer = null; }
-  }
-  if ((locals.size || layer) && !still()) kick();
+  if (locals.size && !still()) kick();
 }
 function kick(ms) { if (raf) return; raf = ms ? setTimeout(() => { raf = 0; kick(); }, ms) : requestAnimationFrame(frame); }
 
@@ -155,9 +139,16 @@ export function arrowFx(id, x1, y1, x2, y2, ms) {
   Object.assign(cv.style, { width: L + 'px', height: H + 'px', left: (x1 + x2) / 2 - L / 2 + 'px', top: (y1 + y2) / 2 - H / 2 + 'px', transform: `rotate(${Math.atan2(y2 - y1, x2 - x1)}rad)` });
   document.body.appendChild(cv); locals.add({ cv, s: s.gl }); kick(); setTimeout(() => cv.remove(), ms); return true;
 }
+// effet de carte en duel : dans la carte, derrière son image (z-index -1) ; les pastilles et les panneaux restent au-dessus
+function mountCard(el) {
+  if (el._cfx) return; el._cfx = 1; const s = SPECS[el.dataset.cfxF]; if (!s) return;
+  const box = document.createElement(s.img ? 'img' : 'canvas'); box.className = 'cfx-card' + (s.img ? ' im' : ''); box.setAttribute('aria-hidden', 'true');
+  if (s.img) { box.src = s.img; box.alt = ''; } el.prepend(box);
+  if (s.gl && init()) { locals.add({ cv: box, s: s.gl }); kick(); }
+}
 function scan(root) {
   if (root.nodeType !== 1) return;
   if (root.matches('[data-cfx]')) mount(root); root.querySelectorAll('[data-cfx]').forEach(mount);
-  if (!layer && (root.matches('[data-cfx-f]') || root.querySelector('[data-cfx-f]')) && (init() || true)) { layer = document.createElement('canvas'); layer.className = 'cfx-layer'; layer.setAttribute('aria-hidden', 'true'); lctx = layer.getContext('2d'); document.body.appendChild(layer); kick(); }
+  if (root.matches('[data-cfx-f]')) mountCard(root); root.querySelectorAll('[data-cfx-f]').forEach(mountCard);
 }
 export function start() { new MutationObserver(ms => { for (const m of ms) m.addedNodes.forEach(scan); }).observe(document.body, { childList: true, subtree: true }); scan(document.body); }

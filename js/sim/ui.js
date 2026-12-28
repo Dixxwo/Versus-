@@ -376,7 +376,7 @@ async function pump() {
   if (!G || G.busy) return; G.busy = true;
   try {
     for (let guard = 0; guard < 5000 && G && !G.done; guard++) {
-      let { events, ask } = G.duel.step();
+      let { events, ask } = G.duel.step(); track(events);
       const visible = logEv(events); const retry = events.some(e => e.type === T().RETRY);
       if (G.duel.ended) { draw(); await G.animP; if (!G) return; finish(); break; }
       if (!ask) { draw(); break; }
@@ -422,6 +422,25 @@ async function pump() {
       G.ask = ask; G.sel = []; draw(); openAsk(ask); break;
     }
   } finally { if (G) G.busy = false; }
+}
+// résumé de fin de duel : dégâts, Invocations, effets, meilleure carte (compté côté moteur, donc jamais chez un invité en ligne)
+function track(events) {
+  if (!G || G.mode === 'guest' || !events?.length) return; const t = T(); const st = G.st ||= { dmg: [0, 0], sum: [0, 0], act: [0, 0], best: {}, lp: [...G.duel.lp] }; // PV de départ : la première étape n'inflige aucun dégât
+  for (let e of events) {
+    if (e.type === t.SUMMONING || e.type === t.SPSUMMONING || e.type === t.FLIPSUMMONING) st.sum[e.controller & 1]++;
+    else if (e.type === t.CHAINING) st.act[e.controller & 1]++;
+    else if (e.type === t.ATTACK) { const c = G.duel.side(e.card.controller)?.m?.[e.card.sequence]; st.atk = c ? { code: c.code, p: e.card.controller } : null; }
+    else if (e.type === t.RECOVER) st.lp[e.player] += e.amount; else if (e.type === t.LPUPDATE) st.lp[e.player] = e.lp; else if (e.type === t.PAY_LPCOST) st.lp[e.player] = Math.max(0, st.lp[e.player] - e.amount);
+    else if (e.type === t.DAMAGE) { const by = 1 - e.player, real = Math.min(e.amount, st.lp[e.player]); st.lp[e.player] -= real; e = { ...e, amount: real }; st.dmg[by] += e.amount; if (st.atk && st.atk.p === by) { const k = by + ':' + st.atk.code; st.best[k] = (st.best[k] || 0) + e.amount; } }
+    else if (e.type === t.NEW_PHASE) st.atk = null;
+  }
+}
+function summaryHtml() {
+  const st = G.st; if (!st) return ''; const me = G.me, op = 1 - me; const n = v => v >= 999999 ? '∞' : v.toLocaleString('fr-FR');
+  const top = p => { const e = Object.entries(st.best).filter(([k]) => +k.split(':')[0] === p).sort((a, b) => b[1] - a[1])[0]; return e ? `${esc(nameOf(+e[0].split(':')[1]))} (${n(e[1])})` : '—'; };
+  const who = G.watch ? ['Ton deck', 'IA adverse'] : G.tag ? ['Ton équipe', 'Adversaires'] : ['Toi', G.mode === 'ai' ? 'IA' : esc(G.oppName || 'Adversaire')];
+  const row = (l, a, b) => `<tr><td>${l}</td><td>${a}</td><td>${b}</td></tr>`;
+  return `<table class="sim-sum"><tr><th></th><th>${who[0]}</th><th>${who[1]}</th></tr>${row('Dégâts infligés', n(st.dmg[me]), n(st.dmg[op]))}${row('Invocations', st.sum[me], st.sum[op])}${row('Effets activés', st.act[me], st.act[op])}${row('Meilleure carte', top(me), top(op))}</table>`;
 }
 // l'IA fait-elle une vraie action (invoquer, activer, attaquer…) ou passe-t-elle ?
 function aiActs(ask, a) {
@@ -1196,9 +1215,9 @@ function finish() {
   sfx(G.duel.winner == null || G.duel.winner > 1 ? 'draw_game' : win ? 'victory' : 'defeat');
   if (online && G.mode === 'host') api.updateRoom(G.roomId, { status: 'done' }).catch(() => {});
   if (!el) return;
-  const ov = document.createElement('div'); ov.className = 'sim-end ' + (win ? 'w' : 'l');
+  const ov = document.createElement('div'); ov.className = 'sim-end ' + (win ? 'w' : 'l'); const sumH = summaryHtml();
   ov.innerHTML = `<div class="sim-end-c"><div class="lab">${G.duel.turn} tours · ${esc(online ? 'contre ' + G.oppName : 'IA ' + LV[G.level])}</div><div class="gt" style="font-size:44px;margin:6px 0">${G.watch ? (win ? 'Ton deck gagne' : 'L’IA adverse gagne') : win ? 'Victoire !' : 'Défaite'}</div><div class="sb">${G.watch ? 'Duel IA contre IA, joué sans toi.' : win ? (online ? 'Bien joué, tu as battu ' + esc(G.oppName) + '.' : 'Bien joué, tu as battu l’ordinateur.') : (online ? esc(G.oppName) + ' a gagné cette fois.' : 'L’IA a gagné cette fois.')}${online ? ' Résultat ajouté à tes stats.' : ' Les duels contre l’IA ne comptent pas dans tes stats.'}</div><div class="col" style="margin-top:18px">${online ? '<button class="pg big" data-salle>⚔ Nouvelle salle</button>' : '<button class="pg big" data-again>⚔ Rejouer</button>'}<button class="pg md dark" data-out>Retour</button></div></div>`;
-  el.appendChild(ov);
+  el.appendChild(ov); if (sumH) { const c = ov.querySelector('.sim-end-c .col'); c ? c.insertAdjacentHTML('beforebegin', sumH) : ov.querySelector('.sim-end-c')?.insertAdjacentHTML('beforeend', sumH); }
   ov.querySelector('[data-again]')?.addEventListener('click', () => { G = null; go('#/sim'); setTimeout(() => document.getElementById('sgo')?.click(), 400); });
   ov.querySelector('[data-salle]')?.addEventListener('click', () => { G?.net?.close(); G = null; go('#/salle?mode=sim'); });
   ov.querySelector('[data-out]').onclick = () => { G?.net?.close(); G = null; go('#/ygo'); };

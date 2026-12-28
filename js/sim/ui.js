@@ -42,7 +42,7 @@ R.sim = {
     <div class="lab" style="margin:16px 0 6px">NIVEAU DE L’IA</div>${seg('slv', [['facile', '🟢 Facile'], ['novice', '🟡 Novice'], ['expert', '🔴 Expert']], SET.level)}
     <p class="sb" style="margin:8px 0 0">${{ facile: 'Joue simplement et fait des erreurs. Idéal pour découvrir.', novice: 'Joue proprement : invoque ses meilleurs monstres, attaque quand elle gagne, utilise ses Pièges.', expert: 'Joue comme un joueur expérimenté : garde ses contres pour tes meilleurs coups, cherche le K.O., protège ses monstres. Ne voit jamais tes cartes cachées.' }[SET.level]}</p>
     <div class="lab" style="margin:16px 0 6px">${tag ? 'QUELLE ÉQUIPE COMMENCE ?' : 'QUI COMMENCE ?'}</div>${seg('sfi', [['rand', '🪙 Au hasard'], ['me', tag ? 'La mienne' : 'Moi'], ['ai', tag ? 'L’adverse' : 'L’IA']], SET.first)}`, `
-    <button class="pg big" id="sgo" style="margin-top:18px" ${D.length ? '' : 'disabled'}>⚔ Lancer le duel</button><p class="sb center land-hint" style="margin:8px 0 0">📱 Le duel se joue en paysage : prépare-toi à tourner ton téléphone.</p>
+    <button class="pg big" id="sgo" style="margin-top:18px" ${D.length ? '' : 'disabled'}>⚔ Lancer le duel</button><button class="pg md dark" id="srp" style="margin-top:10px;width:100%">📼 Revoir une partie</button><p class="sb center land-hint" style="margin:8px 0 0">📱 Le duel se joue en paysage : prépare-toi à tourner ton téléphone.</p>
     <div id="sld" class="sim-load" hidden><div class="sb center" id="sldt">Chargement du moteur…</div><div class="sim-bar"><i id="sldb"></i></div><div class="sb center" style="font-size:11px">Environ 6 Mo la première fois, ensuite instantané.</div></div>`);
   },
   mount: () => {
@@ -53,6 +53,7 @@ R.sim = {
     el.querySelector('#sm')?.addEventListener('change', e => { SET.mine = e.target.value; });
     el.querySelector('#sa')?.addEventListener('change', e => { SET.aiMine = e.target.value; });
     el.querySelector('#sgo')?.addEventListener('click', start);
+    el.querySelector('#srp')?.addEventListener('click', replaysSheet);
     el.querySelector('#sfd')?.addEventListener('change', e => { SET.aiFd = e.target.value; });
     el.querySelector('#sft')?.addEventListener('change', e => { SET.mateFd = e.target.value; });
     if ((SET.aiDeck === 'friend' || (SET.mode === '2v2' && SET.mate === 'friend')) && FD.list == null && !FD.busy) loadFriendDecks().then(() => { if (location.hash.startsWith('#/sim')) render(); });
@@ -391,7 +392,7 @@ async function pump() {
       }
       // 2 contre 2 contre l'IA : en chaîne, chacun ne décide que de SES cartes. L'IA coéquipière d'abord pour les siennes,
       // puis on ne te montre que les tiennes (jamais une carte de la main de ton coéquipier)
-      if (G.tag && G.mode === 'ai' && ask.player === G.me && ask.type === T().SELECT_CHAIN && ask.selects.length && !ask._mine) {
+      if (G.tag && G.mode === 'ai' && !G.replay && ask.player === G.me && ask.type === T().SELECT_CHAIN && ask.selects.length && !ask._mine) {
         const mine = [], mate = []; ask.selects.forEach((c, i) => (whoDid(c) === MYD() ? mine : mate).push(i));
         if (mate.length) {
           const sub = { ...ask, selects: mate.map(i => ask.selects[i]), forced: ask.forced && !mine.length };
@@ -404,12 +405,13 @@ async function pump() {
         if (mate.length) { ask = { ...ask, selects: mine.map(i => ask.selects[i]), _mine: mine }; }
       }
       const mateTurn = G.tag && ask.player === G.me && mateDecides(ask);
-      const watchMe = G.watch && ask.player === G.me; // IA contre IA : ton côté est joué par l'IA aussi
+      const watchMe = (G.watch || G.replay) && ask.player === G.me; // IA contre IA (ou relecture) : ton côté ne t'est pas demandé
       while (G?.paused) { await wait(200); } if (!G) return;
       if (ask.player === G.ai || mateTurn || watchMe) {
         G.aiDeciding = true; G.thinker = watchMe && !mateTurn ? (G.tag ? tagName(G.me, MYD()) : G.myName) : mateTurn ? tagName(G.me, 1) : G.tag ? tagName(G.ai, G.duel.turnPlayer === G.ai ? tagActive(G.ai) : 1 - tagActive(G.duel.turnPlayer)) : null;
         if (G.anim?.length) { draw(); await G.animP; if (!G) return; }
-        let a; try { a = retry || G.mode === 'train' ? safe(ask) : decide(G.level, ask, G.duel, ask.player); } catch (e) { a = safe(ask); }
+        let a; if (G.replay) { a = G.replay.h[G.replay.i++]; if (!a) { G.aiDeciding = false; G.paused = true; draw(); toast('📼 Fin de la partie enregistrée'); return; } }
+        else try { a = retry || G.mode === 'train' ? safe(ask) : decide(G.level, ask, G.duel, ask.player); } catch (e) { a = safe(ask); }
         // l'IA « réfléchit » un court instant seulement quand elle va vraiment agir (pas quand elle passe)
         if (G.mode !== 'train' && !retry && aiActs(ask, a)) { G.thinking = true; G.thinkT = ask.type; draw(); await wait((G.slow ? 900 : 550) + Math.random() * 300); if (!G) return; G.slow = false; }
         if (mateTurn && aiActs(ask, a)) { (G.actor ||= {})[G.me] = 1 - MYD(); G.lastPick = { t: G.me, du: 1 - MYD() }; } else if (ask.player === G.ai && aiActs(ask, a)) G.lastPick = null;
@@ -1155,6 +1157,31 @@ function pickCards(m) {
 
 /* ---------- Menu, fin de partie ---------- */
 // Journal de partie : de quoi rejouer la partie à l'identique (graine, decks, toutes les réponses données au moteur)
+export async function startReplay(rec) {
+  if (!rec?.opts?.decks || !Array.isArray(rec.history)) return toast('Fichier de partie illisible');
+  rec = JSON.parse(JSON.stringify(rec), (k, v) => v && typeof v === 'object' && '$big' in v ? BigInt(v.$big) : v); // nombres géants gardés en texte
+  await loadAll(); const opts = { ...rec.opts, field: rec.opts.field || undefined };
+  const codes = [...new Set(JSON.stringify(opts.decks).match(/\d{3,}/g).map(Number))]; await ensure(codes).catch(() => {}); await refreshEnglish(codes);
+  const duel = new Duel(opts); const N = rec.names || []; const me = rec.me ?? 0, ai = 1 - me;
+  if (rec.tag) {
+    const set = x => new Set([...x.main, ...x.extra]); const n = x => x.main.filter(hasCard).length - 5; const D = opts.decks;
+    G = { mode: 'ai', tag: true, oppName: 'Équipe adverse', mateName: N[me]?.[1] || 'Coéquipier', oppNames: N[ai] || ['2A', '2B'], myName: N[me]?.[0], duel, me, ai, level: rec.level || 'novice', deckName: '', aiName: '', log: [], ask: null, prev: {}, done: false, thinking: false,
+      tv: 0, follow: true, xk: { [me]: xkOf(D[me][0], me), [me + 2]: xkOf(D[me][1], me + 2), [ai]: xkOf(D[ai][0], ai), [ai + 2]: xkOf(D[ai][1], ai + 2) }, codes: { [me]: [set(D[me][0]), set(D[me][1])], [ai]: [set(D[ai][0]), set(D[ai][1])] }, dk: { [me]: n(D[me][0]), [me + 2]: n(D[me][1]), [ai]: n(D[ai][0]), [ai + 2]: n(D[ai][1]) } };
+  } else G = { mode: 'ai', duel, me, ai, level: rec.level || 'novice', myName: N[0] || 'Moi', oppName: N[1] || 'Adversaire', deckName: '', aiName: '', log: [], ask: null, prev: {}, done: false, thinking: false };
+  G.watch = true; G.replay = { h: rec.history, i: 0, src: rec };
+  go('#/simplay');
+}
+// liste des parties gardées (et import d'un fichier .json)
+export function replaysSheet() {
+  const L = S.data.replays || []; const dt = r => new Date(r.date).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const who = r => r.tag ? (r.names?.[r.me] || []).join(' & ') + ' contre ' + (r.names?.[1 - r.me] || []).join(' & ') : (r.names || []).join(' contre ');
+  const el = sheet(`<div class="gt h2 center" style="margin-bottom:10px">Revoir une partie</div>
+    ${L.length ? L.map((r, i) => `<button class="pn" data-rp="${i}" style="display:block;width:100%;text-align:left;margin-bottom:8px;padding:10px 12px"><div class="gt" style="font-size:14px">${r.win == null ? '' : r.win ? '🏆 ' : '💀 '}${esc(who(r))}</div><div class="sb">${dt(r)} · ${r.tag ? '2 contre 2' : '1 contre 1'} · ${r.turn} tours</div></button>`).join('') : '<p class="sb center">Tes 10 dernières parties terminées apparaîtront ici.</p>'}
+    <button class="pg md dark" data-rpb style="margin-top:8px;width:100%">📂 Ouvrir un fichier de partie</button><input type="file" accept=".json,application/json" hidden data-rpf>`);
+  el.querySelector('[data-rpb]').onclick = () => el.querySelector('[data-rpf]').click();
+  el.querySelectorAll('[data-rp]').forEach(b => b.onclick = () => { closeSheet(); startReplay(L[+b.dataset.rp]); });
+  el.querySelector('[data-rpf]').onchange = async e => { const f = e.target.files?.[0]; if (!f) return; try { const rec = JSON.parse(await f.text(), (k, v) => v && typeof v === 'object' && '$big' in v ? BigInt(v.$big) : v); closeSheet(); startReplay(rec); } catch (er) { toast('Fichier de partie illisible'); } };
+}
 function gameRecord() {
   const big = (k, v) => typeof v === 'bigint' ? { $big: v.toString() } : v;
   const d = G.duel, o = d.opts;
@@ -1175,19 +1202,20 @@ async function exportGame() {
 function showLog() { sheet(`<div class="gt h2 center" style="margin-bottom:10px">Journal du duel</div><div class="hist">${[...G.log].reverse().map(l => `<div style="padding:6px 0;border-bottom:1px solid rgba(212,166,81,.12)">${esc(l)}</div>`).join('')}</div>`); }
 function duelMenu() {
   const ask = S.data.settings?.simAsk || 'all';
-  const title = G.watch ? 'IA contre IA ' + LV[G.level] : G.mode === 'ai' ? 'Duel contre l’IA ' + LV[G.level] : G.mode === 'train' ? 'Entraînement' : 'Duel contre ' + G.oppName;
+  const title = G.replay ? 'Revoir la partie' : G.watch ? 'IA contre IA ' + LV[G.level] : G.mode === 'ai' ? 'Duel contre l’IA ' + LV[G.level] : G.mode === 'train' ? 'Entraînement' : 'Duel contre ' + G.oppName;
   const el = sheet(`<div class="gt h2 center" style="margin-bottom:12px">${esc(title)}</div>
     <div class="lab" style="margin-bottom:6px">ME PROPOSER DE RÉPONDRE</div>${seg('sak', [['all', 'Dès que possible'], ['opp', 'Quand l’adversaire agit']], ask)}
     <div class="lab" style="margin:14px 0 6px">ANIMATIONS</div>${seg('san', [['slow', 'Lentes'], ['normal', 'Normales'], ['fast', 'Rapides']], S.data.settings?.animSpeed || 'normal')}
     <p class="sb" style="margin:6px 0 0;font-size:11.5px">La vitesse ne change jamais tes possibilités de réponse. Touche l’écran pendant une animation pour l’accélérer.</p>
-    ${G.watch ? `<button class="pg md" data-pause style="margin-top:14px">${G.paused ? '▶ Reprendre le duel' : '⏸ Mettre en pause'}</button>` : ''}
+    ${G.watch ? `<button class="pg md" data-pause style="margin-top:14px">${G.paused ? '▶ Reprendre' : '⏸ Mettre en pause'}</button>` : ''}${G.replay ? '<button class="pg md dark" data-restart style="margin-top:8px">⏮ Recommencer depuis le début</button>' : ''}
     ${G.mode === 'train' ? '<button class="pg md" data-reset style="margin-top:14px">🔄 Nouvelle main (rebattre le deck)</button>' : ''}
     <button class="pg md dark" data-log style="margin-top:14px">📜 Journal du duel</button>${G.duel?.opts && G.mode !== 'guest' ? '<button class="pg md dark" data-rec style="margin-top:8px">💾 Enregistrer la partie (pour un bug)</button>' : ''}
-    <button class="lnk danger" data-ff style="display:block;margin:16px auto 0">${G.mode === 'train' ? 'Quitter l’entraînement' : G.watch ? 'Arrêter de regarder' : 'Abandonner le duel'}</button>`);
+    <button class="lnk danger" data-ff style="display:block;margin:16px auto 0">${G.mode === 'train' ? 'Quitter l’entraînement' : G.replay ? 'Quitter la relecture' : G.watch ? 'Arrêter de regarder' : 'Abandonner le duel'}</button>`);
   el.querySelector('[data-seg=sak]').addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) { S.data.settings ||= {}; S.data.settings.simAsk = v; save(); el.querySelectorAll('[data-seg=sak] button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); } });
   el.querySelector('[data-seg=san]').addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) { S.data.settings ||= {}; S.data.settings.animSpeed = v; save(); el.querySelectorAll('[data-seg=san] button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); } });
   el.querySelector('[data-reset]')?.addEventListener('click', () => { closeSheet(); resetTraining(); });
   el.querySelector('[data-log]').onclick = showLog;
+  el.querySelector('[data-restart]')?.addEventListener('click', () => { closeSheet(); startReplay(G.replay.src); });
   el.querySelector('[data-pause]')?.addEventListener('click', () => { G.paused = !G.paused; closeSheet(); toast(G.paused ? '⏸ Duel en pause' : '▶ Le duel reprend'); if (!G.paused && !G.busy) pump(); });
   el.querySelector('[data-rec]')?.addEventListener('click', exportGame);
   el.querySelector('[data-ff]').onclick = async () => {
@@ -1200,6 +1228,8 @@ function duelMenu() {
 }
 function finish() {
   if (!G || G.done) return; G.done = true; const win = G.duel.winner === G.me;
+  if (G.replay) { toast('📼 Fin de la partie enregistrée'); return; }
+  if (G.duel.opts && G.mode !== 'guest') try { const rec = gameRecord(); rec.win = win; (S.data.replays ||= []).unshift(rec); S.data.replays.length = Math.min(S.data.replays.length, 10); save(); } catch (e) {}
   const el = document.getElementById('sim');
   stopMusic(1, true);
   if (G.mode === 'train') {

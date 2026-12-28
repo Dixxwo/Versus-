@@ -14,6 +14,8 @@ const go = h => { location.hash = h; };
 
 // ——— accès au serveur (remplaçable dans les tests) ———
 let client = null, loading = null;
+// boosters : listes des éditions et de leurs cartes, lues dans la base de cartes existante
+export const boosterApi = { async sets() { const c = await sb(); const { data, error } = await c.rpc('booster_sets'); if (error) fail(error); return data || []; }, async cards(set) { const c = await sb(); const { data, error } = await c.from('card_sets').select('card_id,rarity').eq('set_name', set); if (error) fail(error); return data || []; } };
 function sb() {
   if (client) return Promise.resolve(client);
   if (!loading) loading = new Promise((ok, ko) => {

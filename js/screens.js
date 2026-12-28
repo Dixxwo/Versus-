@@ -6,6 +6,7 @@ import { CATS } from './audio-map.js';
 import { search, ensure, img, cname, typeLine, attrFr, isExtra, kind, KIND_FR, BAN_FR, maxCopies } from './cards.js';
 import { avatar0 } from './ui.js';
 import * as COS from './cosmetics.js';
+import * as BOO from './booster.js';
 import { ICON, cols, hdr, sec, nav, seg, avatar, medal, toneOf, PORTRAITS, EMBLEMS, emblemSvg, RINGS, curVer, deckCounts, allIds, needs, missing, deckIssues, diff, changesTxt, coverOf, vcard, mcard, deckCardHtml, mstats, streak, bestStreak, deckById, heat, zoneCount, banIssues, repaint } from './ui.js';
 
 export const R = {}; // route -> {html, mount}
@@ -504,6 +505,8 @@ function tilt(card) {
   card.addEventListener('pointermove', move); card.addEventListener('pointerdown', move); card.addEventListener('pointerleave', out); card.addEventListener('pointerup', out); card.addEventListener('pointercancel', out);
   card.style.touchAction = 'none'; // le doigt fait tourner la carte au lieu de faire défiler la fenêtre
 }
+// versions brillantes possédées d'une carte (ouvertes en booster)
+const prints = id => Object.keys(S.data.prints?.[id] || {}).filter(r => BOO.FIN(r));
 function cardSheet(id) {
   const c = S.cards.get(id); const v = B.dirty?.v; const own = S.data.collection[id] || 0;
   const zones = v ? ['main', 'extra', 'side'].filter(z => z !== 'extra' || isExtra(c)).filter(z => !(z === 'main' && isExtra(c))) : [];
@@ -512,12 +515,14 @@ function cardSheet(id) {
     <div class="center sb" style="margin:6px 0">${esc(typeLine(c))}${c?.attr ? ' · ' + esc(attrFr(c)) : ''}${c?.level ? ' · Niv. ' + c.level : ''}${c?.atk != null ? ` · ATK ${c.atk}${c.def != null ? ' / DEF ' + c.def : ''}` : ''}${c?.ban != null ? ` · <b class="loss">${BAN_FR[c.ban]}</b>` : ''}${c?.price ? ` · ~${c.price} €` : ''}</div>
     ${v ? zones.map(z => `<div class="row" style="justify-content:space-between;padding:8px 2px"><b class="cz">${z === 'main' ? 'Main' : z === 'extra' ? 'Extra' : 'Side'}</b><div class="stepper"><button data-z="${z}" data-d="-1" aria-label="Retirer">−</button><b class="num" id="q-${z}">${v[z][id] || 0}</b><button data-z="${z}" data-d="1" aria-label="Ajouter">+</button></div></div>`).join('') : ''}
     <div class="row" style="justify-content:space-between;padding:8px 2px;border-top:1px solid rgba(212,166,81,.2)"><b class="cz">Je possède</b><div class="stepper"><button data-own="-1" aria-label="Un de moins">−</button><b class="num" id="own">${own}</b><button data-own="1" aria-label="Un de plus">+</button></div></div>
+    ${v && prints(id).length ? `<div style="padding:8px 2px;border-top:1px solid rgba(212,166,81,.2)"><b class="cz">Version dans ce deck</b><div style="margin-top:6px">${[['', 'Normale'], ...prints(id).map(r => [r, BOO.RFR[r] || r])].map(([r, l]) => `<button class="chip ${(deckById(B.dirty.id)?.finish?.[id] || '') === r ? 'on' : ''}" data-fin="${esc(r)}">${esc(l)}</button>`).join('')}</div></div>` : ''}
     ${v ? `<button class="pg dark md" style="margin-top:10px" data-cover>Choisir comme couverture</button>` : ''}
     <details open style="margin-top:12px"><summary class="lab" style="cursor:pointer">EFFET DE LA CARTE</summary><p class="desc">${esc(c?.desc || '')}</p></details>`);
   tilt(el.querySelector('.card-det > *'));
   el.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.z) { addCard(id, +b.dataset.d, b.dataset.z); const q = el.querySelector('#q-' + b.dataset.z); if (q) q.textContent = B.dirty.v[b.dataset.z][id] || 0; }
+    if (b.dataset.fin != null) { const d = deckById(B.dirty.id); if (!d) return; d.finish ||= {}; if (b.dataset.fin) d.finish[id] = b.dataset.fin; else delete d.finish[id]; save(); el.querySelectorAll('[data-fin]').forEach(x => x.classList.toggle('on', x === b)); toast(b.dataset.fin ? 'Cette carte sera brillante dans ce deck' : 'Version normale'); return; }
     if (b.dataset.own) { const n = Math.max(0, (S.data.collection[id] || 0) + +b.dataset.own); if (n) S.data.collection[id] = n; else delete S.data.collection[id]; save(); el.querySelector('#own').textContent = n; }
     if (b.hasAttribute('data-cover')) { const d = deckById(B.dirty.id); d.cover = id; save(); toast('Couverture changée'); closeSheet(); render(); }
   });
@@ -622,7 +627,7 @@ R.collection = {
     const col = S.data.collection; const tot = Object.values(col).reduce((a, b) => a + b, 0); const diffN = Object.keys(col).length;
     const D = S.data.decks.filter(d => !d.archived); const complete = D.filter(d => dstate(d).ok).length;
     const fan = Object.keys(col).slice(0, 3);
-    return cols('coll', `<h1 class="gt h1 center" style="margin:6px 0 14px">Ma collection</h1>
+    return cols('coll', `<h1 class="gt h1 center" style="margin:6px 0 10px">Ma collection</h1><a href="#/booster" class="pn row-p bst-lnk"><span class="bst-ic" aria-hidden="true"></span><span class="grow"><span class="nm" style="display:block">Ouvrir un booster</span><span class="sb" style="display:block">Éditions réelles · cartes brillantes</span></span><span class="pg sm">Ouvrir</span></a>
     <div class="row" style="gap:14px;align-items:center"><div style="position:relative;width:46%;height:150px;flex:none">${(fan.length ? fan : [null, null, null]).map((id, i) => `<img src="${img(id || [46986414, 89631139, 38033121][i])}" alt="" onerror="this.src='img/hero.webp'" style="position:absolute;left:${4 + i * 20}%;top:${i === 1 ? 0 : 10}px;width:48%;aspect-ratio:59/86;object-fit:cover;border-radius:6px;transform:rotate(${(i - 1) * 9}deg);box-shadow:0 0 0 2px #b88a3a,0 10px 20px rgba(0,0,0,.7)">`).join('')}</div>
       <div class="grow">${[[tot, 'CARTES POSSÉDÉES'], [`${collValue()} €`, 'VALEUR ESTIMÉE'], [`${complete} / ${D.length}`, 'DECKS COMPLETS']].map(([n, l], i) => `<div style="padding:6px 0;${i < 2 ? 'border-bottom:1px solid rgba(212,166,81,.2)' : ''}"><div class="gt num" style="font-size:24px">${n}</div><div class="lab">${l}</div></div>`).join('')}</div></div>
     <div class="sp"></div><label class="search"><span class="sr">Ajouter une carte</span><input id="ccs" type="search" enterkeyhint="search" placeholder="Ajouter une carte à ma collection…" value="${esc(C.q)}"></label><div id="cres"></div>`, `${sec('Mes cartes', `<span class="lab" style="order:3">${diffN}</span>`)}
@@ -826,6 +831,12 @@ R.dstats = {
       ${sec('Cartes dans tes défaites')}${L.length ? `<div class="ds-l">${freq(L).map(row).join('')}</div>` : C.length ? '<p class="sb">Pas encore de défaite enregistrée par le simulateur.</p>' : ''}
       ${sec('Main de départ')}${n0 ? `<div class="pn ds-k"><div class="kpis">${kpi(avg('monster'), 'Monstres')}<div class="vsep"></div>${kpi(avg('spell'), 'Magies')}<div class="vsep"></div>${kpi(avg('trap'), 'Pièges')}</div><p class="sb center" style="margin:6px 0 0">Moyenne sur ${n0} main${n0 > 1 ? 's' : ''} de départ</p></div><div class="ds-l" style="margin-top:8px">${topOpen.map(row).join('')}</div>` : C.length ? '' : '<p class="sb">Disponible après un duel dans le simulateur en ligne.</p>'}`);
   }
+};
+
+R.booster = {
+  nav: 'coll',
+  html: () => BOO.pageHtml(hdr),
+  mount: () => BOO.pageMount()
 };
 
 R.cosmetiques = {

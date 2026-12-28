@@ -1,0 +1,61 @@
+// Boosters : une édition réelle (table card_sets), 9 cartes tirées selon la rareté, révélées une à une ; finitions brillantes.
+import { S, esc, save, toast } from './core.js';
+import { ensure, cname } from './cards.js';
+
+// finition visuelle d'une rareté (même classe partout : booster, fiche, duel)
+export const FIN = r => { r = r || ''; return /Starlight|Ultimate|Ghost|Collector|Quarter|Prismatic|Platinum/.test(r) ? 'fx' : /Secret/.test(r) ? 'scr' : /Ultra/.test(r) ? 'ur' : /Super/.test(r) ? 'sr' : r === 'Rare' ? 'r' : ''; };
+export const RFR = { Common: 'Commune', 'Short Print': 'Commune', 'Super Short Print': 'Commune', Rare: 'Rare', 'Super Rare': 'Super Rare', 'Ultra Rare': 'Ultra Rare', 'Secret Rare': 'Secret Rare', 'Ultimate Rare': 'Ultimate Rare', 'Starlight Rare': 'Starlight Rare', 'Quarter Century Secret Rare': 'Secret Rare 25e anniversaire', "Collector's Rare": 'Collector’s Rare', 'Ghost Rare': 'Ghost Rare', 'Platinum Secret Rare': 'Secret Rare Platine', 'Prismatic Secret Rare': 'Secret Rare Prismatique' };
+const rfr = r => RFR[r] || r;
+const pick = a => a[Math.floor(Math.random() * a.length)];
+// 7 communes, 1 rare, 1 carte brillante (Super 60 %, Ultra 25 %, Secret 10 %, plus rare 5 %), selon ce que l'édition contient
+export function makePack(rows) {
+  const by = f => rows.filter(x => f(x.rarity)), com = by(r => /Common|Short Print/.test(r)), rare = by(r => r === 'Rare');
+  const tiers = [[.6, by(r => r === 'Super Rare')], [.25, by(r => r === 'Ultra Rare')], [.1, by(r => r === 'Secret Rare')], [.05, by(r => FIN(r) === 'fx' || (FIN(r) === 'scr' && r !== 'Secret Rare'))]].filter(t => t[1].length);
+  const foil = () => { if (!tiers.length) return pick(rare.length ? rare : com); let x = Math.random() * tiers.reduce((a, t) => a + t[0], 0); for (const [w, l] of tiers) { if ((x -= w) <= 0) return pick(l); } return pick(tiers[0][1]); };
+  const out = []; for (let i = 0; i < 7; i++) out.push(pick(com.length ? com : rows));
+  out.push(pick(rare.length ? rare : com.length ? com : rows)); out.push(foil());
+  return out.map(x => ({ id: +x.card_id, r: x.rarity }));
+}
+// ajoute à la collection (quantité) et retient la version (édition et rareté) de chaque exemplaire
+export function addToCollection(pack, set) {
+  const P = S.data.prints ||= {};
+  for (const c of pack) { S.data.collection[c.id] = (S.data.collection[c.id] || 0) + 1; const e = (P[c.id] ||= {}); e[c.r] = (e[c.r] || 0) + 1; }
+  (S.data.boosters ||= []).unshift({ set, date: Date.now(), cards: pack.length }); S.data.boosters.length = Math.min(S.data.boosters.length, 50); save();
+}
+const SETS = { list: null };
+async function api() { return (await import('./online.js')).boosterApi; }
+export async function setsList() { if (!SETS.list) SETS.list = await (await api()).sets(); return SETS.list; }
+
+export function pageHtml(hdr) {
+  return hdr('Boosters', 'OUVRE UN PAQUET') + `<div class="bst"><div class="bst-pick pn"><label class="lab" for="bset">ÉDITION</label><input id="bset" class="inp" list="bsetl" placeholder="Chercher une édition (ex. Legend of Blue Eyes)" autocomplete="off"><datalist id="bsetl"></datalist>
+    <div class="row" style="gap:8px;margin-top:10px"><button class="pg md" id="bgo">Ouvrir un booster</button><button class="pg md dark" id="brnd">Édition au hasard</button></div><p class="sb" id="binfo" style="margin-top:8px">Chargement des éditions…</p></div>
+    <div class="bst-stage" id="bstage" aria-live="polite"></div></div>`;
+}
+const cardImg = id => `/card-img/big/${id}.jpg`;
+export async function pageMount() {
+  const inp = document.getElementById('bset'), info = document.getElementById('binfo'), stage = document.getElementById('bstage'); if (!inp) return;
+  let list = []; try { list = await setsList(); } catch (e) { info.textContent = 'Impossible de charger les éditions (connexion ?)'; return; }
+  document.getElementById('bsetl').innerHTML = list.map(s => `<option value="${esc(s.set_name)}">${esc(s.prefix)} · ${s.n} cartes</option>`).join('');
+  info.textContent = `${list.length} éditions réelles disponibles · 9 cartes par booster : 7 communes, 1 rare, 1 brillante.`;
+  const open = async name => {
+    const s = list.find(x => x.set_name.toLowerCase() === (name || '').trim().toLowerCase()); if (!s) return toast('Choisis une édition dans la liste');
+    stage.innerHTML = `<div class="bpack" role="button" tabindex="0" aria-label="Ouvrir le booster ${esc(s.set_name)}"><i class="bp-foil"></i><span class="bp-top"></span><span class="bp-lab">${esc(s.prefix)}</span><span class="bp-nm">${esc(s.set_name)}</span><span class="bp-hint">Touche pour ouvrir</span></div>`;
+    let rows; try { rows = await (await api()).cards(s.set_name); } catch (e) { return toast('Impossible de charger les cartes'); }
+    const pack = makePack(rows); ensure(pack.map(c => c.id)).catch(() => {});
+    const el = stage.querySelector('.bpack');
+    const go = () => { el.onclick = null; el.classList.add('torn'); setTimeout(() => reveal(stage, pack, s.set_name), matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 650); };
+    el.onclick = go; el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') go(); };
+  };
+  document.getElementById('bgo').onclick = () => open(inp.value);
+  document.getElementById('brnd').onclick = () => { const s = pick(list); inp.value = s.set_name; open(s.set_name); };
+}
+function reveal(stage, pack, set) {
+  stage.innerHTML = `<div class="brow">${pack.map((c, i) => `<button class="bcard" data-i="${i}" style="--i:${i}" aria-label="Retourner la carte ${i + 1}"><span class="bc-in"><span class="bc-back"></span><span class="bc-face fin-${FIN(c.r) || 'n'}"><img src="${cardImg(c.id)}" alt="" decoding="async"></span></span></button>`).join('')}</div>
+    <div class="bres" hidden><p class="sb center" id="bsum"></p><div class="row" style="gap:8px;justify-content:center"><button class="pg md" id="badd">Ajouter à ma collection</button><button class="pg md dark" id="bagain">Ouvrir un autre</button></div></div>`;
+  let n = 0; const flip = b => { if (b.classList.contains('up')) return; b.classList.add('up'); const c = pack[+b.dataset.i]; b.setAttribute('aria-label', `${cname(c.id)} · ${rfr(c.r)}`); if (FIN(c.r) && FIN(c.r) !== 'r') b.classList.add('shine'); import('./audio.js').then(a => a.play(FIN(c.r) ? 'card_flip_up' : 'card_move')).catch(() => {});
+    if (++n === pack.length) { const best = pack.filter(c => FIN(c.r) && FIN(c.r) !== 'r'); stage.querySelector('#bsum').textContent = best.length ? 'Brillantes : ' + best.map(c => `${cname(c.id)} (${rfr(c.r)})`).join(', ') : 'Pas de carte brillante cette fois.'; stage.querySelector('.bres').hidden = false; } };
+  stage.querySelectorAll('.bcard').forEach(b => b.onclick = () => flip(b));
+  stage.querySelector('.brow').insertAdjacentHTML('afterend', '<p class="sb center bflipall"><button class="lnk" id="ball">Tout retourner</button></p>');
+  stage.querySelector('#ball').onclick = () => stage.querySelectorAll('.bcard:not(.up)').forEach((b, i) => setTimeout(() => flip(b), i * 160));
+  stage.addEventListener('click', e => { if (e.target.id === 'badd') { addToCollection(pack, set); e.target.disabled = true; e.target.textContent = 'Ajouté ✓'; toast('9 cartes ajoutées à ta collection'); } if (e.target.id === 'bagain') document.getElementById('bgo').click(); });
+}

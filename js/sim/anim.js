@@ -3,7 +3,7 @@
 // 2) capture() note où se trouvaient les cartes AVANT que le plateau soit redessiné
 // 3) play() fait voler des copies des cartes dans un calque au-dessus du plateau, puis rend la main au duel
 import { S } from '../core.js';
-import { arrowFx } from '../cosfx.js';
+import { arrowFx, summonFx } from '../cosfx.js';
 import { play as sfx } from '../audio.js';
 
 const LOC = { DECK: 1, HAND: 2, MZONE: 4, SZONE: 8, GRAVE: 16, REMOVED: 32, EXTRA: 64 };
@@ -339,6 +339,8 @@ export function play(list, pre, root, me, speed = 1) {
       if (isPile(tl)) setTimeout(() => moved(it, 'dst', root, me), (start + dur) * sp);
       if (!isField(tl) && !it.conv) setTimeout(() => pulse(dest, dest.classList.contains('tmini') ? 1.1 : 1.07, 280), (start + dur) * sp);
       if (isField(tl) && !it.conv && !it.overlay) setTimeout(() => ring(b, SUMC[it.sum] || '#f0cf7f', ['ritual', 'fusion', 'synchro', 'xyz', 'link', 'special'].includes(it.sum)), (start + dur - 40) * sp);
+      // pilier de lumière : invocations de l'Extra Deck, Rituel, et gros monstres (niveau 7+ ou 2500 ATK+) ; joué en même temps, sans allonger la scène
+      if (isSum && isField(tl) && !rm() && !hurried) { const cd = S.cards.get(+it.code), big = ['ritual', 'fusion', 'synchro', 'xyz', 'link'].includes(it.sum) || (cd && ((cd.level || 0) >= 7 || (cd.atk || 0) >= 2500)); if (big) setTimeout(() => summonFx(it.sum, box(real || dest), SUMC[it.sum], root.dataset[tc === me ? 'invm' : 'invo']), (start + dur - 60) * sp); }
       if (isSum) setTimeout(() => { burst(b, SUMC[it.sum] || '#f0cf7f', ['ritual', 'fusion', 'synchro', 'xyz', 'link'].includes(it.sum)); if (real) { const base = tl === LOC.MZONE && it.def ? 'rotate(90deg) scale(.86)' : ''; anim(real, [{ transform: `${base} translateZ(30px) scale(1.18)` }, { transform: `${base} translateZ(0) scale(.96)`, offset: .7 }, { transform: base || 'none' }], { duration: 380, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'none' }); } }, (start + dur) * sp);
       if (it.conv) matEnd = Math.max(matEnd, start + dur);
       t = start + (it.conv ? 120 : GAP); end = Math.max(end, start + dur + (isSum ? 420 : 140));

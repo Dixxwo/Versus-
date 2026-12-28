@@ -2101,3 +2101,8 @@ body:has(#mdask:not(.min)) #sim [data-g=reopen]{display:none}
 .ds-l{display:flex;flex-direction:column;gap:6px}
 .ds-c{display:flex;align-items:center;gap:10px;padding:6px 10px;border-radius:8px;background:linear-gradient(90deg,rgba(240,207,127,.08),rgba(240,207,127,.02));border:1px solid rgba(240,207,127,.16);font-size:13.5px}
 .ds-c img{width:30px;aspect-ratio:.69;object-fit:cover;border-radius:2px;flex:none}
+/* effet d'invocation (pilier) et son aperçu */
+.cfx-sum{position:fixed;pointer-events:none;z-index:59}
+.cos-inv{position:relative;display:block;width:100%;height:100%}
+.cos-inv>img{position:absolute;left:50%;bottom:8%;height:34%;aspect-ratio:.69;transform:translateX(-50%);object-fit:cover;border-radius:2px;background:#2a1d10}
+.cos-inv>canvas.cfx{position:absolute;inset:0;width:100%;height:100%}

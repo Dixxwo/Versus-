@@ -614,7 +614,7 @@ function detPanel() {
 const COS = () => G._cos ||= { m: myCos(), o: G.oppCos || {} };
 // à qui sont les cosmétiques de cette carte : 'm' (moi), 'o' (adversaire en ligne) ; en 2 contre 2, seulement mes propres cartes
 const cosSide = (c, opts) => opts.mine ? (!G.tag || c.owner === G.me + 2 * MYD() ? 'm' : '') : (G.tag ? '' : 'o');
-function cosRoot(el) { const C = COS(); for (const s of ['m', 'o']) { const sl = C[s].sleeve; el.classList.toggle('sv' + s, !!sl); if (sl) el.style.setProperty('--sv-' + s, `url(img/cos/${sl}.webp)`); el.dataset['ar' + s] = C[s].arrow || ''; } }
+function cosRoot(el) { const C = COS(); for (const s of ['m', 'o']) { const sl = C[s].sleeve; el.classList.toggle('sv' + s, !!sl); if (sl) el.style.setProperty('--sv-' + s, `url(img/cos/${sl}.webp)`); el.dataset['ar' + s] = C[s].arrow || ''; el.dataset['inv' + s] = C[s].summon || ''; } }
 function cardEl(c, k, acts, opts = {}) {
   if (!c) return '';
   const pos = c.position || 0; const down = pos & P().FACEDOWN; const def = pos & P().DEFENSE; const mon = opts.mon;

@@ -1,5 +1,5 @@
 const VS = 'attribute vec2 p;varying vec2 v;void main(){v=p;gl_Position=vec4(p,0.,1.);}';
-const FS = `precision highp float;varying vec2 v;uniform float t;uniform vec2 asp;uniform int mode;uniform int shape;uniform vec3 col;
+const FS = `precision highp float;varying vec2 v;uniform float t;uniform vec2 asp;uniform int mode;uniform int shape;uniform vec3 col;uniform float prog;uniform int kind;uniform int theme;uniform vec2 cc;uniform float cw;
 vec3 m289(vec3 x){return x-floor(x*(1./289.))*289.;}vec4 m289(vec4 x){return x-floor(x*(1./289.))*289.;}
 vec4 perm(vec4 x){return m289(((x*34.)+1.)*x);}
 float sn(vec3 v){const vec2 C=vec2(1./6.,1./3.);vec3 i=floor(v+dot(v,C.yyy));vec3 x0=v-i+dot(i,C.xxx);vec3 g=step(x0.yzx,x0.xyz);vec3 l=1.-g;vec3 i1=min(g,l.zxy);vec3 i2=max(g,l.zxy);
@@ -67,6 +67,27 @@ void main(){vec2 p=v*asp;float d;vec3 q;float R=shape==0?.81:.74;
    g+=(.003/(dd+.0012)+.02/(dd*6.+.05))*sweep;}
   float plasma=exp(-pow(d/.03,2.))*(.35+.3*fbm(vec3(q.xy*5.,t*2.)));
   c=vec3(.5,.38,1.)*g*.9+vec3(1.)*pow(g*.35,2.)+vec3(.3,.2,.85)*plasma;al=clamp(max(max(c.r,c.g),c.b),0.,1.);
+ } else if(mode==4){ // INVOCATION : pilier de lumière, anneau au sol, motif du type, étincelles ; thème d'archétype
+  vec2 q2=p-cc; float pr=clamp(prog,0.,1.); float env=smoothstep(0.,.14,pr)*(1.-smoothstep(.6,1.,pr));
+  vec3 base=col; float up=smoothstep(-cw*1.5,-cw*.9,q2.y);
+  float wx=cw*(.45+.55*sin(min(pr*2.,1.)*1.5708)); float beam=exp(-pow(q2.x/wx,2.))*up;
+  float streak=fbm(vec3(q2.x*6./cw,q2.y*1.2/cw-t*7.,t*.5))*.5+.5;
+  float core=exp(-pow(q2.x/(wx*.22),2.))*up;
+  vec3 c1=base*beam*(.45+.9*streak)+mix(base,vec3(1.),.75)*core*.85;
+  vec2 e=vec2(q2.x,q2.y*2.6); float r=length(e); float rr=cw*(1.1+pr*2.4); c1+=base*exp(-pow((r-rr)/(cw*.1),2.))*(1.-pr)*1.8;
+  if(kind==1){ float an=atan(e.y,e.x); float sw=sin(an*3.-r/cw*2.2-t*9.); c1+=base*smoothstep(.55,1.,sw)*exp(-r/(cw*2.4))*1.5; }
+  if(kind==2){ for(int k=0;k<3;k++){ float yy=-cw*.8+fract(pr*1.6+float(k)*.33)*cw*8.; vec2 e2=vec2(q2.x,(q2.y-yy)*3.2); c1+=vec3(.85,1.,.92)*exp(-pow((length(e2)-cw*1.15)/(cw*.07),2.))*1.3; } }
+  if(kind==3){ for(int k=0;k<3;k++){ float aa=t*5.5+float(k)*2.094; vec2 o=vec2(cos(aa)*cw*1.9,sin(aa)*cw*.72); c1+=base*exp(-length(q2-o)/(cw*.13))*1.6; } c1+=base*exp(-pow((length(vec2(q2.x,q2.y*2.64))-cw*1.9)/(cw*.04),2.))*.55; }
+  if(kind==4){ float an=atan(q2.y,q2.x); float sec=floor(an/.785398+.5)*.785398; vec2 dr=vec2(cos(sec),sin(sec)); float al2=dot(q2,dr), sd=abs(dot(q2,vec2(-dr.y,dr.x)));
+    float ch=fract(al2/(cw*.9)-t*2.4); c1+=base*smoothstep(.16,0.,abs(ch-.5-sd/(cw*.9)))*step(cw*1.,al2)*(1.-smoothstep(cw*2.6,cw*3.6,al2))*1.3; }
+  if(kind==5){ float an=atan(e.y,e.x); c1+=base*exp(-pow((r-cw*2.)/(cw*.05),2.))*(.5+step(.75,fract(an*6./6.2832*6.+t*.6))); }
+  vec2 gs=vec2(q2.x/(cw*.2),(q2.y-t*cw*5.)/(cw*.2)); vec2 g=floor(gs); float hh=fract(sin(dot(g,vec2(12.9898,78.233)))*43758.5); vec2 ff=fract(gs)-.5;
+  c1+=mix(base,vec3(1.),.5)*step(.92,hh)*exp(-dot(ff,ff)*30.)*exp(-pow(q2.x/(cw*1.7),2.))*up*1.4;
+  if(theme==1){ float zz=q2.x-(sn(vec3(q2.y*2.2/cw,floor(t*16.),1.))*wx*.9); c1+=vec3(.75,.9,1.)*(.006/(abs(zz)/cw+.006))*up*exp(-pow(q2.x/(cw*1.4),2.))*.5; }
+  if(theme==2){ vec2 st=fract(gs*.5)-.5; float star=max(0.,1.-abs(st.x)*12.)*max(0.,1.-abs(st.y)*60.)+max(0.,1.-abs(st.y)*12.)*max(0.,1.-abs(st.x)*60.); c1+=vec3(.9,.8,1.)*star*step(.85,hh)*up*1.5; }
+  if(theme==3||theme==4){ float fl=fbm(vec3(q2.x*3./cw,q2.y*1.4/cw-t*4.,t*.3))*.5+.5; float fm=clamp(fl*1.6-.5-max(0.,q2.y+cw*.8)/(cw*7.),0.,1.2)*exp(-pow(q2.x/(wx*1.6),2.))*up; vec3 fc=fireRamp(fm*1.2); c1+=(theme==3?fc.brg*vec3(1.,.35,.45)+fc*.4:fc)*1.1; }
+  float edge=(1.-smoothstep(.6,1.,abs(v.x)))*smoothstep(-1.,-.8,v.y)*(1.-smoothstep(.85,1.,v.y)); // fondu aux bords de la toile
+  c=c1*env*edge; al=clamp(max(max(c.r,c.g),c.b),0.,1.);
  } else { // NÉON : tube de verre lumineux
   float fl=.92+.08*sin(t*7.)*sin(t*13.1)+(step(.985,fract(sin(floor(t*20.)*7.1)*91.3))*-.6);
   float tube=exp(-pow(abs(d)/.012,2.));float core=exp(-pow(abs(d)/.004,2.));
@@ -87,7 +108,7 @@ function init() {
   try { const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr); gl.useProgram(pr);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     const loc = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    U = n => gl.getUniformLocation(pr, n); U = Object.fromEntries(['t', 'asp', 'mode', 'shape', 'col'].map(n => [n, U(n)]));
+    U = n => gl.getUniformLocation(pr, n); U = Object.fromEntries(['t', 'asp', 'mode', 'shape', 'col', 'prog', 'kind', 'theme', 'cc', 'cw'].map(n => [n, U(n)]));
   } catch (e) { gl = null; }
   return gl;
 }
@@ -97,6 +118,7 @@ function paint(ctx, s, w, h, x, y, dw, dh) {
   const k = Math.min(1, SZ / Math.max(w, h)); w = Math.max(2, Math.round(w * k)); h = Math.max(2, Math.round(h * k));
   gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
   const a = w / h; gl.uniform2f(U.asp, a > 1 ? a : 1, a > 1 ? 1 : 1 / a); gl.uniform1i(U.mode, s[0]); gl.uniform1i(U.shape, s[1]); gl.uniform3fv(U.col, s[2] || [1, .3, .8]);
+  const ex = s[3]; if (ex) { gl.uniform1f(U.prog, ex.loop ? ((performance.now() - ex.t0) % ex.loop) / 1000 : (performance.now() - ex.t0) / ex.ms); gl.uniform1i(U.kind, ex.kind); gl.uniform1i(U.theme, ex.theme); gl.uniform2f(U.cc, ex.cc[0] * (a > 1 ? a : 1), ex.cc[1] * (a > 1 ? 1 : 1 / a)); gl.uniform1f(U.cw, ex.cw * 2 * (a > 1 ? a : 1)); }
   gl.uniform1f(U.t, (performance.now() - T0) / 1000 + 3); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   ctx.drawImage(cv0, 0, SZ - h, w, h, x, y, dw, dh);
 }
@@ -122,16 +144,31 @@ export const SPECS = {
   'ring-feu': { gl: [0, 0] }, 'ring-maree': { gl: [1, 0] }, 'ring-orage': { gl: [2, 0] }, 'ring-or': { gl: [3, 0, [1, .72, .3]] },
   'ring-lianes': { img: 'img/cos/ring-lianes.webp' }, 'ring-runes': { runes: true },
   'cd-feu': { gl: [0, 1] }, 'cd-eau': { gl: [1, 1] }, 'cd-foudre': { gl: [2, 1] }, 'cd-neon': { gl: [3, 1, [1, .25, .75]] }, 'cd-lianes': { img: 'img/cos/cd-lianes.webp' },
+  'inv-yeux-bleus': { inv: 1, col: [.55, .82, 1] }, 'inv-magicien': { inv: 2, col: [.72, .42, 1] }, 'inv-branded': { inv: 3, col: [1, .28, .22] }, 'inv-salamandre': { inv: 4, col: [1, .52, .12] },
   'ar-flamme': { gl: [0, 2] }, 'ar-torrent': { gl: [1, 2] }, 'ar-eclair': { gl: [2, 2] }, 'ar-or': { gl: [3, 2, [1, .72, .3]] }
 };
 const RUNES = '<svg class="cfx-runes" viewBox="0 0 98 98" aria-hidden="true"><defs><path id="cfxc" d="M49 49m-41 0a41 41 0 1 1 82 0a41 41 0 1 1-82 0"/></defs><text><textPath href="#cfxc">✦ ᚠ ᚢ ᚦ ᚨ ᚱ ✦ ᚲ ᚷ ᚹ ᚺ ᚾ ✦ ᛁ ᛃ ᛇ ᛈ ᛉ ✦ ᛊ ᛏ ᛒ ᛖ</textPath></text></svg>';
 // pose l'effet d'un élément marqué data-cfx="id" (anneau : autour, à 175 % de sa taille)
 function mount(el) {
   if (el._cfx) return; el._cfx = 1; const s = SPECS[el.dataset.cfx]; if (!s) return;
+  if (s.inv) return mountSummon(el, el.dataset.cfx);
   const box = document.createElement(s.img ? 'img' : s.runes ? 'span' : 'canvas'); box.className = 'cfx'; box.setAttribute('aria-hidden', 'true');
   if (s.img) { box.src = s.img; box.alt = ''; } else if (s.runes) box.innerHTML = RUNES;
   el.appendChild(box); if (s.gl && init()) { locals.add({ cv: box, s: s.gl }); kick(); }
 }
+const KIND = { special: 0, normal: 0, fusion: 1, synchro: 2, xyz: 3, link: 4, ritual: 5 };
+const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+// invocation : pilier au-dessus de la carte (b = boîte de la carte à l'écran), joué en même temps que l'animation, sans la rallonger
+export function summonFx(sum, b, color, themeId, ms = 1100) {
+  if (!b || !init()) return; const th = SPECS[themeId]?.inv ? SPECS[themeId] : null;
+  const W = b.w * 3.6, top = Math.max(0, b.y - b.h * 4.2), H = b.y + b.h * .9 - top, L = b.x - W / 2;
+  const cv = document.createElement('canvas'); cv.className = 'cfx-sum'; cv.setAttribute('aria-hidden', 'true'); Object.assign(cv.style, { left: L + 'px', top: top + 'px', width: W + 'px', height: H + 'px' });
+  document.body.appendChild(cv);
+  const cx = 0, cy = 1 - 2 * (b.y - top) / H; // centre de la carte, en coordonnées de la toile (-1..1)
+  locals.add({ cv, s: [4, 0, th ? th.col : hex(color || '#f0cf7f'), { t0: performance.now(), ms, kind: KIND[sum] ?? 0, theme: th ? th.inv : 0, cc: [cx, cy], cw: b.w / W }] }); kick(); setTimeout(() => cv.remove(), ms + 40);
+}
+// aperçu en boucle (page des cosmétiques) : une toile posée dans l'élément
+function mountSummon(el, id) { const s = SPECS[id]; const cv = document.createElement('canvas'); cv.className = 'cfx'; el.appendChild(cv); if (init()) { locals.add({ cv, s: [4, 0, s.col, { t0: performance.now(), loop: 1500, kind: 0, theme: s.inv, cc: [0, -.5], cw: .1 }] }); kick(); } }
 // flèche d'attaque : toile tournée entre deux points, retirée après ms
 export function arrowFx(id, x1, y1, x2, y2, ms) {
   const s = SPECS[id]; if (!s?.gl || !init()) return false;

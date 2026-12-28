@@ -2,7 +2,7 @@
 import { S, esc, save, toast } from './core.js';
 import { PUZZLES } from './sim/puzzles.js';
 
-export const KINDS = [['ring', 'Anneaux d’avatar'], ['sleeve', 'Sleeves'], ['card', 'Effets sur les cartes'], ['arrow', 'Flèches d’attaque']];
+export const KINDS = [['ring', 'Anneaux d’avatar'], ['sleeve', 'Sleeves'], ['card', 'Effets sur les cartes'], ['arrow', 'Flèches d’attaque'], ['summon', 'Effets d’invocation']];
 export const RARE = { 0: 'Offert', 1: 'Commun', 2: 'Rare', 3: 'Épique', 4: 'Légendaire' };
 // how : comment le débloquer (les quêtes et les défis donneront ces récompenses)
 export const CATALOG = [
@@ -16,7 +16,9 @@ export const CATALOG = [
   ['cd-foudre', 'card', 'Foudre', 3, 'Gagner au tour 2'], ['cd-lianes', 'card', 'Lianes', 3, 'Faire 5 Invocations Spéciales en un tour'],
   ['cd-neon', 'card', 'Néon rose', 3, 'Gagner avec moins de 1000 PV'],
   ['ar-flamme', 'arrow', 'Flamme', 2, 'Finir les Défis Avancé'], ['ar-torrent', 'arrow', 'Torrent', 3, 'Gagner 50 duels en ligne'],
-  ['ar-eclair', 'arrow', 'Éclair', 4, 'Gagner 10 duels d’affilée'], ['ar-or', 'arrow', 'Néon d’or', 2, 'Gagner en 2 contre 2 avec un ami']
+  ['ar-eclair', 'arrow', 'Éclair', 4, 'Gagner 10 duels d’affilée'], ['ar-or', 'arrow', 'Néon d’or', 2, 'Gagner en 2 contre 2 avec un ami'],
+  ['inv-yeux-bleus', 'summon', 'Éclair blanc', 3, 'Gagner 5 duels avec un deck Yeux Bleus'], ['inv-magicien', 'summon', 'Arcanes', 3, 'Gagner 5 duels avec un deck Magicien Sombre'],
+  ['inv-branded', 'summon', 'Marque écarlate', 3, 'Gagner 5 duels avec un deck Branded'], ['inv-salamandre', 'summon', 'Brasier ardent', 3, 'Gagner 5 duels avec un deck Salamangrande']
 ].map(([id, kind, name, rare, how]) => ({ id, kind, name, rare, how }));
 
 const C = () => (S.data.cosmetics ||= { earned: [], equipped: {}, access: null, hideOthers: false, feats: {} });
@@ -26,7 +28,10 @@ const best = () => { let s = 0, b = 0; for (const m of [...S.data.matches].sort(
 const online = m => /^(on|sim)-/.test(m.id || '');
 const lvl = n => { const p = PUZZLES.filter(x => n == null || x.lvl === n); return [p.filter(x => (S.data.puzzles || {})[x.id]).length, p.length]; };
 const feat = k => [C().feats?.[k] ? 1 : 0, 1];
+const ARCH = (deckId, a) => { const d = S.data.decks.find(x => x.id === deckId); if (!d) return false; const v = d.vers?.[d.vers.length - 1]; let n = 0; for (const [id, q] of Object.entries(v?.main || {})) if ((S.cards.get(+id)?.archetype || '') === a) n += q; return n >= 6; };
 const QUEST = {
+  'inv-yeux-bleus': () => [wins(m => ARCH(m.deckId, 'Blue-Eyes')), 5], 'inv-magicien': () => [wins(m => ARCH(m.deckId, 'Dark Magician')), 5],
+  'inv-branded': () => [wins(m => ARCH(m.deckId, 'Branded')), 5], 'inv-salamandre': () => [wins(m => ARCH(m.deckId, 'Salamangreat')), 5],
   'ring-or': () => lvl(0), 'cd-feu': () => lvl(1), 'ar-flamme': () => lvl(2), 'sl-pharaon': () => lvl(3), 'ring-runes': () => lvl(),
   'ring-feu': () => [best(), 3], 'sl-magma': () => [best(), 5], 'ring-orage': () => [best(), 10], 'ar-eclair': () => [best(), 10],
   'ring-maree': () => [wins(online), 10], 'sl-abysses': () => [wins(online), 25], 'ar-torrent': () => [wins(online), 50],
@@ -66,6 +71,7 @@ function preview(x, av) {
   if (x.kind === 'ring') return `<span class="avw" data-cfx="${x.id}">${av}</span>`;
   if (x.kind === 'sleeve') return `<img class="cos-sl" src="img/cos/${x.id}.webp" alt="">`;
   if (x.kind === 'card') return `<span class="cos-cd" data-cfx="${x.id}"><img src="/card-img/small/${SAMPLE}.jpg" alt="" loading="lazy"></span>`;
+  if (x.kind === 'summon') return `<span class="cos-inv" data-cfx="${x.id}"><img src="/card-img/small/${SAMPLE}.jpg" alt="" loading="lazy"></span>`;
   return `<span class="cos-ar" data-cfx="${x.id}"></span>`;
 }
 export function pageHtml(hdr, av) {
@@ -75,7 +81,7 @@ export function pageHtml(hdr, av) {
     return `<div class="pn cos-c ${o ? '' : 'lock'} ${on ? 'on' : ''}"><div class="cos-pv">${preview(x, av)}${o ? '' : '<span class="cos-lk" aria-hidden="true">🔒</span>'}</div><div class="cos-b"><span class="r r${x.rare}">${RARE[x.rare]}</span><span class="nm">${esc(x.name)}</span><span class="sb">${o ? (on ? 'Équipé' : 'Débloqué') : esc(x.how) + (q > 1 ? ` · ${p}/${q}` : '')}</span></div>${o ? `<button class="pg sm ${on ? 'dark' : ''}" data-cos="eq" data-v="${x.id}">${on ? 'Désactiver' : 'Activer'}</button>` : ''}</div>`; }).join('')}</div>`).join('')}</div>`;
 }
 // ---- Page des quêtes : chaque quête, sa progression et sa récompense (même en mode créateur) ----
-const KIND1 = { ring: 'Anneau', sleeve: 'Sleeve', card: 'Effet de carte', arrow: 'Flèche' };
+const KIND1 = { ring: 'Anneau', sleeve: 'Sleeve', card: 'Effet de carte', arrow: 'Flèche', summon: 'Effet d’invocation' };
 export function questsHtml(hdr, av) {
   checkQuests();
   const Q = CATALOG.filter(x => x.rare).map(x => { const [p, q] = progress(x.id), done = C().earned.includes(x.id) || p >= q; return { x, p, q, done }; })

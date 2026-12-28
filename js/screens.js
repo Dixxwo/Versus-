@@ -620,7 +620,20 @@ function analysisSheet(v) {
 }
 
 /* ---------- 11. Collection ---------- */
-const C = { tab: 'shop', q: '', res: [] };
+const C = { tab: 'shop', q: '', res: [], show: 'all', sort: 'name' };
+// collection : une tuile par version (normale, rare, ultra…), les versions d'une même carte côte à côte
+const RRANK = { '': 0, r: 1, sr: 2, ur: 3, scr: 4, fx: 5 };
+function collGrid() {
+  const col = S.data.collection, P = S.data.prints || {}, T = [];
+  for (const [id, q] of Object.entries(col)) {
+    const pr = Object.entries(P[id] || {}).filter(([r]) => BOO.FIN(r)), shiny = pr.reduce((a, [, n]) => a + n, 0), normal = Math.max(0, q - shiny);
+    if (normal) T.push({ id, r: '', n: normal }); pr.forEach(([r, n]) => T.push({ id, r, n: Math.min(n, q) }));
+  }
+  const L = T.filter(t => C.show !== 'rare' || t.r);
+  L.sort((a, b) => C.sort === 'rarity' ? (RRANK[BOO.FIN(b.r)] - RRANK[BOO.FIN(a.r)]) || cname(a.id).localeCompare(cname(b.id)) : cname(a.id).localeCompare(cname(b.id)) || (RRANK[BOO.FIN(a.r)] - RRANK[BOO.FIN(b.r)]));
+  if (!L.length) return '<div class="pn empty"><b>Aucune carte rare</b>Ouvre des boosters pour trouver des cartes brillantes.</div>';
+  return `<div class="cgrid">${L.map(t => { const f = BOO.FIN(t.r); return `<button class="cg${f ? ' fin-' + f : ''}" data-act="ccard" data-v="${t.id}" aria-label="${esc(cname(t.id))}, ${t.r ? esc(BOO.RFR[t.r] || t.r) + ', ' : ''}${t.n}">${mcard(t.id)}<span class="q">x${t.n}</span>${t.r ? `<span class="cg-r r-${f}">${esc(BOO.RFR[t.r] || t.r)}</span>` : ''}</button>`; }).join('')}</div>`;
+}
 R.collection = {
   nav: 'coll',
   html: () => {
@@ -631,7 +644,7 @@ R.collection = {
     <div class="row" style="gap:14px;align-items:center"><div style="position:relative;width:46%;height:150px;flex:none">${(fan.length ? fan : [null, null, null]).map((id, i) => `<img src="${img(id || [46986414, 89631139, 38033121][i])}" alt="" onerror="this.src='img/hero.webp'" style="position:absolute;left:${4 + i * 20}%;top:${i === 1 ? 0 : 10}px;width:48%;aspect-ratio:59/86;object-fit:cover;border-radius:6px;transform:rotate(${(i - 1) * 9}deg);box-shadow:0 0 0 2px #b88a3a,0 10px 20px rgba(0,0,0,.7)">`).join('')}</div>
       <div class="grow">${[[tot, 'CARTES POSSÉDÉES'], [`${collValue()} €`, 'VALEUR ESTIMÉE'], [`${complete} / ${D.length}`, 'DECKS COMPLETS']].map(([n, l], i) => `<div style="padding:6px 0;${i < 2 ? 'border-bottom:1px solid rgba(212,166,81,.2)' : ''}"><div class="gt num" style="font-size:24px">${n}</div><div class="lab">${l}</div></div>`).join('')}</div></div>
     <div class="sp"></div><label class="search"><span class="sr">Ajouter une carte</span><input id="ccs" type="search" enterkeyhint="search" placeholder="Ajouter une carte à ma collection…" value="${esc(C.q)}"></label><div id="cres"></div>`, `${sec('Mes cartes', `<span class="lab" style="order:3">${diffN}</span>`)}
-      ${diffN ? `<div class="cgrid">${Object.entries(col).sort((a, b) => cname(a[0]).localeCompare(cname(b[0]))).map(([id, q]) => `<button class="cg" data-act="ccard" data-v="${id}" aria-label="${esc(cname(id))}, ${q}">${mcard(id)}<span class="q">x${q}</span></button>`).join('')}</div>` : '<div class="pn empty"><b>Collection vide</b>Cherche une carte et indique combien tu en as.</div>'}`);
+      ${diffN ? `<div class="cfilt">${[['all', 'Toutes'], ['rare', 'Rares seulement']].map(([k, l]) => `<button class="chip ${C.show === k ? 'on' : ''}" data-act="cshow" data-v="${k}">${l}</button>`).join('')}<span class="cfilt-s"></span>${[['name', 'Nom'], ['rarity', 'Rareté']].map(([k, l]) => `<button class="chip ${C.sort === k ? 'on' : ''}" data-act="csort" data-v="${k}">${l}</button>`).join('')}</div>${collGrid()}` : '<div class="pn empty"><b>Collection vide</b>Cherche une carte et indique combien tu en as.</div>'}`);
   },
   mount: () => {
     ensure([...Object.keys(S.data.collection), ...S.data.decks.flatMap(d => allIds(curVer(d)))]).then(() => {});
@@ -641,6 +654,8 @@ R.collection = {
   },
   act: {
     tick: (e, b) => { const id = b.dataset.v; if (S.data.wishlistDone[id]) delete S.data.wishlistDone[id]; else S.data.wishlistDone[id] = 1; save(); render(); },
+    cshow: (e, b) => { C.show = b.dataset.v; render(); },
+    csort: (e, b) => { C.sort = b.dataset.v; render(); },
     ccard: (e, b) => { B.dirty = null; cardSheet(+b.dataset.v); document.getElementById('sheet').addEventListener('click', () => {}, { once: true }); },
     export: () => {
       const D = S.data.decks.filter(d => !d.archived); const need = {}; D.forEach(d => { for (const [id, q] of Object.entries(needs(curVer(d)))) need[id] = Math.max(need[id] || 0, q); });

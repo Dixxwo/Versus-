@@ -2167,3 +2167,7 @@ body:has(#mdask:not(.min)) #sim [data-g=reopen]{display:none}
 .bst-stage[hidden]{display:none}
 .bzoom .bz-x{width:auto;flex:none;min-width:120px}.bz-t{max-width:240px}
 .bz-card{flex:none}
+/* Collection : filtre des rares, tri, étiquette de rareté */
+.cfilt{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 10px}.cfilt .chip{margin:0}.cfilt-s{flex:1}
+.cg-r{position:absolute;left:4px;right:4px;bottom:4px;z-index:2;font-size:9px;letter-spacing:.04em;text-transform:uppercase;text-align:center;padding:2px 3px;border-radius:3px;background:rgba(0,0,0,.72);color:#e9dfc8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cg-r.r-sr{color:#bfe6ff}.cg-r.r-ur{color:#ffd98a}.cg-r.r-scr,.cg-r.r-fx{color:#ffc4f0}

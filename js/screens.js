@@ -494,6 +494,16 @@ function addCard(id, delta, zoneOverride) {
   else if (z !== B.zone && delta > 0) toast(`Ajoutée à l’${z === 'extra' ? 'Extra' : 'Side'} Deck`);
   render();
 }
+// carte agrandie : elle s'incline sous le doigt et un reflet de lumière glisse dessus, comme une vraie carte brillante
+function tilt(card) {
+  if (!card || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  card.classList.add('tilt'); const sh = document.createElement('i'); sh.className = 'tilt-sh'; card.appendChild(sh);
+  const move = e => { const r = card.getBoundingClientRect(); const x = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
+    card.style.setProperty('--rx', ((.5 - y) * 22).toFixed(2) + 'deg'); card.style.setProperty('--ry', ((x - .5) * 26).toFixed(2) + 'deg'); card.style.setProperty('--gx', (x * 100).toFixed(1) + '%'); card.style.setProperty('--gy', (y * 100).toFixed(1) + '%'); card.classList.add('on'); };
+  const out = () => { card.classList.remove('on'); card.style.setProperty('--rx', '0deg'); card.style.setProperty('--ry', '0deg'); };
+  card.addEventListener('pointermove', move); card.addEventListener('pointerdown', move); card.addEventListener('pointerleave', out); card.addEventListener('pointerup', out); card.addEventListener('pointercancel', out);
+  card.style.touchAction = 'none'; // le doigt fait tourner la carte au lieu de faire défiler la fenêtre
+}
 function cardSheet(id) {
   const c = S.cards.get(id); const v = B.dirty?.v; const own = S.data.collection[id] || 0;
   const zones = v ? ['main', 'extra', 'side'].filter(z => z !== 'extra' || isExtra(c)).filter(z => !(z === 'main' && isExtra(c))) : [];
@@ -504,6 +514,7 @@ function cardSheet(id) {
     <div class="row" style="justify-content:space-between;padding:8px 2px;border-top:1px solid rgba(212,166,81,.2)"><b class="cz">Je possède</b><div class="stepper"><button data-own="-1" aria-label="Un de moins">−</button><b class="num" id="own">${own}</b><button data-own="1" aria-label="Un de plus">+</button></div></div>
     ${v ? `<button class="pg dark md" style="margin-top:10px" data-cover>Choisir comme couverture</button>` : ''}
     <details open style="margin-top:12px"><summary class="lab" style="cursor:pointer">EFFET DE LA CARTE</summary><p class="desc">${esc(c?.desc || '')}</p></details>`);
+  tilt(el.querySelector('.card-det > *'));
   el.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.z) { addCard(id, +b.dataset.d, b.dataset.z); const q = el.querySelector('#q-' + b.dataset.z); if (q) q.textContent = B.dirty.v[b.dataset.z][id] || 0; }

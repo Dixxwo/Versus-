@@ -5,6 +5,7 @@ import { R, render } from './screens.js';
 import { cols, hdr, sec, avatar, medal, seg, toneOf, repaint, setNB } from './ui.js';
 export const pav = (p, size) => p && p.avatar && p.avatar.kind && p.avatar.kind !== 'photo' ? avatar(p.avatar, size) : medal(p?.pseudo || '?', size, toneOf(p?.pseudo || ''));
 import { myCos, titleOf, badgeOf, badgeImg } from './cosmetics.js';
+import { refreshBal, giveBtn, giveSheet } from './ogors.js';
 const tl = p => { const n = titleOf(p); return badgeImg(badgeOf(p)) + (n ? ` <span class="ftitle">${esc(n)}</span>` : ''); };
 const pubAv = () => { const a = S.data.profile.avatar || {}; return { ...(a.kind === 'photo' ? { kind: 'portrait', id: 'rival', ring: a.ring || 0 } : a), cos: myCos() }; };
 import { sound } from './fx.js';
@@ -50,7 +51,15 @@ const real = {
   async openDm(other) { const c = await sb(); const { data, error } = await c.rpc('open_dm', { other }); if (error) fail(error); return data; },
   async teamChat(t) { const c = await sb(); const { data, error } = await c.rpc('team_chat', { t }); if (error) fail(error); return data; },
   async markRead(chat) { const c = await sb(); await c.rpc('mark_read', { c: chat }); },
-  async recordResult(room, hostWon) { const c = await sb(); const { error } = await c.rpc('record_result', { p_room: room, p_host_won: hostWon }); if (error) fail(error); },
+  async recordResult(room, hostWon, quitter = null) { const c = await sb(); const { error } = await c.rpc('record_duel', { p_room: room, p_host_won: hostWon, p_quitter: quitter }); if (error) fail(error); },
+  // Ogors : le serveur décide de chaque gain et de chaque dépense
+  async ogors() { const c = await sb(); const { data, error } = await c.rpc('ogors_me'); if (error) fail(error); return +data; },
+  async ogorsTx() { const c = await sb(); const { data, error } = await c.from('ogor_tx').select('kind,label,amount,balance_after,created_at').order('id', { ascending: false }).limit(60); if (error) fail(error); return data || []; },
+  async ogorsMatch(room) { const c = await sb(); const { data, error } = await c.rpc('ogors_claim_match', { p_room: room }); if (error) fail(error); return data; },
+  async ogorsAi(match) { const c = await sb(); const { data, error } = await c.rpc('ogors_claim_ai', { p_match: match }); if (error) fail(error); return data; },
+  async ogorsPuzzle(id, daily = null) { const c = await sb(); const { data, error } = await c.rpc('ogors_claim_puzzle', { p_id: id, p_daily: daily }); if (error) fail(error); return data; },
+  async ogorsGrant(user, amount, nonce) { const c = await sb(); const { data, error } = await c.rpc('ogors_grant', { p_user: user, p_amount: amount, p_nonce: nonce }); if (error) fail(error); return data; },
+  async ogorsBuy(nonce, set) { const c = await sb(); const { data, error } = await c.rpc('ogors_buy_booster', { p_nonce: nonce, p_set: set }); if (error) fail(error); return data; },
   async dailyDone(day, puzzle) { const c = await sb(); const { error } = await c.from('daily_results').upsert({ day, puzzle }, { onConflict: 'user_id,day', ignoreDuplicates: true }); if (error) fail(error); },
   async dailyFriends(day) { const c = await sb(); const { data, error } = await c.rpc('friends_daily', { p_day: day }); if (error) fail(error); return data || []; },
   async cosMe() { const c = await sb(); const { data, error } = await c.rpc('cosmetics_me'); if (error) fail(error); return data; },
@@ -493,10 +502,11 @@ async function inviteSheet(me, rm, freeSeats) {
 }
 // fiche d'un joueur de la salle : ajout en ami
 async function playerSheet(me, p) {
-  const fr = await api.friends(me.id).catch(() => []); const f = fr.find(x => x.who.id === p.id);
+  const [fr] = await Promise.all([api.friends(me.id).catch(() => []), refreshBal()]); const f = fr.find(x => x.who.id === p.id);
   const el = sheet(`<div class="center">${pav(p, 84)}</div><div class="gt h2 center" style="margin:10px 0 2px">${esc(p.pseudo)}${badgeImg(badgeOf(p))}</div>${titleOf(p) ? `<div class="center" style="margin-bottom:6px"><span class="ftitle">${esc(titleOf(p))}</span></div>` : ''}<div class="sb center" style="margin-bottom:14px">${p.deck ? 'Deck : ' + esc(p.deck) : 'Pas encore de deck choisi'}</div>
-    ${f ? `<div class="pn center sb">${f.status === 'accepted' ? '✓ Vous êtes amis' : f.mine ? 'Demande d’ami envoyée' : esc(p.pseudo) + ' t’a demandé en ami'}</div>${f.status === 'pending' && !f.mine ? `<button class="pg" data-acc="${f.id}" style="margin-top:10px">Accepter</button>` : ''}` : `<button class="pg" data-ask>+ Ajouter en ami</button>`}`);
+    ${f ? `<div class="pn center sb">${f.status === 'accepted' ? '✓ Vous êtes amis' : f.mine ? 'Demande d’ami envoyée' : esc(p.pseudo) + ' t’a demandé en ami'}</div>${f.status === 'pending' && !f.mine ? `<button class="pg" data-acc="${f.id}" style="margin-top:10px">Accepter</button>` : ''}` : `<button class="pg" data-ask>+ Ajouter en ami</button>`}${giveBtn() ? `<div style="margin-top:10px">${giveBtn()}</div>` : ''}`);
   el.addEventListener('click', async e => {
+    if (e.target.closest('[data-ogive]')) return giveSheet(p);
     try {
       if (e.target.closest('[data-ask]')) { await api.ask(me.id, p.id); sound('badge'); toast('Demande d’ami envoyée à ' + p.pseudo); closeSheet(); }
       const a = e.target.closest('[data-acc]'); if (a) { await api.accept(+a.dataset.acc); sound('badge'); toast('Vous êtes amis'); closeSheet(); }

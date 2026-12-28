@@ -11,6 +11,8 @@ import { PUZZLES, ORDER, LEVELS, puzzleOpts, cardsOf, goalText, puzzleAnswer, go
 import { collect, capture, hurry, lpRoll, conceal, direct, afterRender, release, wait, busy, animHooks } from './anim.js';
 import { play as sfx, playMusic, stopMusic, preload } from '../audio.js';
 import { api, whoami, pav } from '../online.js';
+import { rewardInto, rewardSlot, ogi, fmt } from '../ogors.js';
+const OG_LV = [200, 400, 600, 800, 1000]; // même barème que le serveur (app.ogor_reward)
 import { myCos, othersCos, withDeckCos, victoryHtml, addFeats, checkQuests, titleOf, badgeOf, badgeImg } from '../cosmetics.js';
 
 const go = h => { location.hash = h; };
@@ -1242,7 +1244,7 @@ function duelMenu() {
     if (G.mode === 'train') { G.net?.close(); G = null; go('#/ygo'); return; }
     if (!await confirmBox('Abandonner ? Ça compte comme une défaite.', 'Abandonner', true, 'Continuer')) return;
     if (G.mode === 'guest') { G.net.send('m', pack({ t: 'ff', from: G.uid })); return; }
-    G.duel.winner = G.ai; G.duel.ended = true; if (G.mode === 'host') pushView(true); finish();
+    G.quitSelf = true; G.duel.winner = G.ai; G.duel.ended = true; if (G.mode === 'host') pushView(true); finish();
   };
 }
 function finish() {
@@ -1267,11 +1269,13 @@ function finish() {
   sfx(G.duel.winner == null || G.duel.winner > 1 ? 'draw_game' : win ? 'victory' : 'defeat');
   if (online && G.mode === 'host') api.updateRoom(G.roomId, { status: 'done' }).catch(() => {});
   // classement entre amis : l'hôte enregistre le résultat (le serveur lit lui-même les équipes de la salle)
-  if (online && G.mode === 'host' && G.roomId) { const room = G.roomId, hw = G.duel.winner == null || G.duel.winner > 1 ? null : win; Promise.resolve().then(() => api.recordResult(room, hw)).catch(() => {}); }
+  if (online && G.mode === 'host' && G.roomId) { const room = G.roomId, hw = G.duel.winner == null || G.duel.winner > 1 ? null : win, q = G.quitter, qs = G.quitSelf; Promise.resolve().then(async () => api.recordResult(room, hw, q || (qs ? (await whoami())?.id : null))).catch(() => {}); }
   if (!el) return;
   const ov = document.createElement('div'); ov.className = 'sim-end ' + (win ? 'w' : 'l'); const sumH = summaryHtml(); if (win && myCos().victory) ov.dataset.vi = myCos().victory;
   ov.innerHTML = `<div class="sim-end-c"><div class="lab">${G.duel.turn} tours · ${esc(online ? 'contre ' + G.oppName : 'IA ' + LV[G.level])}</div><div class="gt" style="font-size:44px;margin:6px 0">${G.watch ? (win ? 'Ton deck gagne' : 'L’IA adverse gagne') : win ? 'Victoire !' : 'Défaite'}</div><div class="sb">${G.watch ? 'Duel IA contre IA, joué sans toi.' : win ? (online ? 'Bien joué, tu as battu ' + esc(G.oppName) + '.' : 'Bien joué, tu as battu l’ordinateur.') : (online ? esc(G.oppName) + ' a gagné cette fois.' : 'L’IA a gagné cette fois.')}${online ? ' Résultat ajouté à tes stats.' : ' Les duels contre l’IA ne comptent pas dans tes stats.'}</div><div class="col" style="margin-top:18px">${online ? '<button class="pg big" data-salle>⚔ Nouvelle salle</button>' : '<button class="pg big" data-again>⚔ Rejouer</button>'}<button class="pg md dark" data-out>Retour</button></div></div>`;
   if (ov.dataset.vi) ov.querySelector('.sim-end-c')?.insertAdjacentHTML('afterbegin', victoryHtml(ov.dataset.vi)); el.appendChild(ov); if (sumH) { const c = ov.querySelector('.sim-end-c .col'); c ? c.insertAdjacentHTML('beforebegin', sumH) : ov.querySelector('.sim-end-c')?.insertAdjacentHTML('beforeend', sumH); }
+  if (!G.watch) { ov.querySelector('.sim-end-c .col')?.insertAdjacentHTML('beforebegin', rewardSlot()); const box = ov.querySelector('.ogr'), room = G.roomId, mid = m.id;
+    if (!online && G.quitSelf) box.innerHTML = '<div class="ogr-l off"><span class="sb">Abandon : aucun Ogor</span></div>'; else rewardInto(box, () => online ? api.ogorsMatch(room) : api.ogorsAi(mid)); }
   ov.querySelector('[data-again]')?.addEventListener('click', () => { G = null; go('#/sim'); setTimeout(() => document.getElementById('sgo')?.click(), 400); });
   ov.querySelector('[data-salle]')?.addEventListener('click', () => { G?.net?.close(); G = null; go('#/salle?mode=sim'); });
   ov.querySelector('[data-out]').onclick = () => { G?.net?.close(); G = null; go('#/ygo'); };
@@ -1309,7 +1313,7 @@ R.defis = {
   nav: 'home',
   html: () => hdr('Défis', 'EN UN SEUL TOUR') + cols('foot-r', `
     <div class="pn sim-hero enter"><div class="sim-bot" aria-hidden="true">🧩</div><div><div class="gt" style="font-size:19px">${Object.keys(solved()).length} / ${PUZZLES.length} défis réussis</div><div class="sb">Une situation imposée : trouve la bonne suite avec tes cartes, en un seul tour. Dans certains défis, l’adversaire réagit avec ses cartes posées. Chaque défi a été vérifié par le moteur de règles.</div></div></div>`,
-    dailyCard() + LEVELS.map((L, lv) => `${sec(L)}<div class="list">${PUZZLES.filter(p => p.lvl === lv).map(p => { const ok = solved()[p.id], open = unlocked(p);
+    dailyCard() + LEVELS.map((L, lv) => `${sec(L, `<span class="ogl-r" style="order:3">${ogi()}+${fmt(OG_LV[lv])} par défi</span>`)}<div class="list">${PUZZLES.filter(p => p.lvl === lv).map(p => { const ok = solved()[p.id], open = unlocked(p);
       return `<button class="pn row-p${open ? '' : ' off'}" data-pz="${p.id}" ${open ? '' : 'disabled'} style="width:100%;text-align:left"><span class="medal" style="width:36px;height:36px">${ok ? '✓' : open ? '🧩' : '🔒'}</span><div class="grow"><div class="nm">${esc(p.t)}</div><div class="sb">${open ? goalText(p) + (p.react ? ' · l’adversaire réagit' : '') : 'Réussis le défi précédent'}</div></div></button>`; }).join('')}</div>`).join('')),
   mount: () => { document.querySelectorAll('[data-pz]').forEach(b => b.onclick = () => startPuzzle(PUZZLES.find(p => p.id === b.dataset.pz), b.dataset.daily ? dayKey() : null)); dailyFriends(); }
 };
@@ -1329,6 +1333,9 @@ function puzzleEnd(ok) {
     <div class="col" style="margin-top:14px;gap:8px">${ok && next ? '<button class="pg big" data-next>Défi suivant</button>' : ''}<button class="pg ${ok && next ? 'md dark' : 'big'}" data-retry>Réessayer</button><button class="pg md dark" data-out>Retour aux défis</button></div></div>`;
   el.appendChild(ov);
   ov.querySelector('[data-next]')?.addEventListener('click', () => startPuzzle(next));
+  // Ogors : chaque défi rapporte une seule fois ; le défi du jour rapporte en plus, une fois par jour (le serveur vérifie tout)
+  if (ok) { ov.querySelector('.sim-end-c .col')?.insertAdjacentHTML('beforebegin', rewardSlot()); const day = G.daily === dayKey() ? G.daily : null;
+    rewardInto(ov.querySelector('.ogr'), async () => { const a = day ? await api.ogorsPuzzle(p.id, day) : null, b = await api.ogorsPuzzle(p.id), g = (a?.gained || 0) + (b.gained || 0); return { gained: g, balance: b.balance, already: !g }; }); }
   const dl = G.daily; ov.querySelector('[data-retry]').onclick = () => startPuzzle(p, dl);
   ov.querySelector('[data-out]').onclick = () => { G = null; go('#/defis'); };
 }
@@ -1448,7 +1455,7 @@ async function onlineStart() {
       else if ((x.t === 'deck' || x.t === 'hello') && G?.mode === 'host') pushView(true);
       else if (x.t === 'first' && first == null) begin(x.me ? 'opp' : 'me');
       else if (x.t === 'resp' && G?.rask && x.seq === G.rask.seq) { G.rask = null; G.duel.respond(x.resp); pump(); }
-      else if (x.t === 'ff' && G?.mode === 'host' && !G.done) { G.duel.winner = G.me; G.duel.ended = true; pushView(true); finish(); }
+      else if (x.t === 'ff' && G?.mode === 'host' && !G.done) { G.quitter = opp.id; G.duel.winner = G.me; G.duel.ended = true; pushView(true); finish(); }
     } else {
       if (x.t === 'coin' && !coinSeen) { coinSeen = true; G0.oppCos = withDeckCos(G0.oppCos, x.cos); clearInterval(timer); coinShow(x.win === me.id, x.win === me.id ? choose : null); }
       else if (x.t === 'st' && !(x.n && x.n <= lastN)) lastN = x.n || lastN, gChain = gChain.then(() => guestState(x)).catch(() => {});
@@ -1513,7 +1520,7 @@ async function onlineTag(rm, me, id) {
       if (x.t === 'deck' && x.from && !got[x.from]) { got[x.from] = x.deck; if (typeof tryBegin === 'function') tryBegin(); }
       else if ((x.t === 'deck' || x.t === 'hello') && G?.mode === 'host') pushView(true);
       else if (x.t === 'resp' && G?.mode === 'host' && G.seatBy[x.from]) { const st = G.seatBy[x.from]; tagAnswer(st.du, st.t, x.seq, x.resp); }
-      else if (x.t === 'ff' && G?.mode === 'host' && !G.done && G.seatBy[x.from]) { G.duel.winner = 1 - G.seatBy[x.from].t; G.duel.ended = true; pushView(true); finish(); }
+      else if (x.t === 'ff' && G?.mode === 'host' && !G.done && G.seatBy[x.from]) { G.quitter = x.from; G.duel.winner = 1 - G.seatBy[x.from].t; G.duel.ended = true; pushView(true); finish(); }
     } else {
       if (x.t === 'coin2') { clearInterval(timer); teamCoin(x.team === mySeat.rt, x.team); }
       else if (x.t === 'st' && x.to === me.id && !(x.n && x.n <= lastN)) { if (x.n) lastN = x.n; gPend++; if (gPend > 1) hurry(); gq = gq.then(() => guestTag(x)).catch(e => console.warn(e)).finally(() => { gPend--; }); }
@@ -1580,4 +1587,4 @@ function coinShow(won, onChoose) {
 }
 
 // outils de test locaux (jamais actifs en ligne)
-if (/^(127\.0\.0\.1|localhost)$/.test(location.hostname)) { window.__sim = { record: () => gameRecord(), autoAnswer: (...a) => autoAnswer(...a), tagValid: (...a) => tagValid(...a), draw: () => draw(), fitHands: r => fitHands(r || document), finish: () => finish(), present: it => present(it), chainStep: st => chainStep(st), G: () => G, answer: r => answer(r), decide: (m) => decide('novice', m, G.duel, G.me), safe: m => safe(m), openAsk: m => openAsk(m), tagCheck: () => { const f = tagFrames(), bm = G.duel.side(G.me), bo = G.duel.side(G.ai); let ok = 0, bad = 0, hand = 0; for (const md of [0, 1]) for (const [b, t, du] of [[bm, G.me, md], [bo, G.ai, 1 - md]]) { const sd = tside(b, t, du, f); [...sd.m, ...sd.s].forEach(c => { if (c && c.code) { if (c.owner === sd.own) ok++; else bad++; } }); hand += sd.hand.length; } return { ok, bad, hand, all: bm.hand.length + bo.hand.length }; } }; }
+if (/^(127\.0\.0\.1|localhost)$/.test(location.hostname)) { window.__sim = { menu: () => duelMenu(), record: () => gameRecord(), autoAnswer: (...a) => autoAnswer(...a), tagValid: (...a) => tagValid(...a), draw: () => draw(), fitHands: r => fitHands(r || document), finish: () => finish(), present: it => present(it), chainStep: st => chainStep(st), G: () => G, answer: r => answer(r), decide: (m) => decide('novice', m, G.duel, G.me), safe: m => safe(m), openAsk: m => openAsk(m), tagCheck: () => { const f = tagFrames(), bm = G.duel.side(G.me), bo = G.duel.side(G.ai); let ok = 0, bad = 0, hand = 0; for (const md of [0, 1]) for (const [b, t, du] of [[bm, G.me, md], [bo, G.ai, 1 - md]]) { const sd = tside(b, t, du, f); [...sd.m, ...sd.s].forEach(c => { if (c && c.code) { if (c.owner === sd.own) ok++; else bad++; } }); hand += sd.hand.length; } return { ok, bad, hand, all: bm.hand.length + bo.hand.length }; } }; }

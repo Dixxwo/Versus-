@@ -1,6 +1,7 @@
 // Boosters : une édition réelle (table card_sets), 9 cartes tirées selon la rareté, révélées une à une ; finitions brillantes.
 import { S, esc, save, toast } from './core.js';
 import { ensure, cname } from './cards.js';
+import { PRICE, chip, ogi, fmt, buy, refreshBal, whoami } from './ogors.js';
 
 // finition visuelle d'une rareté (même classe partout : booster, fiche, duel)
 export const FIN = r => { r = r || ''; return /Starlight|Ultimate|Ghost|Collector|Quarter|Prismatic|Platinum/.test(r) ? 'fx' : /Secret/.test(r) ? 'scr' : /Ultra/.test(r) ? 'ur' : /Super/.test(r) ? 'sr' : r === 'Rare' ? 'r' : ''; };
@@ -29,7 +30,7 @@ export async function setsList() { if (!SETS.list) SETS.list = await (await api(
 
 export function pageHtml(hdr) {
   return hdr('Boosters', 'TOUTES LES ÉDITIONS') + `<div class="bst"><div class="bst-stage" id="bstage" aria-live="polite" hidden></div>
-    <div class="bst-top"><label class="search"><span class="sr">Filtrer les éditions</span><input id="bset" type="search" placeholder="Filtrer : nom ou code (ex. LOB, Phantom)" autocomplete="off"></label><button class="pg sm dark" id="brnd">Au hasard</button></div>
+    <div class="bst-top"><label class="search"><span class="sr">Filtrer les éditions</span><input id="bset" type="search" placeholder="Filtrer : nom ou code (ex. LOB, Phantom)" autocomplete="off"></label><button class="pg sm dark" id="brnd">Au hasard</button>${chip()}</div>
     <p class="sb" id="binfo">Chargement des éditions…</p><div id="blist"></div></div>`;
 }
 const norm = s => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -38,18 +39,23 @@ export async function pageMount() {
   let list = []; try { list = await setsList(); } catch (e) { info.textContent = 'Impossible de charger les éditions (connexion ?)'; return; }
   // toutes les éditions, de la plus ancienne à la plus récente, rangées par année
   const show = () => { const q = norm(inp.value.trim()); const L = q ? list.filter(s => norm(s.set_name).includes(q) || norm(s.prefix).includes(q)) : list;
-    info.textContent = `${L.length} édition${L.length > 1 ? 's' : ''}${q ? ' trouvée' + (L.length > 1 ? 's' : '') : ' · de la plus ancienne à la plus récente · 9 cartes par booster : 7 communes, 1 rare, 1 brillante'}`;
+    info.textContent = `${L.length} édition${L.length > 1 ? 's' : ''}${q ? ' trouvée' + (L.length > 1 ? 's' : '') : ' · de la plus ancienne à la plus récente · 1 booster = ' + fmt(PRICE) + ' Ogors · 9 cartes : 7 communes, 1 rare, 1 brillante'}`;
     const by = {}; L.forEach(s => (by[(s.released || '').slice(0, 4) || '?'] ||= []).push(s));
-    box.innerHTML = Object.entries(by).map(([y, l]) => `<div class="lab bst-y">${y === '?' ? 'DATE INCONNUE' : y}</div><div class="bst-grid">${l.map(s => `<button class="pn bset" data-set="${esc(s.set_name)}"><img src="/card-img/small/${s.cover}.jpg" alt="" loading="lazy"><span class="grow"><span class="nm">${esc(s.set_name)}</span><span class="sb">${esc(s.prefix)} · ${s.n} cartes</span></span></button>`).join('')}</div>`).join('') || '<p class="sb">Aucune édition ne correspond.</p>'; };
-  inp.oninput = show; show();
+    box.innerHTML = Object.entries(by).map(([y, l]) => `<div class="lab bst-y">${y === '?' ? 'DATE INCONNUE' : y}</div><div class="bst-grid">${l.map(s => `<button class="pn bset" data-set="${esc(s.set_name)}"><img src="/card-img/small/${s.cover}.jpg" alt="" loading="lazy"><span class="grow"><span class="nm">${esc(s.set_name)}</span><span class="sb">${esc(s.prefix)} · ${s.n} cartes</span></span><span class="bst-pr">${ogi()}${fmt(PRICE)}</span></button>`).join('')}</div>`).join('') || '<p class="sb">Aucune édition ne correspond.</p>'; };
+  inp.oninput = show; show(); refreshBal();
   const open = async name => {
     const s = list.find(x => x.set_name === name); if (!s) return;
     stage.hidden = false; stage.scrollIntoView({ block: 'start', behavior: 'smooth' });
-    stage.innerHTML = `<div class="bpack" role="button" tabindex="0" aria-label="Ouvrir le booster ${esc(s.set_name)}"><i class="bp-foil"></i><span class="bp-top"></span><img class="bp-art" src="/card-img/big/${s.cover}.jpg" alt=""><span class="bp-lab">${esc(s.prefix)}</span><span class="bp-nm">${esc(s.set_name)}</span><span class="bp-hint">Touche pour ouvrir</span></div>`;
+    stage.innerHTML = `<div class="bpack" role="button" tabindex="0" aria-label="Ouvrir le booster ${esc(s.set_name)}"><i class="bp-foil"></i><span class="bp-top"></span><img class="bp-art" src="/card-img/big/${s.cover}.jpg" alt=""><span class="bp-lab">${esc(s.prefix)}</span><span class="bp-nm">${esc(s.set_name)}</span><span class="bp-hint">Ouvrir pour ${fmt(PRICE)} ${ogi()}</span></div>`;
     let rows; try { rows = await (await api()).cards(s.set_name); } catch (e) { return toast('Impossible de charger les cartes'); }
     const pack = makePack(rows); ensure(pack.map(c => c.id)).catch(() => {});
     const el = stage.querySelector('.bpack');
-    const go = () => { el.onclick = null; el.classList.add('torn'); setTimeout(() => reveal(stage, pack, s.set_name), matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 650); };
+    // paiement d'abord : un seul numéro d'achat pour ce booster, réutilisé si on réessaie (jamais deux déductions)
+    const nonce = crypto.randomUUID(), hint = el.querySelector('.bp-hint');
+    const go = async () => { if (el.dataset.busy) return; el.dataset.busy = 1; el.onclick = null; hint.textContent = 'Paiement…';
+      try { if (!(await whoami())) throw new Error('Connecte-toi à ton compte en ligne pour utiliser tes Ogors'); await buy(nonce, s.set_name); addToCollection(pack, s.set_name); } // payé : les cartes sont à toi tout de suite
+      catch (e) { toast(e.message); hint.innerHTML = `Ouvrir pour ${fmt(PRICE)} ${ogi()}`; delete el.dataset.busy; el.onclick = go; return; }
+      el.classList.add('torn'); setTimeout(() => reveal(stage, pack, s.set_name), matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 650); };
     el.onclick = go; el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') go(); };
   };
   box.onclick = e => { const b = e.target.closest('[data-set]'); if (b) open(b.dataset.set); };
@@ -64,13 +70,12 @@ function zoom(c) {
 }
 function reveal(stage, pack, set) {
   stage.innerHTML = `<div class="brow">${pack.map((c, i) => `<button class="bcard" data-i="${i}" style="--i:${i}" aria-label="Retourner la carte ${i + 1}"><span class="bc-in"><span class="bc-back"></span><span class="bc-face fin-${FIN(c.r) || 'n'}"><img src="${cardImg(c.id)}" alt="" decoding="async"></span></span></button>`).join('')}</div>
-    <div class="bres" hidden><p class="sb center" id="bsum"></p><div class="row" style="gap:8px;justify-content:center"><button class="pg md" id="badd">Ajouter à ma collection</button><button class="pg md dark" id="bagain">Ouvrir un autre</button></div></div>`;
+    <div class="bres" hidden><p class="sb center" id="bsum"></p><div class="row" style="gap:8px;justify-content:center"><button class="pg md" id="badd" disabled>Ajouté à ta collection ✓</button><button class="pg md dark" id="bagain">Ouvrir un autre</button></div></div>`;
   stage.dataset.set = set;
   let n = 0; const flip = b => { if (b.classList.contains('up')) return zoom(pack[+b.dataset.i]); b.classList.add('up'); const c = pack[+b.dataset.i]; b.setAttribute('aria-label', `${cname(c.id)} · ${rfr(c.r)}`); if (FIN(c.r) && FIN(c.r) !== 'r') b.classList.add('shine'); import('./audio.js').then(a => a.play(FIN(c.r) ? 'card_flip_up' : 'card_move')).catch(() => {});
     if (++n === pack.length) { const best = pack.filter(c => FIN(c.r) && FIN(c.r) !== 'r'); stage.querySelector('#bsum').textContent = best.length ? 'Brillantes : ' + best.map(c => `${cname(c.id)} (${rfr(c.r)})`).join(', ') : 'Pas de carte brillante cette fois.'; stage.querySelector('.bres').hidden = false; } };
   stage.querySelectorAll('.bcard').forEach(b => b.onclick = () => flip(b));
   stage.querySelector('.brow').insertAdjacentHTML('afterend', '<p class="sb center bflipall"><button class="lnk" id="ball">Tout retourner</button></p>');
   stage.querySelector('#ball').onclick = () => stage.querySelectorAll('.bcard:not(.up)').forEach((b, i) => setTimeout(() => flip(b), i * 160));
-  stage.querySelector('#badd').onclick = e => { addToCollection(pack, set); e.target.disabled = true; e.target.textContent = 'Ajouté ✓'; toast('9 cartes ajoutées à ta collection'); };
   stage.querySelector('.bres').insertAdjacentHTML('beforeend', '<p class="sb center" style="margin-top:6px">Touche une carte retournée pour la voir en grand.</p>');
 }

@@ -1,5 +1,6 @@
 // Versus — messagerie entre amis (à deux, en groupe, par équipe) et decks entre amis (voir, demander l'accès, partager, ajouter)
 import { S, esc, save, toast, sheet, closeSheet, confirmBox, uid, buzz } from './core.js';
+import { refreshBal, giveBtn, giveSheet } from './ogors.js';
 import { R, render } from './screens.js';
 import { cols, hdr, sec, avatar, medal, curVer, deckCounts } from './ui.js';
 import { ensure, cname, img } from './cards.js';
@@ -168,9 +169,9 @@ R.ami = {
     const f = (await api.friends(me.id)).find(x => x.who.id === id && x.status === 'accepted'); if (!f) { el.innerHTML = '<div class="pn empty">Cet ami n’est pas (ou plus) dans ta liste.</div>'; return; }
     const [decks, reqs] = await Promise.all([api.friendShared(id).catch(() => []), api.deckReqs().catch(() => [])]);
     const myReq = Object.fromEntries(reqs.filter(r => r.owner === id && r.requester === me.id).map(r => [r.deck_id, r]));
-    await ensure(decks.map(d => d.cover).filter(Boolean)).catch(() => {});
+    await Promise.all([ensure(decks.map(d => d.cover).filter(Boolean)).catch(() => {}), refreshBal()]);
     el.innerHTML = cols('mid ami', `<div class="center">${pav(f.who, 92)}<div class="gt" style="font-size:24px;margin-top:8px">${esc(f.who.pseudo)}</div><div class="sb">Ami</div></div>
-      <button class="pg big" data-dm style="margin-top:14px">💬 Message</button>`, `${sec('Ses decks', decks.length ? `<span class="lab" style="order:3">${decks.length}</span>` : '')}
+      <button class="pg big" data-dm style="margin-top:14px">💬 Message</button>${giveBtn()}`, `${sec('Ses decks', decks.length ? `<span class="lab" style="order:3">${decks.length}</span>` : '')}
       ${decks.length ? `<div class="list">${decks.map(d => { const r = myReq[d.id]; const st = r?.status;
         return `<div class="pn row-p fdeck">${d.cover ? `<img class="fd-img" src="${img(d.cover)}" alt="">` : '<span class="fd-img ph">🃏</span>'}<div class="grow" style="min-width:0"><div class="nm ell">${esc(d.name)}</div><div class="sb">${d.cards} cartes${d.hidden ? ' · 🔒 contenu masqué' : d.valid ? ' · ✓ valide' : ''}</div>
           <div class="fd-a">${d.hidden ? '' : `<button class="pg sm dark" data-view="${esc(d.id)}">Voir</button>`}${st === 'pending' ? '<span class="md-st">Demande envoyée…</span>' : st === 'refused' ? '<span class="md-st refused">✕ Accès refusé</span>' : st === 'accepted' ? '<span class="md-st accepted">✓ Accès accepté · voir vos messages</span>' : `<button class="pg sm" data-req="${esc(d.id)}">🔑 Demander une copie</button>`}</div></div></div>`; }).join('')}</div>`
@@ -178,6 +179,7 @@ R.ami = {
     el.onclick = async e => {
       const b = e.target.closest('button'); if (!b) return;
       try {
+        if (b.dataset.ogive != null) return giveSheet(f.who);
         if (b.dataset.dm != null) { b.disabled = true; go('#/chat/' + await api.openDm(id)); }
         if (b.dataset.view) { const d = decks.find(x => x.id === b.dataset.view); deckView(d, d.name + ' · ' + f.who.pseudo); }
         if (b.dataset.req) { const d = decks.find(x => x.id === b.dataset.req); b.disabled = true;

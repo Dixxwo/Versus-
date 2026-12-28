@@ -3,6 +3,7 @@
 // 2) capture() note où se trouvaient les cartes AVANT que le plateau soit redessiné
 // 3) play() fait voler des copies des cartes dans un calque au-dessus du plateau, puis rend la main au duel
 import { S } from '../core.js';
+import { arrowFx } from '../cosfx.js';
 import { play as sfx } from '../audio.js';
 
 const LOC = { DECK: 1, HAND: 2, MZONE: 4, SZONE: 8, GRAVE: 16, REMOVED: 32, EXTRA: 64 };
@@ -243,7 +244,8 @@ function fly(a, b, o) {
 
 // Master Duel (paysage 1v1) : flèche d'attaque et gros chiffre de dégâts
 const mdLand = root => !root.classList.contains('tagm') && matchMedia('(orientation:landscape)').matches;
-function atkArrow(r1, r2, mine) {
+function atkArrow(r1, r2, mine, cos) {
+  if (cos && arrowFx(cos, r1.left + r1.width / 2, r1.top + r1.height / 2, r2.left + r2.width / 2, r2.top + r2.height / 2, rm() ? 700 : 1150)) return;
   const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'); svg.setAttribute('class', 'mdarrow'); svg.setAttribute('aria-hidden', 'true');
   const x1 = r1.left + r1.width / 2, y1 = r1.top + r1.height / 2, x2 = r2.left + r2.width / 2, y2 = r2.top + r2.height / 2, a = Math.atan2(y2 - y1, x2 - x1);
   const ex = x2 - Math.cos(a) * 16, ey = y2 - Math.sin(a) * 16, col = mine ? '#7fb8ff' : '#ff7a8a', P = d => `${x2 - Math.cos(a + d) * 24},${y2 - Math.sin(a + d) * 24}`;
@@ -287,7 +289,7 @@ function attack(root, it, me) {
   let tgt = it.to ? seenZ(root, it.to) : null; if (!tgt) tgt = root.querySelector(lpSel); if (!tgt) { back(); ghost?.remove(); return 0; }
   const r1 = mover.getBoundingClientRect(), r2 = tgt.getBoundingClientRect();
   const dx = (r2.left + r2.width / 2) - (r1.left + r1.width / 2), dy = (r2.top + r2.height / 2) - (r1.top + r1.height / 2);
-  if (land && !hurried) atkArrow(r1, r2, it.side === me);
+  if (land && !hurried) atkArrow(r1, r2, it.side === me, root.dataset[it.side === me ? 'arm' : 'aro']);
   mover.style.zIndex = ghost ? 60 : 30; sfx('atk_declare'); const ac_ = S.cards.get(+(mover.querySelector('.scd')?.dataset.code || 0)); setTimeout(() => { sfx('atk_launch'); if ((ac_?.atk || 0) >= 2500) sfx('atk_energy'); }, hurried ? 70 : 270);
   const a = anim(mover, [{ transform: 'none' }, { transform: `translate(0,${dy > 0 ? -10 : 10}px) scale(1.2)`, offset: .3 }, { transform: `translate(${dx * .85}px,${dy * .85}px) scale(1.12)`, offset: .58, easing: 'cubic-bezier(.5,0,.75,0)' }, { transform: `translate(${dx * .72}px,${dy * .72}px) scale(1.08)`, offset: .66 }, { transform: 'none' }], { duration: 900, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'none' });
   a.finished.then(() => { mover.style.zIndex = ''; }, () => { mover.style.zIndex = ''; });

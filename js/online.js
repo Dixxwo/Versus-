@@ -4,7 +4,8 @@ import { S, esc, save, toast, sheet, closeSheet, confirmBox, uid, buzz } from '.
 import { R, render } from './screens.js';
 import { cols, hdr, sec, avatar, medal, seg, toneOf, repaint, setNB } from './ui.js';
 export const pav = (p, size) => p && p.avatar && p.avatar.kind && p.avatar.kind !== 'photo' ? avatar(p.avatar, size) : medal(p?.pseudo || '?', size, toneOf(p?.pseudo || ''));
-const pubAv = () => { const a = S.data.profile.avatar || {}; return a.kind === 'photo' ? { kind: 'portrait', id: 'rival', ring: a.ring || 0 } : a; };
+import { myCos } from './cosmetics.js';
+const pubAv = () => { const a = S.data.profile.avatar || {}; return { ...(a.kind === 'photo' ? { kind: 'portrait', id: 'rival', ring: a.ring || 0 } : a), cos: myCos() }; };
 import { sound } from './fx.js';
 
 const URL_SB = 'https://pmnqqkbhlufwjnzimrfm.supabase.co';

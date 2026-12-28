@@ -2,6 +2,7 @@
 import { S, esc, pct } from './core.js';
 import { cname, isExtra, kind, ensure, typeLine } from './cards.js';
 import { frCardReady } from './frcard.js';
+import { myCos, othersCos } from './cosmetics.js';
 // Charge en tâche de fond les cartes affichées mais pas encore connues (nom français)
 const want = new Set(); let wantT;
 function need(id) { id = Number(id); if (!id || S.cards.has(id) || want.has(id)) return; want.add(id); clearTimeout(wantT); wantT = setTimeout(() => { const ids = [...want]; ensure(ids).then(() => { if (ids.some(i => S.cards.has(i))) dispatchEvent(new Event('cards-loaded')); }); }, 50); }
@@ -29,6 +30,10 @@ export function emblemSvg(key, size = 34) {
   return `<svg viewBox="0 0 50 50" width="${size}" height="${size}" aria-hidden="true">${G(i)}${e[1].replaceAll('{i}', i)}</svg>`;
 }
 export function avatar(av, size = 44) {
+  const ring = (av ? othersCos(av) : myCos()).ring, h = avatar0(av, size);
+  return ring ? `<span class="avw" data-cfx="${ring}" style="width:${size}px;height:${size}px">${h}</span>` : h;
+}
+function avatar0(av, size) {
   av = av || S.data.profile.avatar;
   const ring = RINGS[av.ring || 0];
   const st = `width:${size}px;height:${size}px;background:linear-gradient(145deg,#fff,${ring} 45%,#3a2a12)`;

@@ -663,6 +663,7 @@ export const BADGES = [
   ['rivals5', 'Globe-trotter', 'Affronter 5 adversaires différents', D => new Set(D.matches.flatMap(m => m.opps.map(o => o.name))).size >= 5]
 ];
 export function checkBadges() {
+  import('./cosmetics.js').then(m => m.checkQuests()).catch(() => {});
   S.data.badges ||= {}; const got = [];
   for (const [k, t, , f] of BADGES) if (!S.data.badges[k] && f(S.data)) { S.data.badges[k] = Date.now(); got.push(t); }
   if (got.length) { save(); setTimeout(() => { sound('badge'); toast('🏅 Succès débloqué : ' + got.join(', ')); }, 900); }

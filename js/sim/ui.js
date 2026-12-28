@@ -1244,6 +1244,8 @@ function finish() {
   if (online && !S.data.matches.some(x => x.id === m.id)) { S.data.matches.push(m); save(); import('../screens.js').then(x => x.checkBadges && x.checkBadges()); }
   sfx(G.duel.winner == null || G.duel.winner > 1 ? 'draw_game' : win ? 'victory' : 'defeat');
   if (online && G.mode === 'host') api.updateRoom(G.roomId, { status: 'done' }).catch(() => {});
+  // classement entre amis : l'hôte enregistre le résultat (le serveur lit lui-même les équipes de la salle)
+  if (online && G.mode === 'host' && G.roomId) { const room = G.roomId, hw = G.duel.winner == null || G.duel.winner > 1 ? null : win; Promise.resolve().then(() => api.recordResult(room, hw)).catch(() => {}); }
   if (!el) return;
   const ov = document.createElement('div'); ov.className = 'sim-end ' + (win ? 'w' : 'l'); const sumH = summaryHtml();
   ov.innerHTML = `<div class="sim-end-c"><div class="lab">${G.duel.turn} tours · ${esc(online ? 'contre ' + G.oppName : 'IA ' + LV[G.level])}</div><div class="gt" style="font-size:44px;margin:6px 0">${G.watch ? (win ? 'Ton deck gagne' : 'L’IA adverse gagne') : win ? 'Victoire !' : 'Défaite'}</div><div class="sb">${G.watch ? 'Duel IA contre IA, joué sans toi.' : win ? (online ? 'Bien joué, tu as battu ' + esc(G.oppName) + '.' : 'Bien joué, tu as battu l’ordinateur.') : (online ? esc(G.oppName) + ' a gagné cette fois.' : 'L’IA a gagné cette fois.')}${online ? ' Résultat ajouté à tes stats.' : ' Les duels contre l’IA ne comptent pas dans tes stats.'}</div><div class="col" style="margin-top:18px">${online ? '<button class="pg big" data-salle>⚔ Nouvelle salle</button>' : '<button class="pg big" data-again>⚔ Rejouer</button>'}<button class="pg md dark" data-out>Retour</button></div></div>`;

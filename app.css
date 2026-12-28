@@ -2020,7 +2020,7 @@ body:has(#mdask:not(.min)) #sim [data-g=reopen]{display:none}
 /* cosmétiques : anneau autour de l'avatar, calque des effets du duel, flèche */
 .avw{position:relative;display:inline-block;flex:none;vertical-align:middle}
 .avw>.av{width:100%!important;height:100%!important}
-.avw>.cfx{position:absolute;inset:-37.5%;width:175%;height:175%;pointer-events:none;z-index:1}
+.avw>.cfx{position:absolute;inset:-30%;width:160%;height:160%;pointer-events:none;z-index:1}
 .avw>img.cfx{inset:-44%;width:188%;height:188%;filter:drop-shadow(0 0 5px rgba(90,220,110,.35))}
 .avw>span.cfx{inset:-22%;width:144%;height:144%}
 .cfx-runes{width:100%;height:100%;display:block;animation:cfxspin 14s linear infinite reverse}

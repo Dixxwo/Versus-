@@ -29,7 +29,7 @@ void main(){vec2 p=v*asp;float d;vec3 q;float R=.74;
   vec3 w=vec3(sn(fp*1.1+vec3(0.,0.,t*.2)),sn(fp*1.1+vec3(7.3,2.1,t*.15)),0.)*.55;
   float big=sn(fp+w)*.5+.5;float det=fbm(fp*3.1+w*2.)*.5+.5;
   float n=big*.72+det*.38;
-  float reach=shape==0?.36:.27; if(shape==2) reach=.3; if(shape==1) reach*=.7+.8*clamp(p.y/asp.y*.5+.6,0.,1.2);
+  float reach=shape==0?.24:.27; if(shape==2) reach=.3; if(shape==1) reach*=.7+.8*clamp(p.y/asp.y*.5+.6,0.,1.2);
   float h=max(d,0.);
   float f=clamp(n*1.6-.34-h/reach,0.,1.2)*smoothstep(-.045,-.008,d);
   float coal=exp(-pow((d+.012)/.02,2.))*(.25+.75*big*det);

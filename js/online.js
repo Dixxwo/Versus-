@@ -4,7 +4,8 @@ import { S, esc, save, toast, sheet, closeSheet, confirmBox, uid, buzz } from '.
 import { R, render } from './screens.js';
 import { cols, hdr, sec, avatar, medal, seg, toneOf, repaint, setNB } from './ui.js';
 export const pav = (p, size) => p && p.avatar && p.avatar.kind && p.avatar.kind !== 'photo' ? avatar(p.avatar, size) : medal(p?.pseudo || '?', size, toneOf(p?.pseudo || ''));
-import { myCos } from './cosmetics.js';
+import { myCos, titleOf, badgeOf, badgeImg } from './cosmetics.js';
+const tl = p => { const n = titleOf(p); return badgeImg(badgeOf(p)) + (n ? ` <span class="ftitle">${esc(n)}</span>` : ''); };
 const pubAv = () => { const a = S.data.profile.avatar || {}; return { ...(a.kind === 'photo' ? { kind: 'portrait', id: 'rival', ring: a.ring || 0 } : a), cos: myCos() }; };
 import { sound } from './fx.js';
 
@@ -50,6 +51,8 @@ const real = {
   async teamChat(t) { const c = await sb(); const { data, error } = await c.rpc('team_chat', { t }); if (error) fail(error); return data; },
   async markRead(chat) { const c = await sb(); await c.rpc('mark_read', { c: chat }); },
   async recordResult(room, hostWon) { const c = await sb(); const { error } = await c.rpc('record_result', { p_room: room, p_host_won: hostWon }); if (error) fail(error); },
+  async dailyDone(day, puzzle) { const c = await sb(); const { error } = await c.from('daily_results').upsert({ day, puzzle }, { onConflict: 'user_id,day', ignoreDuplicates: true }); if (error) fail(error); },
+  async dailyFriends(day) { const c = await sb(); const { data, error } = await c.rpc('friends_daily', { p_day: day }); if (error) fail(error); return data || []; },
   async cosMe() { const c = await sb(); const { data, error } = await c.rpc('cosmetics_me'); if (error) fail(error); return data; },
   async cosSetEnabled(on) { const c = await sb(); const { error } = await c.rpc('cosmetics_set_enabled', { p_on: on }); if (error) fail(error); },
   async cosGrants() { const c = await sb(); const { data, error } = await c.rpc('cosmetics_grants'); if (error) fail(error); return data || []; },
@@ -371,7 +374,7 @@ R.amis = {
     repaint(el).innerHTML = cols('even', `<div class="pn srch enter"><input class="inp" id="fq" maxlength="20" placeholder="Chercher un pseudo…" autocomplete="off" enterkeyhint="search"><button class="pg sm" id="fgo">Chercher</button></div><div id="fres"></div>
       ${rooms.length ? sec('Salles de tes amis') + `<div class="list">${rooms.map(r => { const f = acc.find(x => x.who.id === r.host); return `<a class="pn row-p" href="#/room/${r.id}" data-join="${esc(r.code)}">${av(f?.who)}<div class="grow"><div class="nm">${esc(f?.who.pseudo || '?')}</div><div class="sb">attend en ${r.format === '2v2' ? '2 contre 2' : '1 contre 1'} · code ${esc(r.code)}</div></div><span class="pg sm">Rejoindre</span></a>`; }).join('')}</div>` : ''}
       ${inc.length ? sec('Demandes reçues', `<span class="lab" style="order:3">${inc.length}</span>`) + `<div class="list">${inc.map(f => `<div class="pn row-p">${av(f.who)}<div class="grow"><div class="nm ell">${esc(f.who.pseudo)}</div><div class="sb">veut t’ajouter</div></div><button class="pg sm" data-acc="${f.id}">Accepter</button><button class="ib2 sm" data-del="${f.id}" aria-label="Refuser">✕</button></div>`).join('')}</div>` : ''}`, `${sec('Amis', acc.length ? `<span class="lab" style="order:3">${acc.length}</span>` : '')}
-      ${acc.length ? `<div class="list">${acc.map(f => `<div class="pn row-p">${av(f.who)}<a class="grow" href="#/ami/${f.who.id}" style="text-decoration:none;color:inherit;min-width:0"><div class="nm ell">${esc(f.who.pseudo)}</div><div class="sb">voir ses decks · écrire ›</div></a><button class="ib2 sm" data-del="${f.id}" data-n="${esc(f.who.pseudo)}" aria-label="Retirer ${esc(f.who.pseudo)}">✕</button></div>`).join('')}</div>` : `<div class="pn hempty"><span class="medal" style="width:44px;height:44px;font-size:20px">✦</span><div><b class="cz">Pas encore d’amis</b><div class="sb">Cherche le pseudo de tes potes juste au-dessus.</div></div></div>`}
+      ${acc.length ? `<div class="list">${acc.map(f => `<div class="pn row-p">${av(f.who)}<a class="grow" href="#/ami/${f.who.id}" style="text-decoration:none;color:inherit;min-width:0"><div class="nm ell">${esc(f.who.pseudo)}${tl(f.who)}</div><div class="sb">voir ses decks · écrire ›</div></a><button class="ib2 sm" data-del="${f.id}" data-n="${esc(f.who.pseudo)}" aria-label="Retirer ${esc(f.who.pseudo)}">✕</button></div>`).join('')}</div>` : `<div class="pn hempty"><span class="medal" style="width:44px;height:44px;font-size:20px">✦</span><div><b class="cz">Pas encore d’amis</b><div class="sb">Cherche le pseudo de tes potes juste au-dessus.</div></div></div>`}
       ${out.length ? sec('Demandes envoyées') + `<div class="list">${out.map(f => `<div class="pn row-p">${av(f.who)}<div class="grow"><div class="nm ell">${esc(f.who.pseudo)}</div><div class="sb">en attente</div></div><button class="lnk" data-del="${f.id}">Annuler</button></div>`).join('')}</div>` : ''}`);
     const doSearch = async () => {
       const q = el.querySelector('#fq').value.trim(); const res = el.querySelector('#fres'); if (q.length < 2) { res.innerHTML = ''; return; }
@@ -443,7 +446,7 @@ export async function showVS(top, bottom, label) {
   await preLoad();
   return new Promise(ok => {
     document.getElementById('vsov')?.remove();
-    const side = (ps, cls) => `<div class="vs-side ${cls}">${ps.map(p => `<div class="vs-p"><span class="vs-av">${pav(p, ps.length > 1 ? 76 : 104)}</span><b class="vs-n">${esc(p.pseudo)}</b>${p.deck ? `<small class="vs-d ell">${esc(p.deck)}</small>` : ''}</div>`).join('')}</div>`;
+    const side = (ps, cls) => `<div class="vs-side ${cls}">${ps.map(p => `<div class="vs-p"><span class="vs-av">${pav(p, ps.length > 1 ? 76 : 104)}</span><b class="vs-n">${esc(p.pseudo)}${badgeImg(badgeOf(p))}</b>${titleOf(p) ? `<span class="ftitle">${esc(titleOf(p))}</span>` : ''}${p.deck ? `<small class="vs-d ell">${esc(p.deck)}</small>` : ''}</div>`).join('')}</div>`;
     const sparks = Array.from({ length: 22 }, (_, i) => `<i style="--x:${(i * 37) % 100}%;--d:${(i % 7) * .35}s;--s:${2 + (i % 3)}px;--t:${3.2 + (i % 5) * .5}s"></i>`).join('');
     const ov = document.createElement('div'); ov.className = 'vs-ov'; ov.id = 'vsov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', 'Début du duel');
     ov.innerHTML = `<div class="vs-bg"></div><div class="vs-smoke"></div><div class="vs-sparks" aria-hidden="true">${sparks}</div><div class="vs-frame" aria-hidden="true"></div>
@@ -491,7 +494,7 @@ async function inviteSheet(me, rm, freeSeats) {
 // fiche d'un joueur de la salle : ajout en ami
 async function playerSheet(me, p) {
   const fr = await api.friends(me.id).catch(() => []); const f = fr.find(x => x.who.id === p.id);
-  const el = sheet(`<div class="center">${pav(p, 84)}</div><div class="gt h2 center" style="margin:10px 0 2px">${esc(p.pseudo)}</div><div class="sb center" style="margin-bottom:14px">${p.deck ? 'Deck : ' + esc(p.deck) : 'Pas encore de deck choisi'}</div>
+  const el = sheet(`<div class="center">${pav(p, 84)}</div><div class="gt h2 center" style="margin:10px 0 2px">${esc(p.pseudo)}${badgeImg(badgeOf(p))}</div>${titleOf(p) ? `<div class="center" style="margin-bottom:6px"><span class="ftitle">${esc(titleOf(p))}</span></div>` : ''}<div class="sb center" style="margin-bottom:14px">${p.deck ? 'Deck : ' + esc(p.deck) : 'Pas encore de deck choisi'}</div>
     ${f ? `<div class="pn center sb">${f.status === 'accepted' ? '✓ Vous êtes amis' : f.mine ? 'Demande d’ami envoyée' : esc(p.pseudo) + ' t’a demandé en ami'}</div>${f.status === 'pending' && !f.mine ? `<button class="pg" data-acc="${f.id}" style="margin-top:10px">Accepter</button>` : ''}` : `<button class="pg" data-ask>+ Ajouter en ami</button>`}`);
   el.addEventListener('click', async e => {
     try {

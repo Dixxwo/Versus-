@@ -218,7 +218,7 @@ function deckCard(d, isFav) {
       <div class="hbtn"><a href="#/deck/${d.id}" class="pg sm dark">Modifier</a><button class="pg sm" data-act="duel" data-v="${d.id}">⚔ Duel</button></div><button class="pg sm dark dshare" data-act="share" data-v="${d.id}">📤 Partager</button></div></div>
       <div class="dc-stats"><div><b class="gt num">${st.n ? st.rate + '%' : '—'}</b><span>taux</span></div><i></i><div><b class="num win">${st.w}</b><span>vict.</span></div><i></i><div><b class="num loss">${st.l}</b><span>déf.</span></div><i></i><div><b class="num">${st.n}</b><span>match${st.n > 1 ? 's' : ''}</span></div>
       ${last.length ? `<i></i><div class="bars" style="height:28px">${last.map(m => `<i class="${m.result === 'W' ? '' : 'l'}" style="height:${m.result === 'W' ? 100 : 45}%"></i>`).join('')}</div>` : ''}</div>
-      <a class="dc-more" href="#/dstats/${d.id}">Statistiques détaillées ›</a>
+      <div class="dc-mores"><a class="dc-more" href="#/dcos/${d.id}">🎨 Cosmétiques du deck ›</a><a class="dc-more" href="#/dstats/${d.id}">Statistiques détaillées ›</a></div>
     </div></div>`;
 }
 document.addEventListener('click', e => { const m = e.target.closest('#nav a.med'); if (m) { e.preventDefault(); duelChoice(); } });
@@ -377,6 +377,11 @@ function genSheet(d) {
 
 /* ---------- 10. Constructeur ---------- */
 const B = { zone: 'main', q: '', res: [], kind: '', loading: false, dirty: null };
+R.dcos = {
+  nav: 'decks',
+  html: id => COS.deckPageHtml(hdr, deckById(id), avatar0(null, 64)),
+  mount: id => COS.deckPageMount(deckById(id), render)
+};
 R.deck = {
   nav: 'decks',
   html: id => {
@@ -868,9 +873,9 @@ R.quetes = {
 R.profile = {
   nav: 'home',
   html: () => { const st = mstats(S.data.matches);
-    return hdr('Mon profil', 'SUR CE TÉLÉPHONE', 'back', `<a href="#/settings" class="ib gear" aria-label="Réglages">${ICON.gear}</a>`) + cols('prof', `<div class="pn pid enter">
+    return hdr('Mon profil', 'SUR CE TÉLÉPHONE', 'back', `<a href="#/settings" class="ib gear" aria-label="Réglages">${ICON.gear}</a>`) + cols('prof', `<div class="pn pid enter"${COS.equipped('banner') ? ` data-bn="${COS.equipped('banner')}"` : ''}>
       <a href="#/avatar" class="pid-av" aria-label="Changer d’avatar">${avatar(null, 88)}</a>
-      <div class="gt pid-nm ell">${esc(pseudo())}</div>${COS.myTitle() ? `<div class="pid-ti">${esc(COS.myTitle())}</div>` : ''}<div class="sb">Duelliste depuis ${new Date(S.data.created).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}</div>
+      <div class="gt pid-nm ell">${esc(pseudo())}${COS.badgeImg(COS.equipped('badge'))}</div>${COS.myTitle() ? `<div class="pid-ti">${esc(COS.myTitle())}</div>` : ''}<div class="sb">Duelliste depuis ${new Date(S.data.created).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}</div>
       <div class="row pid-act"><button class="chip" data-act="ps">Modifier le pseudo</button><a class="chip" href="#/avatar">Changer d’avatar</a></div>
       <div class="kpis pid-k"><div class="kpi"><b class="num">${st.n}</b><span>Duels</span></div><div class="vsep"></div><div class="kpi"><b class="num">${st.rate} %</b><span>Victoires</span></div><div class="vsep"></div><div class="kpi"><b class="num">${streak(S.data.matches)}</b><span>Série</span></div><div class="vsep"></div><div class="kpi"><b class="num">${S.data.decks.length}</b><span>Decks</span></div></div></div>`,
     `<a href="#/cosmetiques" class="pn pcos enter"><span class="pcos-gl" aria-hidden="true"></span><span class="pcos-sl" aria-hidden="true"></span><span class="grow"><span class="lab" style="color:var(--gold2)">COLLECTION</span><span class="gt pcos-t">Mes cosmétiques</span><span class="sb">${COS.summary()}</span></span><span class="pg sm">Ouvrir</span></a>

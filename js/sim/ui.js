@@ -11,7 +11,7 @@ import { PUZZLES, ORDER, LEVELS, puzzleOpts, cardsOf, goalText, puzzleAnswer, go
 import { collect, capture, hurry, lpRoll, conceal, direct, afterRender, release, wait, busy, animHooks } from './anim.js';
 import { play as sfx, playMusic, stopMusic, preload } from '../audio.js';
 import { api, whoami, pav } from '../online.js';
-import { myCos, othersCos, addFeats, checkQuests } from '../cosmetics.js';
+import { myCos, othersCos, withDeckCos, victoryHtml, addFeats, checkQuests, titleOf, badgeOf, badgeImg } from '../cosmetics.js';
 
 const go = h => { location.hash = h; };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -611,7 +611,7 @@ function detPanel() {
   const c = S.cards.get(+code); const mon = c && /Monstre/.test(typeLine(c));
   return `<aside class="sdet" aria-label="Détail de ${esc(nameOf(code))}"><button class="sdet-x" data-g="detx" aria-label="Fermer le détail">✕</button><div class="sdet-h">${esc(nameOf(code))}</div><div class="sdet-top"><button class="sdet-img" data-read="${code}" aria-label="Lire la carte en grand"><img src="${img(code)}" alt=""></button><div class="sdet-st">${mon && c.linkval ? `<span>LINK-${c.linkval}</span>` : mon && c.level ? `<span><i class="st">★</i>${c.level}</span>` : ''}${mon ? `<span><i>ATK</i>${c.atk ?? '?'}</span>${c.linkval ? '' : `<span><i>DEF</i>${c.def ?? '?'}</span>`}` : ''}</div></div><div class="sdet-ty">[${esc(c ? typeLine(c) : '')}]</div><div class="sdet-tx">${detFx(code, c?.desc || '')}</div></aside>`;
 }
-const COS = () => G._cos ||= { m: myCos(), o: G.oppCos || {} };
+const COS = () => G._cos ||= { m: myCos(G.deckId), o: G.oppCos || {} };
 // à qui sont les cosmétiques de cette carte : 'm' (moi), 'o' (adversaire en ligne) ; en 2 contre 2, seulement mes propres cartes
 import { FIN } from '../booster.js';
 const finOf = code => { const r = decks().find(d => d.id === G.deckId)?.finish?.[code]; const f = r && FIN(r); return f ? ' fin-' + f : ''; };
@@ -654,7 +654,7 @@ function draw() {
   const an = G.anim?.length ? G.anim : null; const pre = an ? capture(an, el, me) : null; if (an) G.anim = []; const lp0 = G.lpShown || [...d.lp];
   const handBefore = handRects(el);
   el.innerHTML = `
-    <div class="sbar top">${G.oppAv || `<span class="medal" style="width:34px;height:34px;font-size:15px;background:radial-gradient(circle at 35% 30%,#f6c3c8,#a3323f 50%,#4a0f16)">${G.mode === 'train' ? '🎯' : 'IA'}</span>`}<div class="grow" style="min-width:0"><b class="ell">${esc(G.oppName)}</b><div class="mini"><span>Main ${so.hand.length}</span><span>Deck ${so.deck}</span></div></div><div class="slp o num ${G.hit === ai ? 'hit' : ''}">${d.lp[ai] >= 999999 ? '∞' : d.lp[ai]}</div></div>
+    <div class="sbar top">${G.oppAv || `<span class="medal" style="width:34px;height:34px;font-size:15px;background:radial-gradient(circle at 35% 30%,#f6c3c8,#a3323f 50%,#4a0f16)">${G.mode === 'train' ? '🎯' : 'IA'}</span>`}<div class="grow" style="min-width:0"><b class="ell">${esc(G.oppName)}${badgeImg(G.oppBadge)}${G.oppTitle ? ` <span class="ftitle sm">${esc(G.oppTitle)}</span>` : ''}</b><div class="mini"><span>Main ${so.hand.length}</span><span>Deck ${so.deck}</span></div></div><div class="slp o num ${G.hit === ai ? 'hit' : ''}">${d.lp[ai] >= 999999 ? '∞' : d.lp[ai]}</div></div>
     <div class="ohand">${so.hand.map((_, i) => `<i data-sv="o" style="--r:${(i - (so.hand.length - 1) / 2) * 6}"></i>`).join('')}</div>
     <div class="slog" aria-live="polite">${G.rask || G.waitHost || G.thinking ? `<span class="spin"></span> ${esc(G.thinker || G.oppName)} réfléchit…` : lastMine ? '' : esc(lastLine)}</div>
     <div class="sfield"><div class="sboard ${aura()}"><i class="sslab" aria-hidden="true">${SLAB}<i class="aura op"></i><i class="aura me"></i></i>
@@ -1269,9 +1269,9 @@ function finish() {
   // classement entre amis : l'hôte enregistre le résultat (le serveur lit lui-même les équipes de la salle)
   if (online && G.mode === 'host' && G.roomId) { const room = G.roomId, hw = G.duel.winner == null || G.duel.winner > 1 ? null : win; Promise.resolve().then(() => api.recordResult(room, hw)).catch(() => {}); }
   if (!el) return;
-  const ov = document.createElement('div'); ov.className = 'sim-end ' + (win ? 'w' : 'l'); const sumH = summaryHtml();
+  const ov = document.createElement('div'); ov.className = 'sim-end ' + (win ? 'w' : 'l'); const sumH = summaryHtml(); if (win && myCos().victory) ov.dataset.vi = myCos().victory;
   ov.innerHTML = `<div class="sim-end-c"><div class="lab">${G.duel.turn} tours · ${esc(online ? 'contre ' + G.oppName : 'IA ' + LV[G.level])}</div><div class="gt" style="font-size:44px;margin:6px 0">${G.watch ? (win ? 'Ton deck gagne' : 'L’IA adverse gagne') : win ? 'Victoire !' : 'Défaite'}</div><div class="sb">${G.watch ? 'Duel IA contre IA, joué sans toi.' : win ? (online ? 'Bien joué, tu as battu ' + esc(G.oppName) + '.' : 'Bien joué, tu as battu l’ordinateur.') : (online ? esc(G.oppName) + ' a gagné cette fois.' : 'L’IA a gagné cette fois.')}${online ? ' Résultat ajouté à tes stats.' : ' Les duels contre l’IA ne comptent pas dans tes stats.'}</div><div class="col" style="margin-top:18px">${online ? '<button class="pg big" data-salle>⚔ Nouvelle salle</button>' : '<button class="pg big" data-again>⚔ Rejouer</button>'}<button class="pg md dark" data-out>Retour</button></div></div>`;
-  el.appendChild(ov); if (sumH) { const c = ov.querySelector('.sim-end-c .col'); c ? c.insertAdjacentHTML('beforebegin', sumH) : ov.querySelector('.sim-end-c')?.insertAdjacentHTML('beforeend', sumH); }
+  if (ov.dataset.vi) ov.querySelector('.sim-end-c')?.insertAdjacentHTML('afterbegin', victoryHtml(ov.dataset.vi)); el.appendChild(ov); if (sumH) { const c = ov.querySelector('.sim-end-c .col'); c ? c.insertAdjacentHTML('beforebegin', sumH) : ov.querySelector('.sim-end-c')?.insertAdjacentHTML('beforeend', sumH); }
   ov.querySelector('[data-again]')?.addEventListener('click', () => { G = null; go('#/sim'); setTimeout(() => document.getElementById('sgo')?.click(), 400); });
   ov.querySelector('[data-salle]')?.addEventListener('click', () => { G?.net?.close(); G = null; go('#/salle?mode=sim'); });
   ov.querySelector('[data-out]').onclick = () => { G?.net?.close(); G = null; go('#/ygo'); };
@@ -1292,7 +1292,17 @@ const DY = () => S.data.daily ||= { done: {} };
 export function dailyStreak() { const done = DY().done; let n = 0, d = new Date(); if (!done[dayKey(d)]) d.setDate(d.getDate() - 1); while (done[dayKey(d)]) { n++; d.setDate(d.getDate() - 1); } return n; }
 function dailyCard() {
   const p = dailyPuzzle(), ok = !!DY().done[dayKey()], n = Object.keys(DY().done).length, st = dailyStreak();
-  return `<button class="pn dday enter" data-pz="${p.id}" data-daily="1"><span class="dday-ic" aria-hidden="true">${ok ? '✓' : '☀'}</span><span class="grow"><span class="lab" style="color:var(--gold2)">DÉFI DU JOUR</span><span class="nm" style="display:block">${esc(p.t)} · ${LEVELS[p.lvl]}</span><span class="sb" style="display:block">${ok ? 'Réussi aujourd’hui, reviens demain' : goalText(p)} · 🔥 série de ${st} jour${st > 1 ? 's' : ''} · ${n} réussi${n > 1 ? 's' : ''}</span></span><span class="pg sm">${ok ? 'Rejouer' : 'Jouer'}</span></button>`;
+  return `<button class="pn dday enter" data-pz="${p.id}" data-daily="1"><span class="dday-ic" aria-hidden="true">${ok ? '✓' : '☀'}</span><span class="grow"><span class="lab" style="color:var(--gold2)">DÉFI DU JOUR</span><span class="nm" style="display:block">${esc(p.t)} · ${LEVELS[p.lvl]}</span><span class="sb" style="display:block">${ok ? 'Réussi aujourd’hui, reviens demain' : goalText(p)} · 🔥 série de ${st} jour${st > 1 ? 's' : ''} · ${n} réussi${n > 1 ? 's' : ''}</span></span><span class="pg sm">${ok ? 'Rejouer' : 'Jouer'}</span></button><div class="dday-fr" id="dfr" aria-live="polite"></div>`;
+}
+// défi du jour entre amis : qui l'a réussi aujourd'hui (moi compris)
+async function dailyFriends() {
+  const box = document.getElementById('dfr'); if (!box) return;
+  try { const me = await whoami(); if (!me) { box.innerHTML = '<p class="sb">Connecte-toi à ton compte en ligne pour voir le défi du jour de tes amis.</p>'; return; }
+    if (DY().done[dayKey()]) api.dailyDone(dayKey(), dailyPuzzle().id).catch(() => {});
+    const L = await api.dailyFriends(dayKey()); if (!document.body.contains(box) || L.length < 2) { if (box) box.innerHTML = L.length < 2 ? '<p class="sb">Ajoute des amis pour comparer le défi du jour.</p>' : ''; return; }
+    const n = L.filter(p => p.done).length;
+    box.innerHTML = `<div class="lab">TES AMIS AUJOURD’HUI · ${n} / ${L.length} RÉUSSI${n > 1 ? 'S' : ''}</div><div class="dday-l">${L.map(p => `<span class="dday-p ${p.done ? 'ok' : ''}" title="${esc(p.pseudo)}">${pav(p, 34)}<b class="ell">${p.me ? 'Toi' : esc(p.pseudo)}</b><i>${p.done ? '✓' : '…'}</i></span>`).join('')}</div>`;
+  } catch (e) { box.innerHTML = ''; }
 }
 const unlocked = p => { const i = ORDER.indexOf(p); return i === 0 || !!solved()[p.id] || !!solved()[ORDER[i - 1].id]; }; // un défi déjà réussi reste ouvert, même si de nouveaux défis s’intercalent avant lui // un défi s'ouvre quand le précédent est réussi
 R.defis = {
@@ -1301,7 +1311,7 @@ R.defis = {
     <div class="pn sim-hero enter"><div class="sim-bot" aria-hidden="true">🧩</div><div><div class="gt" style="font-size:19px">${Object.keys(solved()).length} / ${PUZZLES.length} défis réussis</div><div class="sb">Une situation imposée : trouve la bonne suite avec tes cartes, en un seul tour. Dans certains défis, l’adversaire réagit avec ses cartes posées. Chaque défi a été vérifié par le moteur de règles.</div></div></div>`,
     dailyCard() + LEVELS.map((L, lv) => `${sec(L)}<div class="list">${PUZZLES.filter(p => p.lvl === lv).map(p => { const ok = solved()[p.id], open = unlocked(p);
       return `<button class="pn row-p${open ? '' : ' off'}" data-pz="${p.id}" ${open ? '' : 'disabled'} style="width:100%;text-align:left"><span class="medal" style="width:36px;height:36px">${ok ? '✓' : open ? '🧩' : '🔒'}</span><div class="grow"><div class="nm">${esc(p.t)}</div><div class="sb">${open ? goalText(p) + (p.react ? ' · l’adversaire réagit' : '') : 'Réussis le défi précédent'}</div></div></button>`; }).join('')}</div>`).join('')),
-  mount: () => { document.querySelectorAll('[data-pz]').forEach(b => b.onclick = () => startPuzzle(PUZZLES.find(p => p.id === b.dataset.pz), b.dataset.daily ? dayKey() : null)); }
+  mount: () => { document.querySelectorAll('[data-pz]').forEach(b => b.onclick = () => startPuzzle(PUZZLES.find(p => p.id === b.dataset.pz), b.dataset.daily ? dayKey() : null)); dailyFriends(); }
 };
 async function startPuzzle(p, daily = null) {
   if (!p) return; toast('Préparation du défi…');
@@ -1311,7 +1321,7 @@ async function startPuzzle(p, daily = null) {
   go('#/simplay'); setTimeout(() => toast(`🧩 ${p.t} : ${goalText(p).toLowerCase()}${p.info ? ' · ' + p.info : ''}`), 1600);
 }
 function puzzleEnd(ok) {
-  if (!G || G.done) return; G.done = true; const p = G.puzzle; if (ok) { solved()[p.id] = 1; if (G.daily && G.daily === dayKey()) DY().done[G.daily] = 1; save(); checkQuests(); }
+  if (!G || G.done) return; G.done = true; const p = G.puzzle; if (ok) { solved()[p.id] = 1; if (G.daily && G.daily === dayKey()) { DY().done[G.daily] = 1; whoami().then(me => me && api.dailyDone(G.daily, p.id)).catch(() => {}); } save(); checkQuests(); }
   sfx(ok ? 'victory' : 'defeat'); const el = document.getElementById('sim'); if (!el) return;
   const i = ORDER.indexOf(p), next = ORDER[i + 1];
   const ov = document.createElement('div'); ov.className = 'sim-end ' + (ok ? 'w' : 'l');
@@ -1424,23 +1434,23 @@ async function onlineStart() {
   wt('Chargement du moteur…');
   await loadAll(p => { const e = document.getElementById('sldb'); if (e) e.style.width = Math.round(p * 100) + '%'; wt('Chargement du moteur… ' + Math.round(p * 100) + ' %'); });
   const dk = decks().find(d => d.name === mine.deck) || decks()[0]; if (!dk) throw new Error('Choisis un deck dans la salle');
-  const myDeck = { main: expand(verOf(dk).main), extra: expand(verOf(dk).extra), name: dk.name };
+  const myDeck = { main: expand(verOf(dk).main), extra: expand(verOf(dk).extra), name: dk.name, cos: myCos(dk.id) };
   if (myDeck.main.filter(hasCard).length < 20) throw new Error('Ton deck doit contenir au moins 20 cartes reconnues');
-  const base = { roomId: id, oppName: opp.pseudo, oppAv: pav(opp, 34), oppCos: othersCos(opp.avatar), myName: me.pseudo, deckId: dk.id, deckName: dk.name, aiName: opp.deck || '', log: [], ask: null, prev: {}, done: false };
+  const base = { roomId: id, oppName: opp.pseudo, oppAv: pav(opp, 34), oppCos: othersCos(opp.avatar), oppTitle: titleOf(opp), oppBadge: badgeOf(opp), myName: me.pseudo, deckId: dk.id, deckName: dk.name, aiName: opp.deck || '', log: [], ask: null, prev: {}, done: false };
   let oppDeck = null, first = null, timer = null, gChain = Promise.resolve(), coinMsg = null, coinSeen = false, lastN = 0;
   // les deux joueurs passent en paysage avant le pile ou face : l'hôte attend son paysage pour ouvrir la partie, l'invité pour envoyer son deck
   wt('Tourne ton téléphone en paysage…'); landLock(); if (!(await landReady())) return; wt('En attente de ' + opp.pseudo + '…');
   const net = await api.channel('sim:' + id, { broadcast: { m: async p => {
     const x = unpack(p);
     if (host) {
-      if (x.t === 'deck' && !oppDeck) { oppDeck = x.deck; G0.aiName = x.deck.name; wt('Pile ou face…'); coin(); }
+      if (x.t === 'deck' && !oppDeck) { oppDeck = x.deck; G0.aiName = x.deck.name; G0.oppCos = withDeckCos(G0.oppCos, x.deck.cos); wt('Pile ou face…'); coin(); }
       else if (x.t === 'deck' && coinMsg && first == null) net.send('m', coinMsg); // le pile ou face s'est perdu : on le renvoie
       else if ((x.t === 'deck' || x.t === 'hello') && G?.mode === 'host') pushView(true);
       else if (x.t === 'first' && first == null) begin(x.me ? 'opp' : 'me');
       else if (x.t === 'resp' && G?.rask && x.seq === G.rask.seq) { G.rask = null; G.duel.respond(x.resp); pump(); }
       else if (x.t === 'ff' && G?.mode === 'host' && !G.done) { G.duel.winner = G.me; G.duel.ended = true; pushView(true); finish(); }
     } else {
-      if (x.t === 'coin' && !coinSeen) { coinSeen = true; clearInterval(timer); coinShow(x.win === me.id, x.win === me.id ? choose : null); }
+      if (x.t === 'coin' && !coinSeen) { coinSeen = true; G0.oppCos = withDeckCos(G0.oppCos, x.cos); clearInterval(timer); coinShow(x.win === me.id, x.win === me.id ? choose : null); }
       else if (x.t === 'st' && !(x.n && x.n <= lastN)) lastN = x.n || lastN, gChain = gChain.then(() => guestState(x)).catch(() => {});
     }
   } } });
@@ -1473,7 +1483,7 @@ async function onlineStart() {
     };
   } else {
     wt('En attente de ' + opp.pseudo + ' (son téléphone doit être en paysage)…');
-    var coin = () => { const win = Math.random() < .5 ? me.id : opp.id; coinMsg = pack({ t: 'coin', win }); net.send('m', coinMsg); coinShow(win === me.id, win === me.id ? f => begin(f) : null); if (win !== me.id) wt(opp.pseudo + ' choisit qui commence…'); };
+    var coin = () => { const win = Math.random() < .5 ? me.id : opp.id; coinMsg = pack({ t: 'coin', win, cos: myDeck.cos }); net.send('m', coinMsg); coinShow(win === me.id, win === me.id ? f => begin(f) : null); if (win !== me.id) wt(opp.pseudo + ' choisit qui commence…'); };
     var begin = async f => {
       if (first != null) return; first = f; document.getElementById('coinov')?.remove(); wt('Mélange des decks…');
       { const all = [...new Set([...myDeck.main, ...myDeck.extra, ...oppDeck.main, ...oppDeck.extra])]; await ensure(all).catch(() => {}); await refreshEnglish(all); }

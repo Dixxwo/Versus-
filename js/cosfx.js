@@ -86,6 +86,10 @@ void main(){vec2 p=v*asp;float d;vec3 q;float R=shape==0?.81:.74;
   if(theme==1){ float zz=q2.x-(sn(vec3(q2.y*2.2/cw,floor(t*16.),1.))*wx*.9); c1+=vec3(.75,.9,1.)*(.006/(abs(zz)/cw+.006))*up*exp(-pow(q2.x/(cw*1.4),2.))*.5; }
   if(theme==2){ vec2 st=fract(gs*.5)-.5; float star=max(0.,1.-abs(st.x)*12.)*max(0.,1.-abs(st.y)*60.)+max(0.,1.-abs(st.y)*12.)*max(0.,1.-abs(st.x)*60.); c1+=vec3(.9,.8,1.)*star*step(.85,hh)*up*1.5; }
   if(theme==3||theme==4){ float fl=fbm(vec3(q2.x*3./cw,q2.y*1.4/cw-t*4.,t*.3))*.5+.5; float fm=clamp(fl*1.6-.5-max(0.,q2.y+cw*.8)/(cw*7.),0.,1.2)*exp(-pow(q2.x/(wx*1.6),2.))*up; vec3 fc=fireRamp(fm*1.2); c1+=(theme==3?fc.brg*vec3(1.,.35,.45)+fc*.4:fc)*1.1; }
+  if(theme==5){ float fl=fbm(vec3(q2.x*3.5/cw,q2.y*1.3/cw-t*4.5,t*.4))*.5+.5; float fm=clamp(fl*1.7-.55-max(0.,q2.y+cw*.8)/(cw*6.),0.,1.2)*exp(-pow(q2.x/(wx*1.8),2.))*up; vec3 fc=fireRamp(fm*1.25)*vec3(1.,.42,.32); c1=c1*(1.-.45*core)+fc*1.25+vec3(.25,0.,.02)*beam; }
+  if(theme==6){ vec2 lg=vec2(q2.x/(cw*.34),(q2.y-t*cw*1.6)/(cw*.34)); vec2 li=floor(lg); float lh=fract(sin(dot(li,vec2(27.1,61.7)))*43758.5); vec2 lf=fract(lg)-.5; float la=lh*6.28+t*2.; lf=mat2(cos(la),-sin(la),sin(la),cos(la))*lf;
+    float leaf=smoothstep(.06,.0,length(lf*vec2(1.,2.6))-.18)*step(.78,lh)*exp(-pow(q2.x/(cw*1.8),2.))*up; c1+=mix(vec3(.35,1.,.4),vec3(1.,.7,.85),step(.93,lh))*leaf*1.3; c1+=vec3(.2,.6,.25)*beam*.4; }
+  if(theme==7){ float an=atan(q2.y,q2.x); float ry=pow(abs(sin(an*9.+t*1.6)),18.)*exp(-length(q2)/(cw*1.6)); c1+=vec3(1.,.78,.32)*ry*1.6+vec3(1.,.9,.6)*exp(-length(q2)/(cw*.35))*.8; }
   float edge=(1.-smoothstep(.6,1.,abs(v.x)))*smoothstep(-1.,-.8,v.y)*(1.-smoothstep(.85,1.,v.y)); // fondu aux bords de la toile
   c=c1*env*edge; al=clamp(max(max(c.r,c.g),c.b),0.,1.);
  } else { // NÉON : tube de verre lumineux
@@ -145,6 +149,7 @@ export const SPECS = {
   'ring-lianes': { img: 'img/cos/ring-lianes.webp' }, 'ring-runes': { runes: true },
   'cd-feu': { gl: [0, 1] }, 'cd-eau': { gl: [1, 1] }, 'cd-foudre': { gl: [2, 1] }, 'cd-neon': { gl: [3, 1, [1, .25, .75]] }, 'cd-lianes': { img: 'img/cos/cd-lianes.webp' },
   'inv-yeux-bleus': { inv: 1, col: [.55, .82, 1] }, 'inv-magicien': { inv: 2, col: [.72, .42, 1] }, 'inv-branded': { inv: 3, col: [1, .28, .22] }, 'inv-salamandre': { inv: 4, col: [1, .52, .12] },
+  'inv-archdemon': { inv: 5, col: [1, .2, .12] }, 'inv-naturia': { inv: 6, col: [.45, 1, .5] }, 'inv-heros': { inv: 7, col: [1, .62, .2] },
   'ring-emeraude': { gl: [3, 0, [.25, 1, .55]] }, 'cd-saphir': { gl: [3, 1, [.3, .55, 1]] }, 'ar-rubis': { gl: [3, 2, [1, .18, .3]] },
   'ar-flamme': { gl: [0, 2] }, 'ar-torrent': { gl: [1, 2] }, 'ar-eclair': { gl: [2, 2] }, 'ar-or': { gl: [3, 2, [1, .72, .3]] }
 };

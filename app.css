@@ -2079,3 +2079,16 @@ body:has(#mdask:not(.min)) #sim [data-g=reopen]{display:none}
 .cos-cd>img.cfx{position:absolute;left:50%;top:50%;width:132.3%;height:123.5%;transform:translate(-50%,-50%);pointer-events:none}
 .cos-ar{position:relative;display:block;width:100%;height:100%}
 .cos-ar>.cfx{position:absolute;left:50%;top:50%;width:100%;aspect-ratio:2.3;height:auto;transform:translate(-50%,-50%)}
+/* Quêtes */
+.pq{margin-top:8px;text-decoration:none;color:inherit}
+.qgrid{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+.pn.qc{display:flex;gap:12px;align-items:center;padding:10px 12px}
+.qc.done{box-shadow:0 0 0 1px rgba(127,208,138,.5) inset}
+.qc-pv{flex:none;width:78px;height:78px;display:flex;align-items:center;justify-content:center;border-radius:8px;background:radial-gradient(70% 70% at 50% 45%,rgba(255,255,255,.05),rgba(0,0,0,.35))}
+.qc-pv .cos-sl{height:70px}.qc-pv .cos-cd{height:56px}.qc-pv .cos-ar{width:78px;height:40px}
+.qc-b{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}.qc-b .nm{font-size:13.5px}.qc-b .sb{font-size:11.5px}
+.qc-b .r{font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;opacity:.85}.qc-b .r2{color:#8fd3ff}.qc-b .r3{color:#d6a8ff}.qc-b .r4{color:#ffd166}
+.qbar{display:block;height:6px;margin-top:5px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden}
+.qbar i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,#a8761f,#f3d58a)}
+.qc.done .qbar i{background:linear-gradient(90deg,#3f8a4c,#7fd08a)}
+.qn{margin-top:2px}.qc.done .qn{color:#7fd08a}

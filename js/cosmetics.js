@@ -58,6 +58,7 @@ async function api() { const o = await import('./online.js'); return (await o.wh
 export async function refreshAccess() { try { const a = await api(); if (a) { C().access = await a.cosMe(); save(); } } catch (e) {} return C().access; }
 
 const tg = (act, v, on, lab) => `<button class="tgl ${on ? 'on' : ''}" data-cos="${act}" data-v="${esc(v)}" role="switch" aria-checked="${!!on}" aria-label="${esc(lab)}"><i></i></button>`;
+export const questLine = () => { const Q = CATALOG.filter(x => x.rare), n = Q.filter(x => C().earned.includes(x.id) || progress(x.id)[0] >= progress(x.id)[1]).length; return `${n} sur ${Q.length} réussies · chaque quête débloque un cosmétique`; };
 export const summary = () => { const n = CATALOG.filter(x => owned(x.id)).length, e = Object.keys(myCos()).length; return `${n} sur ${CATALOG.length} débloqués · ${e} équipé${e > 1 ? 's' : ''}`; };
 // aperçu de chaque objet, dessiné en vrai (effets en direct)
 const SAMPLE = 46986414; // carte d'exemple pour les effets
@@ -70,8 +71,20 @@ function preview(x, av) {
 export function pageHtml(hdr, av) {
   checkQuests();
   const head = `<div class="cos-top" id="cosadm"></div><div class="pn row-p cos-opt"><div class="grow"><div class="nm" style="font-size:14px">Voir les cosmétiques des autres joueurs</div><div class="sb">Anneaux, sleeves, effets et flèches de tes amis</div></div>${tg('oth', '', !C().hideOthers, 'Voir les cosmétiques des autres')}</div>`;
-  return hdr('Mes cosmétiques', summary().toUpperCase()) + `<div class="cospage">${head}${KINDS.map(([k, lab]) => `<div class="lab cos-h">${lab.toUpperCase()}</div><div class="cos-grid">${CATALOG.filter(x => x.kind === k).map(x => { const o = owned(x.id), on = C().equipped[k] === x.id && o, [p, q] = progress(x.id);
+  return hdr('Mes cosmétiques', summary().toUpperCase(), 'back', '<a href="#/quetes" class="pg sm">Quêtes</a>') + `<div class="cospage">${head}${KINDS.map(([k, lab]) => `<div class="lab cos-h">${lab.toUpperCase()}</div><div class="cos-grid">${CATALOG.filter(x => x.kind === k).map(x => { const o = owned(x.id), on = C().equipped[k] === x.id && o, [p, q] = progress(x.id);
     return `<div class="pn cos-c ${o ? '' : 'lock'} ${on ? 'on' : ''}"><div class="cos-pv">${preview(x, av)}${o ? '' : '<span class="cos-lk" aria-hidden="true">🔒</span>'}</div><div class="cos-b"><span class="r r${x.rare}">${RARE[x.rare]}</span><span class="nm">${esc(x.name)}</span><span class="sb">${o ? (on ? 'Équipé' : 'Débloqué') : esc(x.how) + (q > 1 ? ` · ${p}/${q}` : '')}</span></div>${o ? `<button class="pg sm ${on ? 'dark' : ''}" data-cos="eq" data-v="${x.id}">${on ? 'Désactiver' : 'Activer'}</button>` : ''}</div>`; }).join('')}</div>`).join('')}</div>`;
+}
+// ---- Page des quêtes : chaque quête, sa progression et sa récompense (même en mode créateur) ----
+const KIND1 = { ring: 'Anneau', sleeve: 'Sleeve', card: 'Effet de carte', arrow: 'Flèche' };
+export function questsHtml(hdr, av) {
+  checkQuests();
+  const Q = CATALOG.filter(x => x.rare).map(x => { const [p, q] = progress(x.id), done = C().earned.includes(x.id) || p >= q; return { x, p, q, done }; })
+    .sort((a, b) => a.done - b.done || b.p / b.q - a.p / a.q);
+  const n = Q.filter(e => e.done).length;
+  return hdr('Quêtes', `${n} SUR ${Q.length} RÉUSSIES`) + `<div class="cospage"><div class="cos-grid qgrid">${Q.map(({ x, p, q, done }) => `<div class="pn qc ${done ? 'done' : ''}">
+    <div class="qc-pv">${preview(x, av)}</div>
+    <div class="qc-b"><span class="r r${x.rare}">${RARE[x.rare]}</span><span class="nm">${esc(x.how)}</span><span class="sb">Récompense : ${KIND1[x.kind]} ${esc(x.name)}</span>
+    <span class="qbar" role="progressbar" aria-valuemin="0" aria-valuemax="${q}" aria-valuenow="${p}"><i style="width:${Math.round(p / q * 100)}%"></i></span><span class="sb qn">${done ? '✓ Réussie' : q > 1 ? `${p} / ${q}` : 'À faire'}</span></div></div>`).join('')}</div></div>`;
 }
 async function fillAdmin() {
   const box = document.getElementById('cosadm'); if (!box) return; const a = await refreshAccess(); let friends = [];

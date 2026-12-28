@@ -2011,3 +2011,9 @@ body:has(#mdask:not(.min)) #sim [data-g=reopen]{display:none}
 .dtools{gap:6px}
 .dtools .pg{flex:1 1 0;min-width:0;padding-left:4px;padding-right:4px;font-size:clamp(9.5px,2.6vw,12.5px);letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:clip}
 @media (orientation:landscape) and (max-height:560px){.dtools .pg{font-size:clamp(9px,1.25vw,12px);letter-spacing:.02em}}
+.cos-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.pn.cos-i{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:2px;padding:10px;text-align:left;min-height:64px}
+.cos-i .nm{font-size:13.5px}.cos-i .sb{font-size:11.5px}
+.cos-i.lock{opacity:.55}.cos-i.on{box-shadow:0 0 0 2px var(--gold2,#f3d58a) inset}
+.cos-i .r{order:-1;font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;opacity:.85}
+.cos-i .r2{color:#8fd3ff}.cos-i .r3{color:#d6a8ff}.cos-i .r4{color:#ffd166}

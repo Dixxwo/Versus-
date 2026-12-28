@@ -806,7 +806,8 @@ R.profile = {
     <div class="sb">membre depuis ${new Date(S.data.created).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}</div>
     <button class="lnk" data-act="ps">Modifier le pseudo</button> · <a class="lnk" href="#/avatar">Changer d’avatar</a></div>
     <div class="kpis" style="margin-top:12px"><div class="kpi"><b class="num">${st.n}</b><span>Duels</span></div><div class="vsep"></div><div class="kpi"><b class="num">${st.rate} %</b><span>Victoires</span></div><div class="vsep"></div><div class="kpi"><b class="num">${streak(S.data.matches)}</b><span>Série</span></div><div class="vsep"></div><div class="kpi"><b class="num">${S.data.decks.length}</b><span>Decks</span></div></div>
-    <a href="#/palmares" class="pn row-p palbtn enter"><span class="pal-ic">🏆</span><span class="grow"><span class="nm" style="display:block">Palmarès</span><span class="sb" style="display:block">Bilan en 1 contre 1, en 2 contre 2 et par équipe</span></span><span class="pg sm">Voir</span></a>`, `${sec('Deck et carte fétiches')}<div class="pn row-p"><img src="${favCardId(fav) ? img(favCardId(fav)) : 'img/fire.webp'}" alt="" style="width:40px;height:56px;object-fit:cover;border-radius:3px"><div class="grow"><div class="nm">${fav ? esc(fav.name) : 'Aucun deck'}</div><div class="sb ell">${esc(S.cards.get(Number(favCardId(fav)))?.name || '')}</div></div><button class="pg sm dark" data-act="fcard">Carte</button></div>
+    <a href="#/palmares" class="pn row-p palbtn enter"><span class="pal-ic">🏆</span><span class="grow"><span class="nm" style="display:block">Palmarès</span><span class="sb" style="display:block">Bilan en 1 contre 1, en 2 contre 2 et par équipe</span></span><span class="pg sm">Voir</span></a>
+    <button class="pn row-p palbtn enter" data-act="cos" style="width:100%;text-align:left"><span class="pal-ic">✨</span><span class="grow"><span class="nm" style="display:block">Mes cosmétiques</span><span class="sb" style="display:block">Anneaux, sleeves, effets et flèches</span></span><span class="pg sm">Voir</span></button>`, `${sec('Deck et carte fétiches')}<div class="pn row-p"><img src="${favCardId(fav) ? img(favCardId(fav)) : 'img/fire.webp'}" alt="" style="width:40px;height:56px;object-fit:cover;border-radius:3px"><div class="grow"><div class="nm">${fav ? esc(fav.name) : 'Aucun deck'}</div><div class="sb ell">${esc(S.cards.get(Number(favCardId(fav)))?.name || '')}</div></div><button class="pg sm dark" data-act="fcard">Carte</button></div>
     ${S.data.decks.filter(d => !d.archived).length > 1 ? `<div style="margin:8px 0 4px">${S.data.decks.filter(d => !d.archived).map(d => `<button class="chip ${fav && fav.id === d.id ? 'on' : ''}" data-act="fdeck" data-v="${d.id}">${esc(d.name)}</button>`).join('')}</div>` : ''}
     <button class="pn row-p" data-act="intro" style="margin-top:8px;width:100%;text-align:left"><div class="grow"><div class="nm" style="font-size:14px">Écran « C’est l’heure du duel »</div><div class="sb">Afficher à chaque entrée dans Yu-Gi-Oh!</div></div><span class="chk ${P().showIntro ? 'on' : ''}">${P().showIntro ? '✓' : ''}</span></button>
 
@@ -816,7 +817,8 @@ R.profile = {
     soon: () => toast('Les comptes en ligne arrivent dans la prochaine version'),
     fcard: () => pickFavCard(),
     fdeck: (e, b) => { P().favDeck = b.dataset.v; save(); render(); },
-    intro: () => { P().showIntro = !P().showIntro; save(); render(); }
+    intro: () => { P().showIntro = !P().showIntro; save(); render(); },
+    cos: () => import('./cosmetics.js').then(m => m.openCosmetics())
   }
 };
 

@@ -63,7 +63,7 @@ export class Duel {
     const S = BigInt(opts.seed);
     this.tag = !!opts.tag;
     this.h = lib.createDuel({ flags: this.tag ? (BigInt(O.OcgDuelMode.MODE_MR5) | 0x2000000000n) : O.OcgDuelMode.MODE_MR5, seed: [S, S ^ 0x9e3779b97f4a7c15n & 0xffffffffffffffffn, 7n, 11n],
-      team1: { drawCountPerTurn: 1, startingDrawCount: opts.hand ? 0 : 5, startingLP: this.lp[0] }, team2: { drawCountPerTurn: 1, startingDrawCount: 5, startingLP: this.lp[1] },
+      team1: { drawCountPerTurn: 1, startingDrawCount: opts.hand && !opts.handTeam ? 0 : 5, startingLP: this.lp[0] }, team2: { drawCountPerTurn: 1, startingDrawCount: opts.hand && opts.handTeam === 1 ? 0 : 5, startingLP: this.lp[1] },
       cardReader: c => cardData(c), scriptReader: s => DATA.SCRIPTS[s] ?? null, errorHandler: () => {} });
     for (const f of ['constant.lua', 'utility.lua']) lib.loadScript(this.h, f, DATA.SCRIPTS[f]);
     const r = rng(Number(BigInt.asUintN(32, S)));
@@ -76,9 +76,11 @@ export class Duel {
     });
     // cartes déjà posées au départ (mode entraînement) : { player, zone 'm'|'s', seq, pos 'atk'|'def'|'set' }
     const PS = O.OcgPosition;
-    for (const f of opts.field || []) if (DATA.CARDS.has(f.code)) lib.duelNewCard(this.h, { team: f.player, duelist: 0, code: f.code, controller: f.player, location: f.zone === 's' ? O.OcgLocation.SZONE : O.OcgLocation.MZONE, sequence: f.seq, position: f.pos === 'def' ? PS.FACEUP_DEFENSE : f.pos === 'set' ? (f.zone === 's' ? PS.FACEDOWN : PS.FACEDOWN_DEFENSE) : PS.FACEUP_ATTACK });
+    for (const f of opts.field || []) if (f.zone === 'g' && DATA.CARDS.has(f.code)) lib.duelNewCard(this.h, { team: f.player, duelist: 0, code: f.code, controller: f.player, location: O.OcgLocation.GRAVE, sequence: 0, position: O.OcgPosition.FACEUP_ATTACK });
+    for (const f of opts.field || []) if (f.zone !== 'g' && DATA.CARDS.has(f.code)) lib.duelNewCard(this.h, { team: f.player, duelist: 0, code: f.code, controller: f.player, location: f.zone === 's' ? O.OcgLocation.SZONE : O.OcgLocation.MZONE, sequence: f.seq, position: f.pos === 'def' ? PS.FACEUP_DEFENSE : f.pos === 'set' ? (f.zone === 's' ? PS.FACEDOWN : PS.FACEDOWN_DEFENSE) : PS.FACEUP_ATTACK });
     // main de départ imposée pour le joueur 0 (assistant de combos) : ces cartes vont en main, rien n'est pioché au départ
-    for (const code of opts.hand || []) if (DATA.CARDS.has(code)) lib.duelNewCard(this.h, { team: 0, duelist: 0, code, controller: 0, location: O.OcgLocation.HAND, sequence: 0, position: O.OcgPosition.FACEUP_ATTACK });
+    const ht = opts.handTeam || 0; // à qui est cette main imposée (0 ou 1)
+    for (const code of opts.hand || []) if (DATA.CARDS.has(code)) lib.duelNewCard(this.h, { team: ht, duelist: 0, code, controller: ht, location: O.OcgLocation.HAND, sequence: 0, position: O.OcgPosition.FACEUP_ATTACK });
     lib.startDuel(this.h);
   }
   // Fait avancer le moteur jusqu'à la prochaine question (ou la fin). Renvoie { events, ask }

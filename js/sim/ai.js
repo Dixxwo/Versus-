@@ -10,7 +10,7 @@ const seenMon = (duel, p) => duel.side(p).m.filter(Boolean).map(c => (c.position
 const firstN = n => Array.from({ length: n }, (_, i) => i);
 
 // Mémoire par partie : évite de réactiver sans fin le même effet dans un tour
-function mem(duel) { duel._ai ||= { turn: -1, used: {} }; if (duel._ai.turn !== duel.turn) duel._ai = { turn: duel.turn, used: {}, summoned: false }; return duel._ai; }
+function mem(duel) { if (!duel) return { turn: -1, used: {}, summoned: false }; /* safe() sans partie */ duel._ai ||= { turn: -1, used: {} }; if (duel._ai.turn !== duel.turn) duel._ai = { turn: duel.turn, used: {}, summoned: false }; return duel._ai; }
 
 // Réponses possibles à une question (pour l'Expert et pour les autres niveaux)
 export function options(m, duel) {

@@ -21,7 +21,7 @@ function render(keepScroll) {
   const { name, arg } = parse();
   const r = R[name] || R.splash;
   if (cur && cur !== r && cur.leave) cur.leave();
-  const changed = cur !== r; cur = r; if (changed && ['simplay', 'simon', 'room', 'salle', 'sim', 'train'].includes(name)) sfx('transition');
+  const changed = cur !== r; cur = r; if (changed && ['simplay', 'simon', 'room', 'salle', 'sim', 'train', 'defis'].includes(name)) sfx('transition');
   if (changed) pageMusic(R[name] ? name : 'splash');
   const y = window.scrollY;
   document.body.classList.remove('in-duel'); document.body.dataset.page = r === R.splash ? 'splash' : name; document.body.classList.toggle('with-nav', !!r.nav && !r.full);

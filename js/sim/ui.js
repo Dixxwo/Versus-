@@ -7,6 +7,7 @@ import { sound } from '../fx.js';
 import { matchFx } from './fx.js';
 import { loadAll, Duel, getO, enName, descText, frDesc, fxHints, hasCard, freePlaces, stat } from './engine.js';
 import { decide, safe } from './ai.js';
+import { PUZZLES, LEVELS, puzzleOpts, cardsOf } from './puzzles.js';
 import { collect, capture, hurry, lpRoll, conceal, direct, afterRender, release, wait, busy, animHooks } from './anim.js';
 import { play as sfx, playMusic, stopMusic, preload } from '../audio.js';
 import { api, whoami, pav } from '../online.js';
@@ -378,6 +379,7 @@ async function pump() {
   try {
     for (let guard = 0; guard < 5000 && G && !G.done; guard++) {
       let { events, ask } = G.duel.step(); track(events);
+      if (G.puzzle && G.duel.turn > 2 && !G.duel.ended) { draw(); await G.animP; if (G) puzzleEnd(false); return; } // ton tour est fini sans victoire
       const visible = logEv(events); const retry = events.some(e => e.type === T().RETRY);
       if (G.duel.ended) { draw(); await G.animP; if (!G) return; finish(); break; }
       if (!ask) { draw(); break; }
@@ -411,6 +413,7 @@ async function pump() {
         G.aiDeciding = true; G.thinker = watchMe && !mateTurn ? (G.tag ? tagName(G.me, MYD()) : G.myName) : mateTurn ? tagName(G.me, 1) : G.tag ? tagName(G.ai, G.duel.turnPlayer === G.ai ? tagActive(G.ai) : 1 - tagActive(G.duel.turnPlayer)) : null;
         if (G.anim?.length) { draw(); await G.animP; if (!G) return; }
         let a; if (G.replay) { a = G.replay.h[G.replay.i++]; if (!a) { G.aiDeciding = false; G.paused = true; draw(); toast('📼 Fin de la partie enregistrée'); return; } }
+        else if (G.puzzle && ask.player === G.ai) a = ask.type === T().SELECT_CHAIN ? { type: RT().SELECT_CHAIN, index: null } : safe(ask);
         else try { a = retry || G.mode === 'train' ? safe(ask) : decide(G.level, ask, G.duel, ask.player); } catch (e) { a = safe(ask); }
         // l'IA « réfléchit » un court instant seulement quand elle va vraiment agir (pas quand elle passe)
         if (G.mode !== 'train' && !retry && aiActs(ask, a)) { G.thinking = true; G.thinkT = ask.type; draw(); await wait((G.slow ? 900 : 550) + Math.random() * 300); if (!G) return; G.slow = false; }
@@ -1227,6 +1230,7 @@ function duelMenu() {
   };
 }
 function finish() {
+  if (G?.puzzle) return puzzleEnd(G.duel.winner === G.me);
   if (!G || G.done) return; G.done = true; const win = G.duel.winner === G.me;
   if (G.replay) { toast('📼 Fin de la partie enregistrée'); return; }
   if (G.duel.opts && G.mode !== 'guest') try { const rec = gameRecord(); rec.win = win; (S.data.replays ||= []).unshift(rec); S.data.replays.length = Math.min(S.data.replays.length, 10); save(); } catch (e) {}
@@ -1263,6 +1267,36 @@ const FIELDS = {
   mons: { label: '3 monstres', cards: [[69140098, 'm', 1, 'atk'], [70781052, 'm', 2, 'atk'], [15025844, 'm', 3, 'def']] },
   full: { label: 'Monstres + cartes posées', cards: [[69140098, 'm', 1, 'atk'], [89631139, 'm', 2, 'atk'], [15025844, 'm', 3, 'set'], [44095762, 's', 1, 'set'], [12607053, 's', 3, 'set']] }
 };
+// ---- Défis : gagne ce tour, situation imposée ----
+const solved = () => S.data.puzzles ||= {};
+const unlocked = p => { const i = PUZZLES.indexOf(p); return i === 0 || !!solved()[PUZZLES[i - 1].id]; }; // un défi s'ouvre quand le précédent est réussi
+R.defis = {
+  nav: 'home',
+  html: () => hdr('Défis', 'GAGNE EN UN SEUL TOUR') + cols('foot-r', `
+    <div class="pn sim-hero enter"><div class="sim-bot" aria-hidden="true">🧩</div><div><div class="gt" style="font-size:19px">${Object.keys(solved()).length} / ${PUZZLES.length} défis réussis</div><div class="sb">Une situation imposée : trouve comment gagner ce tour avec tes cartes. L’adversaire ne réagit pas. Chaque défi a été vérifié par le moteur de règles.</div></div></div>`,
+    LEVELS.map((L, lv) => `${sec(L)}<div class="list">${PUZZLES.filter(p => p.lvl === lv).map(p => { const ok = solved()[p.id], open = unlocked(p);
+      return `<button class="pn row-p${open ? '' : ' off'}" data-pz="${p.id}" ${open ? '' : 'disabled'} style="width:100%;text-align:left"><span class="medal" style="width:36px;height:36px">${ok ? '✓' : open ? '🧩' : '🔒'}</span><div class="grow"><div class="nm">${esc(p.t)}</div><div class="sb">${open ? 'Inflige ' + p.opp.toLocaleString('fr-FR') + ' points de dégâts ce tour' : 'Réussis le défi précédent'}</div></div></button>`; }).join('')}</div>`).join('')),
+  mount: () => { document.querySelectorAll('[data-pz]').forEach(b => b.onclick = () => startPuzzle(PUZZLES.find(p => p.id === b.dataset.pz))); }
+};
+async function startPuzzle(p) {
+  if (!p) return; toast('Préparation du défi…');
+  await loadAll(); const codes = cardsOf(p); await ensure(codes).catch(() => {}); await refreshEnglish(codes);
+  const duel = new Duel(puzzleOpts(p));
+  G = { mode: 'ai', duel, me: 1, ai: 0, level: 'facile', puzzle: p, myName: 'Toi', oppName: 'Défi : ' + p.t, deckName: '', aiName: '', log: [], ask: null, prev: {}, done: false, thinking: false };
+  go('#/simplay'); setTimeout(() => toast(`🧩 ${p.t} : inflige ${p.opp.toLocaleString('fr-FR')} points de dégâts ce tour`), 1600);
+}
+function puzzleEnd(ok) {
+  if (!G || G.done) return; G.done = true; const p = G.puzzle; if (ok) { solved()[p.id] = 1; save(); }
+  sfx(ok ? 'victory' : 'defeat'); const el = document.getElementById('sim'); if (!el) return;
+  const i = PUZZLES.indexOf(p), next = PUZZLES[i + 1];
+  const ov = document.createElement('div'); ov.className = 'sim-end ' + (ok ? 'w' : 'l');
+  ov.innerHTML = `<div class="sim-end-c"><div class="lab">${esc(LEVELS[p.lvl])} · ${esc(p.t)}</div><div class="gt" style="font-size:40px;margin:6px 0">${ok ? 'Défi réussi !' : 'Raté'}</div><div class="sb">${ok ? 'Bien joué, tu as trouvé la solution.' : 'Ce n’était pas la bonne suite. Réessaie : l’ordre des cartes compte.'}</div>
+    <div class="col" style="margin-top:14px;gap:8px">${ok && next ? '<button class="pg big" data-next>Défi suivant</button>' : ''}<button class="pg ${ok && next ? 'md dark' : 'big'}" data-retry>Réessayer</button><button class="pg md dark" data-out>Retour aux défis</button></div></div>`;
+  el.appendChild(ov);
+  ov.querySelector('[data-next]')?.addEventListener('click', () => startPuzzle(next));
+  ov.querySelector('[data-retry]').onclick = () => startPuzzle(p);
+  ov.querySelector('[data-out]').onclick = () => { G = null; go('#/defis'); };
+}
 R.train = {
   nav: 'home',
   html: () => {

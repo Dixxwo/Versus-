@@ -855,7 +855,7 @@ R.profile = {
   html: () => { const st = mstats(S.data.matches);
     return hdr('Mon profil', 'SUR CE TÉLÉPHONE', 'back', `<a href="#/settings" class="ib gear" aria-label="Réglages">${ICON.gear}</a>`) + cols('prof', `<div class="pn pid enter">
       <a href="#/avatar" class="pid-av" aria-label="Changer d’avatar">${avatar(null, 88)}</a>
-      <div class="gt pid-nm ell">${esc(pseudo())}</div><div class="sb">Duelliste depuis ${new Date(S.data.created).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}</div>
+      <div class="gt pid-nm ell">${esc(pseudo())}</div>${COS.myTitle() ? `<div class="pid-ti">${esc(COS.myTitle())}</div>` : ''}<div class="sb">Duelliste depuis ${new Date(S.data.created).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}</div>
       <div class="row pid-act"><button class="chip" data-act="ps">Modifier le pseudo</button><a class="chip" href="#/avatar">Changer d’avatar</a></div>
       <div class="kpis pid-k"><div class="kpi"><b class="num">${st.n}</b><span>Duels</span></div><div class="vsep"></div><div class="kpi"><b class="num">${st.rate} %</b><span>Victoires</span></div><div class="vsep"></div><div class="kpi"><b class="num">${streak(S.data.matches)}</b><span>Série</span></div><div class="vsep"></div><div class="kpi"><b class="num">${S.data.decks.length}</b><span>Decks</span></div></div></div>`,
     `<a href="#/cosmetiques" class="pn pcos enter"><span class="pcos-gl" aria-hidden="true"></span><span class="pcos-sl" aria-hidden="true"></span><span class="grow"><span class="lab" style="color:var(--gold2)">COLLECTION</span><span class="gt pcos-t">Mes cosmétiques</span><span class="sb">${COS.summary()}</span></span><span class="pg sm">Ouvrir</span></a>

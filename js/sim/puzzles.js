@@ -39,6 +39,9 @@ export const PUZZLES = [
 ];
 // ordre de jeu : par niveau, puis dans l'ordre de la liste (un nouveau défi se range à son niveau)
 export const ORDER = [...PUZZLES].sort((a, b) => a.lvl - b.lvl);
+// Défi du jour : le même pour tout le monde, choisi chaque jour parmi tous les défis (la liste grandit avec les nouveaux défis)
+export const dayKey = (d = new Date()) => d.toLocaleDateString('fr-CA', { timeZone: 'Europe/Paris' }); // AAAA-MM-JJ, jour de Paris
+export function dailyPuzzle(key = dayKey()) { let h = 2166136261; for (const ch of key) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0; return ORDER[h % ORDER.length]; }
 export const goalText = p => p.goal === 'clear' ? 'Détruis tous les monstres adverses ce tour' : 'Inflige ' + p.opp.toLocaleString('fr-FR') + ' points de dégâts ce tour';
 // réponse de l'adversaire d'un défi : il passe toujours, sauf « react » : il active la première carte possible
 export function puzzleAnswer(p, ask, T, RT, safe) {

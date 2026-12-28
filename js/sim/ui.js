@@ -7,7 +7,7 @@ import { sound } from '../fx.js';
 import { matchFx } from './fx.js';
 import { loadAll, Duel, getO, enName, descText, frDesc, fxHints, hasCard, freePlaces, stat } from './engine.js';
 import { decide, safe } from './ai.js';
-import { PUZZLES, ORDER, LEVELS, puzzleOpts, cardsOf, goalText, puzzleAnswer, goalMet } from './puzzles.js';
+import { PUZZLES, ORDER, LEVELS, puzzleOpts, cardsOf, goalText, puzzleAnswer, goalMet, dailyPuzzle, dayKey } from './puzzles.js';
 import { collect, capture, hurry, lpRoll, conceal, direct, afterRender, release, wait, busy, animHooks } from './anim.js';
 import { play as sfx, playMusic, stopMusic, preload } from '../audio.js';
 import { api, whoami, pav } from '../online.js';
@@ -1287,24 +1287,31 @@ const FIELDS = {
 };
 // ---- Défis : gagne ce tour, situation imposée ----
 const solved = () => S.data.puzzles ||= {};
+const DY = () => S.data.daily ||= { done: {} };
+// série de jours : jours consécutifs réussis jusqu'à aujourd'hui (ou hier, si celui du jour n'est pas encore fait)
+export function dailyStreak() { const done = DY().done; let n = 0, d = new Date(); if (!done[dayKey(d)]) d.setDate(d.getDate() - 1); while (done[dayKey(d)]) { n++; d.setDate(d.getDate() - 1); } return n; }
+function dailyCard() {
+  const p = dailyPuzzle(), ok = !!DY().done[dayKey()], n = Object.keys(DY().done).length, st = dailyStreak();
+  return `<button class="pn dday enter" data-pz="${p.id}" data-daily="1"><span class="dday-ic" aria-hidden="true">${ok ? '✓' : '☀'}</span><span class="grow"><span class="lab" style="color:var(--gold2)">DÉFI DU JOUR</span><span class="nm" style="display:block">${esc(p.t)} · ${LEVELS[p.lvl]}</span><span class="sb" style="display:block">${ok ? 'Réussi aujourd’hui, reviens demain' : goalText(p)} · 🔥 série de ${st} jour${st > 1 ? 's' : ''} · ${n} réussi${n > 1 ? 's' : ''}</span></span><span class="pg sm">${ok ? 'Rejouer' : 'Jouer'}</span></button>`;
+}
 const unlocked = p => { const i = ORDER.indexOf(p); return i === 0 || !!solved()[p.id] || !!solved()[ORDER[i - 1].id]; }; // un défi déjà réussi reste ouvert, même si de nouveaux défis s’intercalent avant lui // un défi s'ouvre quand le précédent est réussi
 R.defis = {
   nav: 'home',
   html: () => hdr('Défis', 'EN UN SEUL TOUR') + cols('foot-r', `
     <div class="pn sim-hero enter"><div class="sim-bot" aria-hidden="true">🧩</div><div><div class="gt" style="font-size:19px">${Object.keys(solved()).length} / ${PUZZLES.length} défis réussis</div><div class="sb">Une situation imposée : trouve la bonne suite avec tes cartes, en un seul tour. Dans certains défis, l’adversaire réagit avec ses cartes posées. Chaque défi a été vérifié par le moteur de règles.</div></div></div>`,
-    LEVELS.map((L, lv) => `${sec(L)}<div class="list">${PUZZLES.filter(p => p.lvl === lv).map(p => { const ok = solved()[p.id], open = unlocked(p);
+    dailyCard() + LEVELS.map((L, lv) => `${sec(L)}<div class="list">${PUZZLES.filter(p => p.lvl === lv).map(p => { const ok = solved()[p.id], open = unlocked(p);
       return `<button class="pn row-p${open ? '' : ' off'}" data-pz="${p.id}" ${open ? '' : 'disabled'} style="width:100%;text-align:left"><span class="medal" style="width:36px;height:36px">${ok ? '✓' : open ? '🧩' : '🔒'}</span><div class="grow"><div class="nm">${esc(p.t)}</div><div class="sb">${open ? goalText(p) + (p.react ? ' · l’adversaire réagit' : '') : 'Réussis le défi précédent'}</div></div></button>`; }).join('')}</div>`).join('')),
-  mount: () => { document.querySelectorAll('[data-pz]').forEach(b => b.onclick = () => startPuzzle(PUZZLES.find(p => p.id === b.dataset.pz))); }
+  mount: () => { document.querySelectorAll('[data-pz]').forEach(b => b.onclick = () => startPuzzle(PUZZLES.find(p => p.id === b.dataset.pz), b.dataset.daily ? dayKey() : null)); }
 };
-async function startPuzzle(p) {
+async function startPuzzle(p, daily = null) {
   if (!p) return; toast('Préparation du défi…');
   await loadAll(); const codes = cardsOf(p); await ensure(codes).catch(() => {}); await refreshEnglish(codes);
   const duel = new Duel(puzzleOpts(p));
-  G = { mode: 'ai', duel, me: 1, ai: 0, level: 'facile', puzzle: p, myName: 'Toi', oppName: 'Défi : ' + p.t, deckName: '', aiName: '', log: [], ask: null, prev: {}, done: false, thinking: false };
+  G = { mode: 'ai', duel, me: 1, ai: 0, level: 'facile', puzzle: p, daily, myName: 'Toi', oppName: 'Défi : ' + p.t, deckName: '', aiName: '', log: [], ask: null, prev: {}, done: false, thinking: false };
   go('#/simplay'); setTimeout(() => toast(`🧩 ${p.t} : ${goalText(p).toLowerCase()}${p.info ? ' · ' + p.info : ''}`), 1600);
 }
 function puzzleEnd(ok) {
-  if (!G || G.done) return; G.done = true; const p = G.puzzle; if (ok) { solved()[p.id] = 1; save(); checkQuests(); }
+  if (!G || G.done) return; G.done = true; const p = G.puzzle; if (ok) { solved()[p.id] = 1; if (G.daily && G.daily === dayKey()) DY().done[G.daily] = 1; save(); checkQuests(); }
   sfx(ok ? 'victory' : 'defeat'); const el = document.getElementById('sim'); if (!el) return;
   const i = ORDER.indexOf(p), next = ORDER[i + 1];
   const ov = document.createElement('div'); ov.className = 'sim-end ' + (ok ? 'w' : 'l');
@@ -1312,7 +1319,7 @@ function puzzleEnd(ok) {
     <div class="col" style="margin-top:14px;gap:8px">${ok && next ? '<button class="pg big" data-next>Défi suivant</button>' : ''}<button class="pg ${ok && next ? 'md dark' : 'big'}" data-retry>Réessayer</button><button class="pg md dark" data-out>Retour aux défis</button></div></div>`;
   el.appendChild(ov);
   ov.querySelector('[data-next]')?.addEventListener('click', () => startPuzzle(next));
-  ov.querySelector('[data-retry]').onclick = () => startPuzzle(p);
+  const dl = G.daily; ov.querySelector('[data-retry]').onclick = () => startPuzzle(p, dl);
   ov.querySelector('[data-out]').onclick = () => { G = null; go('#/defis'); };
 }
 R.train = {

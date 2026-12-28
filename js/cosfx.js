@@ -145,6 +145,7 @@ export const SPECS = {
   'ring-lianes': { img: 'img/cos/ring-lianes.webp' }, 'ring-runes': { runes: true },
   'cd-feu': { gl: [0, 1] }, 'cd-eau': { gl: [1, 1] }, 'cd-foudre': { gl: [2, 1] }, 'cd-neon': { gl: [3, 1, [1, .25, .75]] }, 'cd-lianes': { img: 'img/cos/cd-lianes.webp' },
   'inv-yeux-bleus': { inv: 1, col: [.55, .82, 1] }, 'inv-magicien': { inv: 2, col: [.72, .42, 1] }, 'inv-branded': { inv: 3, col: [1, .28, .22] }, 'inv-salamandre': { inv: 4, col: [1, .52, .12] },
+  'ring-emeraude': { gl: [3, 0, [.25, 1, .55]] }, 'cd-saphir': { gl: [3, 1, [.3, .55, 1]] }, 'ar-rubis': { gl: [3, 2, [1, .18, .3]] },
   'ar-flamme': { gl: [0, 2] }, 'ar-torrent': { gl: [1, 2] }, 'ar-eclair': { gl: [2, 2] }, 'ar-or': { gl: [3, 2, [1, .72, .3]] }
 };
 const RUNES = '<svg class="cfx-runes" viewBox="0 0 98 98" aria-hidden="true"><defs><path id="cfxc" d="M49 49m-41 0a41 41 0 1 1 82 0a41 41 0 1 1-82 0"/></defs><text><textPath href="#cfxc">✦ ᚠ ᚢ ᚦ ᚨ ᚱ ✦ ᚲ ᚷ ᚹ ᚺ ᚾ ✦ ᛁ ᛃ ᛇ ᛈ ᛉ ✦ ᛊ ᛏ ᛒ ᛖ</textPath></text></svg>';

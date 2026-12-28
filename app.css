@@ -2004,3 +2004,6 @@ body:has(#mdask:not(.min)) #sim [data-g=reopen]{display:none}
 .card-det .tilt.on{transition:transform .08s linear}
 .card-det .tilt-sh{position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .4s ease-out;mix-blend-mode:screen;background:radial-gradient(circle at var(--gx,50%) var(--gy,50%),rgba(255,240,200,.55),rgba(255,214,140,.18) 28%,transparent 55%),linear-gradient(115deg,transparent 30%,rgba(255,255,255,.12) calc(var(--gx,50%) - 5%),transparent calc(var(--gx,50%) + 15%))}
 .card-det .tilt.on .tilt-sh{opacity:1}
+/* bouton Défis de l'accueil : un peu plus haut que les deux petits boutons, bien visible */
+.homeb .defis-btn{min-height:62px;font-size:17px;letter-spacing:.1em}
+@media (orientation:landscape) and (max-height:560px){.homeb .defis-btn{min-height:50px}}

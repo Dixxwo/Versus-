@@ -10,12 +10,14 @@ const rfr = r => RFR[r] || r;
 const pick = a => a[Math.floor(Math.random() * a.length)];
 // 7 communes, 1 rare, 1 carte brillante (Super 60 %, Ultra 25 %, Secret 10 %, plus rare 5 %), selon ce que l'édition contient
 export function makePack(rows) {
+  // édition « tout brillant » (aucune commune) : les 8 premières cartes viennent des raretés de base (pas Secret ni plus rares), la 9e suit le tirage brillant
+  if (!rows.some(x => /Common|Short Print/.test(x.rarity))) { rows = rows.filter(x => / Rare$|^Rare$/.test(x.rarity)); const base = rows.filter(x => !/Secret/.test(x.rarity) && FIN(x.rarity) !== 'fx'); if (base.length) rows = [...base.map(x => ({ ...x, rarity: 'Common', real: x.rarity })), ...rows]; }
   const by = f => rows.filter(x => f(x.rarity)), com = by(r => /Common|Short Print/.test(r)), rare = by(r => r === 'Rare');
   const tiers = [[.6, by(r => r === 'Super Rare')], [.25, by(r => r === 'Ultra Rare')], [.1, by(r => r === 'Secret Rare')], [.05, by(r => FIN(r) === 'fx' || (FIN(r) === 'scr' && r !== 'Secret Rare'))]].filter(t => t[1].length);
   const foil = () => { if (!tiers.length) return pick(rare.length ? rare : com); let x = Math.random() * tiers.reduce((a, t) => a + t[0], 0); for (const [w, l] of tiers) { if ((x -= w) <= 0) return pick(l); } return pick(tiers[0][1]); };
   const out = []; for (let i = 0; i < 7; i++) out.push(pick(com.length ? com : rows));
   out.push(pick(rare.length ? rare : com.length ? com : rows)); out.push(foil());
-  return out.map(x => ({ id: +x.card_id, r: x.rarity }));
+  return out.map(x => ({ id: +x.card_id, r: x.real || x.rarity }));
 }
 // ajoute à la collection (quantité) et retient la version (édition et rareté) de chaque exemplaire
 export function addToCollection(pack, set) {

@@ -540,10 +540,11 @@ function tilt(card, holo) {
 }
 // versions brillantes possédées d'une carte (ouvertes en booster)
 const prints = id => Object.keys(S.data.prints?.[id] || {}).filter(r => BOO.FIN(r));
-function cardSheet(id) {
+function cardSheet(id, pick) { // pick = la version touchée dans Collection ({ r, art }) : la fiche montre celle-là
+  const pa = +pick?.art || 0;
   const c = S.cards.get(id); const v = B.dirty?.v; const own = S.data.collection[id] || 0;
   const zones = v ? ['main', 'extra', 'side'].filter(z => z !== 'extra' || isExtra(c)).filter(z => !(z === 'main' && isExtra(c))) : [];
-  const el = sheet(`<div class="card-det">${vcard(id, 'det-vc')}</div>
+  const el = sheet(`<div class="card-det">${pa < 0 ? vcard(pa, 'det-vc') : pa ? `<span class="ycw det-vc"><img class="ycard in" src="/card-img/big/${pa}.jpg" alt=""></span>` : vcard(id, 'det-vc')}</div>
     <div class="gt h2 center">${esc(c?.name || cname(id))}</div>
     <div class="center sb" style="margin:6px 0">${esc(typeLine(c))}${c?.attr ? ' · ' + esc(attrFr(c)) : ''}${c?.level ? ' · Niv. ' + c.level : ''}${c?.atk != null ? ` · ATK ${c.atk}${c.def != null ? ' / DEF ' + c.def : ''}` : ''}${c?.ban != null ? ` · <b class="loss">${BAN_FR[c.ban]}</b>` : ''}${c?.price ? ` · ~${c.price} €` : ''}</div>
     ${v ? zones.map(z => `<div class="row" style="justify-content:space-between;padding:8px 2px"><b class="cz">${z === 'main' ? 'Main' : z === 'extra' ? 'Extra' : 'Side'}</b><div class="stepper"><button data-z="${z}" data-d="-1" aria-label="Retirer">−</button><b class="num" id="q-${z}">${v[z][id] || 0}</b><button data-z="${z}" data-d="1" aria-label="Ajouter">+</button></div></div>`).join('') : ''}
@@ -554,7 +555,7 @@ function cardSheet(id) {
     ${v ? `<button class="pg dark md" style="margin-top:10px" data-cover>Choisir comme couverture</button>` : ''}
     <details open style="margin-top:12px"><summary class="lab" style="cursor:pointer">EFFET DE LA CARTE</summary><p class="desc">${esc(c?.desc || '')}</p></details>`);
   { const P = S.data.prints?.[id] || {}, f = d => (deckById(B.dirty?.id)?.finish?.[id]) || Object.keys(P).find(r => P[r] > 0 && ['ur', 'scr', 'fx'].includes(BOO.FIN(r))); const RKS = r => ['', 'r', 'sr', 'ur', 'scr', 'fx'].indexOf(BOO.FIN(r) || '');
-    const r = v ? f() : Object.keys(P).filter(r => P[r] > 0 && BOO.FIN(r)).sort((a, b) => RKS(b) - RKS(a))[0]; const cd = el.querySelector('.card-det > *');
+    const r = pick ? (pick.r === 'alt' ? '' : pick.r) : v ? f() : Object.keys(P).filter(r => P[r] > 0 && BOO.FIN(r)).sort((a, b) => RKS(b) - RKS(a))[0]; const cd = el.querySelector('.card-det > *');
     // la fiche montre la version la plus rare (ou celle du deck), avec l'aspect de sa rareté : zone qui brille, nom en or / argent
     if (r && cd) { cd.className += BOO.lookCls(r); const nf = BOO.NAMEF(r), im = cd.querySelector('img[data-yc]'); if (nf && im && +im.dataset.yc > 0) import('./frcard.js').then(F => F.frCard(id, 'b', nf)).then(u => { im.src = u; }); }
     tilt(cd, false); }
@@ -683,7 +684,7 @@ function collGrid() {
   L.sort((a, b) => C.sort === 'rarity' ? (RK2(b) - RK2(a)) || cname(a.id).localeCompare(cname(b.id)) : cname(a.id).localeCompare(cname(b.id)) || (RK2(a) - RK2(b)));
   if (!L.length) return '<div class="pn empty"><b>Aucune carte rare</b>Ouvre des boosters pour trouver des cartes brillantes.</div>';
   const more = L.length - C.lim;
-  return `<div class="cgrid">${L.slice(0, C.lim).map(t => { const f = BOO.FIN(t.r); return `<button class="cg${f ? ' fin-' + f : ''}${t.art ? '' : BOO.lookCls(t.r)}" data-act="ccard" data-v="${t.id}" aria-label="${esc(cname(t.id))}, ${t.r ? esc(t.r === 'alt' ? (t.art < 0 ? 'illustration étendue' : 'illustration alternative') : BOO.RFR[t.r] || t.r) + ', ' : ''}${t.n}">${t.art ? (t.art < 0 ? vcard(t.art, 'grid-vc') : `<span class="ycw grid-vc"><img class="ycard in" src="/card-img/small/${t.art}.jpg" alt="" loading="lazy"></span>`) : mcard(t.id, BOO.NAMEF(t.r))}${t.art ? '' : `<span class="q">x${t.n}</span>`}${t.art ? `<span class="cg-gem" title="${t.art < 0 ? 'Illustration étendue' : 'Illustration alternative'}"><img src="/img/ui/joyau-${t.art < 0 ? 'or' : 'violet'}.webp" alt="${t.art < 0 ? 'Illustration étendue' : 'Illustration alternative'}" width="40" height="40"></span>` : t.r ? `<span class="cg-r r-${f}">${esc(BOO.RFR[t.r] || t.r)}</span>` : ''}</button>`; }).join('')}</div>${more > 0 ? `<button class="pg md dark cmore" data-act="cmore">Afficher ${Math.min(60, more)} de plus (${more} restantes)</button>` : ''}`;
+  return `<div class="cgrid">${L.slice(0, C.lim).map(t => { const f = BOO.FIN(t.r); return `<button class="cg${f ? ' fin-' + f : ''}${t.art ? '' : BOO.lookCls(t.r)}" data-act="ccard" data-v="${t.id}" data-r="${esc(t.r)}" data-a="${t.art || ''}" aria-label="${esc(cname(t.id))}, ${t.r ? esc(t.r === 'alt' ? (t.art < 0 ? 'illustration étendue' : 'illustration alternative') : BOO.RFR[t.r] || t.r) + ', ' : ''}${t.n}">${t.art ? (t.art < 0 ? vcard(t.art, 'grid-vc') : `<span class="ycw grid-vc"><img class="ycard in" src="/card-img/small/${t.art}.jpg" alt="" loading="lazy"></span>`) : mcard(t.id, BOO.NAMEF(t.r))}${t.art ? '' : `<span class="q">x${t.n}</span>`}${t.art ? `<span class="cg-gem" title="${t.art < 0 ? 'Illustration étendue' : 'Illustration alternative'}"><img src="/img/ui/joyau-${t.art < 0 ? 'or' : 'violet'}.webp" alt="${t.art < 0 ? 'Illustration étendue' : 'Illustration alternative'}" width="40" height="40"></span>` : t.r ? `<span class="cg-r r-${f}">${esc(BOO.RFR[t.r] || t.r)}</span>` : ''}</button>`; }).join('')}</div>${more > 0 ? `<button class="pg md dark cmore" data-act="cmore">Afficher ${Math.min(60, more)} de plus (${more} restantes)</button>` : ''}`;
 }
 R.collection = {
   nav: 'coll',
@@ -709,7 +710,7 @@ R.collection = {
     cshow: (e, b) => { C.show = b.dataset.v; C.lim = 60; render(); },
     csort: (e, b) => { C.sort = b.dataset.v; C.lim = 60; render(); },
     cmore: () => { C.lim += 60; render(); },
-    ccard: (e, b) => { B.dirty = null; cardSheet(+b.dataset.v); document.getElementById('sheet').addEventListener('click', () => {}, { once: true }); },
+    ccard: (e, b) => { B.dirty = null; cardSheet(+b.dataset.v, { r: b.dataset.r || '', art: b.dataset.a }); document.getElementById('sheet').addEventListener('click', () => {}, { once: true }); },
     export: () => {
       const D = S.data.decks.filter(d => !d.archived); const need = {}; D.forEach(d => { for (const [id, q] of Object.entries(needs(curVer(d)))) need[id] = Math.max(need[id] || 0, q); });
       const lines = Object.entries(need).map(([id, q]) => [id, q - (S.data.collection[id] || 0)]).filter(x => x[1] > 0).map(([id, q]) => `${q}x ${cname(id)}`);

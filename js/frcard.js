@@ -79,7 +79,7 @@ function drawDesc(ctx, txt, x, y, w, h, italic, H) {
   });
 }
 
-async function build(id, sz) {
+async function build(id, sz, ext) {
   await ensure([id]); const c = S.cards.get(Number(id)); made.set(id + '|' + sz, c?.desc);
   const src = `/card-img/${sz === 's' ? 'small' : 'big'}/${id}.jpg`;
   const im = await loadImg(src);
@@ -114,6 +114,7 @@ async function build(id, sz) {
     ty += H * 0.027;
   }
   drawDesc(ctx, c.desc || '', t.x, ty, t.w, t.y + t.h - ty, fr === 'normal', H);
+  if (ext) await extend(ctx, W, H, id, c, k);
   const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', sz === 's' ? 0.82 : 0.9));
   cv.width = cv.height = 0; // libère la mémoire du dessin tout de suite (iPhone)
   return blob ? URL.createObjectURL(blob) : src;
@@ -123,12 +124,47 @@ let running = 0; const waiting = [];
 const slot = () => running < 2 ? (running++, Promise.resolve()) : new Promise(r => waiting.push(r));
 const free = () => { const n = waiting.shift(); if (n) n(); else running--; };
 export function frCard(id, sz = 'b') {
-  id = Number(id); const key = id + '|' + sz;
+  id = Number(id); const key = id + '|' + sz; // id négatif = illustration étendue de la carte -id
   if (done.has(key)) return Promise.resolve(done.get(key));
-  if (!busy.has(key)) busy.set(key, slot().then(() => build(id, sz)).finally(free).then(u => { done.set(key, u); busy.delete(key); return u; }).catch(() => { busy.delete(key); return 'img/hero.webp'; }));
+  if (!busy.has(key)) busy.set(key, slot().then(() => build(Math.abs(id), sz, id < 0)).finally(free).then(u => { done.set(key, u); busy.delete(key); return u; }).catch(() => { busy.delete(key); return 'img/hero.webp'; }));
   return busy.get(key);
 }
 export const frCardReady = (id, sz = 'b') => done.get(Number(id) + '|' + sz);
+// image d'une illustration (plateau, boosters) : un id négatif = illustration étendue, fabriquée ici puis gardée
+export function artSrc(a, big) { a = Number(a); if (a >= 0) return `/card-img/${big ? 'big' : 'small'}/${a}.jpg`;
+  const u = frCardReady(a, big ? 'b' : 's'); if (u) return u; frCard(a, big ? 'b' : 's'); return `/card-img/${big ? 'big' : 'small'}/${-a}.jpg`; }
+
+// ---- Illustration étendue maison : l'illustration couvre la carte jusqu'à la zone de texte (bords gauche / droit rognés,
+// jamais étirée) ; nom, attribut, étoiles et texte restent lisibles par-dessus ----
+const E = { tb: 0.734, plate: [0.059, 0.038, 0.944, 0.113], attr: [0.884, 0.0776, 0.047], stars: [0.22, 0.119, 0.926, 0.166], box: [0.044, 0.736, 0.956, 0.953] };
+async function extend(ctx, W, H, id, c, k) {
+  const R = ([x1, y1, x2, y2]) => [Math.round(x1 * W), Math.round(y1 * H), Math.round((x2 - x1) * W), Math.round((y2 - y1) * H)];
+  const cut = r => { const [x, y, w, h] = R(r), cv = document.createElement('canvas'); cv.width = w; cv.height = h; cv.getContext('2d').drawImage(ctx.canvas, x, y, w, h, 0, 0, w, h); return cv; };
+  const box = cut(E.box), [ax, ay, ar] = [E.attr[0] * W, E.attr[1] * H, E.attr[2] * W];
+  const attr = document.createElement('canvas'); attr.width = attr.height = Math.ceil(ar * 2); attr.getContext('2d').drawImage(ctx.canvas, ax - ar, ay - ar, ar * 2, ar * 2, 0, 0, ar * 2, ar * 2);
+  let stars = null;
+  if (k === 'monster') { stars = cut(E.stars); const sc = stars.getContext('2d'), d = sc.getImageData(0, 0, stars.width, stars.height), p = d.data;
+    const med = [0, 1, 2].map(o => { const v = []; for (let i = o; i < p.length; i += 16) v.push(p[i]); v.sort((a, b) => a - b); return v[v.length >> 1]; });
+    for (let i = 0; i < p.length; i += 4) { const dd = Math.hypot(p[i] - med[0], p[i + 1] - med[1], p[i + 2] - med[2]); p[i + 3] = Math.max(0, Math.min(255, (dd - 55) * 6)); } // on ne garde que les étoiles
+    sc.putImageData(d, 0, 0); }
+  const art = await loadImg(`/card-img/art/${id}.jpg`), TB = E.tb * H;
+  ctx.fillStyle = '#0e0c12'; ctx.fillRect(0, 0, W, H);
+  const s = TB / art.naturalHeight, dw = art.naturalWidth * s; ctx.drawImage(art, (W - dw) / 2, 0, dw, TB);
+  let g = ctx.createLinearGradient(0, TB - H * 0.14, 0, TB); g.addColorStop(0, 'rgba(14,12,18,0)'); g.addColorStop(1, 'rgba(14,12,18,1)'); ctx.fillStyle = g; ctx.fillRect(0, TB - H * 0.14, W, H * 0.14 + 1);
+  g = ctx.createLinearGradient(0, 0, 0, H * 0.17); g.addColorStop(0, 'rgba(0,0,0,.59)'); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H * 0.17);
+  const [px, py, pw, ph] = R(E.plate); ctx.fillStyle = 'rgba(10,10,14,.47)'; ctx.fillRect(px, py, pw, ph);
+  const [nx, ny, nw, nh] = R(G.name); ctx.fillStyle = '#f5f0e4'; ctx.textBaseline = 'middle'; ctx.shadowColor = 'rgba(0,0,0,.8)'; ctx.shadowBlur = H * 0.006;
+  fitLine(ctx, c.name, nx + W * 0.012, ny + nh * 0.54, nw - W * 0.03, `700 ${H * 0.048}px Cinzel, Georgia, serif`); ctx.shadowBlur = 0;
+  ctx.save(); ctx.beginPath(); ctx.arc(ax, ay, ar * 0.95, 0, 7); ctx.clip(); ctx.drawImage(attr, ax - ar, ay - ar); ctx.restore();
+  if (stars) { const [sx, sy] = R(E.stars); ctx.drawImage(stars, sx, sy); }
+  else { const [sx, sy, sw, sh] = R(G.st), lab = `[${k === 'spell' ? 'CARTE MAGIE' : 'CARTE PIÈGE'}${ST_FR[c.race] ? ' ' + ST_FR[c.race] : ''}]`;
+    ctx.font = `700 ${H * 0.03}px Cinzel, Georgia, serif`; const lw = Math.min(sw, ctx.measureText(lab).width + W * 0.04);
+    ctx.fillStyle = 'rgba(235,235,225,.82)'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(sx + sw - lw, sy, lw, sh, H * 0.01) : ctx.rect(sx + sw - lw, sy, lw, sh); ctx.fill();
+    ctx.fillStyle = '#141414'; fitLine(ctx, lab, sx, sy + sh * 0.55, sw - W * 0.02, `700 ${H * 0.03}px Cinzel, Georgia, serif`, 'right'); }
+  const [bx, by] = R(E.box); ctx.shadowColor = 'rgba(0,0,0,.8)'; ctx.shadowBlur = H * 0.012; ctx.fillStyle = '#000'; ctx.fillRect(bx, by, box.width, box.height); ctx.shadowBlur = 0; ctx.drawImage(box, bx, by);
+  ctx.lineWidth = Math.max(2, W * 0.0045); ctx.strokeStyle = '#cda55a'; ctx.strokeRect(ctx.lineWidth / 2 + 1, ctx.lineWidth / 2 + 1, W - ctx.lineWidth - 2, H - ctx.lineWidth - 2);
+  box.width = attr.width = 0; if (stars) stars.width = 0;
+}
 
 // Remplit toutes les <img data-yc="id"> présentes dans la page
 // seulement les cartes visibles (ou presque) : une collection de centaines de cartes ne se fabrique pas d'un coup

@@ -49,7 +49,7 @@ export const DUPE = 50;
 export async function dupes(nonce, n) { const r = await api.ogorsDupes(nonce, n); setBal(r.balance); return r; }
 
 // historique des Ogors
-const KIND = { dupe: '♻', cosmetic: '✨', gift: '💝', start: '🎁', match: '⚔', ai: '🤖', puzzle: '🧩', daily: '☀', booster: '🎴' };
+const KIND = { dupe: '♻', cosmetic: '✨', gift: '💝', start: '🎁', match: '⚔', ai: '🤖', puzzle: '🧩', daily: '☀', booster: '🎴', album: '📚' };
 export const page = {
   nav: 'coll',
   html: hdr => hdr('Mes Ogors', 'HISTORIQUE', 'back') + `<div class="ogp"><div class="pn ogp-top">${ogi('big')}<div class="grow"><div class="lab">SOLDE</div><div class="gt ogp-b num" data-ogbal>${show(OG.bal)}</div><div class="sb">${infinite() ? 'Ogors illimités (créateur) · ' : ''}1 booster = ${fmt(PRICE)} Ogors · gagnés en duel et dans les défis</div></div><a class="pg sm" href="#/booster">Boosters</a></div><div id="ogl" class="list"><p class="sb">Chargement…</p></div></div>`,

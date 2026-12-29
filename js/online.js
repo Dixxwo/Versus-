@@ -19,6 +19,7 @@ let client = null, loading = null;
 // boosters : listes des éditions et de leurs cartes, lues dans la base de cartes existante
 export const boosterApi = { async sets() { const c = await sb(); const { data, error } = await c.rpc('booster_sets'); if (error) fail(error); return data || []; }, async cards(set) { const c = await sb(); const { data, error } = await c.from('card_sets').select('card_id,rarity').eq('set_name', set); if (error) fail(error); return data || []; },
   async alts(ids) { const c = await sb(); const { data, error } = await c.from('card_images').select('card_id,image_id').in('card_id', [...new Set(ids)]); if (error) fail(error); return data || []; },
+  async albums(ids) { const c = await sb(); const { data, error } = await c.rpc('album_progress', { p_ids: ids }); if (error) fail(error); return data || []; },
   async where(ids) { const c = await sb(); const { data, error } = await c.from('card_sets').select('card_id,set_name,rarity').in('card_id', ids.slice(0, 200)); if (error) fail(error); return data || []; } };
 function sb() {
   if (client) return Promise.resolve(client);
@@ -56,6 +57,14 @@ const real = {
   async recordResult(room, hostWon, quitter = null) { const c = await sb(); const { error } = await c.rpc('record_duel', { p_room: room, p_host_won: hostWon, p_quitter: quitter }); if (error) fail(error); },
   // Ogors : le serveur décide de chaque gain et de chaque dépense
   async logErrors(rows) { const c = await sb(); const { error } = await c.from('app_errors').insert(rows); if (error) fail(error); },
+  // notifications de ce téléphone (abonnement Web Push)
+  async pushGet(ep) { const c = await sb(); const { data, error } = await c.from('push_subs').select('trades,daily').eq('endpoint', ep).maybeSingle(); if (error) fail(error); return data; },
+  async pushSave(s) { const c = await sb(); const { error } = await c.from('push_subs').upsert(s, { onConflict: 'endpoint' }); if (error) fail(error); },
+  async pushDel(ep) { const c = await sb(); const { error } = await c.from('push_subs').delete().eq('endpoint', ep); if (error) fail(error); },
+  // liste de souhaits (la mienne et celles de mes amis, d'après la RLS)
+  async wishes() { const c = await sb(); const { data, error } = await c.from('wishes').select('user_id,card_id,rarity,created_at').order('created_at', { ascending: false }).limit(1000); if (error) fail(error); return data || []; },
+  async wishAdd(card, r = '') { const c = await sb(); const { error } = await c.from('wishes').upsert({ card_id: card, rarity: r }, { onConflict: 'user_id,card_id' }); if (error) fail(error); },
+  async wishDel(card) { const c = await sb(); const me = (await c.auth.getUser()).data.user?.id; const { error } = await c.from('wishes').delete().eq('card_id', card).eq('user_id', me); if (error) fail(error); },
   // échanges de cartes entre amis
   async trades() { const c = await sb(); const { data, error } = await c.from('trades').select('*').order('created_at', { ascending: false }).limit(80); if (error) fail(error); return data || []; },
   async tradePropose(to, give, giveR, want) { const c = await sb(); const { data, error } = await c.rpc('trade_propose', { p_to: to, p_give: give, p_give_r: giveR, p_want: want }); if (error) fail(error); return data; },
@@ -69,6 +78,7 @@ const real = {
   async ogorsPuzzle(id, daily = null) { const c = await sb(); const { data, error } = await c.rpc('ogors_claim_puzzle', { p_id: id, p_daily: daily }); if (error) fail(error); return data; },
   async ogorsGrant(user, amount, nonce) { const c = await sb(); const { data, error } = await c.rpc('ogors_grant', { p_user: user, p_amount: amount, p_nonce: nonce }); if (error) fail(error); return data; },
   async ogorsCosmetic(id) { const c = await sb(); const { data, error } = await c.rpc('ogors_buy_cosmetic', { p_id: id }); if (error) fail(error); return data; },
+  async ogorsAlbum(set, ids) { const c = await sb(); const { data, error } = await c.rpc('ogors_claim_album', { p_set: set, p_ids: ids }); if (error) fail(error); return data; },
   async ogorsDupes(nonce, n) { const c = await sb(); const { data, error } = await c.rpc('ogors_claim_dupes', { p_nonce: nonce, p_count: n }); if (error) fail(error); return data; },
   async ogorsBuy(nonce, set) { const c = await sb(); const { data, error } = await c.rpc('ogors_buy_booster', { p_nonce: nonce, p_set: set }); if (error) fail(error); return data; },
   async dailyDone(day, puzzle) { const c = await sb(); const { error } = await c.from('daily_results').upsert({ day, puzzle }, { onConflict: 'user_id,day', ignoreDuplicates: true }); if (error) fail(error); },

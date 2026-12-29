@@ -31,7 +31,7 @@ export async function syncTrades() {
 }
 
 // proposer : 1) une carte de ma collection, 2) la carte voulue, 3) confirmation
-export function proposeSheet(friend) {
+export function proposeSheet(friend, preset) {
   const mine = Object.entries(S.data.collection || {}).filter(([, n]) => n > 0).flatMap(([id, n]) => {
     const P = S.data.prints?.[id] || {}, shiny = Object.values(P).reduce((a, k) => a + k, 0);
     return [...(n > shiny ? [[+id, '']] : []), ...Object.keys(P).filter(r => P[r] > 0).map(r => [+id, r])]; });
@@ -54,7 +54,7 @@ export function proposeSheet(friend) {
       removeCopy(give[0], give[1]); save(); // mise de côté
       try { await api.tradePropose(friend.id, give[0], give[1], want); toast('🔄 Échange proposé à ' + friend.pseudo); render(); }
       catch (er) { addCopy(give[0], give[1]); save(); toast(er.message); } }; };
-  step1();
+  if (preset) { give = preset; step2(); } else step1();
 }
 
 async function answer(x, ok) {
@@ -95,3 +95,27 @@ R.echanges = {
 };
 // au lancement : les échanges terminés pendant l'absence sont appliqués
 setTimeout(() => syncTrades().catch(() => {}), 2500);
+
+// ---- Liste de souhaits : je note les cartes que je cherche ; mes amis les voient et peuvent me proposer un échange ----
+export async function isWished(id) { try { const me = await whoami(); if (!me) return false; return (await api.wishes()).some(w => w.user_id === me.id && w.card_id === +id); } catch (e) { return false; } }
+export async function toggleWish(id, on) { const me = await whoami(); if (!me) throw new Error('Connecte-toi à ton compte en ligne pour ta liste de souhaits'); if (on) await api.wishAdd(+id); else await api.wishDel(+id); }
+R.souhaits = {
+  nav: 'coll',
+  html: () => hdr('Souhaits', 'CARTES RECHERCHÉES', 'back') + '<div id="wsx"><div class="onl-load"><span class="spin" aria-hidden="true"></span>Connexion…</div></div>',
+  mount: async () => {
+    const el = document.getElementById('wsx'); if (!el) return;
+    try {
+      const me = await whoami(); if (!me) { el.innerHTML = '<div class="pn empty">Connecte-toi à ton compte en ligne pour ta liste de souhaits. <a href="#/compte">Mon compte ›</a></div>'; return; }
+      const [W, fr] = await Promise.all([api.wishes(), api.friends(me.id)]); await ensure(W.map(w => w.card_id)).catch(() => {}); if (!document.body.contains(el)) return;
+      const friends = fr.filter(f => f.status === 'accepted').map(f => f.who), who = id => friends.find(f => f.id === id);
+      const mine = W.filter(w => w.user_id === me.id), theirs = W.filter(w => w.user_id !== me.id && who(w.user_id)), canGive = theirs.filter(w => have(w.card_id)), other = theirs.filter(w => !have(w.card_id));
+      const row = (w, right) => `<div class="pn row-p tr-o">${pic(w.card_id)}<span class="grow nm">${esc(cname(w.card_id))}<span class="sb">${w.user_id === me.id ? 'n’importe quelle version' : 'cherchée par ' + esc(who(w.user_id).pseudo)}${have(w.card_id) ? ` · tu en as ${have(w.card_id)}` : ''}</span></span>${right}</div>`;
+      el.innerHTML = cols('mid', `${sec('Mes souhaits', mine.length ? `<span class="lab" style="order:3">${mine.length}</span>` : '')}${mine.length ? mine.map(w => row(w, `<button class="lnk danger" data-del="${w.card_id}" aria-label="Retirer">✕</button>`)).join('') : '<p class="sb">Ouvre la fiche d’une carte et touche « ⭐ Je la cherche ». Tes amis la verront ici.</p>'}`,
+        `${sec('Tes amis cherchent, tu l’as', canGive.length ? `<span class="lab" style="order:3">${canGive.length}</span>` : '')}${canGive.length ? canGive.map(w => row(w, `<button class="pg sm" data-give="${w.card_id}" data-to="${w.user_id}">Proposer</button>`)).join('') : '<p class="sb">Aucune carte cherchée par tes amis dans ta collection.</p>'}
+        ${other.length ? sec('Tes amis cherchent aussi') + other.slice(0, 30).map(w => row(w, '')).join('') : ''}`);
+      el.onclick = async e => { const b = e.target.closest('button'); if (!b) return;
+        try { if (b.dataset.del) { b.disabled = true; await api.wishDel(+b.dataset.del); toast('Retirée de tes souhaits'); render(); }
+          if (b.dataset.give) { const id = +b.dataset.give; proposeSheet(who(b.dataset.to), [id, lowest(id)]); } } catch (er) { toast(er.message); b.disabled = false; } };
+    } catch (e) { el.innerHTML = '<div class="pn empty">Impossible de charger les souhaits (connexion ?)</div>'; }
+  }
+};

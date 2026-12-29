@@ -22,7 +22,7 @@ const decks = () => S.data.decks.filter(d => !d.archived);
 const verOf = d => d.vers[d.vers.length - 1];
 const expand = o => Object.entries(o || {}).flatMap(([id, n]) => Array(n).fill(+id));
 const nameOf = code => S.cards.get(+code)?.name || enName(code) || 'Carte ' + code;
-const img = (code, big) => `/card-img/${big ? 'big' : 'small'}/${artOf(code)}.jpg`; // illustration choisie dans le deck joué
+const img = (code, big) => artImg(code, big); // illustration choisie dans le deck joué
 
 /* ---------- Préparation ---------- */
 const SET = { mode: '1v1', mine: null, aiDeck: 'gen', aiMine: null, mate: 'gen', mateMine: null, level: 'novice', first: 'rand', watch: 'me' };
@@ -615,10 +615,13 @@ function detPanel() {
 }
 const COS = () => G._cos ||= { m: myCos(G.deckId), o: G.oppCos || {} };
 // à qui sont les cosmétiques de cette carte : 'm' (moi), 'o' (adversaire en ligne) ; en 2 contre 2, seulement mes propres cartes
-import { FIN, ART, artOf } from '../booster.js';
+import { FIN, ART, artOf, artImg } from '../booster.js';
 const finOf = code => { const r = decks().find(d => d.id === G.deckId)?.finish?.[code]; const f = r && FIN(r); return f ? ' fin-' + f : ''; };
 const cosSide = (c, opts) => opts.mine ? (!G.tag || c.owner === G.me + 2 * MYD() ? 'm' : '') : (G.tag ? '' : 'o');
-function cosRoot(el) { ART.map = decks().find(d => d.id === G.deckId)?.art || {}; const C = COS(); for (const s of ['m', 'o']) { const sl = C[s].sleeve; el.classList.toggle('sv' + s, !!sl); if (sl) el.style.setProperty('--sv-' + s, `url(img/cos/${sl}.webp)`); el.dataset['ar' + s] = C[s].arrow || ''; el.dataset['inv' + s] = C[s].summon || ''; } }
+// illustrations alternatives : les miennes, et en 1 contre 1 en ligne celles de l'adversaire (si on joue tous deux la même carte, la mienne s'affiche)
+const artsOut = d => Object.fromEntries(Object.entries(d.art || {}).filter(([k, v]) => S.data.arts?.[k]?.includes(+v)).slice(0, 80));
+const artsIn = a => Object.fromEntries(Object.entries(a && typeof a === 'object' ? a : {}).filter(([k, v]) => /^\d{1,10}$/.test(k) && Number.isInteger(+v) && Math.abs(+v) < 1e10).slice(0, 80));
+function cosRoot(el) { ART.map = { ...(G.tag ? {} : G.oppArt || {}), ...(decks().find(d => d.id === G.deckId)?.art || {}) }; for (const [code, v] of Object.entries(ART.map)) if (v < 0) img(+code); /* illustrations étendues préparées dès le début */ const C = COS(); for (const s of ['m', 'o']) { const sl = C[s].sleeve; el.classList.toggle('sv' + s, !!sl); if (sl) el.style.setProperty('--sv-' + s, `url(img/cos/${sl}.webp)`); el.dataset['ar' + s] = C[s].arrow || ''; el.dataset['inv' + s] = C[s].summon || ''; } }
 function cardEl(c, k, acts, opts = {}) {
   if (!c) return '';
   const pos = c.position || 0; const down = pos & P().FACEDOWN; const def = pos & P().DEFENSE; const mon = opts.mon;
@@ -1441,7 +1444,7 @@ async function onlineStart() {
   wt('Chargement du moteur…');
   await loadAll(p => { const e = document.getElementById('sldb'); if (e) e.style.width = Math.round(p * 100) + '%'; wt('Chargement du moteur… ' + Math.round(p * 100) + ' %'); });
   const dk = decks().find(d => d.name === mine.deck) || decks()[0]; if (!dk) throw new Error('Choisis un deck dans la salle');
-  const myDeck = { main: expand(verOf(dk).main), extra: expand(verOf(dk).extra), name: dk.name, cos: myCos(dk.id) };
+  const myDeck = { main: expand(verOf(dk).main), extra: expand(verOf(dk).extra), name: dk.name, cos: myCos(dk.id), art: artsOut(dk) };
   if (myDeck.main.filter(hasCard).length < 20) throw new Error('Ton deck doit contenir au moins 20 cartes reconnues');
   const base = { roomId: id, oppName: opp.pseudo, oppAv: pav(opp, 34), oppCos: othersCos(opp.avatar), oppTitle: titleOf(opp), oppBadge: badgeOf(opp), myName: me.pseudo, deckId: dk.id, deckName: dk.name, aiName: opp.deck || '', log: [], ask: null, prev: {}, done: false };
   let oppDeck = null, first = null, timer = null, gChain = Promise.resolve(), coinMsg = null, coinSeen = false, lastN = 0;
@@ -1450,14 +1453,14 @@ async function onlineStart() {
   const net = await api.channel('sim:' + id, { broadcast: { m: async p => {
     const x = unpack(p);
     if (host) {
-      if (x.t === 'deck' && !oppDeck) { oppDeck = x.deck; G0.aiName = x.deck.name; G0.oppCos = withDeckCos(G0.oppCos, x.deck.cos); wt('Pile ou face…'); coin(); }
+      if (x.t === 'deck' && !oppDeck) { oppDeck = x.deck; G0.aiName = x.deck.name; G0.oppCos = withDeckCos(G0.oppCos, x.deck.cos); G0.oppArt = artsIn(x.deck.art); wt('Pile ou face…'); coin(); }
       else if (x.t === 'deck' && coinMsg && first == null) net.send('m', coinMsg); // le pile ou face s'est perdu : on le renvoie
       else if ((x.t === 'deck' || x.t === 'hello') && G?.mode === 'host') pushView(true);
       else if (x.t === 'first' && first == null) begin(x.me ? 'opp' : 'me');
       else if (x.t === 'resp' && G?.rask && x.seq === G.rask.seq) { G.rask = null; G.duel.respond(x.resp); pump(); }
       else if (x.t === 'ff' && G?.mode === 'host' && !G.done) { G.quitter = opp.id; G.duel.winner = G.me; G.duel.ended = true; pushView(true); finish(); }
     } else {
-      if (x.t === 'coin' && !coinSeen) { coinSeen = true; G0.oppCos = withDeckCos(G0.oppCos, x.cos); clearInterval(timer); coinShow(x.win === me.id, x.win === me.id ? choose : null); }
+      if (x.t === 'coin' && !coinSeen) { coinSeen = true; G0.oppCos = withDeckCos(G0.oppCos, x.cos); G0.oppArt = artsIn(x.art); clearInterval(timer); coinShow(x.win === me.id, x.win === me.id ? choose : null); }
       else if (x.t === 'st' && !(x.n && x.n <= lastN)) lastN = x.n || lastN, gChain = gChain.then(() => guestState(x)).catch(() => {});
     }
   } } });
@@ -1490,7 +1493,7 @@ async function onlineStart() {
     };
   } else {
     wt('En attente de ' + opp.pseudo + ' (son téléphone doit être en paysage)…');
-    var coin = () => { const win = Math.random() < .5 ? me.id : opp.id; coinMsg = pack({ t: 'coin', win, cos: myDeck.cos }); net.send('m', coinMsg); coinShow(win === me.id, win === me.id ? f => begin(f) : null); if (win !== me.id) wt(opp.pseudo + ' choisit qui commence…'); };
+    var coin = () => { const win = Math.random() < .5 ? me.id : opp.id; coinMsg = pack({ t: 'coin', win, cos: myDeck.cos, art: myDeck.art }); net.send('m', coinMsg); coinShow(win === me.id, win === me.id ? f => begin(f) : null); if (win !== me.id) wt(opp.pseudo + ' choisit qui commence…'); };
     var begin = async f => {
       if (first != null) return; first = f; document.getElementById('coinov')?.remove(); wt('Mélange des decks…');
       { const all = [...new Set([...myDeck.main, ...myDeck.extra, ...oppDeck.main, ...oppDeck.extra])]; await ensure(all).catch(() => {}); await refreshEnglish(all); }

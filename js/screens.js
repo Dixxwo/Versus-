@@ -123,6 +123,17 @@ function favDeck() {
   return (best && deckById(best[0])) || S.data.decks.find(d => !d.archived) || null;
 }
 
+// Accueil « du jour » : défi du jour pas encore fait, Ogors, échanges reçus, garantie de booster la plus proche
+const parisDay = () => new Date().toLocaleDateString('fr-CA', { timeZone: 'Europe/Paris' });
+function dayPills(trades = 0) {
+  const P = [], done = S.data.daily?.done?.[parisDay()];
+  if (!done) P.push('<a class="hpill" href="#/defis">🧩 Défi du jour</a>');
+  if (OGR.OG.bal != null) P.push(`<a class="hpill" href="#/ogors">${OGR.ogi()}<b class="num" data-ogbal>${OGR.OG.bal < 0 ? '∞' : OGR.fmt(OGR.OG.bal)}</b></a>`);
+  if (trades) P.push(`<a class="hpill red" href="#/echanges">🔁 ${trades} échange${trades > 1 ? 's' : ''}</a>`);
+  const pit = Object.entries(S.data.pity || {}).filter(([, n]) => n > 0).map(([set]) => [set, BOO.pityLeft(set)]).sort((a, b) => a[1] - b[1])[0];
+  if (pit && pit[1] <= 5) P.push(`<a class="hpill" href="#/booster?set=${encodeURIComponent(pit[0])}">🎴 Garantie dans ${pit[1]}</a>`);
+  return P.join('');
+}
 /* ---------- 6. Accueil Yu-Gi-Oh! ---------- */
 R.ygo = {
   nav: 'home',
@@ -130,7 +141,7 @@ R.ygo = {
     const M = [...S.data.matches].sort((a, b) => b.date - a.date); const st = mstats(M);
     const hour = new Date().getHours(); const hello = hour < 6 ? 'Bonne nuit' : hour < 18 ? 'Bonjour' : 'Bonsoir';
     return `${sanctum()}<div class="ygp">
-    <div class="row hhero-top"><a href="#/profile">${avatar(null, 46)}</a><div class="grow"><div class="lab" style="color:var(--gold2)">${hello},</div><div class="nm ell" style="font-size:18px">${esc(pseudo())}</div></div><a href="#/hub" class="ib" aria-label="Changer d’arène"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg></a></div>
+    <div class="row hhero-top"><a href="#/profile">${avatar(null, 46)}</a><div class="grow"><div class="lab" style="color:var(--gold2)">${hello},</div><div class="nm ell" style="font-size:18px">${esc(pseudo())}</div></div><div class="hday" id="hday">${dayPills()}</div><a href="#/hub" class="ib" aria-label="Changer d’arène"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg></a></div>
     <div class="ygm"><div class="hhero-t"><h1><span class="lab">ARÈNE</span><span class="gt">Yu-Gi-Oh!</span></h1>${orn}<div class="hhero-sub">${st.n ? `${st.rate} % de victoires · série de ${streak(M)}` : 'Prêt pour ton premier duel ?'}</div></div>
     <div class="homeb enter">
       <span class="cta"><button class="pg big" data-act="duel"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3.5 3.5 L15 15 M13 17 L17 13 M15.5 15.5 L19.5 19.5 M20.5 3.5 L9 15 M7 13 L11 17 M8.5 15.5 L4.5 19.5"/></svg>Nouveau duel</button></span><div class="row" style="gap:10px"><a class="pg dark big2 defis-btn" href="#/defis">🧩 Défis</a></div>
@@ -139,6 +150,10 @@ R.ygo = {
     ${S.live && (S.live.free || S.live.games) ? `<div class="pn row-p resume enter"><a class="res-go" href="#/${S.live.free ? 'lp' : 'duel'}" aria-label="Reprendre le duel"></a><span class="medal" style="width:38px;height:38px">⚔</span><div class="grow"><div class="lab" style="color:var(--gold2)">DUEL EN COURS</div><div class="nm ell" style="font-size:14px">${S.live.free ? 'Duel libre' : 'contre ' + esc(S.live.opps.map(o => o.name).join(' & '))}</div><div class="sb num">${S.live.lp[0]} – ${S.live.lp[1]} PV</div></div><span class="pg sm" aria-hidden="true">Reprendre</span><button class="res-x" data-act="cancellive" aria-label="Annuler le duel en cours">✕</button></div>` : ''}
     </div></div>`;
   },
+  mount: async () => { // solde et échanges reçus arrivent du serveur : on complète les pastilles
+    try { const [O, G] = await Promise.all([import('./online.js'), OGR.refreshBal()]); const me = await OGR.whoami(); if (!me) return;
+      if (O.ON.trades == null) O.ON.trades = (await O.api.trades()).filter(x => x.to_user === me.id && x.status === 'pending').length;
+      const el = document.getElementById('hday'); if (el) el.innerHTML = dayPills(O.ON.trades); } catch (e) {} },
   act: { newdeck: () => newDeck(), duel: () => duelChoice(), cancellive: async () => { if (await confirmBox('Annuler ce duel ? Il ne comptera ni comme victoire ni comme défaite.', 'Annuler le duel', true, 'Continuer')) { const { cancelLive } = await import('./duel.js'); await cancelLive(); toast('Duel annulé'); render(); } } }
 };
 function matchRow(m) {
@@ -502,7 +517,7 @@ function addCard(id, delta, zoneOverride) {
   render();
 }
 // carte agrandie : elle s'incline sous le doigt et un reflet de lumière glisse dessus, comme une vraie carte brillante
-function tilt(card) {
+function tilt(card, holo) {
   if (!card || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
   card.classList.add('tilt'); const sh = document.createElement('i'); sh.className = 'tilt-sh'; card.appendChild(sh);
   const move = e => { const r = card.getBoundingClientRect(); const x = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
@@ -510,6 +525,18 @@ function tilt(card) {
   const out = () => { card.classList.remove('on'); card.style.setProperty('--rx', '0deg'); card.style.setProperty('--ry', '0deg'); };
   card.addEventListener('pointermove', move); card.addEventListener('pointerdown', move); card.addEventListener('pointerleave', out); card.addEventListener('pointerup', out); card.addEventListener('pointercancel', out);
   card.style.touchAction = 'none'; // le doigt fait tourner la carte au lieu de faire défiler la fenêtre
+  if (holo) { card.classList.add('holo'); const h = document.createElement('i'); h.className = 'tilt-holo'; card.appendChild(h); }
+  // inclinaison du téléphone : le reflet suit le mouvement (iPhone : autorisation demandée au premier toucher de la carte)
+  if (!('DeviceOrientationEvent' in window)) return;
+  let base = null;
+  const gyro = e => { if (!card.isConnected) { removeEventListener('deviceorientation', gyro); return; } if (e.beta == null) return;
+    if (!base) base = [e.beta, e.gamma]; const y = Math.max(-1, Math.min(1, (e.beta - base[0]) / 25)), x = Math.max(-1, Math.min(1, (e.gamma - base[1]) / 25));
+    card.style.setProperty('--rx', (-y * 11).toFixed(2) + 'deg'); card.style.setProperty('--ry', (x * 13).toFixed(2) + 'deg'); card.style.setProperty('--gx', (50 + x * 50).toFixed(1) + '%'); card.style.setProperty('--gy', (50 + y * 50).toFixed(1) + '%'); card.classList.add('on'); };
+  const start = () => addEventListener('deviceorientation', gyro);
+  const ask = DeviceOrientationEvent.requestPermission;
+  if (typeof ask !== 'function') return start();
+  if (localStorage.getItem('vxGyro') === 'ok') return ask.call(DeviceOrientationEvent).then(r => r === 'granted' && start()).catch(() => {});
+  card.addEventListener('pointerdown', () => ask.call(DeviceOrientationEvent).then(r => { if (r === 'granted') { localStorage.setItem('vxGyro', 'ok'); start(); } }).catch(() => {}), { once: true });
 }
 // versions brillantes possédées d'une carte (ouvertes en booster)
 const prints = id => Object.keys(S.data.prints?.[id] || {}).filter(r => BOO.FIN(r));
@@ -522,15 +549,17 @@ function cardSheet(id) {
     ${v ? zones.map(z => `<div class="row" style="justify-content:space-between;padding:8px 2px"><b class="cz">${z === 'main' ? 'Main' : z === 'extra' ? 'Extra' : 'Side'}</b><div class="stepper"><button data-z="${z}" data-d="-1" aria-label="Retirer">−</button><b class="num" id="q-${z}">${v[z][id] || 0}</b><button data-z="${z}" data-d="1" aria-label="Ajouter">+</button></div></div>`).join('') : ''}
     <div class="row" style="justify-content:space-between;padding:8px 2px;border-top:1px solid rgba(212,166,81,.2)"><b class="cz">Je possède</b><div class="stepper"><button data-own="-1" aria-label="Un de moins">−</button><b class="num" id="own">${own}</b><button data-own="1" aria-label="Un de plus">+</button></div></div>
     ${v && prints(id).length ? `<div style="padding:8px 2px;border-top:1px solid rgba(212,166,81,.2)"><b class="cz">Version dans ce deck</b><div style="margin-top:6px">${[['', 'Normale'], ...prints(id).map(r => [r, BOO.RFR[r] || r])].map(([r, l]) => `<button class="chip ${(deckById(B.dirty.id)?.finish?.[id] || '') === r ? 'on' : ''}" data-fin="${esc(r)}">${esc(l)}</button>`).join('')}</div></div>` : ''}
-    ${v && S.data.arts?.[id]?.length ? `<div style="padding:8px 2px;border-top:1px solid rgba(212,166,81,.2)"><b class="cz">Illustration dans ce deck</b><div class="art-ch">${[id, ...S.data.arts[id]].map(a => `<button class="art-o ${(deckById(B.dirty.id)?.art?.[id] || id) == a ? 'on' : ''}" data-art="${a}" aria-label="${a == id ? 'Illustration d’origine' : 'Illustration alternative'}"><img src="/card-img/small/${a}.jpg" alt="" loading="lazy"></button>`).join('')}</div></div>` : ''}
-    <div style="padding:8px 2px;border-top:1px solid rgba(212,166,81,.2)"><button class="lnk" data-where>🔎 Où trouver cette carte (éditions et raretés) ›</button><div id="cwhere"></div></div>
+    ${v && S.data.arts?.[id]?.length ? `<div style="padding:8px 2px;border-top:1px solid rgba(212,166,81,.2)"><b class="cz">Illustration dans ce deck</b><div class="art-ch">${[id, ...S.data.arts[id]].map(a => `<button class="art-o ${(deckById(B.dirty.id)?.art?.[id] || id) == a ? 'on' : ''}" data-art="${a}" aria-label="${a == id ? 'Illustration d’origine' : a < 0 ? 'Illustration étendue' : 'Illustration alternative'}">${a < 0 ? `<img data-yc="${a}" data-ys="s" src="/card-img/small/${id}.jpg" alt="">` : `<img src="/card-img/small/${a}.jpg" alt="" loading="lazy">`}</button>`).join('')}</div></div>` : ''}
+    <div style="padding:8px 2px;border-top:1px solid rgba(212,166,81,.2)"><button class="lnk" data-wish style="margin-right:14px">⭐ Je la cherche</button><button class="lnk" data-where>🔎 Où trouver cette carte (éditions et raretés) ›</button><div id="cwhere"></div></div>
     ${v ? `<button class="pg dark md" style="margin-top:10px" data-cover>Choisir comme couverture</button>` : ''}
     <details open style="margin-top:12px"><summary class="lab" style="cursor:pointer">EFFET DE LA CARTE</summary><p class="desc">${esc(c?.desc || '')}</p></details>`);
-  tilt(el.querySelector('.card-det > *'));
+  { const P = S.data.prints?.[id] || {}, f = d => (deckById(B.dirty?.id)?.finish?.[id]) || Object.keys(P).find(r => P[r] > 0 && ['ur', 'scr', 'fx'].includes(BOO.FIN(r))); tilt(el.querySelector('.card-det > *'), !!(v ? f() : Object.keys(P).some(r => P[r] > 0 && BOO.FIN(r) && BOO.FIN(r) !== 'r'))); } // reflet arc-en-ciel pour une carte brillante
+  import('./trades.js').then(T => T.isWished(id)).then(on => { const w = el.querySelector('[data-wish]'); if (on && w) { w.classList.add('on'); w.textContent = '⭐ Dans mes souhaits'; } }).catch(() => {});
   el.addEventListener('click', e => {
     if (e.target.closest('#cwhere a')) return closeSheet(); // le lien ouvre le booster : la fiche se ferme
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.z) { addCard(id, +b.dataset.d, b.dataset.z); const q = el.querySelector('#q-' + b.dataset.z); if (q) q.textContent = B.dirty.v[b.dataset.z][id] || 0; }
+    if (b.hasAttribute('data-wish')) { const on = !b.classList.contains('on'); b.disabled = true; import('./trades.js').then(T => T.toggleWish(id, on)).then(() => { b.classList.toggle('on', on); b.textContent = on ? '⭐ Dans mes souhaits' : '⭐ Je la cherche'; toast(on ? 'Ajoutée à tes souhaits : tes amis la voient' : 'Retirée de tes souhaits'); }).catch(er => toast(er.message)).finally(() => { b.disabled = false; }); return; }
     if (b.hasAttribute('data-where')) { b.remove(); return BOO.findVersions(id, el.querySelector('#cwhere')); }
     if (b.dataset.art) { const d = deckById(B.dirty.id); if (!d) return; d.art ||= {}; if (+b.dataset.art === id) delete d.art[id]; else d.art[id] = +b.dataset.art; save(); el.querySelectorAll('[data-art]').forEach(x => x.classList.toggle('on', x === b)); toast('Illustration choisie pour ce deck'); return; }
     if (b.dataset.fin != null) { const d = deckById(B.dirty.id); if (!d) return; d.finish ||= {}; if (b.dataset.fin) d.finish[id] = b.dataset.fin; else delete d.finish[id]; save(); el.querySelectorAll('[data-fin]').forEach(x => x.classList.toggle('on', x === b)); toast(b.dataset.fin ? 'Cette carte sera brillante dans ce deck' : 'Version normale'); return; }
@@ -646,7 +675,7 @@ function collGrid() {
   L.sort((a, b) => C.sort === 'rarity' ? (RK2(b) - RK2(a)) || cname(a.id).localeCompare(cname(b.id)) : cname(a.id).localeCompare(cname(b.id)) || (RK2(a) - RK2(b)));
   if (!L.length) return '<div class="pn empty"><b>Aucune carte rare</b>Ouvre des boosters pour trouver des cartes brillantes.</div>';
   const more = L.length - C.lim;
-  return `<div class="cgrid">${L.slice(0, C.lim).map(t => { const f = BOO.FIN(t.r); return `<button class="cg${f ? ' fin-' + f : ''}" data-act="ccard" data-v="${t.id}" aria-label="${esc(cname(t.id))}, ${t.r ? esc(t.r === 'alt' ? 'illustration alternative' : BOO.RFR[t.r] || t.r) + ', ' : ''}${t.n}">${t.art ? `<span class="ycw grid-vc"><img class="ycard in" src="/card-img/small/${t.art}.jpg" alt="" loading="lazy"></span>` : mcard(t.id)}${t.art ? '' : `<span class="q">x${t.n}</span>`}${t.r ? `<span class="cg-r r-${t.art ? 'alt' : f}">${esc(t.art ? 'Illustration alt.' : BOO.RFR[t.r] || t.r)}</span>` : ''}</button>`; }).join('')}</div>${more > 0 ? `<button class="pg md dark cmore" data-act="cmore">Afficher ${Math.min(60, more)} de plus (${more} restantes)</button>` : ''}`;
+  return `<div class="cgrid">${L.slice(0, C.lim).map(t => { const f = BOO.FIN(t.r); return `<button class="cg${f ? ' fin-' + f : ''}" data-act="ccard" data-v="${t.id}" aria-label="${esc(cname(t.id))}, ${t.r ? esc(t.r === 'alt' ? (t.art < 0 ? 'illustration étendue' : 'illustration alternative') : BOO.RFR[t.r] || t.r) + ', ' : ''}${t.n}">${t.art ? (t.art < 0 ? vcard(t.art, 'grid-vc') : `<span class="ycw grid-vc"><img class="ycard in" src="/card-img/small/${t.art}.jpg" alt="" loading="lazy"></span>`) : mcard(t.id)}${t.art ? '' : `<span class="q">x${t.n}</span>`}${t.r ? `<span class="cg-r r-${t.art ? 'alt' : f}">${esc(t.art ? (t.art < 0 ? 'Illus. étendue' : 'Illustration alt.') : BOO.RFR[t.r] || t.r)}</span>` : ''}</button>`; }).join('')}</div>${more > 0 ? `<button class="pg md dark cmore" data-act="cmore">Afficher ${Math.min(60, more)} de plus (${more} restantes)</button>` : ''}`;
 }
 R.collection = {
   nav: 'coll',
@@ -655,6 +684,7 @@ R.collection = {
     const D = S.data.decks.filter(d => !d.archived); const complete = D.filter(d => dstate(d).ok).length;
     const fan = Object.keys(col).slice(0, 3);
     return cols('coll', `<h1 class="gt h1 center" style="margin:6px 0 10px">Ma collection</h1><a href="#/booster" class="pn row-p bst-lnk"><span class="bst-ic" aria-hidden="true"></span><span class="grow"><span class="nm" style="display:block">Ouvrir un booster</span><span class="sb" style="display:block">Éditions réelles · cartes brillantes</span></span><span class="pg sm">Ouvrir</span></a>
+    <div class="row coll-lk"><a class="pn row-p" href="#/albums"><span aria-hidden="true">📚</span><span class="grow nm">Albums</span><span class="chev2">›</span></a><a class="pn row-p" href="#/souhaits"><span aria-hidden="true">⭐</span><span class="grow nm">Souhaits</span><span class="chev2">›</span></a></div>
     <div class="row" style="gap:14px;align-items:center"><div style="position:relative;width:46%;height:150px;flex:none">${(fan.length ? fan : [null, null, null]).map((id, i) => `<img src="${img(id || [46986414, 89631139, 38033121][i])}" alt="" onerror="this.src='img/hero.webp'" style="position:absolute;left:${4 + i * 20}%;top:${i === 1 ? 0 : 10}px;width:48%;aspect-ratio:59/86;object-fit:cover;border-radius:6px;transform:rotate(${(i - 1) * 9}deg);box-shadow:0 0 0 2px #b88a3a,0 10px 20px rgba(0,0,0,.7)">`).join('')}</div>
       <div class="grow">${[[tot, 'CARTES POSSÉDÉES'], [`${collValue()} €`, 'VALEUR ESTIMÉE'], [`${complete} / ${D.length}`, 'DECKS COMPLETS']].map(([n, l], i) => `<div style="padding:6px 0;${i < 2 ? 'border-bottom:1px solid rgba(212,166,81,.2)' : ''}"><div class="gt num" style="font-size:24px">${n}</div><div class="lab">${l}</div></div>`).join('')}</div></div>
     <div class="sp"></div><label class="search"><span class="sr">Ajouter une carte</span><input id="ccs" type="search" enterkeyhint="search" placeholder="Ajouter une carte à ma collection…" value="${esc(C.q)}"></label><div id="cres"></div>`, `${sec('Mes cartes', `<span class="lab" style="order:3">${diffN}</span>`)}
@@ -859,6 +889,8 @@ R.dstats = {
 };
 
 R.dmiss = { nav: 'decks', html: id => BOO.missingHtml(hdr, deckById(id)), mount: id => BOO.missingMount(deckById(id)) };
+R.albums = { nav: 'coll', html: () => BOO.albumsHtml(hdr), mount: () => BOO.albumsMount() };
+R.album = { nav: 'coll', html: set => BOO.albumHtml(hdr, set || ''), mount: set => BOO.albumMount(set || '') };
 R.ogors = { nav: 'coll', html: () => OGR.page.html(hdr), mount: () => OGR.page.mount() };
 R.booster = {
   nav: 'coll',
@@ -930,18 +962,35 @@ function hideBox() {
     ${D.length ? `<div class="row hide-all"><span class="grow sb" id="hidn">${n ? n + ' masqué' + (n > 1 ? 's' : '') : 'aucun masqué'}</span><span class="sb">Tout masquer</span>${tg('*', D.every(d => d.hidden), 'Masquer tous mes decks')}</div>
     <div class="hide-list">${D.map(d => `<div class="row hide-it"><span class="grow nm ell">${esc(d.name)}</span>${tg(d.id, d.hidden, 'Masquer le deck ' + d.name)}</div>`).join('')}</div>` : '<p class="sb">Tu n’as pas encore de deck.</p>'}</div>`;
 }
+// Réglages > Notifications : échanges reçus et défi du jour, par téléphone
+async function notifMount() {
+  const el = document.getElementById('notif'); if (!el) return; const P = await import('./push.js'), st = P.pushState();
+  const say = h => { el.innerHTML = '<div class="gt h3">🔔 Notifications</div>' + h; };
+  if (st === 'install') return say('<p class="sb">Sur iPhone, ajoute d’abord Versus à l’écran d’accueil (Partager › « Sur l’écran d’accueil »), puis ouvre l’appli depuis son icône pour activer les notifications.</p>');
+  if (st === 'none') return say('<p class="sb">Ce navigateur ne permet pas les notifications.</p>');
+  if (st === 'denied') return say('<p class="sb">Les notifications sont bloquées pour Versus : autorise-les dans les réglages du téléphone.</p>');
+  const info = await P.pushInfo();
+  const tg = (k, l, on) => `<button class="chip ${on ? 'on' : ''}" data-nt="${k}" aria-pressed="${on}">${l}</button>`;
+  if (!info) say('<p class="sb">Reçois une notification quand un ami te propose un échange, et chaque jour pour le nouveau défi.</p><button class="pg md" id="nton">Activer les notifications</button>');
+  else say(`<p class="sb">Activées sur ce téléphone.</p><div style="margin:6px 0 10px">${tg('trades', '🔁 Échanges reçus', info.trades)}${tg('daily', '🧩 Défi du jour', info.daily)}</div><button class="lnk danger" id="ntoff">Couper sur ce téléphone</button>`);
+  el.onclick = async e => { const b = e.target.closest('button'); if (!b) return; b.disabled = true;
+    try { if (b.id === 'nton') { await P.pushOn(); toast('Notifications activées'); }
+      else if (b.id === 'ntoff') await P.pushOff();
+      else if (b.dataset.nt) { const cur = await P.pushInfo() || { trades: true, daily: true }; cur[b.dataset.nt] = !cur[b.dataset.nt]; await P.pushSet(cur); }
+      notifMount(); } catch (er) { toast(er.message); b.disabled = false; } };
+}
 R.settings = {
   html: () => hdr('Réglages') + cols('even', `<a class="pn form arow" href="#/audio" style="padding:16px 20px;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;text-decoration:none;color:inherit"><div><div class="gt h3">🔊 Paramètres audio</div><div class="sb">${prefs().on.master ? 'Son activé' : 'Son coupé'} · musique, bruitages, volumes</div></div><span class="gt" aria-hidden="true">›</span></a><button class="pn row-p" data-act="intro" style="width:100%;text-align:left;margin-bottom:14px"><div class="grow"><div class="nm" style="font-size:14px">Écran « C’est l’heure du duel »</div><div class="sb">Afficher à chaque entrée dans Yu-Gi-Oh!</div></div><span class="chk ${P().showIntro ? 'on' : ''}">${P().showIntro ? '✓' : ''}</span></button><div class="pn form" style="padding:20px"><div class="gt h3">Sauvegarde</div><p class="sb">Tes données sont sur ce téléphone. Exporte une sauvegarde de temps en temps (fichier à garder dans tes fichiers ou ton cloud).</p>
       <div class="col"><button class="pg md" data-act="exp">Exporter une sauvegarde</button><label class="pg dark md" style="cursor:pointer">Importer une sauvegarde<input type="file" accept=".json,application/json" id="imp" class="sr"></label></div></div>`, `${hideBox()}
-    <div class="sp"></div><div class="pn"><div class="gt h3">À propos</div><p class="sb">Versus 1.0 · données de cartes : YGOPRODeck (noms français non officiels). Appli non affiliée à Konami.</p>
+    <div class="sp"></div><div class="pn" id="notif"><div class="gt h3">🔔 Notifications</div><p class="sb">Chargement…</p></div><div class="sp"></div><div class="pn"><div class="gt h3">À propos</div><p class="sb">Versus 1.0 · données de cartes : YGOPRODeck (noms français non officiels). Appli non affiliée à Konami.</p>
       <p class="sb">${S.data.decks.length} decks · ${S.data.matches.length} matchs · ${Object.keys(S.data.collection).length} cartes en collection</p></div>
     <div class="sp"></div><button class="pg red md" data-act="reset">Tout effacer</button>`),
-  mount: () => document.getElementById('imp').addEventListener('change', async e => {
+  mount: () => { notifMount(); document.getElementById('imp').addEventListener('change', async e => {
     const f = e.target.files[0]; if (!f) return;
     try { const d = JSON.parse(await f.text()); if (!d || !Array.isArray(d.decks) || !Array.isArray(d.matches)) throw 0;
       if (!(await confirmBox('Remplacer toutes les données de ce téléphone par cette sauvegarde ?', 'Remplacer', true))) return;
       S.data = Object.assign(S.data, d); save(); toast('Sauvegarde importée'); render(); } catch (err) { toast('Fichier de sauvegarde invalide'); }
-  }),
+  }); },
   act: {
     intro: () => { P().showIntro = !P().showIntro; save(); render(); },
     hide: (e, b) => { const all = b.dataset.v === '*'; const D = S.data.decks.filter(d => !d.archived); if (all) { const on = !D.every(d => d.hidden); D.forEach(d => { d.hidden = on; }); } else { const d = S.data.decks.find(x => x.id === b.dataset.v); if (d) d.hidden = !d.hidden; }

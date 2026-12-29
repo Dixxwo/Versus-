@@ -2452,3 +2452,9 @@ details.fold>summary .sb{margin-left:auto}details.fold[open]>summary{margin-bott
 .cfd{margin:-4px 0 10px}.cfd>summary{list-style:none;display:inline-flex;align-items:center;cursor:pointer;min-height:34px;box-sizing:border-box;padding:0 2px;border-style:solid;border-width:8px 14px;border-image:url(img/ui/plaque-off.webp) 60 110 fill / 8px 14px;color:#f1e3bf;font:700 11.5px Cinzel,serif;letter-spacing:.04em;text-shadow:0 1px 2px #000}
 .cfd>summary::-webkit-details-marker{display:none}.cfd[open]>summary{border-image-source:url(img/ui/plaque-on.webp);color:#2a1806;text-shadow:none}
 .cfd .cfilt2{margin:8px 0 0}
+/* booster : la face reste cachée jusqu'au retournement (l'aspect de rareté .rl ne doit pas la sortir du 3D ; Safari ignore parfois backface-visibility) */
+.bc-face.rl{position:absolute;isolation:auto}
+.bcard:not(.up) .bc-face{visibility:hidden;transition:visibility 0s .27s}
+.bcard.up .bc-face{visibility:visible;transition:visibility 0s .27s}
+.bcard.up .bc-back{visibility:hidden;transition:visibility 0s .27s}
+@media (prefers-reduced-motion:reduce){.bcard .bc-face,.bcard .bc-back{transition:none}}

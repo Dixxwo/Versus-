@@ -616,7 +616,7 @@ function detPanel() {
 const COS = () => G._cos ||= { m: myCos(G.deckId), o: G.oppCos || {} };
 // à qui sont les cosmétiques de cette carte : 'm' (moi), 'o' (adversaire en ligne) ; en 2 contre 2, seulement mes propres cartes
 import { FIN, ART, artOf, artImg, lookCls } from '../booster.js';
-const finOf = code => { const r = decks().find(d => d.id === G.deckId)?.finish?.[code]; const f = r && FIN(r); return f ? ' fin-' + f + lookCls(r) : ''; };
+const finOf = code => { const r = decks().find(d => d.id === G.deckId)?.finish?.[code]; const f = r && FIN(r); return f ? ' fin-' + f + lookCls(r) + (artOf(code) < 0 ? ' ext-art' : '') : ''; };
 const cosSide = (c, opts) => opts.mine ? (!G.tag || c.owner === G.me + 2 * MYD() ? 'm' : '') : (G.tag ? '' : 'o');
 // illustrations alternatives : les miennes, et en 1 contre 1 en ligne celles de l'adversaire (si on joue tous deux la même carte, la mienne s'affiche)
 const artsOut = d => Object.fromEntries(Object.entries(d.art || {}).filter(([k, v]) => S.data.arts?.[k]?.includes(+v)).slice(0, 80));

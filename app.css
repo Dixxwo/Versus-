@@ -2458,3 +2458,18 @@ details.fold>summary .sb{margin-left:auto}details.fold[open]>summary{margin-bott
 .bcard.up .bc-face{visibility:visible;transition:visibility 0s .27s}
 .bcard.up .bc-back{visibility:hidden;transition:visibility 0s .27s}
 @media (prefers-reduced-motion:reduce){.bcard .bc-face,.bcard .bc-back{transition:none}}
+/* v100 : reflets de rareté plus discrets */
+.rl:is(.rl-sr,.rl-ur,.rl-gold)::before{opacity:.34}
+.rl.rl-gold::before{opacity:.28}
+.rl:is(.rl-scr,.rl-gscr,.rl-pscr,.rl-qc)::before{opacity:.32}
+.rl.rl-qc::after{opacity:.3}
+.rl.rl-prism::before{opacity:.24}
+.rl.rl-mosaic::before{opacity:.25}
+.rl.rl-ghost::before{opacity:.8}
+.rl.rl-star::before{opacity:.25}
+.rl.rl-coll::before{opacity:.25}
+.rl.rl-plat::before{opacity:.4}
+.rl.rl-par::before{opacity:.13}
+@keyframes rlTw{from{opacity:.12}to{opacity:.35}}
+/* illustration étendue : l'image couvre tout le haut de la carte, le reflet aussi (pas de carré au milieu) */
+.rl.ext-art:is(.rl-sr,.rl-ur,.rl-scr,.rl-gscr,.rl-pscr,.rl-qc,.rl-prism,.rl-ghost,.rl-mosaic,.rl-gold)::before{inset:0 0 26.5% 0;border-radius:inherit}

@@ -2264,3 +2264,5 @@ body:has(#mdask:not(.min)) #sim [data-g=reopen]{display:none}
 .tr-ar{font-size:24px;color:var(--gold2,#f0cf7f)}
 .tr-a{gap:8px;justify-content:flex-end;margin-top:10px;align-items:center}.tr-st{text-align:center;margin-top:8px}
 .tr-n{display:inline-block;min-width:18px;height:18px;line-height:18px;border-radius:9px;background:#c0392b;color:#fff;font-size:11px;padding:0 5px}
+.dm-s.up{box-shadow:inset 0 0 0 1px rgba(240,207,127,.8),0 0 10px rgba(240,207,127,.25)}
+#cwhere .dm-e{max-height:40vh;overflow-y:auto}

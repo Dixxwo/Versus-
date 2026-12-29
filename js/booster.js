@@ -122,3 +122,14 @@ export async function missingMount(d) {
     return `<div class="pn dm-c"><img class="dm-i" src="/card-img/small/${id}.jpg" alt="" loading="lazy"><div class="grow" style="min-width:0"><div class="nm">${esc(cname(id))} <span class="sb">× ${q}</span></div>
       ${E.length ? `<div class="dm-e">${E.slice(0, 8).map(([s, rs]) => `<a class="chip dm-s" href="#/booster?set=${encodeURIComponent(s)}">${esc(s)}<small>${esc([...new Set(rs)].map(rfr).join(', '))}</small></a>`).join('')}${E.length > 8 ? `<span class="sb">+ ${E.length - 8} autres</span>` : ''}</div>` : '<div class="sb">Dans aucun booster proposé</div>'}</div></div>`; }).join('');
 }
+
+// toutes les éditions (proposées en booster) où trouver une carte, des raretés les plus fortes aux plus faibles
+export async function findVersions(id, box) {
+  box.innerHTML = '<p class="sb">Recherche des éditions…</p>';
+  try { const [rows, sets] = await Promise.all([(await api()).where([id]), setsList()]); const ok = new Set(sets.map(s => s.set_name)), year = Object.fromEntries(sets.map(s => [s.set_name, (s.released || '').slice(0, 4)]));
+    const by = {}; rows.filter(r => r.card_id === id && ok.has(r.set_name)).forEach(r => { (by[r.set_name] ||= new Set()).add(r.rarity); });
+    const best = (S.data.prints?.[id] && Math.max(...Object.keys(S.data.prints[id]).map(RK))) || 0;
+    const E = Object.entries(by).map(([s, rs]) => [s, [...rs]]).sort((a, b) => Math.max(...b[1].map(RK)) - Math.max(...a[1].map(RK)) || (year[a[0]] || '9').localeCompare(year[b[0]] || '9'));
+    box.innerHTML = E.length ? `<div class="dm-e">${E.map(([s, rs]) => { const up = Math.max(...rs.map(RK)) > best; return `<a class="chip dm-s ${up ? 'up' : ''}" href="#/booster?set=${encodeURIComponent(s)}">${esc(s)}${year[s] ? ` <span class="sb">${year[s]}</span>` : ''}<small>${esc(rs.map(rfr).join(', '))}${up ? ' · plus rare que les tiennes' : ''}</small></a>`; }).join('')}</div>` : '<p class="sb">Cette carte n’est dans aucun booster proposé.</p>';
+  } catch (e) { box.innerHTML = '<p class="sb">Impossible de chercher les éditions (connexion ?)</p>'; }
+}

@@ -131,10 +131,10 @@ export const coverOf = d => { const v = curVer(d); if (d.cover) return d.cover;
   return +(mon || ids[0]) || null; };
 // Carte officielle en français (voir frcard.js) : l'image est générée puis posée dans la page
 const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
-export function vcard(id, extraCls = '') {
+export function vcard(id, extraCls = '', nf = '') {
   const sz = /grid-vc|res-vc|hand-vc/.test(extraCls) ? 's' : 'b'; // petites tuiles : image française en petit (mémoire iPhone)
-  const u = frCardReady(id, sz); const n = S.cards.get(Number(id))?.name || '';
-  return `<span class="ycw ${extraCls}"><img class="ycard ${u ? 'in' : ''}" ${u ? 'data-ok="1"' : ''} data-yc="${id}" data-ys="${sz}" src="${u || BLANK}" alt="${esc(n)}"></span>`;
+  const u = frCardReady(id, sz, nf); const n = S.cards.get(Number(id))?.name || '';
+  return `<span class="ycw ${extraCls}"><img class="ycard ${u ? 'in' : ''}" ${u ? 'data-ok="1"' : ''} data-yc="${id}" data-ys="${sz}"${nf ? ` data-yn="${nf}"` : ''} src="${u || BLANK}" alt="${esc(n)}"></span>`;
 }
 // Carte de deck (page Mes decks) : illustration du monstre principal + nom du deck, sans cadre
 export function deckCardHtml(name, artId, extraCls = '', fs = 0) {
@@ -164,4 +164,4 @@ export function heat(p) { // rouge -> or
 export const ICON = {'back': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>', 'opts': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/></svg>', 'gear': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/></svg>', 'plus': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>'};
 
 // Mini carte pour les grilles : illustration + nom français
-export const mcard = id => vcard(id, 'grid-vc');
+export const mcard = (id, nf = '') => vcard(id, 'grid-vc', nf);

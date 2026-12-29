@@ -79,7 +79,7 @@ function drawDesc(ctx, txt, x, y, w, h, italic, H) {
   });
 }
 
-async function build(id, sz, ext) {
+async function build(id, sz, ext, nf = '') {
   await ensure([id]); const c = S.cards.get(Number(id)); made.set(id + '|' + sz, c?.desc);
   const src = `/card-img/${sz === 's' ? 'small' : 'big'}/${id}.jpg`;
   const im = await loadImg(src);
@@ -94,8 +94,12 @@ async function build(id, sz, ext) {
   const n = patch(ctx, W, H, G.name);
   ctx.fillStyle = WHITE_NAME.test(fr) || k !== 'monster' ? '#f4f0e6' : '#141414'; ctx.textBaseline = 'middle';
   if (ctx.fillStyle === '#f4f0e6') { ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = H * 0.003; }
+  if (nf) { // lettres en feuille métallique : argent (Rare, Secret…) ou or (Ultra, Ultimate…)
+    const g = ctx.createLinearGradient(n.x, n.y, n.x + n.w * .6, n.y + n.h);
+    (nf === 'g' ? ['#ffe9a0', '#b8780f', '#ffd36a', '#7a4a06', '#f2c14e'] : ['#ffffff', '#9aa4b0', '#f4f8ff', '#6f7a88', '#e9eef6']).forEach((c, i, A) => g.addColorStop(i / (A.length - 1), c));
+    ctx.fillStyle = g; ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = H * 0.004; ctx.shadowOffsetY = H * 0.0015; }
   fitLine(ctx, c.name, n.x + W * 0.012, n.y + n.h * 0.54, n.w - W * 0.03, `700 ${H * 0.048}px Cinzel, Georgia, serif`);
-  ctx.shadowBlur = 0;
+  ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
   // Magie / Piège : « [CARTE MAGIE …] »
   if (k !== 'monster') {
     const s = patch(ctx, W, H, G.st);
@@ -123,13 +127,13 @@ async function build(id, sz, ext) {
 let running = 0; const waiting = [];
 const slot = () => running < 2 ? (running++, Promise.resolve()) : new Promise(r => waiting.push(r));
 const free = () => { const n = waiting.shift(); if (n) n(); else running--; };
-export function frCard(id, sz = 'b') {
-  id = Number(id); const key = id + '|' + sz; // id négatif = illustration étendue de la carte -id
+export function frCard(id, sz = 'b', nf = '') {
+  id = Number(id); const key = id + '|' + sz + nf; // id négatif = illustration étendue de la carte -id ; nf = nom en or (g) ou argent (s)
   if (done.has(key)) return Promise.resolve(done.get(key));
-  if (!busy.has(key)) busy.set(key, slot().then(() => build(Math.abs(id), sz, id < 0)).finally(free).then(u => { done.set(key, u); busy.delete(key); return u; }).catch(() => { busy.delete(key); return 'img/hero.webp'; }));
+  if (!busy.has(key)) busy.set(key, slot().then(() => build(Math.abs(id), sz, id < 0, nf)).finally(free).then(u => { done.set(key, u); busy.delete(key); return u; }).catch(() => { busy.delete(key); return 'img/hero.webp'; }));
   return busy.get(key);
 }
-export const frCardReady = (id, sz = 'b') => done.get(Number(id) + '|' + sz);
+export const frCardReady = (id, sz = 'b', nf = '') => done.get(Number(id) + '|' + sz + nf);
 // image d'une illustration (plateau, boosters) : un id négatif = illustration étendue, fabriquée ici puis gardée
 export function artSrc(a, big) { a = Number(a); if (a >= 0) return `/card-img/${big ? 'big' : 'small'}/${a}.jpg`;
   const u = frCardReady(a, big ? 'b' : 's'); if (u) return u; frCard(a, big ? 'b' : 's'); return `/card-img/${big ? 'big' : 'small'}/${-a}.jpg`; }
@@ -168,7 +172,7 @@ async function extend(ctx, W, H, id, c, k) {
 
 // Remplit toutes les <img data-yc="id"> présentes dans la page
 // seulement les cartes visibles (ou presque) : une collection de centaines de cartes ne se fabrique pas d'un coup
-const fill = el => { if (el.dataset.ok) return; el.dataset.ok = '1'; frCard(el.dataset.yc, el.dataset.ys || 'b').then(u => { el.src = u; el.classList.add('in'); }); };
+const fill = el => { if (el.dataset.ok) return; el.dataset.ok = '1'; frCard(el.dataset.yc, el.dataset.ys || 'b', el.dataset.yn || '').then(u => { el.src = u; el.classList.add('in'); }); };
 const io = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { io.unobserve(e.target); fill(e.target); } }), { rootMargin: '400px' }) : null;
 const watched = new Set();
 export function hydrate(root = document) {

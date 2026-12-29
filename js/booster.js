@@ -7,6 +7,13 @@ import { PRICE, chip, ogi, fmt, buy, dupes, DUPE, refreshBal, whoami, setBal } f
 
 // finition visuelle d'une rareté (même classe partout : booster, fiche, duel)
 export const FIN = r => { r = r || ''; return /Starlight|Ultimate|Ghost|Collector|Quarter|Prismatic|Platinum/.test(r) ? 'fx' : /Secret/.test(r) ? 'scr' : /Ultra/.test(r) ? 'ur' : /Super/.test(r) ? 'sr' : r === 'Rare' ? 'r' : ''; };
+// Aspect de chaque rareté, comme sur les vraies cartes : quelle zone brille (illustration, nom, cadre, toute la carte) et avec quel motif
+export const LOOK = r => { r = r || ''; return /Starlight/.test(r) ? 'star' : /Collector/.test(r) ? 'coll' : /Quarter Century/.test(r) ? 'qc' : /Prismatic/.test(r) ? 'prism' : /Ghost/.test(r) ? 'ghost'
+  : /Ultimate/.test(r) ? 'ult' : /Platinum Secret/.test(r) ? 'pscr' : /Platinum/.test(r) ? 'plat' : /Gold Secret/.test(r) ? 'gscr' : /Gold/.test(r) ? 'gold' : /Mosaic/.test(r) ? 'mosaic'
+  : /Starfoil|Shatterfoil|Parallel/.test(r) ? 'par' : /Secret/.test(r) ? 'scr' : /Ultra/.test(r) ? 'ur' : /Super/.test(r) ? 'sr' : r === 'Rare' ? 'r' : ''; };
+// lettres du nom : argent (s) ou or (g)
+export const NAMEF = r => ({ r: 's', scr: 's', qc: 's', prism: 's', ghost: 's', plat: 's', pscr: 's', star: 's', coll: 's', mosaic: 's', ur: 'g', ult: 'g', gold: 'g', gscr: 'g' })[LOOK(r)] || '';
+export const lookCls = r => { const l = LOOK(r); return l ? ' rl rl-' + l : ''; };
 export const RFR = { Common: 'Commune', 'Short Print': 'Commune', 'Super Short Print': 'Commune', Rare: 'Rare', 'Super Rare': 'Super Rare', 'Ultra Rare': 'Ultra Rare', 'Secret Rare': 'Secret Rare', 'Ultimate Rare': 'Ultimate Rare', 'Starlight Rare': 'Starlight Rare', 'Quarter Century Secret Rare': 'Secret Rare 25e anniversaire', "Collector's Rare": 'Collector’s Rare', 'Ghost Rare': 'Ghost Rare', 'Platinum Secret Rare': 'Secret Rare Platine', 'Prismatic Secret Rare': 'Secret Rare Prismatique' };
 const rfr = r => RFR[r] || r;
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -97,11 +104,11 @@ export async function pageMount() {
 // carte en grand (avec sa finition) : toucher une carte déjà retournée
 function zoom(c) {
   const ov = document.createElement('div'); ov.className = 'bzoom'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', cname(c.id));
-  ov.innerHTML = `<div class="bz-card fin-${FIN(c.r) || 'n'}"><img src="${cardImg(c.art || c.id)}" alt=""></div><div class="bz-t"><b>${esc(cname(c.id))}</b><span>${esc(rfr(c.r))}${c.art ? (c.art < 0 ? ' · illustration étendue' : ' · illustration alternative') : ''}</span></div><button class="pg md dark bz-x">Fermer</button>`;
+  ov.innerHTML = `<div class="bz-card fin-${FIN(c.r) || 'n'}${lookCls(c.r)}"><img src="${cardImg(c.art || c.id)}" alt=""></div><div class="bz-t"><b>${esc(cname(c.id))}</b><span>${esc(rfr(c.r))}${c.art ? (c.art < 0 ? ' · illustration étendue' : ' · illustration alternative') : ''}</span></div><button class="pg md dark bz-x">Fermer</button>`;
   document.body.appendChild(ov); const close = () => ov.remove(); ov.onclick = e => { if (e.target === ov || e.target.closest('.bz-x')) close(); };
 }
 function reveal(stage, pack, set) {
-  stage.innerHTML = `<div class="brow">${pack.map((c, i) => `<button class="bcard${c.art || FIN(c.r) === 'fx' || (FIN(c.r) === 'scr' && c.r !== 'Secret Rare') ? ' tease' : ''}" data-i="${i}" style="--i:${i}" aria-label="Retourner la carte ${i + 1}"><span class="bc-in"><span class="bc-back"></span><span class="bc-face fin-${FIN(c.r) || 'n'}${c.art ? (c.art < 0 ? ' alt-art ext-art' : ' alt-art') : ''}"><img src="${cardImg(c.art || c.id)}" alt="" decoding="async"></span></span></button>`).join('')}</div>
+  stage.innerHTML = `<div class="brow">${pack.map((c, i) => `<button class="bcard${c.art || FIN(c.r) === 'fx' || (FIN(c.r) === 'scr' && c.r !== 'Secret Rare') ? ' tease' : ''}" data-i="${i}" style="--i:${i}" aria-label="Retourner la carte ${i + 1}"><span class="bc-in"><span class="bc-back"></span><span class="bc-face fin-${FIN(c.r) || 'n'}${lookCls(c.r)}${c.art ? (c.art < 0 ? ' alt-art ext-art' : ' alt-art') : ''}"><img src="${cardImg(c.art || c.id)}" alt="" decoding="async"></span></span></button>`).join('')}</div>
     <div class="bres" hidden><p class="sb center" id="bsum"></p><div class="row" style="gap:8px;justify-content:center"><button class="pg md" id="badd" disabled>Ajouté à ta collection ✓</button><button class="pg md dark" id="bagain">Ouvrir un autre</button></div></div>`;
   stage.dataset.set = set;
   let n = 0; const flip = b => { if (b.classList.contains('up')) return zoom(pack[+b.dataset.i]); b.classList.add('up'); const c = pack[+b.dataset.i]; b.setAttribute('aria-label', `${cname(c.id)} · ${rfr(c.r)}`); if (FIN(c.r) && FIN(c.r) !== 'r') b.classList.add('shine');

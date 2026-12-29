@@ -9,16 +9,21 @@ export const FIN = r => { r = r || ''; return /Starlight|Ultimate|Ghost|Collecto
 export const RFR = { Common: 'Commune', 'Short Print': 'Commune', 'Super Short Print': 'Commune', Rare: 'Rare', 'Super Rare': 'Super Rare', 'Ultra Rare': 'Ultra Rare', 'Secret Rare': 'Secret Rare', 'Ultimate Rare': 'Ultimate Rare', 'Starlight Rare': 'Starlight Rare', 'Quarter Century Secret Rare': 'Secret Rare 25e anniversaire', "Collector's Rare": 'Collector’s Rare', 'Ghost Rare': 'Ghost Rare', 'Platinum Secret Rare': 'Secret Rare Platine', 'Prismatic Secret Rare': 'Secret Rare Prismatique' };
 const rfr = r => RFR[r] || r;
 const pick = a => a[Math.floor(Math.random() * a.length)];
-// 7 communes, 1 rare, 1 carte brillante (Super 60 %, Ultra 25 %, Secret 10 %, plus rare 5 %), selon ce que l'édition contient
-export function makePack(rows) {
+// 7 communes, 1 rare, 1 carte brillante (Super 50 %, Ultra 25 %, Secret 10 %, très rare 15 %), selon ce que l'édition contient
+// garantie : la brillante est très rare au plus tard au PITY-ième booster d'une même édition (compteur S.data.pity)
+export const PITY = 20;
+export const isTop = r => FIN(r) === 'fx' || (FIN(r) === 'scr' && r !== 'Secret Rare');
+export const pityLeft = set => PITY - ((S.data.pity || {})[set] || 0);
+export function makePack(rows, forceTop) {
   // édition « tout brillant » (aucune commune) : les 8 premières cartes viennent des raretés de base (pas Secret ni plus rares), la 9e suit le tirage brillant
   if (!rows.some(x => /Common|Short Print/.test(x.rarity))) { rows = rows.filter(x => / Rare$|^Rare$/.test(x.rarity)); const base = rows.filter(x => !/Secret/.test(x.rarity) && FIN(x.rarity) !== 'fx'); if (base.length) rows = [...base.map(x => ({ ...x, rarity: 'Common', real: x.rarity })), ...rows]; }
   const by = f => rows.filter(x => f(x.rarity)), com = by(r => /Common|Short Print/.test(r)), rare = by(r => r === 'Rare');
-  const tiers = [[.6, by(r => r === 'Super Rare')], [.25, by(r => r === 'Ultra Rare')], [.1, by(r => r === 'Secret Rare')], [.05, by(r => FIN(r) === 'fx' || (FIN(r) === 'scr' && r !== 'Secret Rare'))]].filter(t => t[1].length);
+  let tiers = [[.5, by(r => r === 'Super Rare')], [.25, by(r => r === 'Ultra Rare')], [.1, by(r => r === 'Secret Rare')], [.15, by(isTop)]].filter(t => t[1].length);
+  if (forceTop && tiers.length) tiers = [tiers[tiers.length - 1]]; // garantie : la plus haute rareté de l'édition
   const foil = () => { if (!tiers.length) return pick(rare.length ? rare : com); let x = Math.random() * tiers.reduce((a, t) => a + t[0], 0); for (const [w, l] of tiers) { if ((x -= w) <= 0) return pick(l); } return pick(tiers[0][1]); };
   const out = []; for (let i = 0; i < 7; i++) out.push(pick(com.length ? com : rows));
   out.push(pick(rare.length ? rare : com.length ? com : rows)); out.push(foil());
-  return out.map(x => ({ id: +x.card_id, r: x.real || x.rarity }));
+  const res = out.map(x => ({ id: +x.card_id, r: x.real || x.rarity })); res.forced = !!forceTop; return res;
 }
 // ajoute à la collection (quantité) et retient la version (édition et rareté) de chaque exemplaire
 // 3 exemplaires au plus par carte (comme dans un deck) ; au-delà, la carte n'est pas ajoutée, sauf si elle est plus rare qu'une version déjà gardée (elle la remplace)
@@ -66,9 +71,9 @@ export async function pageMount() {
   const open = async name => {
     const s = list.find(x => x.set_name === name); if (!s) return;
     stage.hidden = false; stage.scrollIntoView({ block: 'start', behavior: 'smooth' });
-    stage.innerHTML = `<div class="bpack" role="button" tabindex="0" aria-label="Ouvrir le booster ${esc(s.set_name)}"><i class="bp-foil"></i><span class="bp-top"></span><img class="bp-art" src="/card-img/big/${s.cover}.jpg" alt=""><span class="bp-lab">${esc(s.prefix)}</span><span class="bp-nm">${esc(s.set_name)}</span><span class="bp-hint">Ouvrir pour ${fmt(PRICE)} ${ogi()}</span></div>`;
+    stage.innerHTML = `<div class="bpack" role="button" tabindex="0" aria-label="Ouvrir le booster ${esc(s.set_name)}"><i class="bp-foil"></i><span class="bp-top"></span><img class="bp-art" src="/card-img/big/${s.cover}.jpg" alt=""><span class="bp-lab">${esc(s.prefix)}</span><span class="bp-nm">${esc(s.set_name)}</span><span class="bp-hint">Ouvrir pour ${fmt(PRICE)} ${ogi()}</span></div><p class="sb center bp-pity">${pityLeft(s.set_name) <= 1 ? '🎯 Ce booster contient une carte de la plus haute rareté de l’édition' : `🎯 Plus haute rareté garantie dans ${pityLeft(s.set_name)} boosters de cette édition`}</p>`;
     let rows; try { rows = await (await api()).cards(s.set_name); } catch (e) { return toast('Impossible de charger les cartes'); }
-    const pack = makePack(rows); ensure(pack.map(c => c.id)).catch(() => {});
+    const pack = makePack(rows, pityLeft(s.set_name) <= 1); ensure(pack.map(c => c.id)).catch(() => {});
     // illustration alternative officielle : version rare (12 % pour une carte qui en a une) ; cherchée en parallèle, jamais bloquante
     const altP = api().then(o => o.alts(pack.map(c => c.id))).catch(() => []);
     const withAlts = async () => { const alts = await Promise.race([altP, new Promise(f => setTimeout(() => f([]), 1500))]); for (const c of pack) { const A = alts.filter(a => a.card_id === c.id && a.image_id !== c.id).map(a => a.image_id); if (A.length && Math.random() < ALT_RATE) c.art = pick(A); } };
@@ -76,7 +81,7 @@ export async function pageMount() {
     // paiement d'abord : un seul numéro d'achat pour ce booster, réutilisé si on réessaie (jamais deux déductions)
     const nonce = crypto.randomUUID(), hint = el.querySelector('.bp-hint');
     const go = async () => { if (el.dataset.busy) return; el.dataset.busy = 1; el.onclick = null; hint.textContent = 'Paiement…';
-      try { if (!(await whoami())) throw new Error('Connecte-toi à ton compte en ligne pour utiliser tes Ogors'); await buy(nonce, s.set_name); await withAlts(); addToCollection(pack, s.set_name); const nd = pack.filter(c => c.over).length; if (nd) pack.dupes = dupes(nonce, nd).catch(() => null); } // payé : les cartes sont à toi tout de suite
+      try { if (!(await whoami())) throw new Error('Connecte-toi à ton compte en ligne pour utiliser tes Ogors'); await buy(nonce, s.set_name); await withAlts(); addToCollection(pack, s.set_name); const P = (S.data.pity ||= {}); P[s.set_name] = pack.forced || pack.some(c => isTop(c.r)) ? 0 : (P[s.set_name] || 0) + 1; save(); const nd = pack.filter(c => c.over).length; if (nd) pack.dupes = dupes(nonce, nd).catch(() => null); } // payé : les cartes sont à toi tout de suite
       catch (e) { toast(e.message); hint.innerHTML = `Ouvrir pour ${fmt(PRICE)} ${ogi()}`; delete el.dataset.busy; el.onclick = go; return; }
       el.classList.add('torn'); setTimeout(() => reveal(stage, pack, s.set_name), matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 650); };
     el.onclick = go; el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') go(); };

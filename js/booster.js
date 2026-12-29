@@ -159,6 +159,7 @@ export async function albumsMount() {
   let L = [], sets = []; try { [L, sets] = await Promise.all([(await api()).albums(ids), setsList()]); } catch (e) { info.textContent = 'Impossible de calculer (connexion ?)'; return; }
   if (!document.body.contains(box)) return;
   const meta = Object.fromEntries(sets.map(s => [s.set_name, s])), done = (S.data.albums ||= {});
+  L.sort((x, y) => y.owned - x.owned || y.owned / y.total - x.owned / x.total); // le plus de cartes possédées d'abord
   const full = L.filter(a => a.owned >= a.total).length;
   info.textContent = `${L.length} édition${L.length > 1 ? 's' : ''} commencée${L.length > 1 ? 's' : ''}${full ? ` · ${full} complète${full > 1 ? 's' : ''}` : ''} · une édition terminée rapporte jusqu’à ${fmt(5000)} Ogors`;
   box.innerHTML = L.map(a => { const p = Math.floor(a.owned / a.total * 100), m = meta[a.set_name] || {}, ok = a.owned >= a.total;

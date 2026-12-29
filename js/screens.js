@@ -219,7 +219,7 @@ function deckCard(d, isFav) {
       <div class="hbtn"><a href="#/deck/${d.id}" class="pg sm dark">Modifier</a><button class="pg sm" data-act="duel" data-v="${d.id}">⚔ Duel</button></div><button class="pg sm dark dshare" data-act="share" data-v="${d.id}">📤 Partager</button></div></div>
       <div class="dc-stats"><div><b class="gt num">${st.n ? st.rate + '%' : '—'}</b><span>taux</span></div><i></i><div><b class="num win">${st.w}</b><span>vict.</span></div><i></i><div><b class="num loss">${st.l}</b><span>déf.</span></div><i></i><div><b class="num">${st.n}</b><span>match${st.n > 1 ? 's' : ''}</span></div>
       ${last.length ? `<i></i><div class="bars" style="height:28px">${last.map(m => `<i class="${m.result === 'W' ? '' : 'l'}" style="height:${m.result === 'W' ? 100 : 45}%"></i>`).join('')}</div>` : ''}</div>
-      <div class="dc-mores">${usesColl() && missing(d) ? `<a class="dc-more" href="#/dmiss/${d.id}">🔎 Cartes manquantes (${missing(d)}) ›</a>` : ''}<a class="dc-more" href="#/dcos/${d.id}">🎨 Cosmétiques du deck ›</a><a class="dc-more" href="#/dstats/${d.id}">Statistiques détaillées ›</a></div>
+      <div class="dc-mores"><a class="dc-more" href="#/dmiss/${d.id}">✨ Versions rares à trouver ›</a><a class="dc-more" href="#/dcos/${d.id}">🎨 Cosmétiques du deck ›</a><a class="dc-more" href="#/dstats/${d.id}">Statistiques détaillées ›</a></div>
     </div></div>`;
 }
 document.addEventListener('click', e => { const m = e.target.closest('#nav a.med'); if (m) { e.preventDefault(); duelChoice(); } });

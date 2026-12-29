@@ -108,26 +108,28 @@ function reveal(stage, pack, set) {
   stage.querySelector('.bres').insertAdjacentHTML('beforeend', '<p class="sb center" style="margin-top:6px">Touche une carte retournée pour la voir en grand.</p>');
 }
 
-// ---- Cartes manquantes d'un deck : dans quelles éditions (proposées en booster) les trouver ----
+// ---- Versions rares à trouver pour un deck : pour chaque carte, les éditions qui l'ont en plus rare que ta meilleure version ----
 const RK = r => ['', 'r', 'sr', 'ur', 'scr', 'fx'].indexOf(FIN(r) || '');
-export function missingList(d) { const n = needs(curVer(d)); return Object.entries(n).map(([id, q]) => [+id, Math.min(MAXC, q) - (S.data.collection[id] || 0)]).filter(x => x[1] > 0); }
+const bestRank = id => { const P = S.data.prints?.[id]; return P ? Math.max(0, ...Object.keys(P).filter(r => P[r] > 0).map(RK)) : 0; };
 export function missingHtml(hdr, d) {
-  if (!d) return hdr('Cartes manquantes') + '<div class="pn empty">Deck introuvable</div>';
-  return hdr('Cartes manquantes', esc(d.name).toUpperCase(), 'back') + `<div class="dmiss"><p class="sb" id="dminfo">Recherche des éditions…</p><div id="dml" class="list"></div></div>`;
+  if (!d) return hdr('Versions rares à trouver') + '<div class="pn empty">Deck introuvable</div>';
+  return hdr('Versions rares à trouver', esc(d.name).toUpperCase(), 'back') + `<div class="dmiss"><p class="sb" id="dminfo">Recherche des éditions…</p><div id="dml" class="list"></div></div>`;
 }
 export async function missingMount(d) {
   const box = document.getElementById('dml'), info = document.getElementById('dminfo'); if (!box || !d) return;
-  const L = missingList(d); if (!L.length) { info.textContent = 'Il ne te manque aucune carte pour ce deck ✓'; return; }
-  let rows = [], sets = []; try { await ensure(L.map(x => x[0])).catch(() => {}); [rows, sets] = await Promise.all([(await api()).where(L.map(x => x[0])), setsList()]); } catch (e) { info.textContent = 'Impossible de chercher les éditions (connexion ?)'; return; }
+  const ids = Object.keys(needs(curVer(d))).map(Number); if (!ids.length) { info.textContent = 'Ce deck est vide.'; return; }
+  let rows = [], sets = []; try { await ensure(ids).catch(() => {}); [rows, sets] = await Promise.all([(await api()).where(ids), setsList()]); } catch (e) { info.textContent = 'Impossible de chercher les éditions (connexion ?)'; return; }
   if (!document.body.contains(box)) return;
   const ok = new Set(sets.map(s => s.set_name)), year = Object.fromEntries(sets.map(s => [s.set_name, (s.released || '').slice(0, 4)]));
-  info.textContent = `${L.reduce((a, x) => a + x[1], 0)} carte${L.length > 1 ? 's' : ''} à trouver · touche une édition pour ouvrir son booster`;
-  box.innerHTML = L.map(([id, q]) => { const by = {}; rows.filter(r => r.card_id === id && ok.has(r.set_name)).forEach(r => { (by[r.set_name] ||= []).push(r.rarity); });
-    const E = Object.entries(by).sort((a, b) => Math.max(...b[1].map(RK)) - Math.max(...a[1].map(RK)) || (year[a[0]] || '9').localeCompare(year[b[0]] || '9'));
-    return `<div class="pn dm-c"><img class="dm-i" src="/card-img/small/${id}.jpg" alt="" loading="lazy"><div class="grow" style="min-width:0"><div class="nm">${esc(cname(id))} <span class="sb">× ${q}</span></div>
-      ${E.length ? `<div class="dm-e">${E.slice(0, 8).map(([s, rs]) => `<a class="chip dm-s" href="#/booster?set=${encodeURIComponent(s)}">${esc(s)}<small>${esc([...new Set(rs)].map(rfr).join(', '))}</small></a>`).join('')}${E.length > 8 ? `<span class="sb">+ ${E.length - 8} autres</span>` : ''}</div>` : '<div class="sb">Dans aucun booster proposé</div>'}</div></div>`; }).join('');
+  const L = ids.map(id => { const best = bestRank(id), by = {}; rows.filter(r => r.card_id === id && ok.has(r.set_name) && RK(r.rarity) > best).forEach(r => { (by[r.set_name] ||= new Set()).add(r.rarity); });
+    return [id, best, Object.entries(by).map(([s, rs]) => [s, [...rs]]).sort((a, b) => Math.max(...b[1].map(RK)) - Math.max(...a[1].map(RK)) || (year[a[0]] || '9').localeCompare(year[b[0]] || '9'))]; }).filter(x => x[2].length)
+    .sort((a, b) => cname(a[0]).localeCompare(cname(b[0])));
+  const done = ids.length - L.length;
+  info.textContent = L.length ? `${L.length} carte${L.length > 1 ? 's' : ''} existe${L.length > 1 ? 'nt' : ''} en plus rare que ta meilleure version${done ? ` · ${done} déjà au top` : ''} · touche une édition pour ouvrir son booster` : 'Tu as déjà la version la plus rare disponible de chaque carte ✓';
+  const lab = k => ['Normale', 'Rare', 'Super Rare', 'Ultra Rare', 'Secret Rare', 'Très rare'][k];
+  box.innerHTML = L.map(([id, best, E]) => `<div class="pn dm-c"><img class="dm-i" src="/card-img/small/${id}.jpg" alt="" loading="lazy"><div class="grow" style="min-width:0"><div class="nm">${esc(cname(id))} <span class="sb">· ta meilleure : ${lab(best)}</span></div>
+      <div class="dm-e">${E.slice(0, 8).map(([s, rs]) => `<a class="chip dm-s up" href="#/booster?set=${encodeURIComponent(s)}">${esc(s)}${year[s] ? ` <span class="sb">${year[s]}</span>` : ''}<small>${esc(rs.map(rfr).join(', '))}</small></a>`).join('')}${E.length > 8 ? `<span class="sb">+ ${E.length - 8} autres</span>` : ''}</div></div></div>`).join('');
 }
-
 // toutes les éditions (proposées en booster) où trouver une carte, des raretés les plus fortes aux plus faibles
 export async function findVersions(id, box) {
   box.innerHTML = '<p class="sb">Recherche des éditions…</p>';

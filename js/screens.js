@@ -692,12 +692,7 @@ export function checkBadges() {
   import('./cosmetics.js').then(m => m.checkQuests()).catch(() => {});
   S.data.badges ||= {}; const got = [];
   for (const [k, t, , f] of BADGES) if (!S.data.badges[k] && f(S.data)) { S.data.badges[k] = Date.now(); got.push(t); }
-  if (got.length) { save(); setTimeout(() => { sound('badge'); toast('🏅 Succès débloqué : ' + got.join(', ')); }, 900); }
-}
-const badgeIcon = k => `<svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><defs><linearGradient id="bg${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff1c4"/><stop offset=".5" stop-color="#d9a64e"/><stop offset="1" stop-color="#7a5218"/></linearGradient></defs><path d="M20 2 L35 10 V24 C35 31 28 36 20 38 C12 36 5 31 5 24 V10 Z" fill="url(#bg${k})"/><path d="M20 7 L30 12.5 V23.5 C30 28.5 25.5 32 20 33.5 C14.5 32 10 28.5 10 23.5 V12.5 Z" fill="#1a120a"/><path d="M20 12 l2.6 5.3 5.8.8 -4.2 4.1 1 5.8 -5.2-2.7 -5.2 2.7 1-5.8 -4.2-4.1 5.8-.8z" fill="url(#bg${k})"/></svg>`;
-function badgesHtml() {
-  const B = S.data.badges || {}; const n = BADGES.filter(b => B[b[0]]).length;
-  return sec('Succès', `<span class="lab" style="order:3">${n} / ${BADGES.length}</span>`) + `<div class="badges">${BADGES.map(([k, t, d]) => `<div class="badge-c ${B[k] ? 'on' : ''}" title="${esc(d)}">${badgeIcon(k)}<b>${esc(t)}</b><span>${esc(d)}</span></div>`).join('')}</div>`;
+  if (got.length) save();
 }
 /* ---------- Bilan du mois ---------- */
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -729,7 +724,7 @@ R.stats = {
     const now = Date.now(); const lim = { month: 30, year: 365, all: 1e6 }[statP] * 864e5;
     const M = S.data.matches.filter(m => now - m.date <= lim).sort((a, b) => a.date - b.date);
     const st = mstats(M);
-    if (!M.length) return cols('stats', `<div class="row"><h1 class="gt h1 grow" style="margin:6px 0 14px">Stats</h1></div>${seg('per', [['month', 'Mois'], ['year', 'Année'], ['all', 'Tout']], statP)}<div class="sp"></div><div class="pn empty"><b>Pas encore de stats</b>Tes graphiques apparaîtront après ton premier duel.</div>`, badgesHtml());
+    if (!M.length) return cols('stats', `<div class="row"><h1 class="gt h1 grow" style="margin:6px 0 14px">Stats</h1></div>${seg('per', [['month', 'Mois'], ['year', 'Année'], ['all', 'Tout']], statP)}<div class="sp"></div><div class="pn empty"><b>Pas encore de stats</b>Tes graphiques apparaîtront après ton premier duel.</div>`);
     // courbe : taux cumulé par mois
     const by = {}; M.forEach(m => { const d = new Date(m.date); const k = d.getFullYear() * 100 + d.getMonth(); (by[k] ||= []).push(m); });
     const keys = Object.keys(by).sort().slice(-6); const pts = keys.map(k => mstats(by[k]).rate);
@@ -757,7 +752,7 @@ R.stats = {
       </svg></div>`, `${myD.length && oppD.length ? `<div class="pn chart" style="margin-top:12px"><div class="gt h3" style="margin-bottom:8px">Matchups de mes decks</div><table class="mut-t"><tr><th></th>${oppD.map(o => `<th>${esc(o.toUpperCase().slice(0, 10))}</th>`).join('')}</tr>${myD.map(md => `<tr><td class="rl">${esc(md.toUpperCase().slice(0, 10))}</td>${oppD.map(od => { const r = cell(md, od); return `<td style="${heat(r)}">${r == null ? '·' : r + '%'}</td>`; }).join('')}</tr>`).join('')}</table></div>` : ''}
     <div class="row" style="gap:10px;margin-top:12px;align-items:stretch">${[['En commençant', r1, g1.length], ['En jouant second', r2, g2.length]].map(([l, r, n]) => `<div class="pn small grow" style="padding:14px"><div class="cz" style="font-size:10px;letter-spacing:1px;color:var(--gold2);text-transform:uppercase">${l}</div><div class="gt num" style="font-size:28px">${n ? r + ' %' : '—'}</div><div style="height:4px;border-radius:2px;background:#2a1d0e;margin:6px 0"><div style="height:100%;width:${r}%;border-radius:2px;background:linear-gradient(90deg,#c99540,#fbe7b1)"></div></div><div class="sb">${n} manche${n > 1 ? 's' : ''}</div></div>`).join('')}</div>
     ${opps.length ? `<div class="pn" style="margin-top:12px"><div class="gt h3" style="margin-bottom:6px">Adversaires</div>${opps.slice(0, 6).map(([n, s], i) => `<div class="row" style="padding:7px 0;${i ? 'border-top:1px solid rgba(212,166,81,.15)' : ''}">${medal(n, 30, toneOf(n))}<span class="grow cz" style="color:var(--cream)">${i + 1}. ${esc(n)}</span><b class="num">${s.w} – ${s.l}</b></div>`).join('')}${nemesis ? `<div class="sb" style="margin-top:8px">Bête noire : <b class="loss">${esc(nemesis[0])}</b> (${nemesis[1].w} – ${nemesis[1].l})</div>` : ''}</div>` : ''}
-    ${mates.length ? `<div class="pn" style="margin-top:12px"><div class="gt h3" style="margin-bottom:6px">Coéquipiers en 2v2</div>${mates.slice(0, 4).map(([n, s]) => `<div class="row" style="padding:6px 0">${medal(n, 28, toneOf(n))}<span class="grow">${esc(n)}</span><span class="sb">${s.n} match${s.n > 1 ? 's' : ''}</span><b class="num win" style="margin-left:8px">${s.rate}%</b></div>`).join('')}</div>` : ''}${monthHtml()}${badgesHtml()}`);
+    ${mates.length ? `<div class="pn" style="margin-top:12px"><div class="gt h3" style="margin-bottom:6px">Coéquipiers en 2v2</div>${mates.slice(0, 4).map(([n, s]) => `<div class="row" style="padding:6px 0">${medal(n, 28, toneOf(n))}<span class="grow">${esc(n)}</span><span class="sb">${s.n} match${s.n > 1 ? 's' : ''}</span><b class="num win" style="margin-left:8px">${s.rate}%</b></div>`).join('')}</div>` : ''}${monthHtml()}`);
   },
   seg: { per: v => { statP = v; render(); } }
 };

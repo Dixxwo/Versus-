@@ -136,8 +136,9 @@ export const coverOf = d => { const v = curVer(d); if (d.cover) return d.cover;
 // Carte officielle en français (voir frcard.js) : l'image est générée puis posée dans la page
 const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
 export function vcard(id, extraCls = '') {
-  const u = frCardReady(id); const n = S.cards.get(Number(id))?.name || '';
-  return `<span class="ycw ${extraCls}"><img class="ycard ${u ? 'in' : ''}" ${u ? 'data-ok="1"' : ''} data-yc="${id}" src="${u || BLANK}" alt="${esc(n)}"></span>`;
+  const sz = /grid-vc|res-vc|hand-vc/.test(extraCls) ? 's' : 'b'; // petites tuiles : image française en petit (mémoire iPhone)
+  const u = frCardReady(id, sz); const n = S.cards.get(Number(id))?.name || '';
+  return `<span class="ycw ${extraCls}"><img class="ycard ${u ? 'in' : ''}" ${u ? 'data-ok="1"' : ''} data-yc="${id}" data-ys="${sz}" src="${u || BLANK}" alt="${esc(n)}"></span>`;
 }
 // Carte de deck (page Mes decks) : illustration du monstre principal + nom du deck, sans cadre
 export function deckCardHtml(name, artId, extraCls = '', fs = 0) {

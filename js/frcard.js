@@ -3,12 +3,15 @@
 import { S } from './core.js';
 import { ensure, kind, typeLine } from './cards.js';
 
-const done = new Map();   // id -> URL de l'image française
-const busy = new Map();   // id -> Promise
-const made = new Map();   // id -> texte utilisé pour fabriquer l'image
+const done = new Map();   // "id|taille" -> URL de l'image française
+const busy = new Map();   // "id|taille" -> Promise
+const made = new Map();   // "id|taille" -> texte utilisé pour fabriquer l'image
+// taille 's' (petites tuiles : collection, recherche, main) ou 'b' (fiche en grand) : sur iPhone, des centaines de cartes
+// en grand faisaient tomber la mémoire et recharger l'appli en boucle sur Collection
+const W_OF = { s: 360, b: 860 };
 // Le français d'une carte est arrivé après coup : on refait son image et on remplace celles déjà affichées
 addEventListener('cards-loaded', () => {
-  for (const [id, d] of made) { const c = S.cards.get(id); if (c && c.desc !== d) { done.delete(id); made.delete(id);
+  for (const [key, d] of made) { const id = +key.split('|')[0]; const c = S.cards.get(id); if (c && c.desc !== d) { done.delete(key); made.delete(key);
     document.querySelectorAll('img[data-yc="' + id + '"]').forEach(el => el.removeAttribute('data-ok')); } }
   hydrate();
 });
@@ -76,12 +79,13 @@ function drawDesc(ctx, txt, x, y, w, h, italic, H) {
   });
 }
 
-async function build(id) {
-  await ensure([id]); const c = S.cards.get(Number(id)); made.set(Number(id), c?.desc);
-  const im = await loadImg(`/card-img/big/${id}.jpg`);
-  if (!c || !c.name) return `/card-img/big/${id}.jpg`;
+async function build(id, sz) {
+  await ensure([id]); const c = S.cards.get(Number(id)); made.set(id + '|' + sz, c?.desc);
+  const src = `/card-img/${sz === 's' ? 'small' : 'big'}/${id}.jpg`;
+  const im = await loadImg(src);
+  if (!c || !c.name) return src;
   try { await document.fonts.load('700 20px Cinzel'); } catch (e) {}
-  const scale = Math.max(1, 860 / im.naturalWidth);
+  const scale = W_OF[sz] / im.naturalWidth;
   const W = Math.round(im.naturalWidth * scale), H = Math.round(im.naturalHeight * scale);
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const ctx = cv.getContext('2d', { willReadFrequently: true }); ctx.imageSmoothingQuality = 'high'; ctx.drawImage(im, 0, 0, W, H);
@@ -110,22 +114,28 @@ async function build(id) {
     ty += H * 0.027;
   }
   drawDesc(ctx, c.desc || '', t.x, ty, t.w, t.y + t.h - ty, fr === 'normal', H);
-  const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.9));
-  return blob ? URL.createObjectURL(blob) : `/card-img/big/${id}.jpg`;
+  const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', sz === 's' ? 0.82 : 0.9));
+  cv.width = cv.height = 0; // libère la mémoire du dessin tout de suite (iPhone)
+  return blob ? URL.createObjectURL(blob) : src;
 }
-
-export function frCard(id) {
-  id = Number(id);
-  if (done.has(id)) return Promise.resolve(done.get(id));
-  if (!busy.has(id)) busy.set(id, build(id).then(u => { done.set(id, u); busy.delete(id); return u; }).catch(() => { busy.delete(id); return 'img/hero.webp'; }));
-  return busy.get(id);
+// au plus 2 cartes fabriquées en même temps
+let running = 0; const waiting = [];
+const slot = () => running < 2 ? (running++, Promise.resolve()) : new Promise(r => waiting.push(r));
+const free = () => { const n = waiting.shift(); if (n) n(); else running--; };
+export function frCard(id, sz = 'b') {
+  id = Number(id); const key = id + '|' + sz;
+  if (done.has(key)) return Promise.resolve(done.get(key));
+  if (!busy.has(key)) busy.set(key, slot().then(() => build(id, sz)).finally(free).then(u => { done.set(key, u); busy.delete(key); return u; }).catch(() => { busy.delete(key); return 'img/hero.webp'; }));
+  return busy.get(key);
 }
-export const frCardReady = id => done.get(Number(id));
+export const frCardReady = (id, sz = 'b') => done.get(Number(id) + '|' + sz);
 
 // Remplit toutes les <img data-yc="id"> présentes dans la page
+// seulement les cartes visibles (ou presque) : une collection de centaines de cartes ne se fabrique pas d'un coup
+const fill = el => { if (el.dataset.ok) return; el.dataset.ok = '1'; frCard(el.dataset.yc, el.dataset.ys || 'b').then(u => { el.src = u; el.classList.add('in'); }); };
+const io = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { io.unobserve(e.target); fill(e.target); } }), { rootMargin: '400px' }) : null;
+const watched = new Set();
 export function hydrate(root = document) {
-  root.querySelectorAll('img[data-yc]:not([data-ok])').forEach(el => {
-    el.dataset.ok = '1'; const id = el.dataset.yc;
-    frCard(id).then(u => { el.src = u; el.classList.add('in'); });
-  });
+  for (const el of watched) if (!el.isConnected || el.dataset.ok) { io.unobserve(el); watched.delete(el); } // écrans quittés : on lâche leurs cartes
+  root.querySelectorAll('img[data-yc]:not([data-ok]):not([data-io])').forEach(el => { if (io) { el.dataset.io = '1'; watched.add(el); io.observe(el); } else fill(el); });
 }

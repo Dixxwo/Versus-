@@ -49,7 +49,7 @@ export const DUPE = 50;
 export async function dupes(nonce, n) { const r = await api.ogorsDupes(nonce, n); setBal(r.balance); return r; }
 
 // historique des Ogors
-const KIND = { dupe: '♻', cosmetic: '✨', gift: '💝', start: '🎁', match: '⚔', ai: '🤖', puzzle: '🧩', daily: '☀', booster: '🎴', album: '📚' };
+const KIND = { dupe: '♻', cosmetic: '✨', gift: '💝', start: '🎁', match: '⚔', ai: '🤖', puzzle: '🧩', daily: '☀', booster: '🎴', album: '📚', quest: '📜' };
 export const page = {
   nav: 'coll',
   html: hdr => hdr('Mes Ogors', 'HISTORIQUE', 'back') + `<div class="ogp"><div class="pn ogp-top">${ogi('big')}<div class="grow"><div class="lab">SOLDE</div><div class="gt ogp-b num" data-ogbal>${show(OG.bal)}</div><div class="sb">${infinite() ? 'Ogors illimités (créateur) · ' : ''}1 booster = ${fmt(PRICE)} Ogors · gagnés en duel et dans les défis</div></div><a class="pg sm" href="#/booster">Boosters</a></div><div id="ogl" class="list"><p class="sb">Chargement…</p></div></div>`,
@@ -76,4 +76,23 @@ export function giveSheet(p) {
     if (!(n >= 1 && n <= 1e6)) return toast('Choisis un nombre entre 1 et 1 000 000');
     if (!await confirmBox(`Donner ${fmt(n)} Ogors à ${p.pseudo} ?`, 'Donner', false, 'Annuler')) return giveSheet(p);
     try { const r = await api.ogorsGrant(p.id, n, nonce); toast(r.already ? 'Don déjà envoyé' : `✓ ${fmt(n)} Ogors donnés à ${r.pseudo}`); } catch (er) { toast(er.message); } });
+}
+
+// quêtes de la semaine (serveur : ogors_quests / ogors_claim_quest, comptées sur l'historique des Ogors, du lundi au dimanche)
+const QI = { duel: '⚔', defi: '🧩', boost: '🎴', new: '🗺', all: '🏆' };
+export const questReady = st => (st?.quests || []).filter(q => !q.claimed && q.n >= q.goal).length;
+function weekHtml(st) {
+  const left = Math.max(0, Math.ceil((new Date(st.ends) - Date.now()) / 864e5));
+  return `<div class="row wkq-h"><b class="gt">Cette semaine</b><span class="sb">${left > 1 ? 'encore ' + left + ' jours' : 'dernier jour'}</span></div>${st.quests.map(q => { const done = q.n >= q.goal;
+    return `<div class="pn qc wkq ${q.claimed ? 'done' : ''}"><span class="wkq-i" aria-hidden="true">${QI[q.key] || '📜'}</span><div class="qc-b"><span class="nm">${esc(q.label)}</span><span class="sb">${ogi()} ${fmt(q.reward)} Ogors</span>
+      <span class="qbar" role="progressbar" aria-valuemin="0" aria-valuemax="${q.goal}" aria-valuenow="${q.n}"><i style="width:${Math.round(q.n / q.goal * 100)}%"></i></span><span class="sb qn">${q.claimed ? '✓ Récupérée' : q.goal > 1 ? q.n + ' / ' + q.goal : done ? 'Réussie' : 'À faire'}</span><div class="ogr" aria-live="polite"></div></div>
+      ${done && !q.claimed ? `<button class="pg sm" data-wkq="${esc(q.key)}">Récupérer</button>` : ''}</div>`; }).join('')}<div class="lab wkq-h2">QUÊTES DE COSMÉTIQUES</div>`;
+}
+export async function weekMount() {
+  const box = document.getElementById('wkq'); if (!box) return;
+  if (!(await whoami())) { box.innerHTML = '<div class="pn empty">Connecte-toi à ton compte en ligne pour les quêtes de la semaine. <a href="#/compte">Mon compte ›</a></div>'; return; }
+  const draw = async () => { try { const st = await api.quests(); if (document.body.contains(box)) box.innerHTML = weekHtml(st); } catch (e) { box.innerHTML = '<div class="pn empty">Quêtes indisponibles (connexion ?)</div>'; } };
+  await draw();
+  box.onclick = async e => { const b = e.target.closest('[data-wkq]'); if (!b) return; b.disabled = true;
+    await rewardInto(b.closest('.wkq').querySelector('.ogr'), () => api.questClaim(b.dataset.wkq)); b.remove(); setTimeout(draw, 2200); };
 }

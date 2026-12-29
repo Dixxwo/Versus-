@@ -82,6 +82,8 @@ const real = {
   async ogorsPuzzle(id, daily = null) { const c = await sb(); const { data, error } = await c.rpc('ogors_claim_puzzle', { p_id: id, p_daily: daily }); if (error) fail(error); return data; },
   async ogorsGrant(user, amount, nonce) { const c = await sb(); const { data, error } = await c.rpc('ogors_grant', { p_user: user, p_amount: amount, p_nonce: nonce }); if (error) fail(error); return data; },
   async ogorsCosmetic(id) { const c = await sb(); const { data, error } = await c.rpc('ogors_buy_cosmetic', { p_id: id }); if (error) fail(error); return data; },
+  async quests() { const c = await sb(); const { data, error } = await c.rpc('ogors_quests'); if (error) fail(error); return data; },
+  async questClaim(k) { const c = await sb(); const { data, error } = await c.rpc('ogors_claim_quest', { p_key: k }); if (error) fail(error); return data; },
   async ogorsAlbum(set, ids) { const c = await sb(); const { data, error } = await c.rpc('ogors_claim_album', { p_set: set, p_ids: ids }); if (error) fail(error); return data; },
   async ogorsDupes(nonce, n) { const c = await sb(); const { data, error } = await c.rpc('ogors_claim_dupes', { p_nonce: nonce, p_count: n }); if (error) fail(error); return data; },
   async ogorsBuy(nonce, set) { const c = await sb(); const { data, error } = await c.rpc('ogors_buy_booster', { p_nonce: nonce, p_set: set }); if (error) fail(error); return data; },

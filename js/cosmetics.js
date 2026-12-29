@@ -139,7 +139,7 @@ export function questsHtml(hdr, av) {
   const Q = CATALOG.filter(x => x.rare).map(x => { const [p, q] = progress(x.id), done = C().earned.includes(x.id) || p >= q; return { x, p, q, done }; })
     .sort((a, b) => a.done - b.done || b.p / b.q - a.p / a.q);
   const n = Q.filter(e => e.done).length;
-  return hdr('Quêtes', `${n} SUR ${Q.length} RÉUSSIES`) + `<div class="cospage"><div class="cos-grid qgrid">${Q.map(({ x, p, q, done }) => `<div class="pn qc ${done ? 'done' : ''}">
+  return hdr('Quêtes', `${n} SUR ${Q.length} RÉUSSIES`) + `<div class="cospage"><div id="wkq" class="wkq-l"><p class="sb">Chargement des quêtes de la semaine…</p></div><div class="cos-grid qgrid">${Q.map(({ x, p, q, done }) => `<div class="pn qc ${done ? 'done' : ''}">
     <div class="qc-pv">${preview(x, av)}</div>
     <div class="qc-b"><span class="r r${x.rare}">${RARE[x.rare]}</span><span class="nm">${esc(x.how)}</span><span class="sb">Récompense : ${KIND1[x.kind]} ${esc(x.name)}</span>
     <span class="qbar" role="progressbar" aria-valuemin="0" aria-valuemax="${q}" aria-valuenow="${p}"><i style="width:${Math.round(p / q * 100)}%"></i></span><span class="sb qn">${done ? '✓ Réussie' : q > 1 ? `${p} / ${q}` : 'À faire'}</span></div></div>`).join('')}</div></div>`;

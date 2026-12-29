@@ -125,10 +125,11 @@ function favDeck() {
 
 // Accueil « du jour » : défi du jour pas encore fait, Ogors, échanges reçus, garantie de booster la plus proche
 const parisDay = () => new Date().toLocaleDateString('fr-CA', { timeZone: 'Europe/Paris' });
-function dayPills(trades = 0) {
+function dayPills(trades = 0, quests = 0) {
   const P = [], done = S.data.daily?.done?.[parisDay()];
   if (!done) P.push('<a class="hpill" href="#/defis">🧩 Défi du jour</a>');
   if (OGR.OG.bal != null) P.push(`<a class="hpill" href="#/ogors">${OGR.ogi()}<b class="num" data-ogbal>${OGR.OG.bal < 0 ? '∞' : OGR.fmt(OGR.OG.bal)}</b></a>`);
+  if (quests) P.push(`<a class="hpill" href="#/quetes">📜 ${quests} quête${quests > 1 ? 's' : ''} à récupérer</a>`);
   if (trades) P.push(`<a class="hpill red" href="#/echanges">🔁 ${trades} échange${trades > 1 ? 's' : ''}</a>`);
   const pit = Object.entries(S.data.pity || {}).filter(([, n]) => n > 0).map(([set]) => [set, BOO.pityLeft(set)]).sort((a, b) => a[1] - b[1])[0];
   if (pit && pit[1] <= 5) P.push(`<a class="hpill" href="#/booster?set=${encodeURIComponent(pit[0])}">🎴 Garantie dans ${pit[1]}</a>`);
@@ -153,7 +154,8 @@ R.ygo = {
   mount: async () => { // solde et échanges reçus arrivent du serveur : on complète les pastilles
     try { const [O, G] = await Promise.all([import('./online.js'), OGR.refreshBal()]); const me = await OGR.whoami(); if (!me) return;
       if (O.ON.trades == null) O.ON.trades = (await O.api.trades()).filter(x => x.to_user === me.id && x.status === 'pending').length;
-      const el = document.getElementById('hday'); if (el) el.innerHTML = dayPills(O.ON.trades); } catch (e) {} },
+      const q = await O.api.quests().then(OGR.questReady, () => 0);
+      const el = document.getElementById('hday'); if (el) el.innerHTML = dayPills(O.ON.trades, q); } catch (e) {} },
   act: { newdeck: () => newDeck(), duel: () => duelChoice(), cancellive: async () => { if (await confirmBox('Annuler ce duel ? Il ne comptera ni comme victoire ni comme défaite.', 'Annuler le duel', true, 'Continuer')) { const { cancelLive } = await import('./duel.js'); await cancelLive(); toast('Duel annulé'); render(); } } }
 };
 function matchRow(m) {
@@ -669,7 +671,7 @@ function analysisSheet(v) {
 }
 
 /* ---------- 11. Collection ---------- */
-const C = { tab: 'shop', q: '', res: [], show: 'all', sort: 'name', lim: 60 }; // lim : tuiles affichées (par 60, sinon l'iPhone manque de mémoire)
+const C = { tab: 'shop', q: '', res: [], show: 'all', sort: 'name', lim: 60, kind: '', mine: false, arch: '', set: '', sets: null }; // lim : tuiles affichées (par 60, sinon l'iPhone manque de mémoire)
 // collection : une tuile par version (normale, rare, ultra…), les versions d'une même carte côte à côte
 const RRANK = { '': 0, r: 1, sr: 2, ur: 3, scr: 4, fx: 5, alt: 6 };
 const RK2 = t => t.r === 'alt' ? 6 : RRANK[BOO.FIN(t.r)];
@@ -680,11 +682,28 @@ function collGrid() {
     if (normal) T.push({ id, r: '', n: normal }); pr.forEach(([r, n]) => T.push({ id, r, n: Math.min(n, q) }));
     (S.data.arts?.[id] || []).forEach(a => T.push({ id, r: 'alt', art: a, n: 1 })); // illustrations alternatives : une tuile chacune
   }
-  const L = T.filter(t => C.show !== 'rare' || t.r);
+  const mine = C.mine && new Set(S.data.decks.filter(d => !d.archived).flatMap(d => allIds(curVer(d)).map(String)));
+  const kOk = id => { const c = S.cards.get(+id); return !C.kind || (C.kind === 'extra' ? isExtra(c) : C.kind === 'monster' ? kind(c) === 'monster' && !isExtra(c) : kind(c) === C.kind); };
+  const L = T.filter(t => (C.show !== 'rare' || t.r) && kOk(t.id) && (!mine || mine.has(String(t.id))) && (!C.arch || S.cards.get(+t.id)?.arch === C.arch) && (!C.set || C.sets?.[C.set]?.has(+t.id)));
   L.sort((a, b) => C.sort === 'rarity' ? (RK2(b) - RK2(a)) || cname(a.id).localeCompare(cname(b.id)) : cname(a.id).localeCompare(cname(b.id)) || (RK2(a) - RK2(b)));
-  if (!L.length) return '<div class="pn empty"><b>Aucune carte rare</b>Ouvre des boosters pour trouver des cartes brillantes.</div>';
+  if (!L.length) return C.kind || C.mine || C.arch || C.set ? '<div class="pn empty"><b>Aucune carte avec ces filtres</b><button class="lnk" data-act="cfclr">Retirer les filtres</button></div>' : '<div class="pn empty"><b>Aucune carte rare</b>Ouvre des boosters pour trouver des cartes brillantes.</div>';
   const more = L.length - C.lim;
   return `<div class="cgrid">${L.slice(0, C.lim).map(t => { const f = BOO.FIN(t.r); return `<button class="cg${f ? ' fin-' + f : ''}${t.art ? '' : BOO.lookCls(t.r)}" data-act="ccard" data-v="${t.id}" data-r="${esc(t.r)}" data-a="${t.art || ''}" aria-label="${esc(cname(t.id))}, ${t.r ? esc(t.r === 'alt' ? (t.art < 0 ? 'illustration étendue' : 'illustration alternative') : BOO.RFR[t.r] || t.r) + ', ' : ''}${t.n}">${t.art ? (t.art < 0 ? vcard(t.art, 'grid-vc') : `<span class="ycw grid-vc"><img class="ycard in" src="/card-img/small/${t.art}.jpg" alt="" loading="lazy"></span>`) : mcard(t.id, BOO.NAMEF(t.r))}${t.art ? '' : `<span class="q">x${t.n}</span>`}${t.art ? `<span class="cg-gem" title="${t.art < 0 ? 'Illustration étendue' : 'Illustration alternative'}"><img src="/img/ui/joyau-${t.art < 0 ? 'or' : 'violet'}.webp" alt="${t.art < 0 ? 'Illustration étendue' : 'Illustration alternative'}" width="40" height="40"></span>` : t.r ? `<span class="cg-r r-${f}">${esc(BOO.RFR[t.r] || t.r)}</span>` : ''}</button>`; }).join('')}</div>${more > 0 ? `<button class="pg md dark cmore" data-act="cmore">Afficher ${Math.min(60, more)} de plus (${more} restantes)</button>` : ''}`;
+}
+// filtre Archétype / Édition : liste de mes cartes groupées, la plus fournie d'abord (éditions : table card_sets, une fois par visite)
+async function collPick(what) {
+  if (C[what]) { C[what] = ''; C.lim = 60; return render(); }
+  const ids = Object.keys(S.data.collection).map(Number); let G = {};
+  if (what === 'arch') { for (const id of ids) { const a = S.cards.get(id)?.arch; if (a) (G[a] ||= new Set()).add(id); } }
+  else { const el0 = sheet('<div class="gt h2 center">Édition</div><p class="sb center">Recherche des éditions…</p>');
+    try { if (!C.sets) { const ON = (await import('./online.js')).api, M = {}; for (let i = 0; i < ids.length; i += 200) for (const r of await ON.where(ids.slice(i, i + 200))) (M[r.set_name] ||= new Set()).add(+r.card_id); C.sets = M; } }
+    catch (e) { el0.querySelector('.sb').textContent = 'Impossible de charger les éditions (connexion ?)'; return; }
+    closeSheet(); G = C.sets; }
+  const L = Object.entries(G).map(([k, v]) => [k, v.size]).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const el = sheet(`<div class="gt h2 center">${what === 'arch' ? 'Archétype' : 'Édition'}</div><label class="search" style="margin:8px 0"><span class="sr">Filtrer</span><input id="cpq" type="search" placeholder="Filtrer…"></label>
+    <div class="list cpick">${L.length ? L.map(([k, n]) => `<button class="pn row-p" data-pk="${esc(k)}"><span class="grow nm ell">${esc(k)}</span><b class="num sb">${n}</b><span class="chev2">›</span></button>`).join('') : '<p class="sb center">Aucune carte trouvée</p>'}</div>`);
+  el.querySelector('#cpq')?.addEventListener('input', e => { const q = e.target.value.toLowerCase(); el.querySelectorAll('[data-pk]').forEach(b => { b.hidden = q && !b.dataset.pk.toLowerCase().includes(q); }); });
+  el.addEventListener('click', e => { const b = e.target.closest('[data-pk]'); if (!b) return; C[what] = b.dataset.pk; C.lim = 60; closeSheet(); render(); });
 }
 R.collection = {
   nav: 'coll',
@@ -697,10 +716,12 @@ R.collection = {
     <div class="row" style="gap:14px;align-items:center"><div style="position:relative;width:46%;height:150px;flex:none">${(fan.length ? fan : [null, null, null]).map((id, i) => `<img src="${img(id || [46986414, 89631139, 38033121][i])}" alt="" onerror="this.src='img/hero.webp'" style="position:absolute;left:${4 + i * 20}%;top:${i === 1 ? 0 : 10}px;width:48%;aspect-ratio:59/86;object-fit:cover;border-radius:6px;transform:rotate(${(i - 1) * 9}deg);box-shadow:0 0 0 2px #b88a3a,0 10px 20px rgba(0,0,0,.7)">`).join('')}</div>
       <div class="grow cstat">${[[tot, 'cartes'], [`${collValue()} €`, 'valeur'], [`${complete}/${D.length}`, 'decks complets']].map(([n, l]) => `<div><div class="gt num">${n}</div><div class="lab">${l}</div></div>`).join('')}</div></div>
     <div class="sp"></div><label class="search"><span class="sr">Ajouter une carte</span><input id="ccs" type="search" enterkeyhint="search" placeholder="Ajouter une carte à ma collection…" value="${esc(C.q)}"></label><div id="cres"></div>`, `${sec('Mes cartes', `<span class="lab" style="order:3">${diffN}</span>`)}
-      ${diffN ? `<div class="cfilt">${[['all', 'Toutes'], ['rare', 'Rares seulement']].map(([k, l]) => `<button class="chip ${C.show === k ? 'on' : ''}" data-act="cshow" data-v="${k}">${l}</button>`).join('')}<span class="cfilt-s"></span>${[['name', 'Nom'], ['rarity', 'Rareté']].map(([k, l]) => `<button class="chip ${C.sort === k ? 'on' : ''}" data-act="csort" data-v="${k}">${l}</button>`).join('')}</div>${collGrid()}` : '<div class="pn empty"><b>Collection vide</b>Cherche une carte et indique combien tu en as.</div>'}`);
+      ${diffN ? `<div class="cfilt">${[['all', 'Toutes'], ['rare', 'Rares seulement']].map(([k, l]) => `<button class="chip ${C.show === k ? 'on' : ''}" data-act="cshow" data-v="${k}">${l}</button>`).join('')}<span class="cfilt-s"></span>${[['name', 'Nom'], ['rarity', 'Rareté']].map(([k, l]) => `<button class="chip ${C.sort === k ? 'on' : ''}" data-act="csort" data-v="${k}">${l}</button>`).join('')}</div>
+      <details class="cfd" ${C.kind || C.mine || C.arch || C.set || C.fo ? 'open' : ''}><summary class="chip">Filtres${[C.kind, C.mine, C.arch, C.set].filter(Boolean).length ? ' · ' + [C.kind, C.mine, C.arch, C.set].filter(Boolean).length : ''} ▾</summary><div class="cfilt cfilt2">${[['', 'Tout'], ['monster', 'Monstres'], ['spell', 'Magies'], ['trap', 'Pièges'], ['extra', 'Extra']].map(([k, l]) => `<button class="chip ${C.kind === k ? 'on' : ''}" data-act="ckind" data-v="${k}">${l}</button>`).join('')}<span class="cfilt-s"></span><button class="chip ${C.mine ? 'on' : ''}" data-act="cmine" aria-pressed="${C.mine}">Mes decks</button><button class="chip ${C.arch ? 'on' : ''}" data-act="cpick" data-v="arch">${C.arch ? esc(C.arch) + ' ✕' : 'Archétype ▾'}</button><button class="chip ${C.set ? 'on' : ''}" data-act="cpick" data-v="set">${C.set ? esc(C.set.length > 22 ? C.set.slice(0, 21) + '…' : C.set) + ' ✕' : 'Édition ▾'}</button></div></details>${collGrid()}` : '<div class="pn empty"><b>Collection vide</b>Cherche une carte et indique combien tu en as.</div>'}`);
   },
   mount: () => {
     ensure([...Object.keys(S.data.collection), ...S.data.decks.flatMap(d => allIds(curVer(d)))]).then(() => {});
+    document.querySelector('#app .cfd')?.addEventListener('toggle', e => { C.fo = e.target.open; });
     const inp = document.getElementById('ccs'); if (!inp) return; let t;
     const run = async () => { C.q = inp.value; const box = document.getElementById('cres'); if (C.q.trim().length < 2) { box.innerHTML = ''; return; } box.innerHTML = '<div class="pn empty">Recherche…</div>'; try { C.res = await search(C.q); } catch (e) { box.innerHTML = '<div class="pn empty">Recherche impossible pour le moment</div>'; return; } box.innerHTML = C.res.length ? `<div class="pn res-box" style="margin-top:10px"><div class="res-scroll">${C.res.slice(0, 30).map(c => `<div class="res" data-act="card" data-v="${c.id}">${vcard(c.id, 'res-vc')}<div class="grow"><div class="n ell">${esc(c.name)}</div><div class="s ell">${esc(typeLine(c))}</div></div><button class="pg sm" data-act="ccard" data-v="${c.id}">${S.data.collection[c.id] ? 'x' + S.data.collection[c.id] : '+'}</button></div>`).join('')}</div></div>` : '<div class="pn empty">Aucune carte</div>'; };
     inp.addEventListener('input', () => { clearTimeout(t); t = setTimeout(run, 380); });
@@ -708,6 +729,10 @@ R.collection = {
   act: {
     tick: (e, b) => { const id = b.dataset.v; if (S.data.wishlistDone[id]) delete S.data.wishlistDone[id]; else S.data.wishlistDone[id] = 1; save(); render(); },
     cshow: (e, b) => { C.show = b.dataset.v; C.lim = 60; render(); },
+    ckind: (e, b) => { C.kind = b.dataset.v; C.lim = 60; render(); },
+    cmine: () => { C.mine = !C.mine; C.lim = 60; render(); },
+    cfclr: () => { Object.assign(C, { kind: '', mine: false, arch: '', set: '', lim: 60 }); render(); },
+    cpick: (e, b) => collPick(b.dataset.v),
     csort: (e, b) => { C.sort = b.dataset.v; C.lim = 60; render(); },
     cmore: () => { C.lim += 60; render(); },
     ccard: (e, b) => { B.dirty = null; cardSheet(+b.dataset.v, { r: b.dataset.r || '', art: b.dataset.a }); document.getElementById('sheet').addEventListener('click', () => {}, { once: true }); },
@@ -915,7 +940,8 @@ R.cosmetiques = {
 
 R.quetes = {
   nav: 'home',
-  html: () => COS.questsHtml(hdr, avatar0(null, 52))
+  html: () => COS.questsHtml(hdr, avatar0(null, 52)),
+  mount: () => OGR.weekMount()
 };
 
 R.profile = {

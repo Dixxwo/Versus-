@@ -631,7 +631,7 @@ function analysisSheet(v) {
 }
 
 /* ---------- 11. Collection ---------- */
-const C = { tab: 'shop', q: '', res: [], show: 'all', sort: 'name' };
+const C = { tab: 'shop', q: '', res: [], show: 'all', sort: 'name', lim: 60 }; // lim : tuiles affichées (par 60, sinon l'iPhone manque de mémoire)
 // collection : une tuile par version (normale, rare, ultra…), les versions d'une même carte côte à côte
 const RRANK = { '': 0, r: 1, sr: 2, ur: 3, scr: 4, fx: 5, alt: 6 };
 const RK2 = t => t.r === 'alt' ? 6 : RRANK[BOO.FIN(t.r)];
@@ -645,7 +645,8 @@ function collGrid() {
   const L = T.filter(t => C.show !== 'rare' || t.r);
   L.sort((a, b) => C.sort === 'rarity' ? (RK2(b) - RK2(a)) || cname(a.id).localeCompare(cname(b.id)) : cname(a.id).localeCompare(cname(b.id)) || (RK2(a) - RK2(b)));
   if (!L.length) return '<div class="pn empty"><b>Aucune carte rare</b>Ouvre des boosters pour trouver des cartes brillantes.</div>';
-  return `<div class="cgrid">${L.map(t => { const f = BOO.FIN(t.r); return `<button class="cg${f ? ' fin-' + f : ''}" data-act="ccard" data-v="${t.id}" aria-label="${esc(cname(t.id))}, ${t.r ? esc(t.r === 'alt' ? 'illustration alternative' : BOO.RFR[t.r] || t.r) + ', ' : ''}${t.n}">${t.art ? `<span class="ycw grid-vc"><img class="ycard in" src="/card-img/small/${t.art}.jpg" alt="" loading="lazy"></span>` : mcard(t.id)}${t.art ? '' : `<span class="q">x${t.n}</span>`}${t.r ? `<span class="cg-r r-${t.art ? 'alt' : f}">${esc(t.art ? 'Illustration alt.' : BOO.RFR[t.r] || t.r)}</span>` : ''}</button>`; }).join('')}</div>`;
+  const more = L.length - C.lim;
+  return `<div class="cgrid">${L.slice(0, C.lim).map(t => { const f = BOO.FIN(t.r); return `<button class="cg${f ? ' fin-' + f : ''}" data-act="ccard" data-v="${t.id}" aria-label="${esc(cname(t.id))}, ${t.r ? esc(t.r === 'alt' ? 'illustration alternative' : BOO.RFR[t.r] || t.r) + ', ' : ''}${t.n}">${t.art ? `<span class="ycw grid-vc"><img class="ycard in" src="/card-img/small/${t.art}.jpg" alt="" loading="lazy"></span>` : mcard(t.id)}${t.art ? '' : `<span class="q">x${t.n}</span>`}${t.r ? `<span class="cg-r r-${t.art ? 'alt' : f}">${esc(t.art ? 'Illustration alt.' : BOO.RFR[t.r] || t.r)}</span>` : ''}</button>`; }).join('')}</div>${more > 0 ? `<button class="pg md dark cmore" data-act="cmore">Afficher ${Math.min(60, more)} de plus (${more} restantes)</button>` : ''}`;
 }
 R.collection = {
   nav: 'coll',
@@ -667,8 +668,9 @@ R.collection = {
   },
   act: {
     tick: (e, b) => { const id = b.dataset.v; if (S.data.wishlistDone[id]) delete S.data.wishlistDone[id]; else S.data.wishlistDone[id] = 1; save(); render(); },
-    cshow: (e, b) => { C.show = b.dataset.v; render(); },
-    csort: (e, b) => { C.sort = b.dataset.v; render(); },
+    cshow: (e, b) => { C.show = b.dataset.v; C.lim = 60; render(); },
+    csort: (e, b) => { C.sort = b.dataset.v; C.lim = 60; render(); },
+    cmore: () => { C.lim += 60; render(); },
     ccard: (e, b) => { B.dirty = null; cardSheet(+b.dataset.v); document.getElementById('sheet').addEventListener('click', () => {}, { once: true }); },
     export: () => {
       const D = S.data.decks.filter(d => !d.archived); const need = {}; D.forEach(d => { for (const [id, q] of Object.entries(needs(curVer(d)))) need[id] = Math.max(need[id] || 0, q); });

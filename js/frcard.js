@@ -8,7 +8,7 @@ const busy = new Map();   // "id|taille" -> Promise
 const made = new Map();   // "id|taille" -> texte utilisé pour fabriquer l'image
 // taille 's' (petites tuiles : collection, recherche, main) ou 'b' (fiche en grand) : sur iPhone, des centaines de cartes
 // en grand faisaient tomber la mémoire et recharger l'appli en boucle sur Collection
-const W_OF = { s: 360, b: 860 };
+const W_OF = { s: 260, b: 860 };
 // Le français d'une carte est arrivé après coup : on refait son image et on remplace celles déjà affichées
 addEventListener('cards-loaded', () => {
   for (const [key, d] of made) { const id = +key.split('|')[0]; const c = S.cards.get(id); if (c && c.desc !== d) { done.delete(key); made.delete(key);

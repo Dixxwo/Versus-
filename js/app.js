@@ -125,6 +125,6 @@ document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preven
 if ('serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
 // journal des plantages : envoie ce que index.html a gardé (quelques secondes après le lancement, puis à chaque nouvelle erreur)
 let flushing = false;
-window.__vxFlush = () => { if (flushing) return; flushing = true; setTimeout(async () => { try { const q = JSON.parse(localStorage.getItem('vxErr') || '[]'); if (q.length) { const o = await import('./online.js'); await o.api.logErrors(q); localStorage.removeItem('vxErr'); } } catch (e) {} flushing = false; }, 4000); };
+window.__vxFlush = () => { if (flushing) return; flushing = true; setTimeout(async () => { try { const q = JSON.parse(localStorage.getItem('vxErr') || '[]'); if (q.length) { const v = document.querySelector('script[src*="app.js?v="]')?.getAttribute('src').split('v=')[1]; q.forEach(r => { if (!r.version || r.version === '?') r.version = v || '?'; }); const o = await import('./online.js'); await o.api.logErrors(q); localStorage.removeItem('vxErr'); } } catch (e) {} flushing = false; }, 4000); };
 window.__vxFlush();
 

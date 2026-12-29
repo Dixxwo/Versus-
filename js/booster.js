@@ -152,7 +152,10 @@ export async function findVersions(id, box) {
 // ---- Albums par édition : progression (cartes différentes possédées / cartes de l'édition) et récompense à 100 % ----
 const owned = () => Object.keys(S.data.collection || {}).filter(id => S.data.collection[id] > 0).map(Number);
 const AL = { lim: 60 };
-export function albumsHtml(hdr) { return hdr('Albums', 'PAR ÉDITION', 'back') + '<div class="alb"><p class="sb" id="alinfo">Calcul de ta progression…</p><div id="all" class="alb-g"></div></div>'; }
+// anneau de progression doré, ou sceau d'or quand l'édition est complète
+const ring = (p, ok) => ok ? '<img class="alb-seal" src="/img/ui/sceau.webp" alt="Complet" width="64" height="64">' : `<span class="alb-ring" style="--p:${p}" role="img" aria-label="${p} %"><b>${p}<small>%</small></b></span>`;
+const ghosts = n => Array.from({ length: n }, () => '<span class="pn alb-c ghost" aria-hidden="true"><span class="alb-fan"><i></i><i></i><i></i></span><span class="grow"><i class="gl"></i><i class="gl s"></i></span><span class="alb-ring"></span></span>').join('');
+export function albumsHtml(hdr) { return hdr('Albums', 'PAR ÉDITION', 'back') + `<div class="alb"><p class="sb" id="alinfo">Calcul de ta progression…</p><div id="all" class="alb-g" aria-busy="true">${ghosts(6)}</div></div>`; }
 export async function albumsMount() {
   const box = document.getElementById('all'), info = document.getElementById('alinfo'); if (!box) return;
   const ids = owned(); if (!ids.length) { info.textContent = 'Ta collection est vide : ouvre des boosters pour commencer tes albums.'; return; }
@@ -162,11 +165,13 @@ export async function albumsMount() {
   L.sort((x, y) => y.owned - x.owned || y.owned / y.total - x.owned / x.total); // le plus de cartes possédées d'abord
   const full = L.filter(a => a.owned >= a.total).length;
   info.textContent = `${L.length} édition${L.length > 1 ? 's' : ''} commencée${L.length > 1 ? 's' : ''}${full ? ` · ${full} complète${full > 1 ? 's' : ''}` : ''} · une édition terminée rapporte jusqu’à ${fmt(5000)} Ogors`;
-  box.innerHTML = L.map(a => { const p = Math.floor(a.owned / a.total * 100), m = meta[a.set_name] || {}, ok = a.owned >= a.total;
-    return `<a class="pn alb-c ${ok ? 'full' : ''}" href="#/album/${encodeURIComponent(a.set_name)}"><img src="/card-img/small/${m.cover}.jpg" alt="" loading="lazy"><span class="grow" style="min-width:0"><span class="nm ell" style="display:block">${esc(a.set_name)}</span>
-      <span class="sb">${(m.released || '').slice(0, 4)} · ${a.owned} / ${a.total}</span><span class="qbar"><i style="width:${p}%"></i></span></span><b class="alb-p">${ok ? (done[a.set_name] ? '✓' : '🏆') : p + ' %'}</b></a>`; }).join('');
+  box.removeAttribute('aria-busy');
+  box.innerHTML = L.map((a, i) => { const p = Math.floor(a.owned / a.total * 100), m = meta[a.set_name] || {}, ok = a.owned >= a.total;
+    const fan = [...new Set(a.picks || [])].slice(0, 3); while (fan.length < 3 && m.cover && !fan.includes(m.cover)) fan.push(m.cover); // 3 de mes cartes de l'édition
+    return `<a class="pn alb-c ${ok ? 'full' : ''}" href="#/album/${encodeURIComponent(a.set_name)}" style="--i:${Math.min(i, 12)}"><span class="alb-fan">${fan.map(id => `<img src="/card-img/small/${id}.jpg" alt="" loading="lazy">`).join('')}</span>
+      <span class="grow" style="min-width:0"><span class="nm alb-n">${esc(a.set_name)}</span><span class="sb">${m.released ? m.released.slice(0, 4) + ' · ' : ''}<b class="num">${a.owned}</b> / ${a.total} cartes${ok && done[a.set_name] ? ' · récompense reçue' : ''}</span></span>${ring(p, ok)}</a>`; }).join('');
 }
-export function albumHtml(hdr, set) { return hdr(set, 'ALBUM', 'back') + `<div class="alb"><div class="pn row-p alb-h" id="alh"><p class="sb">Chargement…</p></div><div id="alc" class="cgrid alb-cards"></div></div>`; }
+export function albumHtml(hdr, set) { return hdr(set, 'ALBUM', 'back') + `<div class="alb"><div class="pn row-p alb-h" id="alh"><span class="alb-ring"></span><span class="grow"><i class="gl"></i><i class="gl s"></i></span></div><div id="alc" class="cgrid alb-cards" aria-busy="true">${'<span class="cg slot ghost"></span>'.repeat(12)}</div></div>`; }
 export async function albumMount(set) {
   const head = document.getElementById('alh'), grid = document.getElementById('alc'); if (!head) return;
   let rows = []; try { rows = await (await api()).cards(set); } catch (e) { head.innerHTML = '<p class="sb">Impossible de charger l’édition (connexion ?)</p>'; return; }
@@ -175,8 +180,10 @@ export async function albumMount(set) {
   await ensure(ids.slice(0, 400)).catch(() => {});
   const best = id => { const rs = rows.filter(r => +r.card_id === id).map(r => r.rarity); return rs.sort((a, b) => RK(b) - RK(a))[0] || ''; };
   ids.sort((a, b) => (have.has(b) - have.has(a)) || cname(a).localeCompare(cname(b)));
-  const draw = () => { head.innerHTML = `<div class="grow"><div class="nm">${n} / ${ids.length} cartes · ${Math.floor(n / Math.max(1, ids.length) * 100)} %</div><span class="qbar"><i style="width:${n / Math.max(1, ids.length) * 100}%"></i></span></div>${ok ? (S.data.albums?.[set] ? '<span class="sb">✓ Récompense reçue</span>' : '<button class="pg sm" id="alclaim">🏆 Récupérer</button>') : `<a class="pg sm dark" href="#/booster?set=${encodeURIComponent(set)}">Booster</a>`}`;
-    grid.innerHTML = ids.slice(0, AL.lim).map(id => `<span class="cg ${have.has(id) ? '' : 'miss'}" title="${esc(cname(id))}"><span class="ycw grid-vc"><img class="ycard in" src="/card-img/small/${id}.jpg" alt="${esc(cname(id))}" loading="lazy"></span>${have.has(id) ? '' : `<span class="cg-r">${esc(rfr(best(id)))}</span>`}</span>`).join('') + (ids.length > AL.lim ? `<button class="pg md dark cmore" id="almore">Afficher ${Math.min(60, ids.length - AL.lim)} de plus</button>` : '');
+  const draw = () => { const p = Math.floor(n / Math.max(1, ids.length) * 100); grid.removeAttribute('aria-busy');
+    head.innerHTML = `${ring(p, ok)}<div class="grow"><div class="nm"><b class="num">${n}</b> / ${ids.length} cartes</div><span class="sb">${ok ? 'Édition complète' : `Encore ${ids.length - n} à trouver`}</span></div>${ok ? (S.data.albums?.[set] ? '<span class="sb">✓ Récompense reçue</span>' : '<button class="pg sm" id="alclaim">🏆 Récupérer</button>') : `<a class="pg sm dark" href="#/booster?set=${encodeURIComponent(set)}">Booster</a>`}`;
+    grid.innerHTML = ids.slice(0, AL.lim).map(id => have.has(id) ? `<span class="cg" title="${esc(cname(id))}"><span class="ycw grid-vc"><img class="ycard in" src="/card-img/small/${id}.jpg" alt="${esc(cname(id))}" loading="lazy"></span></span>`
+      : `<span class="cg slot" title="${esc(cname(id))} : à trouver"><img class="slot-a" src="/card-img/small/${id}.jpg" alt="" loading="lazy"><span class="slot-t"><b>${esc(cname(id))}</b><i>${esc(rfr(best(id)))}</i></span></span>`).join('') + (ids.length > AL.lim ? `<button class="pg md dark cmore" id="almore">Afficher ${Math.min(60, ids.length - AL.lim)} de plus</button>` : '');
     const more = document.getElementById('almore'); if (more) more.onclick = () => { AL.lim += 60; draw(); };
     const c = document.getElementById('alclaim'); if (c) c.onclick = async () => { c.disabled = true;
       try { if (!(await whoami())) throw new Error('Connecte-toi à ton compte en ligne pour recevoir tes Ogors'); const r = await (await import('./online.js')).api.ogorsAlbum(set, [...have]); setBal(r.balance);

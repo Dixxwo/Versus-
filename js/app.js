@@ -22,6 +22,13 @@ function parse() {
   const [path, q] = h.split('?'); const [name, arg] = path.split('/');
   return { name: name || 'splash', arg: arg ? decodeURIComponent(arg) : q, q };
 }
+// passage d'une page à l'autre : voile de fumée dorée très court (rien si les animations sont réduites)
+function veil() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  let v = document.getElementById('veil'); if (!v) { v = document.createElement('div'); v.id = 'veil'; v.setAttribute('aria-hidden', 'true'); document.body.appendChild(v); }
+  v.getAnimations().forEach(a => a.cancel());
+  v.animate([{ opacity: 0, transform: 'scale(1.06)' }, { opacity: .5, transform: 'scale(1.03)', offset: .3 }, { opacity: 0, transform: 'scale(1)' }], { duration: 460, easing: 'cubic-bezier(.2,.8,.2,1)' });
+}
 function render(keepScroll) {
   const { name, arg } = parse();
   const r = R[name] || R.splash;
@@ -42,7 +49,7 @@ function render(keepScroll) {
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) app.querySelectorAll('.seg[data-seg] > .hl').forEach(h => { const x0 = segX[h.parentElement.dataset.seg]; if (x0 == null) return; const dx = x0 - h.getBoundingClientRect().left; if (Math.abs(dx) > 1) h.animate([{ transform: `translateX(${dx}px)` }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' }); });
   }
   document.getElementById('frame').hidden = !!r.full && name !== 'result';
-  if (changed) { window.scrollTo(0, 0); const ORD = ['ygo', 'decks', 'deck', 'palmares', 'social', 'collection', 'stats']; const i1 = ORD.indexOf(prevName), i2 = ORD.indexOf(name); const dir = i1 >= 0 && i2 >= 0 && i1 !== i2 ? (i2 > i1 ? 'pg-r' : 'pg-l') : 'pg-in'; const el = app.firstElementChild; if (el && !r.full) { el.classList.add(dir); el.addEventListener('animationend', () => el.classList.remove(dir), { once: true }); } else el?.classList.add('enter'); } else window.scrollTo(0, y);
+  if (changed) { window.scrollTo(0, 0); const ORD = ['ygo', 'decks', 'deck', 'palmares', 'social', 'collection', 'stats']; const i1 = ORD.indexOf(prevName), i2 = ORD.indexOf(name); const dir = i1 >= 0 && i2 >= 0 && i1 !== i2 ? (i2 > i1 ? 'pg-r' : 'pg-l') : 'pg-in'; const el = app.firstElementChild; if (el && !r.full) { el.classList.add(dir); if (prevName) veil(); el.addEventListener('animationend', () => el.classList.remove(dir), { once: true }); } else el?.classList.add('enter'); } else window.scrollTo(0, y);
   if (!changed) { for (const [id, t] of Object.entries(keep)) { const el = document.getElementById(id); if (el) el.scrollTop = t; } if (window.scrollY !== y) window.scrollTo(0, y); const m = app.querySelector('main.scr'); if (m && mainY) m.scrollTop = mainY; }
   prevName = name;
   r.mount && r.mount(arg);

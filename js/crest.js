@@ -20,24 +20,18 @@ export const SHAPES = [
 export const COLORS = ['#c62f3b', '#e0782a', '#e5b84a', '#3aa564', '#1f9aa8', '#2f6fd6', '#7046c9', '#c23f9b', '#5b6470', '#20232a'];
 export const DEF = { s: 'dragon', f: 'ecu', c: '#c62f3b', t: '' };
 
-const shade = (hex, k) => { const n = parseInt(hex.slice(1), 16); const f = v => Math.max(0, Math.min(255, Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k))); return '#' + [f(n >> 16), f(n >> 8 & 255), f(n & 255)].map(v => v.toString(16).padStart(2, '0')).join(''); };
-let uid = 0;
+export const shade = (hex, k) => { const n = parseInt(hex.slice(1), 16); const f = v => Math.max(0, Math.min(255, Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k))); return '#' + [f(n >> 16), f(n >> 8 & 255), f(n & 255)].map(v => v.toString(16).padStart(2, '0')).join(''); };
 export const lum = hex => { const n = parseInt(hex.slice(1), 16); return (.299 * (n >> 16) + .587 * (n >> 8 & 255) + .114 * (n & 255)) / 255; };
 // Blason complet (forme + couleur + emblème + liseré or)
 const clean = c => { c = { ...DEF, ...(c && typeof c === 'object' ? c : {}) }; if (!/^#[0-9a-f]{6}$/i.test(c.c)) c.c = DEF.c; if (!SYMBOLS.some(s => s[0] === c.s)) c.s = DEF.s; if (!SHAPES.some(s => s[0] === c.f)) c.f = DEF.f; return c; };
+// Blason complet, en couches rendues avec Blender (img/crest) : plaque d'or ciselée, champ émaillé teinté à la couleur
+// de l'équipe (masque + ombrage en « overlay »), emblème en or massif (onyx sur les champs clairs)
+const EY = { ecu: 25, rond: 28.5, losange: 32, etendard: 22 }; // haut de l'emblème, en % de la hauteur
 export function crest(c = DEF, size = 64) {
-  c = clean(c); const id = 'cr' + (++uid);
-  const sh = SHAPES.find(s => s[0] === c.f) || SHAPES[0]; const sy = SYMBOLS.find(s => s[0] === c.s) || SYMBOLS[0];
-  const shape = sh[3] === 'circle' ? '<circle cx="50" cy="58" r="48"' : `<path d="${sh[2]}" transform="translate(0 2)"`;
-  const inner = sh[3] === 'circle' ? '<circle cx="50" cy="58" r="41"' : `<path d="${sh[2]}" transform="translate(0 2)"`;
-  return `<svg class="crest" viewBox="-4 -2 108 122" width="${size}" height="${Math.round(size * 122 / 108)}" aria-hidden="true" style="--ce:${lum(c.c) > .55 ? shade(c.c, .5) : shade(c.c, -.45)}">
-<defs><linearGradient id="${id}g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${shade(c.c, .22)}"/><stop offset=".55" stop-color="${c.c}"/><stop offset="1" stop-color="${shade(c.c, -.5)}"/></linearGradient>
-<linearGradient id="${id}o" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff1c4"/><stop offset=".45" stop-color="#d9a64a"/><stop offset="1" stop-color="#7a5218"/></linearGradient>
-<radialGradient id="${id}l" cx=".35" cy=".2" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>
-${shape} fill="url(#${id}o)" stroke="#2a1a08" stroke-width="1.5"/>
-<g ${sh[3] === 'circle' ? '' : 'transform="translate(7.5 9.5) scale(.85)"'}>${inner} fill="url(#${id}g)"/>${inner} fill="url(#${id}l)"/></g>
-<g transform="translate(19 ${c.f === 'etendard' ? 22 : c.f === 'losange' ? 28 : 26}) scale(${c.f === 'losange' ? .97 : 1})" fill="${lum(c.c) > .55 ? '#2a1a08' : '#fbe7b0'}" color="${lum(c.c) > .55 ? '#2a1a08' : '#fbe7b0'}" style="filter:drop-shadow(0 1.5px 0 rgba(0,0,0,.55))">${sy[2]}</g>
-${c.t && false ? `<text x="50" y="${c.f === 'etendard' ? 96 : 102}" text-anchor="middle" font-family="Cinzel,serif" font-weight="700" font-size="13" fill="#2a1a08" letter-spacing="1">${String(c.t).replace(/[<&]/g, '')}</text>` : ''}</svg>`;
+  c = clean(c); const f = c.f, light = lum(c.c) > .55;
+  return `<span class="crest crest3" style="--cc:${c.c};width:${size}px" aria-hidden="true"><img class="cr-p" src="/img/crest/plaque-${f}.webp" alt="" draggable="false">`
+    + `<i class="cr-c" style="-webkit-mask-image:url(/img/crest/champ-${f}.webp);mask-image:url(/img/crest/champ-${f}.webp)"></i><img class="cr-s" src="/img/crest/champ-${f}.webp" alt="" draggable="false">`
+    + `<img class="cr-e${light ? ' onyx' : ''}" src="/img/crest/embleme-${c.s}${light ? '-onyx' : ''}.webp" alt="" draggable="false" style="top:${EY[f]}%${f === 'losange' ? ';width:42%;left:29%' : ''}"></span>`;
 }
 // Bannière large : couleur, motifs, blason, nom
 export function banner(c, name, tag) {

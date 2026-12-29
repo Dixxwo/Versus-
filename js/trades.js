@@ -31,7 +31,7 @@ export async function syncTrades() {
 }
 
 // proposer : 1) une carte de ma collection, 2) la carte voulue, 3) confirmation
-export function proposeSheet(friend, preset) {
+export function proposeSheet(friend, preset, wantPreset) {
   const mine = Object.entries(S.data.collection || {}).filter(([, n]) => n > 0).flatMap(([id, n]) => {
     const P = S.data.prints?.[id] || {}, shiny = Object.values(P).reduce((a, k) => a + k, 0);
     return [...(n > shiny ? [[+id, '']] : []), ...Object.keys(P).filter(r => P[r] > 0).map(r => [+id, r])]; });
@@ -42,18 +42,19 @@ export function proposeSheet(friend, preset) {
     const show = () => { const s = q.value.trim().toLowerCase(); const M = mine.filter(([id]) => !s || cname(id).toLowerCase().includes(s)).sort((a, b) => cname(a[0]).localeCompare(cname(b[0]))).slice(0, 60);
       list.innerHTML = M.length ? M.map(([id, r]) => `<button class="pn row-p tr-o" data-g="${id}" data-r="${esc(r)}">${pic(id)}<span class="grow nm">${esc(cname(id))}<span class="sb">${r ? esc(RFR[r] || r) : 'Normale'}</span></span></button>`).join('') : '<p class="sb">Ta collection est vide : ouvre des boosters ou ajoute tes cartes.</p>'; };
     q.oninput = show; ensure(mine.map(x => x[0])).catch(() => {}).finally(show);
-    list.onclick = e => { const b = e.target.closest('[data-g]'); if (!b) return; give = [+b.dataset.g, b.dataset.r]; step2(); }; };
+    list.onclick = e => { const b = e.target.closest('[data-g]'); if (!b) return; give = [+b.dataset.g, b.dataset.r]; wantPreset ? send(wantPreset) : step2(); }; };
   const step2 = () => { const el = sheet(`<div class="gt h2 center">Proposer un échange</div><p class="sb center" style="margin:2px 0 10px">tu donnes ${esc(cname(give[0]))}${vlab(give[1])} · 2. la carte que tu veux</p>
     <label class="search"><span class="sr">Chercher</span><input id="trw" type="search" placeholder="Nom de la carte voulue (FR ou EN)…" autocomplete="off" enterkeyhint="search"></label><div id="trr" class="list tr-l"></div>`);
     const inp = el.querySelector('#trw'), res = el.querySelector('#trr'); let tm = 0;
     inp.oninput = () => { clearTimeout(tm); tm = setTimeout(async () => { const s = inp.value.trim(); if (s.length < 2) { res.innerHTML = ''; return; } res.innerHTML = '<p class="sb">Recherche…</p>';
       try { const L = (await search(s)).slice(0, 30); res.innerHTML = L.map(c => `<button class="pn row-p tr-o" data-w="${c.id}">${pic(c.id)}<span class="grow nm">${esc(c.name)}<span class="sb">${have(c.id) ? `tu en as ${have(c.id)}` : 'tu ne l’as pas'}</span></span></button>`).join('') || '<p class="sb">Aucune carte</p>'; } catch (e) { res.innerHTML = '<p class="sb">Recherche impossible (connexion ?)</p>'; } }, 300); };
-    res.onclick = async e => { const b = e.target.closest('[data-w]'); if (!b) return; const want = +b.dataset.w;
+    res.onclick = e => { const b = e.target.closest('[data-w]'); if (b) send(+b.dataset.w); }; };
+  const send = async want => {
       if (have(want) >= MAXC) return toast(`Tu as déjà ${MAXC} exemplaires de cette carte`);
       if (!await confirmBox(`Proposer ${cname(give[0])}${give[1] ? ' (' + (RFR[give[1]] || give[1]) + ')' : ''} contre ${cname(want)} à ${friend.pseudo} ? Ta carte est mise de côté jusqu’à sa réponse.`, 'Proposer', false, 'Annuler')) return;
       removeCopy(give[0], give[1]); save(); // mise de côté
       try { await api.tradePropose(friend.id, give[0], give[1], want); toast('🔄 Échange proposé à ' + friend.pseudo); render(); }
-      catch (er) { addCopy(give[0], give[1]); save(); toast(er.message); } }; };
+      catch (er) { addCopy(give[0], give[1]); save(); toast(er.message); } };
   if (preset) { give = preset; step2(); } else step1();
 }
 
@@ -98,7 +99,8 @@ setTimeout(() => syncTrades().catch(() => {}), 2500);
 
 // ---- Liste de souhaits : je note les cartes que je cherche ; mes amis les voient et peuvent me proposer un échange ----
 export async function isWished(id) { try { const me = await whoami(); if (!me) return false; return (await api.wishes()).some(w => w.user_id === me.id && w.card_id === +id); } catch (e) { return false; } }
-export async function toggleWish(id, on) { const me = await whoami(); if (!me) throw new Error('Connecte-toi à ton compte en ligne pour ta liste de souhaits'); if (on) await api.wishAdd(+id); else await api.wishDel(+id); }
+export async function wishOf(id) { try { const me = await whoami(); if (!me) return null; return (await api.wishes()).find(w => w.user_id === me.id && w.card_id === +id) || null; } catch (e) { return null; } }
+export async function toggleWish(id, on, r = '') { const me = await whoami(); if (!me) throw new Error('Connecte-toi à ton compte en ligne pour ta liste de souhaits'); if (on) await api.wishAdd(+id, r); else await api.wishDel(+id); }
 R.souhaits = {
   nav: 'coll',
   html: () => hdr('Souhaits', 'CARTES RECHERCHÉES', 'back') + '<div id="wsx"><div class="onl-load"><span class="spin" aria-hidden="true"></span>Connexion…</div></div>',
@@ -106,15 +108,20 @@ R.souhaits = {
     const el = document.getElementById('wsx'); if (!el) return;
     try {
       const me = await whoami(); if (!me) { el.innerHTML = '<div class="pn empty">Connecte-toi à ton compte en ligne pour ta liste de souhaits. <a href="#/compte">Mon compte ›</a></div>'; return; }
-      const [W, fr] = await Promise.all([api.wishes(), api.friends(me.id)]); await ensure(W.map(w => w.card_id)).catch(() => {}); if (!document.body.contains(el)) return;
+      const [W, fr, H] = await Promise.all([api.wishes(), api.friends(me.id), api.myHits().catch(() => [])]); await ensure([...W.map(w => w.card_id), ...H.map(h => h.card_id)]).catch(() => {}); if (!document.body.contains(el)) return;
+      const { wishLabel } = await import('./booster.js');
       const friends = fr.filter(f => f.status === 'accepted').map(f => f.who), who = id => friends.find(f => f.id === id);
       const mine = W.filter(w => w.user_id === me.id), theirs = W.filter(w => w.user_id !== me.id && who(w.user_id)), canGive = theirs.filter(w => have(w.card_id)), other = theirs.filter(w => !have(w.card_id));
-      const row = (w, right) => `<div class="pn row-p tr-o">${pic(w.card_id)}<span class="grow nm">${esc(cname(w.card_id))}<span class="sb">${w.user_id === me.id ? 'n’importe quelle version' : 'cherchée par ' + esc(who(w.user_id).pseudo)}${have(w.card_id) ? ` · tu en as ${have(w.card_id)}` : ''}</span></span>${right}</div>`;
-      el.innerHTML = cols('mid', `${sec('Mes souhaits', mine.length ? `<span class="lab" style="order:3">${mine.length}</span>` : '')}${mine.length ? mine.map(w => row(w, `<button class="lnk danger" data-del="${w.card_id}" aria-label="Retirer">✕</button>`)).join('') : '<p class="sb">Ouvre la fiche d’une carte et touche « ⭐ Je la cherche ». Tes amis la verront ici.</p>'}`,
+      const hits = H.filter(h => who(h.finder));
+      const row = (w, right) => `<div class="pn row-p tr-o">${pic(w.card_id)}<span class="grow nm">${esc(cname(w.card_id))}<span class="sb">${w.user_id === me.id ? esc(wishLabel(w.rarity)) : 'cherchée par ' + esc(who(w.user_id).pseudo) + (w.rarity ? ' · ' + esc(wishLabel(w.rarity)) : '')}${have(w.card_id) ? ` · tu en as ${have(w.card_id)}` : ''}</span></span>${right}</div>`;
+      const hitRow = h => `<div class="pn row-p tr-o wsh-hit">${pic(h.card_id)}<span class="grow nm">${esc(cname(h.card_id))}<span class="sb">✨ ${esc(who(h.finder).pseudo)} l’a obtenue${h.rarity ? ' en ' + esc(RFR[h.rarity] || h.rarity) : ''}</span></span><button class="pg sm" data-ask="${h.card_id}" data-from="${h.finder}">Lui proposer un échange</button><button class="lnk" data-hd="${h.id}" aria-label="Masquer">✕</button></div>`;
+      el.innerHTML = cols('mid', `${hits.length ? sec('Trouvées par tes amis', `<span class="lab" style="order:3">${hits.length}</span>`) + hits.map(hitRow).join('') : ''}${sec('Mes souhaits', mine.length ? `<span class="lab" style="order:3">${mine.length}</span>` : '')}${mine.length ? mine.map(w => row(w, `<button class="lnk danger" data-del="${w.card_id}" aria-label="Retirer">✕</button>`)).join('') : '<p class="sb">Ouvre la fiche d’une carte et touche « ⭐ Je la cherche ». Tes amis la verront ici.</p>'}`,
         `${sec('Tes amis cherchent, tu l’as', canGive.length ? `<span class="lab" style="order:3">${canGive.length}</span>` : '')}${canGive.length ? canGive.map(w => row(w, `<button class="pg sm" data-give="${w.card_id}" data-to="${w.user_id}">Proposer</button>`)).join('') : '<p class="sb">Aucune carte cherchée par tes amis dans ta collection.</p>'}
         ${other.length ? sec('Tes amis cherchent aussi') + other.slice(0, 30).map(w => row(w, '')).join('') : ''}`);
       el.onclick = async e => { const b = e.target.closest('button'); if (!b) return;
         try { if (b.dataset.del) { b.disabled = true; await api.wishDel(+b.dataset.del); toast('Retirée de tes souhaits'); render(); }
+          if (b.dataset.hd) { b.disabled = true; await api.hitDel(+b.dataset.hd); render(); }
+          if (b.dataset.ask) proposeSheet(who(b.dataset.from), null, +b.dataset.ask); // je donne une de mes cartes contre la sienne
           if (b.dataset.give) { const id = +b.dataset.give; proposeSheet(who(b.dataset.to), [id, lowest(id)]); } } catch (er) { toast(er.message); b.disabled = false; } };
     } catch (e) { el.innerHTML = '<div class="pn empty">Impossible de charger les souhaits (connexion ?)</div>'; }
   }

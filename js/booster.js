@@ -70,6 +70,7 @@ export function pageHtml(hdr) {
 }
 const norm = s => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 export async function pageMount() {
+  loadWC();
   const inp = document.getElementById('bset'), info = document.getElementById('binfo'), stage = document.getElementById('bstage'), box = document.getElementById('blist'); if (!inp) return;
   let list = []; try { list = await setsList(); } catch (e) { info.textContent = 'Impossible de charger les éditions (connexion ?)'; return; }
   // toutes les éditions, de la plus ancienne à la plus récente, rangées par année
@@ -92,7 +93,7 @@ export async function pageMount() {
     // paiement d'abord : un seul numéro d'achat pour ce booster, réutilisé si on réessaie (jamais deux déductions)
     const nonce = crypto.randomUUID(), hint = el.querySelector('.bp-hint');
     const go = async () => { if (el.dataset.busy) return; el.dataset.busy = 1; el.onclick = null; hint.textContent = 'Paiement…';
-      try { if (!(await whoami())) throw new Error('Connecte-toi à ton compte en ligne pour utiliser tes Ogors'); await buy(nonce, s.set_name); await withAlts(); addToCollection(pack, s.set_name); const P = (S.data.pity ||= {}); P[s.set_name] = pack.forced || pack.some(c => isTop(c.r)) ? 0 : (P[s.set_name] || 0) + 1; save(); const nd = pack.filter(c => c.over).length; if (nd) pack.dupes = dupes(nonce, nd).catch(() => null); } // payé : les cartes sont à toi tout de suite
+      try { if (!(await whoami())) throw new Error('Connecte-toi à ton compte en ligne pour utiliser tes Ogors'); await buy(nonce, s.set_name); await withAlts(); tagPack(pack); addToCollection(pack, s.set_name); reportHits(nonce, pack); const P = (S.data.pity ||= {}); P[s.set_name] = pack.forced || pack.some(c => isTop(c.r)) ? 0 : (P[s.set_name] || 0) + 1; save(); const nd = pack.filter(c => c.over).length; if (nd) pack.dupes = dupes(nonce, nd).catch(() => null); } // payé : les cartes sont à toi tout de suite
       catch (e) { toast(e.message); hint.innerHTML = `Ouvrir pour ${fmt(PRICE)} ${ogi()}`; delete el.dataset.busy; el.onclick = go; return; }
       el.classList.add('torn'); setTimeout(() => reveal(stage, pack, s.set_name), matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 650); };
     el.onclick = go; el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') go(); };
@@ -101,22 +102,49 @@ export async function pageMount() {
   document.getElementById('brnd').onclick = () => open(pick(list).set_name);
   stage.addEventListener('click', e => { if (e.target.id === 'bagain') { const n = stage.dataset.set; if (n) open(n); } });
 }
+// ---- Repères dans les boosters : cartes de mes decks (nouvelle rareté), de mes souhaits, et cherchées par mes amis ----
+const WC = { mine: [], fr: [], at: 0 };
+export const wishOk = (w, r) => { w = w || ''; if (!w) return true; if (w[0] === '>') return RK(r) >= ({ sr: 2, ur: 3, scr: 4, fx: 5 }[w.slice(1)] || 9); return w === r; };
+export const wishLabel = w => !w ? 'n’importe quelle version' : w[0] === '>' ? ({ sr: 'Super Rare ou plus', ur: 'Ultra Rare ou plus', scr: 'Secret Rare ou plus', fx: 'très rare (Ultimate, Starlight…)' }[w.slice(1)] || w) : rfr(w);
+async function loadWC() {
+  if (Date.now() - WC.at < 60000) return; WC.at = Date.now();
+  try { const me = await whoami(); if (!me) return; const A = (await import('./online.js')).api; const [W, F] = await Promise.all([A.wishes(), A.friends(me.id)]);
+    const ps = Object.fromEntries(F.filter(f => f.status === 'accepted').map(f => [f.who.id, f.who]));
+    WC.mine = W.filter(w => w.user_id === me.id); WC.fr = W.filter(w => ps[w.user_id]).map(w => ({ ...w, who: ps[w.user_id] })); } catch (e) { WC.at = 0; }
+}
+function tagPack(pack) { // avant d'ajouter les cartes : on compare à ce que j'avais
+  const D = (S.data.decks || []).filter(d => !d.archived && d.vers?.length);
+  for (const c of pack) {
+    const v = D.filter(d => { const z = d.vers[d.vers.length - 1]; return z.main?.[c.id] || z.extra?.[c.id] || z.side?.[c.id]; });
+    const had = (S.data.collection?.[c.id] || 0) > 0, up = RK(c.r) > bestRank(c.id) && RK(c.r) > 0;
+    c.tags = { deck: v.length && (!had || up) ? { name: v[0].name, more: v.length - 1, nouv: !had } : null,
+      wish: WC.mine.some(w => w.card_id === c.id && wishOk(w.rarity, c.r)), fr: WC.fr.filter(w => w.card_id === c.id && wishOk(w.rarity, c.r)).map(w => w.who) };
+  }
+}
+function reportHits(nonce, pack) { const L = pack.filter(c => c.tags?.fr.length).map(c => ({ c: c.id, r: c.r || '' })); if (L.length) import('./online.js').then(O => O.api.wishHits(nonce, L)).catch(() => {}); }
+const tagHtml = t => !t ? '' : [t.deck && `<span class="btag deck">⭐ ${t.deck.nouv ? 'Pour ton deck' : 'Nouvelle rareté'} · ${esc(t.deck.name)}${t.deck.more ? ' +' + t.deck.more : ''}</span>`,
+  t.wish && '<span class="btag wish">💛 Dans tes souhaits</span>', t.fr.length && `<span class="btag fr">🤝 ${esc(t.fr[0].pseudo)}${t.fr.length > 1 ? ' +' + (t.fr.length - 1) : ''} la cherche</span>`].filter(Boolean).join('');
+const offerHtml = c => (c.tags?.fr || []).map(f => `<button class="pg sm dark bz-give" data-to="${esc(f.id)}">🤝 Proposer à ${esc(f.pseudo)}</button>`).join('');
+async function offer(c, to) { const f = (c.tags?.fr || []).find(x => x.id === to); if (!f) return; const T = await import('./trades.js'); T.proposeSheet(f, [c.id, c.r || '']); }
 // carte en grand (avec sa finition) : toucher une carte déjà retournée
 function zoom(c) {
   const ov = document.createElement('div'); ov.className = 'bzoom'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', cname(c.id));
-  ov.innerHTML = `<div class="bz-card fin-${FIN(c.r) || 'n'}${lookCls(c.r)}"><img src="${cardImg(c.art || c.id)}" alt=""></div><div class="bz-t"><b>${esc(cname(c.id))}</b><span>${esc(rfr(c.r))}${c.art ? (c.art < 0 ? ' · illustration étendue' : ' · illustration alternative') : ''}</span></div><button class="pg md dark bz-x">Fermer</button>`;
-  document.body.appendChild(ov); const close = () => ov.remove(); ov.onclick = e => { if (e.target === ov || e.target.closest('.bz-x')) close(); };
+  ov.innerHTML = `<div class="bz-card fin-${FIN(c.r) || 'n'}${lookCls(c.r)}"><img src="${cardImg(c.art || c.id)}" alt=""></div><div class="bz-t"><b>${esc(cname(c.id))}</b><span>${esc(rfr(c.r))}${c.art ? (c.art < 0 ? ' · illustration étendue' : ' · illustration alternative') : ''}</span>${c.tags ? `<span class="bz-tags">${tagHtml(c.tags)}</span>` : ''}</div>${offerHtml(c) ? `<div class="row bz-offer">${offerHtml(c)}</div>` : ''}<button class="pg md dark bz-x">Fermer</button>`;
+  document.body.appendChild(ov); const close = () => ov.remove(); ov.onclick = e => { const g = e.target.closest('.bz-give'); if (g) { close(); offer(c, g.dataset.to); return; } if (e.target === ov || e.target.closest('.bz-x')) close(); };
 }
 function reveal(stage, pack, set) {
   stage.innerHTML = `<div class="brow">${pack.map((c, i) => `<button class="bcard${c.art || FIN(c.r) === 'fx' || (FIN(c.r) === 'scr' && c.r !== 'Secret Rare') ? ' tease' : ''}" data-i="${i}" style="--i:${i}" aria-label="Retourner la carte ${i + 1}"><span class="bc-in"><span class="bc-back"></span><span class="bc-face fin-${FIN(c.r) || 'n'}${lookCls(c.r)}${c.art ? (c.art < 0 ? ' alt-art ext-art' : ' alt-art') : ''}"><img src="${cardImg(c.art || c.id)}" alt="" decoding="async"></span></span></button>`).join('')}</div>
     <div class="bres" hidden><p class="sb center" id="bsum"></p><div class="row" style="gap:8px;justify-content:center"><button class="pg md" id="badd" disabled>Ajouté à ta collection ✓</button><button class="pg md dark" id="bagain">Ouvrir un autre</button></div></div>`;
   stage.dataset.set = set;
-  let n = 0; const flip = b => { if (b.classList.contains('up')) return zoom(pack[+b.dataset.i]); b.classList.add('up'); const c = pack[+b.dataset.i]; b.setAttribute('aria-label', `${cname(c.id)} · ${rfr(c.r)}`); if (FIN(c.r) && FIN(c.r) !== 'r') b.classList.add('shine');
+  let n = 0; const flip = b => { if (b.classList.contains('up')) return zoom(pack[+b.dataset.i]); b.classList.add('up'); const c = pack[+b.dataset.i]; if (c.tags && tagHtml(c.tags)) b.insertAdjacentHTML('beforeend', `<span class="bmark" aria-hidden="true">${[c.tags.deck && '⭐', c.tags.wish && '💛', c.tags.fr.length && '🤝'].filter(Boolean).join('')}</span>`); // petit repère sur la carte ; le détail est dans le résumé et en grand b.setAttribute('aria-label', `${cname(c.id)} · ${rfr(c.r)}`); if (FIN(c.r) && FIN(c.r) !== 'r') b.classList.add('shine');
     // mise en scène selon la rareté : rayons dorés (Super/Ultra), éclat argent (Secret), arc-en-ciel + éclair d'écran (très rare ou illustration alternative)
     const tier = c.art || FIN(c.r) === 'fx' || (FIN(c.r) === 'scr' && c.r !== 'Secret Rare') ? 'fx' : FIN(c.r) === 'scr' ? 'scr' : /^(ur|sr)$/.test(FIN(c.r)) ? 'ur' : '';
     if (tier) { b.classList.add('gl-' + tier); b.classList.remove('tease'); if (tier === 'fx' && !matchMedia('(prefers-reduced-motion: reduce)').matches) { const f = document.createElement('div'); f.className = 'bflash'; document.body.appendChild(f); setTimeout(() => f.remove(), 900); } buzz(tier === 'fx' ? [40, 50, 90] : tier === 'scr' ? [25, 40, 25] : 18); }
     import('./audio.js').then(a => a.play(tier === 'fx' ? 'sum_fusion' : tier === 'scr' ? 'sum_link' : tier ? 'ui_notify' : FIN(c.r) ? 'card_flip_up' : 'card_move')).catch(() => {});
-    if (++n === pack.length) { const best = pack.filter(c => FIN(c.r) && FIN(c.r) !== 'r'); const over = pack.filter(c => c.over).length, arts = pack.filter(c => c.art); stage.querySelector('#bsum').textContent = (best.length ? 'Brillantes : ' + best.map(c => `${cname(c.id)} (${rfr(c.r)})`).join(', ') : 'Pas de carte brillante cette fois.') + (arts.length ? ` · Illustration ${arts.some(c => c.art < 0) ? 'spéciale' : 'alternative'} : ${[...new Set(arts.map(c => cname(c.id)))].join(', ')}` : '') + (over ? ` · ${over} double${over > 1 ? 's' : ''} (déjà ${MAXC} exemplaires) → +${fmt(over * DUPE)} Ogors` : ''); if (over && pack.dupes) pack.dupes.then(r => { if (!r) stage.querySelector('#bsum').textContent += ' (Ogors indisponibles pour le moment)'; }); stage.querySelector('.bres').hidden = false; } };
+    if (++n === pack.length) { const best = pack.filter(c => FIN(c.r) && FIN(c.r) !== 'r'); const over = pack.filter(c => c.over).length, arts = pack.filter(c => c.art); stage.querySelector('#bsum').textContent = (best.length ? 'Brillantes : ' + best.map(c => `${cname(c.id)} (${rfr(c.r)})`).join(', ') : 'Pas de carte brillante cette fois.') + (arts.length ? ` · Illustration ${arts.some(c => c.art < 0) ? 'spéciale' : 'alternative'} : ${[...new Set(arts.map(c => cname(c.id)))].join(', ')}` : '') + (over ? ` · ${over} double${over > 1 ? 's' : ''} (déjà ${MAXC} exemplaires) → +${fmt(over * DUPE)} Ogors` : ''); if (over && pack.dupes) pack.dupes.then(r => { if (!r) stage.querySelector('#bsum').textContent += ' (Ogors indisponibles pour le moment)'; }); const tg = pack.filter((c, i) => c.tags && (c.tags.deck || c.tags.wish || c.tags.fr.length) && pack.findIndex(x => x.id === c.id && x.r === c.r) === i); // une ligne par carte
+      if (tg.length) { const bs = stage.querySelector('#bsum'); bs.insertAdjacentHTML('afterend', `<div class="btg-l">${tg.map((c, i) => `<div class="pn row-p btg"><span class="grow"><b>${esc(cname(c.id))}</b> <span class="sb">${esc(rfr(c.r) || 'Commune')}</span><span class="btags in">${tagHtml(c.tags)}</span></span>${c.tags.fr.length ? `<button class="pg sm dark" data-offer="${pack.indexOf(c)}">🤝 Proposer</button>` : ''}</div>`).join('')}</div>`);
+        stage.querySelectorAll('[data-offer]').forEach(o => o.onclick = () => { const c = pack[+o.dataset.offer]; offer(c, c.tags.fr[0].id); }); }
+      stage.querySelector('.bres').hidden = false; } };
   stage.querySelectorAll('.bcard').forEach(b => b.onclick = () => flip(b));
   stage.querySelector('.brow').insertAdjacentHTML('afterend', '<p class="sb center bflipall"><button class="lnk" id="ball">Tout retourner</button></p>');
   stage.querySelector('#ball').onclick = () => stage.querySelectorAll('.bcard:not(.up)').forEach((b, i) => setTimeout(() => flip(b), i * 160));
@@ -143,7 +171,10 @@ export async function missingMount(d) {
   info.textContent = L.length ? `${L.length} carte${L.length > 1 ? 's' : ''} existe${L.length > 1 ? 'nt' : ''} en plus rare que ta meilleure version${done ? ` · ${done} déjà au top` : ''} · touche une édition pour ouvrir son booster` : 'Tu as déjà la version la plus rare disponible de chaque carte ✓';
   const lab = k => ['Normale', 'Rare', 'Super Rare', 'Ultra Rare', 'Secret Rare', 'Très rare'][k];
   box.innerHTML = L.map(([id, best, E]) => `<div class="pn dm-c"><img class="dm-i" src="/card-img/small/${id}.jpg" alt="" loading="lazy"><div class="grow" style="min-width:0"><div class="nm">${esc(cname(id))} <span class="sb">· ta meilleure : ${lab(best)}</span></div>
-      <div class="dm-e">${E.slice(0, 8).map(([s, rs]) => `<a class="chip dm-s up" href="#/booster?set=${encodeURIComponent(s)}">${esc(s)}${year[s] ? ` <span class="sb">${year[s]}</span>` : ''}<small>${esc(rs.map(rfr).join(', '))}</small></a>`).join('')}${E.length > 8 ? `<span class="sb">+ ${E.length - 8} autres</span>` : ''}</div></div></div>`).join('');
+      <div class="dm-e">${E.slice(0, 8).map(([s, rs]) => `<a class="chip dm-s up" href="#/booster?set=${encodeURIComponent(s)}">${esc(s)}${year[s] ? ` <span class="sb">${year[s]}</span>` : ''}<small>${esc(rs.map(rfr).join(', '))}</small></a>`).join('')}${E.length > 8 ? `<span class="sb">+ ${E.length - 8} autres</span>` : ''}</div></div><button class="lnk dm-w" data-wn="${id}" data-wr=">${({ 0: 'sr', 1: 'sr', 2: 'ur', 3: 'scr', 4: 'fx' })[best] || 'fx'}" aria-label="Prévenir-moi">🔔 Prévenir-moi</button></div>`).join('');
+  // « Prévenir-moi » : souhait d'une version plus rare que la mienne (repérée dans les boosters, et mes amis sont prévenus de me la proposer)
+  box.onclick = async e => { const w = e.target.closest('[data-wn]'); if (!w) return; w.disabled = true;
+    try { const T = await import('./trades.js'); await T.toggleWish(+w.dataset.wn, true, w.dataset.wr); w.textContent = '✓ Dans tes souhaits'; toast(`Tu seras prévenu : ${cname(+w.dataset.wn)} (${wishLabel(w.dataset.wr)})`); } catch (er) { toast(er.message); w.disabled = false; } };
 }
 // toutes les éditions (proposées en booster) où trouver une carte, des raretés les plus fortes aux plus faibles
 export async function findVersions(id, box) {

@@ -216,7 +216,8 @@ const usesColl = () => Object.values(S.data.collection || {}).some(n => n > 0);
 function fitName(name, max, width) { const w = Math.max(...String(name).split(/\s+/).map(x => x.length), 1); return Math.max(10, Math.min(max, Math.floor(width / (w * .78)))); }
 function dstate(d) { const v = curVer(d); const main = deckCounts(v).main; const add = Math.max(0, 40 - main), buy = usesColl() ? missing(d) : 0, ban = banIssues(v).length; return { main, add, buy, ban, ok: !add && !buy && !ban }; }
 function dBadges(d) { const x = dstate(d); if (x.ok) return '<span class="badge">✓ COMPLET</span>'; return (x.ban ? '<span class="badge r">⛔ INTERDIT</span>' : '') + (x.add ? `<span class="badge o">+${x.add} À AJOUTER</span>` : '') + (x.buy ? `<span class="badge r">${x.buy} À ACHETER</span>` : ''); }
-function dMini(d) { const x = dstate(d); if (x.ok) return '<span class="dm ok">✓ COMPLET</span>'; return (x.ban ? '<span class="dm r">⛔ interdit</span>' : '') + (x.add ? `<span class="dm o">+${x.add} à ajouter</span>` : '') + (x.buy ? `<span class="dm r">${x.buy} à acheter</span>` : ''); }
+function dMini(d) { const x = dstate(d); if (x.ok) return '<span class="dm ok">✓</span>'; const t = [x.ban && 'carte interdite', x.add && `${x.add} à ajouter`, x.buy && `${x.buy} à acheter`].filter(Boolean).join(' · '); // le détail est dans le deck déroulé
+  return `<span class="dm ${x.ban || x.buy ? 'r' : 'o'}" title="${t}" aria-label="${t}">${x.ban ? '⛔' : x.add + x.buy}</span>`; }
 function openDecks() { const o = S.data.settings?.openDecks; if (o) return o; const f = favDeck(); return f ? { [f.id]: true } : {}; }
 function deckCard(d, isFav) {
   const M = S.data.matches.filter(m => m.deckId === d.id).sort((a, b) => a.date - b.date); const st = mstats(M); const c = deckCounts(curVer(d)); const mi = missing(d); const empty = !c.main;
@@ -230,11 +231,10 @@ function deckCard(d, isFav) {
       <div class="dc-top"><div class="dframe">${deckCardHtml(d.name, coverOf(d) || sampleOf(d), 'hero-vc')}</div>
       <div class="grow" style="display:flex;flex-direction:column;min-width:0"><div class="nm dc-title" style="font-size:${fitName(d.name, 20, 112)}px">${esc(d.name)}</div><div class="dbadges">${dBadges(d)}</div>
       <div class="sb num" style="margin-top:10px">${c.main} / 40 cartes · v${d.vers.length}</div>
-      <button class="favb${isFav ? ' on' : ''}" data-act="fav" data-v="${d.id}" aria-pressed="${!!isFav}">${isFav ? '★ Deck favori' : '☆ Mettre en favori'}</button>
-      <div class="hbtn"><a href="#/deck/${d.id}" class="pg sm dark">Modifier</a><button class="pg sm" data-act="duel" data-v="${d.id}">⚔ Duel</button></div><button class="pg sm dark dshare" data-act="share" data-v="${d.id}">📤 Partager</button></div></div>
+      <div class="hbtn"><a href="#/deck/${d.id}" class="pg sm dark">Modifier</a><button class="pg sm" data-act="duel" data-v="${d.id}">⚔ Duel</button></div>
+      <details class="dmore"><summary>⋯ Plus d’options</summary><div class="dmore-m"><button class="favb${isFav ? ' on' : ''}" data-act="fav" data-v="${d.id}" aria-pressed="${!!isFav}">${isFav ? '★ Deck favori' : '☆ Mettre en favori'}</button><button class="lnk" data-act="share" data-v="${d.id}">📤 Partager</button><a class="dc-more" href="#/dmiss/${d.id}">✨ Versions rares à trouver ›</a><a class="dc-more" href="#/dcos/${d.id}">🎨 Cosmétiques du deck ›</a><a class="dc-more" href="#/dstats/${d.id}">📊 Statistiques détaillées ›</a></div></details></div></div>
       <div class="dc-stats"><div><b class="gt num">${st.n ? st.rate + '%' : '—'}</b><span>taux</span></div><i></i><div><b class="num win">${st.w}</b><span>vict.</span></div><i></i><div><b class="num loss">${st.l}</b><span>déf.</span></div><i></i><div><b class="num">${st.n}</b><span>match${st.n > 1 ? 's' : ''}</span></div>
       ${last.length ? `<i></i><div class="bars" style="height:28px">${last.map(m => `<i class="${m.result === 'W' ? '' : 'l'}" style="height:${m.result === 'W' ? 100 : 45}%"></i>`).join('')}</div>` : ''}</div>
-      <div class="dc-mores"><a class="dc-more" href="#/dmiss/${d.id}">✨ Versions rares à trouver ›</a><a class="dc-more" href="#/dcos/${d.id}">🎨 Cosmétiques du deck ›</a><a class="dc-more" href="#/dstats/${d.id}">Statistiques détaillées ›</a></div>
     </div></div>`;
 }
 document.addEventListener('click', e => { const m = e.target.closest('#nav a.med'); if (m) { e.preventDefault(); duelChoice(); } });
@@ -406,7 +406,7 @@ R.deck = {
     const v = B.dirty.v; const c = deckCounts(v); const z = v[B.zone];
     const ids = Object.keys(z).sort((a, b) => { const A = S.cards.get(+a), Bc = S.cards.get(+b); return (kind(A) > kind(Bc) ? 1 : kind(A) < kind(Bc) ? -1 : 0) || cname(a).localeCompare(cname(b)); });
     const ch = diff(curVer(d), v); const iss = deckIssues(v); const tot = c.monster + c.spell + c.trap || 1;
-    return hdr(d.name, `VERSION ${d.vers.length} · CONSTRUCTEUR`, 'back', `<button class="ib opts" data-act="menu" aria-label="Options du deck">${ICON.opts}</button>`) + cols('build', `<div class="row dtools"><button class="pg dark sm" data-act="hand">Tester</button><button class="pg dark sm" data-act="anal">Analyse</button><button class="pg dark sm" data-act="combo">Combos</button><button class="pg sm" data-act="gen">Générer</button></div>
+    return hdr(d.name, `VERSION ${d.vers.length} · CONSTRUCTEUR`, 'back', `<button class="ib opts" data-act="menu" aria-label="Options du deck">${ICON.opts}</button>`) + cols('build', `<div class="row dtools"><button class="pg dark sm" data-act="hand">Tester</button><button class="pg dark sm" data-act="menu">⋯ Outils</button></div>
     <label class="search"><span class="sr">Chercher une carte</span><input id="cs" type="search" enterkeyhint="search" placeholder="Chercher une carte (FR ou EN)…" value="${esc(B.q)}" autocomplete="off"></label>
     <div style="margin:8px 0 10px">${['', 'monster', 'spell', 'trap'].map(k => `<button class="chip ${B.kind === k ? 'on' : ''}" data-act="kind" data-v="${k}">${k ? KIND_FR[k] : 'Tout'}</button>`).join('')}</div>
     ${banIssues(v).length ? `<button class="banbar" role="alert" data-act="bans"><b>⛔ Deck interdit</b><span>${esc(banIssues(v).join(' · '))}</span><em>Toucher pour corriger ›</em></button>` : ''}
@@ -563,7 +563,10 @@ function cardSheet(id) {
     if (e.target.closest('#cwhere a')) return closeSheet(); // le lien ouvre le booster : la fiche se ferme
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.z) { addCard(id, +b.dataset.d, b.dataset.z); const q = el.querySelector('#q-' + b.dataset.z); if (q) q.textContent = B.dirty.v[b.dataset.z][id] || 0; }
-    if (b.hasAttribute('data-wish')) { const on = !b.classList.contains('on'); b.disabled = true; import('./trades.js').then(T => T.toggleWish(id, on)).then(() => { b.classList.toggle('on', on); b.textContent = on ? '⭐ Dans mes souhaits' : '⭐ Je la cherche'; toast(on ? 'Ajoutée à tes souhaits : tes amis la voient' : 'Retirée de tes souhaits'); }).catch(er => toast(er.message)).finally(() => { b.disabled = false; }); return; }
+    if (b.hasAttribute('data-wish')) { wishPick(el, id, b); return; }
+    if (b.dataset.wr != null) { const w = el.querySelector('[data-wish]'), r = b.dataset.wr; b.disabled = true;
+      import('./trades.js').then(T => T.toggleWish(id, r !== '-', r === '-' ? '' : r)).then(() => { const on = r !== '-'; w.classList.toggle('on', on); w.textContent = on ? '⭐ Dans mes souhaits' : '⭐ Je la cherche'; el.querySelector('#wch')?.remove();
+        toast(on ? `Ajoutée à tes souhaits (${BOO.wishLabel(r)}) : tes amis la voient` : 'Retirée de tes souhaits'); }).catch(er => { toast(er.message); b.disabled = false; }); return; }
     if (b.hasAttribute('data-where')) { b.remove(); return BOO.findVersions(id, el.querySelector('#cwhere')); }
     if (b.dataset.art) { const d = deckById(B.dirty.id); if (!d) return; d.art ||= {}; if (+b.dataset.art === id) delete d.art[id]; else d.art[id] = +b.dataset.art; save(); el.querySelectorAll('[data-art]').forEach(x => x.classList.toggle('on', x === b)); toast('Illustration choisie pour ce deck'); return; }
     if (b.dataset.fin != null) { const d = deckById(B.dirty.id); if (!d) return; d.finish ||= {}; if (b.dataset.fin) d.finish[id] = b.dataset.fin; else delete d.finish[id]; save(); el.querySelectorAll('[data-fin]').forEach(x => x.classList.toggle('on', x === b)); toast(b.dataset.fin ? 'Cette carte sera brillante dans ce deck' : 'Version normale'); return; }
@@ -595,12 +598,13 @@ function saveVersion() {
 function deckMenu() {
   const d = deckById(B.dirty.id);
   const el = sheet(`<div class="gt h2 center" style="margin-bottom:14px">${esc(d.name)}</div><div class="col">
-    <button class="pg dark md" data-x="ren">Renommer</button><button class="pg dark md" data-x="hist">Historique des versions</button>
+    <button class="pg md" data-x="anal">Analyse du deck</button><button class="pg dark md" data-x="combo">Combos</button><button class="pg dark md" data-x="gen">Générer des cartes</button><div class="sp"></div><button class="pg dark md" data-x="ren">Renommer</button><button class="pg dark md" data-x="hist">Historique des versions</button>
     <button class="pg dark md" data-x="dup">Dupliquer</button><button class="pg dark md" data-x="exp">Exporter (.ydk / texte)</button>
     <button class="pg dark md" data-x="notes">Notes et combos</button><button class="pg dark md" data-x="arc">${d.archived ? 'Désarchiver' : 'Archiver'}</button>
     <button class="pg red md" data-x="del">Supprimer</button></div>`);
   el.addEventListener('click', async e => {
     const x = e.target.closest('[data-x]')?.dataset.x; if (!x) return;
+    if (['anal', 'combo', 'gen'].includes(x)) { closeSheet(); R.deck.act[x](e, e.target.closest('[data-x]')); return; }
     if (x === 'ren') { const n = prompt('Nouveau nom', d.name); if (n?.trim()) { d.name = n.trim().slice(0, 30); save(); closeSheet(); render(); } }
     if (x === 'dup') { const c = structuredClone(d); c.id = uid(); c.name += ' (copie)'; c.vers = [Object.assign(structuredClone(curVer(d)), { n: 1, changes: [] })]; S.data.decks.push(c); save(); closeSheet(); go('#/deck/' + c.id); }
     if (x === 'arc') { d.archived = !d.archived; save(); closeSheet(); go('#/decks'); }
@@ -690,7 +694,7 @@ R.collection = {
     return cols('coll', `<h1 class="gt h1 center" style="margin:6px 0 10px">Ma collection</h1><a href="#/booster" class="pn row-p bst-lnk"><span class="bst-ic" aria-hidden="true"></span><span class="grow"><span class="nm" style="display:block">Ouvrir un booster</span><span class="sb" style="display:block">Éditions réelles · cartes brillantes</span></span><span class="pg sm">Ouvrir</span></a>
     <div class="row coll-lk"><a class="pn row-p" href="#/albums"><span aria-hidden="true">📚</span><span class="grow nm">Albums</span><span class="chev2">›</span></a><a class="pn row-p" href="#/souhaits"><span aria-hidden="true">⭐</span><span class="grow nm">Souhaits</span><span class="chev2">›</span></a></div>
     <div class="row" style="gap:14px;align-items:center"><div style="position:relative;width:46%;height:150px;flex:none">${(fan.length ? fan : [null, null, null]).map((id, i) => `<img src="${img(id || [46986414, 89631139, 38033121][i])}" alt="" onerror="this.src='img/hero.webp'" style="position:absolute;left:${4 + i * 20}%;top:${i === 1 ? 0 : 10}px;width:48%;aspect-ratio:59/86;object-fit:cover;border-radius:6px;transform:rotate(${(i - 1) * 9}deg);box-shadow:0 0 0 2px #b88a3a,0 10px 20px rgba(0,0,0,.7)">`).join('')}</div>
-      <div class="grow">${[[tot, 'CARTES POSSÉDÉES'], [`${collValue()} €`, 'VALEUR ESTIMÉE'], [`${complete} / ${D.length}`, 'DECKS COMPLETS']].map(([n, l], i) => `<div style="padding:6px 0;${i < 2 ? 'border-bottom:1px solid rgba(212,166,81,.2)' : ''}"><div class="gt num" style="font-size:24px">${n}</div><div class="lab">${l}</div></div>`).join('')}</div></div>
+      <div class="grow cstat">${[[tot, 'cartes'], [`${collValue()} €`, 'valeur'], [`${complete}/${D.length}`, 'decks complets']].map(([n, l]) => `<div><div class="gt num">${n}</div><div class="lab">${l}</div></div>`).join('')}</div></div>
     <div class="sp"></div><label class="search"><span class="sr">Ajouter une carte</span><input id="ccs" type="search" enterkeyhint="search" placeholder="Ajouter une carte à ma collection…" value="${esc(C.q)}"></label><div id="cres"></div>`, `${sec('Mes cartes', `<span class="lab" style="order:3">${diffN}</span>`)}
       ${diffN ? `<div class="cfilt">${[['all', 'Toutes'], ['rare', 'Rares seulement']].map(([k, l]) => `<button class="chip ${C.show === k ? 'on' : ''}" data-act="cshow" data-v="${k}">${l}</button>`).join('')}<span class="cfilt-s"></span>${[['name', 'Nom'], ['rarity', 'Rareté']].map(([k, l]) => `<button class="chip ${C.sort === k ? 'on' : ''}" data-act="csort" data-v="${k}">${l}</button>`).join('')}</div>${collGrid()}` : '<div class="pn empty"><b>Collection vide</b>Cherche une carte et indique combien tu en as.</div>'}`);
   },
@@ -959,12 +963,23 @@ R.avatar = {
 /* ---------- Réglages ---------- */
 // Réglages : masquer le contenu de certains decks (tes amis voient le nom, l'illustration et le nombre de cartes, pas les cartes)
 let hideT = 0;
+const HOPEN = { v: false }; // la section reste ouverte quand on touche un interrupteur (la page est redessinée)
 function hideBox() {
   const D = S.data.decks.filter(d => !d.archived); const n = D.filter(d => d.hidden).length;
   const tg = (v, on, lab) => `<button class="tgl ${on ? 'on' : ''}" data-act="hide" data-v="${esc(v)}" role="switch" aria-checked="${!!on}" aria-label="${esc(lab)}"><i></i></button>`;
-  return `<div class="pn form"><div class="row" style="gap:12px"><div class="grow"><div class="gt h3">Masquer mes decks</div><p class="sb" style="margin:4px 0 0">Tes amis voient toujours le nom de chaque deck, mais pas les cartes d’un deck masqué. Ils peuvent te demander l’accès : tu acceptes ou tu refuses. Un deck masqué n’est jamais joué par l’IA chez tes amis.</p></div></div>
+  return `<details class="pn form fold" ${HOPEN.v ? 'open' : ''}><summary><span class="gt h3">Masquer mes decks</span><span class="sb">${n ? n + ' masqué' + (n > 1 ? 's' : '') : 'aucun masqué'}</span></summary><div class="row" style="gap:12px"><div class="grow"><p class="sb" style="margin:4px 0 0">Tes amis voient toujours le nom de chaque deck, mais pas les cartes d’un deck masqué. Ils peuvent te demander l’accès : tu acceptes ou tu refuses. Un deck masqué n’est jamais joué par l’IA chez tes amis.</p></div></div>
     ${D.length ? `<div class="row hide-all"><span class="grow sb" id="hidn">${n ? n + ' masqué' + (n > 1 ? 's' : '') : 'aucun masqué'}</span><span class="sb">Tout masquer</span>${tg('*', D.every(d => d.hidden), 'Masquer tous mes decks')}</div>
-    <div class="hide-list">${D.map(d => `<div class="row hide-it"><span class="grow nm ell">${esc(d.name)}</span>${tg(d.id, d.hidden, 'Masquer le deck ' + d.name)}</div>`).join('')}</div>` : '<p class="sb">Tu n’as pas encore de deck.</p>'}</div>`;
+    <div class="hide-list">${D.map(d => `<div class="row hide-it"><span class="grow nm ell">${esc(d.name)}</span>${tg(d.id, d.hidden, 'Masquer le deck ' + d.name)}</div>`).join('')}</div>` : '<p class="sb">Tu n’as pas encore de deck.</p>'}</details>`;
+}
+// « Je la cherche » : choisir la rareté voulue (n'importe laquelle, un minimum, ou une rareté précise de cette carte)
+async function wishPick(el, id, btn) {
+  let box = el.querySelector('#wch'); if (box) { box.remove(); return; }
+  btn.insertAdjacentHTML('afterend', '<div id="wch" class="wch"><p class="sb">Quelle version cherches-tu ?</p><div class="wch-o"></div></div>'); box = el.querySelector('#wch');
+  const T = await import('./trades.js'), cur = await T.wishOf(id);
+  let exact = []; try { exact = [...new Set((await (await import('./online.js')).boosterApi.where([id])).map(r => r.rarity))].filter(r => r && r !== 'Common').sort((a, b) => ['', 'r', 'sr', 'ur', 'scr', 'fx'].indexOf(BOO.FIN(b)) - ['', 'r', 'sr', 'ur', 'scr', 'fx'].indexOf(BOO.FIN(a))); } catch (e) {}
+  const opt = (v, l) => `<button class="chip ${cur && cur.rarity === v ? 'on' : ''}" data-wr="${esc(v)}">${esc(l)}</button>`;
+  box.querySelector('.wch-o').innerHTML = [['', 'N’importe laquelle'], ['>sr', 'Super Rare ou plus'], ['>ur', 'Ultra Rare ou plus'], ['>scr', 'Secret Rare ou plus'], ['>fx', 'Très rare'], ...exact.map(r => [r, BOO.RFR[r] || r])].map(([v, l]) => opt(v, l)).join('')
+    + (cur ? '<button class="lnk danger" data-wr="-">Retirer de mes souhaits</button>' : '');
 }
 // Réglages > Notifications : échanges reçus et défi du jour, par téléphone
 async function notifMount() {
@@ -976,7 +991,7 @@ async function notifMount() {
   const info = await P.pushInfo();
   const tg = (k, l, on) => `<button class="chip ${on ? 'on' : ''}" data-nt="${k}" aria-pressed="${on}">${l}</button>`;
   if (!info) say('<p class="sb">Reçois une notification quand un ami te propose un échange, et chaque jour pour le nouveau défi.</p><button class="pg md" id="nton">Activer les notifications</button>');
-  else say(`<p class="sb">Activées sur ce téléphone.</p><div style="margin:6px 0 10px">${tg('trades', '🔁 Échanges reçus', info.trades)}${tg('daily', '🧩 Défi du jour', info.daily)}</div><button class="lnk danger" id="ntoff">Couper sur ce téléphone</button>`);
+  else say(`<p class="sb">Activées sur ce téléphone.</p><div style="margin:6px 0 10px">${tg('trades', '🔁 Échanges et cartes trouvées', info.trades)}${tg('daily', '🧩 Défi du jour', info.daily)}</div><button class="lnk danger" id="ntoff">Couper sur ce téléphone</button>`);
   el.onclick = async e => { const b = e.target.closest('button'); if (!b) return; b.disabled = true;
     try { if (b.id === 'nton') { await P.pushOn(); toast('Notifications activées'); }
       else if (b.id === 'ntoff') await P.pushOff();
@@ -984,12 +999,12 @@ async function notifMount() {
       notifMount(); } catch (er) { toast(er.message); b.disabled = false; } };
 }
 R.settings = {
-  html: () => hdr('Réglages') + cols('even', `<a class="pn form arow" href="#/audio" style="padding:16px 20px;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;text-decoration:none;color:inherit"><div><div class="gt h3">🔊 Paramètres audio</div><div class="sb">${prefs().on.master ? 'Son activé' : 'Son coupé'} · musique, bruitages, volumes</div></div><span class="gt" aria-hidden="true">›</span></a><button class="pn row-p" data-act="intro" style="width:100%;text-align:left;margin-bottom:14px"><div class="grow"><div class="nm" style="font-size:14px">Écran « C’est l’heure du duel »</div><div class="sb">Afficher à chaque entrée dans Yu-Gi-Oh!</div></div><span class="chk ${P().showIntro ? 'on' : ''}">${P().showIntro ? '✓' : ''}</span></button><div class="pn form" style="padding:20px"><div class="gt h3">Sauvegarde</div><p class="sb">Tes données sont sur ce téléphone. Exporte une sauvegarde de temps en temps (fichier à garder dans tes fichiers ou ton cloud).</p>
-      <div class="col"><button class="pg md" data-act="exp">Exporter une sauvegarde</button><label class="pg dark md" style="cursor:pointer">Importer une sauvegarde<input type="file" accept=".json,application/json" id="imp" class="sr"></label></div></div>`, `${hideBox()}
+  html: () => hdr('Réglages') + cols('even', `<a class="pn form arow" href="#/audio" style="padding:16px 20px;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;text-decoration:none;color:inherit"><div><div class="gt h3">🔊 Paramètres audio</div><div class="sb">${prefs().on.master ? 'Son activé' : 'Son coupé'} · musique, bruitages, volumes</div></div><span class="gt" aria-hidden="true">›</span></a><button class="pn row-p" data-act="intro" style="width:100%;text-align:left;margin-bottom:14px"><div class="grow"><div class="nm" style="font-size:14px">Écran « C’est l’heure du duel »</div><div class="sb">Afficher à chaque entrée dans Yu-Gi-Oh!</div></div><span class="chk ${P().showIntro ? 'on' : ''}">${P().showIntro ? '✓' : ''}</span></button><details class="pn form fold" style="padding:16px 20px"><summary><span class="gt h3">Sauvegarde</span><span class="sb">Exporter · importer</span></summary><p class="sb">Tes données sont sur ce téléphone. Exporte une sauvegarde de temps en temps (fichier à garder dans tes fichiers ou ton cloud).</p>
+      <div class="col"><button class="pg md" data-act="exp">Exporter une sauvegarde</button><label class="pg dark md" style="cursor:pointer">Importer une sauvegarde<input type="file" accept=".json,application/json" id="imp" class="sr"></label></div></details>`, `${hideBox()}
     <div class="sp"></div><div class="pn" id="notif"><div class="gt h3">🔔 Notifications</div><p class="sb">Chargement…</p></div><div class="sp"></div><div class="pn"><div class="gt h3">À propos</div><p class="sb">Versus 1.0 · données de cartes : YGOPRODeck (noms français non officiels). Appli non affiliée à Konami. Emblèmes des blasons d’après game-icons.net (Lorc, Delapouite et contributeurs, licence CC BY 3.0).</p>
       <p class="sb">${S.data.decks.length} decks · ${S.data.matches.length} matchs · ${Object.keys(S.data.collection).length} cartes en collection</p></div>
     <div class="sp"></div><button class="pg red md" data-act="reset">Tout effacer</button>`),
-  mount: () => { notifMount(); document.getElementById('imp').addEventListener('change', async e => {
+  mount: () => { notifMount(); const hd = document.querySelector('#app .hide-all, #app .hide-list')?.closest('details'); if (hd) hd.addEventListener('toggle', () => { HOPEN.v = hd.open; }); document.getElementById('imp').addEventListener('change', async e => {
     const f = e.target.files[0]; if (!f) return;
     try { const d = JSON.parse(await f.text()); if (!d || !Array.isArray(d.decks) || !Array.isArray(d.matches)) throw 0;
       if (!(await confirmBox('Remplacer toutes les données de ce téléphone par cette sauvegarde ?', 'Remplacer', true))) return;

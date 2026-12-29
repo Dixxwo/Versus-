@@ -4,6 +4,7 @@ import { R, setRender } from './screens.js';
 import { loadLive } from './duel.js';
 import './online.js';
 import './chat.js';
+import './trades.js';
 import './sim/ui.js';
 import { nav } from './ui.js';
 import { start as cosfx } from './cosfx.js';
@@ -122,3 +123,8 @@ document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preven
 // le double-tap zoom est bloqué par touch-action: manipulation (app.css) : ne pas annuler les touches rapides
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+// journal des plantages : envoie ce que index.html a gardé (quelques secondes après le lancement, puis à chaque nouvelle erreur)
+let flushing = false;
+window.__vxFlush = () => { if (flushing) return; flushing = true; setTimeout(async () => { try { const q = JSON.parse(localStorage.getItem('vxErr') || '[]'); if (q.length) { const o = await import('./online.js'); await o.api.logErrors(q); localStorage.removeItem('vxErr'); } } catch (e) {} flushing = false; }, 4000); };
+window.__vxFlush();
+

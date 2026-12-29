@@ -22,7 +22,7 @@ const decks = () => S.data.decks.filter(d => !d.archived);
 const verOf = d => d.vers[d.vers.length - 1];
 const expand = o => Object.entries(o || {}).flatMap(([id, n]) => Array(n).fill(+id));
 const nameOf = code => S.cards.get(+code)?.name || enName(code) || 'Carte ' + code;
-const img = (code, big) => `/card-img/${big ? 'big' : 'small'}/${code}.jpg`;
+const img = (code, big) => `/card-img/${big ? 'big' : 'small'}/${artOf(code)}.jpg`; // illustration choisie dans le deck joué
 
 /* ---------- Préparation ---------- */
 const SET = { mode: '1v1', mine: null, aiDeck: 'gen', aiMine: null, mate: 'gen', mateMine: null, level: 'novice', first: 'rand', watch: 'me' };
@@ -615,10 +615,10 @@ function detPanel() {
 }
 const COS = () => G._cos ||= { m: myCos(G.deckId), o: G.oppCos || {} };
 // à qui sont les cosmétiques de cette carte : 'm' (moi), 'o' (adversaire en ligne) ; en 2 contre 2, seulement mes propres cartes
-import { FIN } from '../booster.js';
+import { FIN, ART, artOf } from '../booster.js';
 const finOf = code => { const r = decks().find(d => d.id === G.deckId)?.finish?.[code]; const f = r && FIN(r); return f ? ' fin-' + f : ''; };
 const cosSide = (c, opts) => opts.mine ? (!G.tag || c.owner === G.me + 2 * MYD() ? 'm' : '') : (G.tag ? '' : 'o');
-function cosRoot(el) { const C = COS(); for (const s of ['m', 'o']) { const sl = C[s].sleeve; el.classList.toggle('sv' + s, !!sl); if (sl) el.style.setProperty('--sv-' + s, `url(img/cos/${sl}.webp)`); el.dataset['ar' + s] = C[s].arrow || ''; el.dataset['inv' + s] = C[s].summon || ''; } }
+function cosRoot(el) { ART.map = decks().find(d => d.id === G.deckId)?.art || {}; const C = COS(); for (const s of ['m', 'o']) { const sl = C[s].sleeve; el.classList.toggle('sv' + s, !!sl); if (sl) el.style.setProperty('--sv-' + s, `url(img/cos/${sl}.webp)`); el.dataset['ar' + s] = C[s].arrow || ''; el.dataset['inv' + s] = C[s].summon || ''; } }
 function cardEl(c, k, acts, opts = {}) {
   if (!c) return '';
   const pos = c.position || 0; const down = pos & P().FACEDOWN; const def = pos & P().DEFENSE; const mon = opts.mon;

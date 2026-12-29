@@ -17,7 +17,9 @@ const go = h => { location.hash = h; };
 // ——— accès au serveur (remplaçable dans les tests) ———
 let client = null, loading = null;
 // boosters : listes des éditions et de leurs cartes, lues dans la base de cartes existante
-export const boosterApi = { async sets() { const c = await sb(); const { data, error } = await c.rpc('booster_sets'); if (error) fail(error); return data || []; }, async cards(set) { const c = await sb(); const { data, error } = await c.from('card_sets').select('card_id,rarity').eq('set_name', set); if (error) fail(error); return data || []; } };
+export const boosterApi = { async sets() { const c = await sb(); const { data, error } = await c.rpc('booster_sets'); if (error) fail(error); return data || []; }, async cards(set) { const c = await sb(); const { data, error } = await c.from('card_sets').select('card_id,rarity').eq('set_name', set); if (error) fail(error); return data || []; },
+  async alts(ids) { const c = await sb(); const { data, error } = await c.from('card_images').select('card_id,image_id').in('card_id', [...new Set(ids)]); if (error) fail(error); return data || []; },
+  async where(ids) { const c = await sb(); const { data, error } = await c.from('card_sets').select('card_id,set_name,rarity').in('card_id', ids.slice(0, 200)); if (error) fail(error); return data || []; } };
 function sb() {
   if (client) return Promise.resolve(client);
   if (!loading) loading = new Promise((ok, ko) => {
@@ -53,12 +55,21 @@ const real = {
   async markRead(chat) { const c = await sb(); await c.rpc('mark_read', { c: chat }); },
   async recordResult(room, hostWon, quitter = null) { const c = await sb(); const { error } = await c.rpc('record_duel', { p_room: room, p_host_won: hostWon, p_quitter: quitter }); if (error) fail(error); },
   // Ogors : le serveur décide de chaque gain et de chaque dépense
+  async logErrors(rows) { const c = await sb(); const { error } = await c.from('app_errors').insert(rows); if (error) fail(error); },
+  // échanges de cartes entre amis
+  async trades() { const c = await sb(); const { data, error } = await c.from('trades').select('*').order('created_at', { ascending: false }).limit(80); if (error) fail(error); return data || []; },
+  async tradePropose(to, give, giveR, want) { const c = await sb(); const { data, error } = await c.rpc('trade_propose', { p_to: to, p_give: give, p_give_r: giveR, p_want: want }); if (error) fail(error); return data; },
+  async tradeAnswer(id, ok, r = '') { const c = await sb(); const { data, error } = await c.rpc('trade_answer', { p_id: id, p_ok: ok, p_got_r: r }); if (error) fail(error); return data; },
+  async tradeCancel(id) { const c = await sb(); const { data, error } = await c.rpc('trade_cancel', { p_id: id }); if (error) fail(error); return data; },
+  async tradeDone(id) { const c = await sb(); const { error } = await c.rpc('trade_done', { p_id: id }); if (error) fail(error); },
   async ogors() { const c = await sb(); const { data, error } = await c.rpc('ogors_me'); if (error) fail(error); return +data; },
   async ogorsTx() { const c = await sb(); const { data, error } = await c.from('ogor_tx').select('kind,label,amount,balance_after,created_at').order('id', { ascending: false }).limit(60); if (error) fail(error); return data || []; },
   async ogorsMatch(room) { const c = await sb(); const { data, error } = await c.rpc('ogors_claim_match', { p_room: room }); if (error) fail(error); return data; },
   async ogorsAi(match) { const c = await sb(); const { data, error } = await c.rpc('ogors_claim_ai', { p_match: match }); if (error) fail(error); return data; },
   async ogorsPuzzle(id, daily = null) { const c = await sb(); const { data, error } = await c.rpc('ogors_claim_puzzle', { p_id: id, p_daily: daily }); if (error) fail(error); return data; },
   async ogorsGrant(user, amount, nonce) { const c = await sb(); const { data, error } = await c.rpc('ogors_grant', { p_user: user, p_amount: amount, p_nonce: nonce }); if (error) fail(error); return data; },
+  async ogorsCosmetic(id) { const c = await sb(); const { data, error } = await c.rpc('ogors_buy_cosmetic', { p_id: id }); if (error) fail(error); return data; },
+  async ogorsDupes(nonce, n) { const c = await sb(); const { data, error } = await c.rpc('ogors_claim_dupes', { p_nonce: nonce, p_count: n }); if (error) fail(error); return data; },
   async ogorsBuy(nonce, set) { const c = await sb(); const { data, error } = await c.rpc('ogors_buy_booster', { p_nonce: nonce, p_set: set }); if (error) fail(error); return data; },
   async dailyDone(day, puzzle) { const c = await sb(); const { error } = await c.from('daily_results').upsert({ day, puzzle }, { onConflict: 'user_id,day', ignoreDuplicates: true }); if (error) fail(error); },
   async dailyFriends(day) { const c = await sb(); const { data, error } = await c.rpc('friends_daily', { p_day: day }); if (error) fail(error); return data || []; },
@@ -176,10 +187,11 @@ R.social = {
     el.onclick = e => { if (e.target.closest('[data-rank]')) return rankSheet(me); onInvClick(e, me); };
     if (!me) { repaint(el).innerHTML = `<div class="pn soc-hero enter">${avatar(null, 76)}<div class="gt" style="font-size:20px;margin-top:10px">Joue avec tes amis</div><p class="sb" style="margin:6px 0 14px">Crée ton compte gratuit en 10 secondes : pseudo et mot de passe, sans e-mail. Ajoute tes potes et lance des duels en direct, PV partagés sur tous les téléphones.</p><a class="pg big" href="#/compte?next=social">Créer mon compte</a><a class="lnk" href="#/compte?next=social" style="display:block;margin-top:12px">J’ai déjà un compte</a></div>`; return; }
     const fr = await api.friends(me.id).catch(() => []); const acc = fr.filter(f => f.status === 'accepted'), inc = fr.filter(f => f.status === 'pending' && !f.mine);
-    const [rooms, invs, teams, chats] = await Promise.all([api.friendRooms(acc.map(f => f.who.id)).catch(() => []), api.invites(me.id).catch(() => []), api.myTeams(me.id).catch(() => []), api.chats().catch(() => [])]);
+    const [rooms, invs, teams, chats, trs] = await Promise.all([api.friendRooms(acc.map(f => f.who.id)).catch(() => []), api.invites(me.id).catch(() => []), api.myTeams(me.id).catch(() => []), api.chats().catch(() => []), api.trades().catch(() => [])]);
+    ON.trades = trs.filter(x => x.to_user === me.id && x.status === 'pending').length;
     const { chatRow } = await import('./chat.js');
     repaint(el).innerHTML = cols('foot soc', `${invs.length ? sec('Invitations', `<span class="lab" style="order:3">${invs.length}</span>`) + `<div class="list">${invs.map(invRow).join('')}</div>` : ''}<a class="pn row-p soc-me enter" href="#/compte">${avatar(null, 52)}<div class="grow"><div class="nm" style="font-size:17px">${esc(me.pseudo)}</div><div class="sb"><span class="live-dot" aria-hidden="true" style="background:#7fc982;box-shadow:0 0 8px #7fc982"></span>connecté</div></div><span class="chev2">›</span></a>
-      <a class="pg big enter" href="#/salle" style="margin-top:14px">⚔ Salle de duel</a><button class="pg md dark enter" data-rank style="margin-top:10px;width:100%">🏆 Classement entre amis</button>`, `${sec('Messages', `<a class="x" href="#/chats">${chats.length ? 'TOUT VOIR' : 'OUVRIR'}</a>`)}
+      <a class="pg big enter" href="#/salle" style="margin-top:14px">⚔ Salle de duel</a><button class="pg md dark enter" data-rank style="margin-top:10px;width:100%">🏆 Classement entre amis</button><a class="pg md dark enter" href="#/echanges" style="margin-top:10px;width:100%;display:flex;justify-content:center;gap:6px;text-decoration:none">🔄 Échanges de cartes${ON.trades ? ` <b class="tr-n">${ON.trades}</b>` : ''}</a>`, `${sec('Messages', `<a class="x" href="#/chats">${chats.length ? 'TOUT VOIR' : 'OUVRIR'}</a>`)}
       ${chats.length ? `<div class="list">${chats.slice(0, 3).map(c => chatRow(c, me)).join('')}</div>` : `<a class="pn hempty" href="#/chats" style="text-decoration:none;color:inherit"><span class="medal" style="width:44px;height:44px;font-size:20px">💬</span><div><b>Aucune discussion</b><span class="sb" style="display:block">Touche un ami pour lui écrire, ou crée un groupe.</span></div></a>`}
       ${rooms.length ? sec('Tes amis t’attendent') + `<div class="list">${rooms.map(r => { const f = acc.find(x => x.who.id === r.host); return `<a class="pn row-p" href="#/room/${r.id}">${pav(f?.who, 44)}<div class="grow"><div class="nm">${esc(f?.who.pseudo || '?')}</div><div class="sb">${r.format === '2v2' ? '2 contre 2' : '1 contre 1'} · code ${esc(r.code)}</div></div><span class="pg sm">Rejoindre</span></a>`; }).join('')}</div>` : ''}
       ${sec('Mes équipes', '<a class="x" href="#/equipes">GÉRER</a>')}
@@ -251,9 +263,10 @@ let nfT = 0;
 export async function refreshNotif() {
   const me = ON.me; if (!me) return setNB(0); const t = ++nfT;
   try {
-    const [fr, inv, tm, ch] = await Promise.all([api.friends(me.id), api.invites(me.id), api.pendingTeams(me.id), api.chats().catch(() => [])]); if (t !== nfT) return;
+    const [fr, inv, tm, ch, trs] = await Promise.all([api.friends(me.id), api.invites(me.id), api.pendingTeams(me.id), api.chats().catch(() => []), api.trades().catch(() => [])]); if (t !== nfT) return;
+    ON.trades = trs.filter(x => x.to_user === me.id && x.status === 'pending').length;
     const tinv = new Set(inv.filter(i => i.kind === 'team').map(i => i.team_id)); ON.unread = ch.reduce((a, c) => a + (c.unread || 0), 0);
-    setNB(fr.filter(f => f.status === 'pending' && !f.mine).length + inv.length + tm.filter(id => !tinv.has(id)).length + ON.unread);
+    setNB(fr.filter(f => f.status === 'pending' && !f.mine).length + inv.length + tm.filter(id => !tinv.has(id)).length + ON.unread + (ON.trades || 0));
     dispatchEvent(new CustomEvent('versus-notif', { detail: { chats: ch } }));
   } catch (e) {}
 }

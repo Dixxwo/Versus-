@@ -14,8 +14,8 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preload" href="fonts/cinzel-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="app.css?v=84">
-<link rel="stylesheet" href="paysage.css?v=84">
+<link rel="stylesheet" href="app.css?v=85">
+<link rel="stylesheet" href="paysage.css?v=85">
 </head>
 <body class="booting">
 <div id="rotall" class="rotall" role="alert" aria-live="polite"><i aria-hidden="true">📱</i><b>Tourne ton téléphone</b><span>Versus se joue en paysage</span></div>
@@ -42,6 +42,29 @@
   <div class="bar"><i id="bootbar"></i></div><div class="lb">CHARGEMENT</div>
 </div>
 <div id="app"></div>
-<script type="module" src="js/app.js?v=84"></script>
+<script>
+// journal des plantages : erreurs et rechargements inattendus, gardés ici puis envoyés au serveur par js/app.js
+(function () {
+  var Q = 'vxErr', seen = {};
+  function V() { var s = document.querySelector('script[src*="app.js?v="]'); return s ? s.getAttribute('src').split('v=')[1] : '?'; }
+  function push(kind, msg, stack) {
+    try { msg = String(msg || '?').slice(0, 500); if (seen[msg] || Object.keys(seen).length > 8) return; seen[msg] = 1;
+      var q = JSON.parse(localStorage.getItem(Q) || '[]'); q.push({ kind: kind, msg: msg, stack: String(stack || '').slice(0, 2000), page: location.hash.slice(0, 120), version: V(), device: navigator.userAgent.slice(0, 300) });
+      localStorage.setItem(Q, JSON.stringify(q.slice(-20))); if (window.__vxFlush) window.__vxFlush(); } catch (e) {}
+  }
+  window.__vxLog = push;
+  addEventListener('error', function (e) { push('error', e.message || (e.target && e.target.src ? 'chargement raté : ' + e.target.src : 'erreur'), e.error && e.error.stack); }, true);
+  addEventListener('unhandledrejection', function (e) { var r = e.reason || {}; push('promise', r.message || r, r.stack); });
+  // l'appli s'est-elle fermée toute seule ? (l'iPhone recharge la page quand elle prend trop de mémoire)
+  try { var a = JSON.parse(localStorage.getItem('vxAlive') || 'null');
+    if (a && !a.clean && Date.now() - a.t < 20000) push('reload', 'rechargement inattendu (mémoire ?) sur ' + a.page + (a.mem ? ' · ' + a.mem + ' Mo' : ''), '');
+  } catch (e) {}
+  function beat(clean) { try { var m = performance.memory; localStorage.setItem('vxAlive', JSON.stringify({ t: Date.now(), page: location.hash.slice(0, 80), clean: !!clean, mem: m ? Math.round(m.usedJSHeapSize / 1e6) : 0 })); } catch (e) {} }
+  beat(); setInterval(beat, 5000);
+  addEventListener('pagehide', function () { beat(true); });
+  document.addEventListener('visibilitychange', function () { beat(document.hidden); });
+})();
+</script>
+<script type="module" src="js/app.js?v=85"></script>
 </body>
 </html>

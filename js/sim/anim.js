@@ -3,6 +3,7 @@
 // 2) capture() note où se trouvaient les cartes AVANT que le plateau soit redessiné
 // 3) play() fait voler des copies des cartes dans un calque au-dessus du plateau, puis rend la main au duel
 import { S } from '../core.js';
+import { artOf } from '../booster.js';
 import { arrowFx, summonFx } from '../cosfx.js';
 import { play as sfx } from '../audio.js';
 
@@ -154,7 +155,7 @@ export function conceal(list, root, me, pre) {
 const unstand = it => { const g = STAND.get(it); if (g) { g.remove(); STAND.delete(it); } };
 let layer = null; const running = []; const pending = new Set(); let hurried = false;
 function getLayer() { if (!layer || !layer.isConnected) { layer = document.createElement('div'); layer.className = 'flyl'; layer.setAttribute('aria-hidden', 'true'); document.body.appendChild(layer); } return layer; }
-const img = (code, big) => `/card-img/${big ? 'big' : 'small'}/${code}.jpg`;
+const img = (code, big) => `/card-img/${big ? 'big' : 'small'}/${artOf(code)}.jpg`;
 function ghost(code, w, h, back) {
   const g = document.createElement('div'); g.className = 'fly'; g.style.width = w + 'px'; g.style.height = h + 'px';
   g.innerHTML = `<i class="ff">${code ? `<img src="${img(code)}" alt="" decoding="sync">` : ''}</i><i class="fb"></i>`;

@@ -5,6 +5,7 @@ import { loadLive } from './duel.js';
 import './online.js';
 import './chat.js';
 import './trades.js';
+import './tournoi.js';
 import './sim/ui.js';
 import { nav } from './ui.js';
 import { start as cosfx } from './cosfx.js';

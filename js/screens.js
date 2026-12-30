@@ -8,6 +8,7 @@ import { avatar0 } from './ui.js';
 import * as COS from './cosmetics.js';
 import * as BOO from './booster.js';
 import * as OGR from './ogors.js';
+import * as VIT from './vitrine.js';
 import { ICON, cols, hdr, sec, nav, seg, avatar, medal, toneOf, PORTRAITS, EMBLEMS, emblemSvg, RINGS, curVer, deckCounts, allIds, needs, missing, deckIssues, diff, changesTxt, coverOf, vcard, mcard, deckCardHtml, mstats, streak, bestStreak, deckById, heat, zoneCount, banIssues, repaint } from './ui.js';
 
 export const R = {}; // route -> {html, mount}
@@ -951,7 +952,7 @@ R.profile = {
       <a href="#/avatar" class="pid-av" aria-label="Changer d’avatar">${avatar(null, 88)}</a>
       <div class="gt pid-nm ell">${esc(pseudo())}${COS.badgeImg(COS.equipped('badge'))}</div>${COS.myTitle() ? `<div class="pid-ti">${esc(COS.myTitle())}</div>` : ''}<div class="sb">Duelliste depuis ${new Date(S.data.created).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}</div>
       <div class="row pid-act"><button class="chip" data-act="ps">Modifier le pseudo</button><a class="chip" href="#/avatar">Changer d’avatar</a></div>
-      <div class="kpis pid-k"><div class="kpi"><b class="num">${st.n}</b><span>Duels</span></div><div class="vsep"></div><div class="kpi"><b class="num">${st.rate} %</b><span>Victoires</span></div><div class="vsep"></div><div class="kpi"><b class="num">${streak(S.data.matches)}</b><span>Série</span></div><div class="vsep"></div><div class="kpi"><b class="num">${S.data.decks.length}</b><span>Decks</span></div></div></div>`,
+      <div class="kpis pid-k"><div class="kpi"><b class="num">${st.n}</b><span>Duels</span></div><div class="vsep"></div><div class="kpi"><b class="num">${st.rate} %</b><span>Victoires</span></div><div class="vsep"></div><div class="kpi"><b class="num">${streak(S.data.matches)}</b><span>Série</span></div><div class="vsep"></div><div class="kpi"><b class="num">${S.data.decks.length}</b><span>Decks</span></div></div></div>${sec('Ma vitrine', '<span class="lab" style="order:3">VUE PAR TES AMIS</span>')}${VIT.html(null, true)}`,
     `<a href="#/cosmetiques" class="pn pcos enter"><span class="pcos-gl" aria-hidden="true"></span><span class="pcos-sl" aria-hidden="true"></span><span class="grow"><span class="lab" style="color:var(--gold2)">COLLECTION</span><span class="gt pcos-t">Mes cosmétiques</span><span class="sb">${COS.summary()}</span></span><span class="pg sm">Ouvrir</span></a>
     <a href="#/ogors" class="pn row-p pq enter"><span class="pal-ic" aria-hidden="true">${OGR.ogi()}</span><span class="grow"><span class="nm" style="display:block">Mes Ogors</span><span class="sb" style="display:block"><b class="num" data-ogbal>${OGR.show(OGR.OG.bal)}</b> Ogors · 1 booster = ${OGR.fmt(OGR.PRICE)} · historique</span></span><span class="chev2">›</span></a>
     <a href="#/quetes" class="pn row-p pq enter"><span class="pal-ic" aria-hidden="true">📜</span><span class="grow"><span class="nm" style="display:block">Quêtes</span><span class="sb" style="display:block">${COS.questLine()}</span></span><span class="chev2">›</span></a>
@@ -971,7 +972,7 @@ R.avatar = {
     ${sec('Emblèmes')}<div class="avgrid">${Object.entries(EMBLEMS).map(([k, e]) => `<button class="avb ${a.kind === 'emblem' && a.id === k ? 'on' : ''}" data-act="pick" data-k="emblem" data-v="${k}"><span class="c" style="background:radial-gradient(circle at 40% 30%,${e[2]})">${emblemSvg(k, 36)}</span>${e[0]}</button>`).join('')}</div>`, `${sec('Contour')}<div class="rings">${RINGS.map((c, i) => `<button class="${(a.ring || 0) === i ? 'on' : ''}" style="background:radial-gradient(circle at 35% 30%,#fff,${c} 45%,#2a1d0e)" data-act="ring" data-v="${i}" aria-label="Contour ${i + 1}"></button>`).join('')}</div>
     <div class="sp"></div><button class="pg" data-act="ok">Valider mon avatar</button>`); },
   mount: () => {
-    OGR.refreshBal();
+    OGR.refreshBal(); VIT.mount();
     document.getElementById('ph').addEventListener('change', async e => {
       const f = e.target.files[0]; if (!f) return;
       const bmp = await createImageBitmap(f); const s = Math.min(bmp.width, bmp.height); const cv = document.createElement('canvas'); cv.width = cv.height = 240;

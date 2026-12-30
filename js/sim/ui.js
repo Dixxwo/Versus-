@@ -167,7 +167,7 @@ function landUnlock() { try { screen.orientation?.unlock?.(); if (document.fulls
 R.simplay = {
   full: true,
   html: () => G ? `<div class="sim" id="sim"></div>` : `<div class="sim"><div class="onl-load" style="margin:auto">Aucune partie en cours</div></div>`,
-  leave: () => { document.body.classList.remove('in-duel'); document.getElementById('chainov')?.remove(); document.getElementById('mdask')?.remove(); document.getElementById('rotwait')?.remove(); landUnlock(); stopMusic(1.2, true); },
+  leave: () => { document.getElementById('emopop')?.remove(); document.querySelectorAll('.emo-b').forEach(x => x.remove()); document.body.classList.remove('in-duel'); document.getElementById('chainov')?.remove(); document.getElementById('mdask')?.remove(); document.getElementById('rotwait')?.remove(); landUnlock(); stopMusic(1.2, true); },
   mount: () => { if (!G) { setTimeout(() => go('#/sim'), 300); return; } document.body.classList.add('in-duel'); landLock(); preload(['cards', 'combat', 'effects', 'summons']); if (!G.started && matchMedia('(orientation:portrait)').matches) return rotWait(R.simplay.mount); if (!G.started) { G.started = true; G.startLp = Math.max(...[0, 1].map(p => G.duel.lp[p] < 999999 ? G.duel.lp[p] : 0)) || 8000; if (G.mode === 'ai' || G.mode === 'train') sfx('duel_start'); } setTimeout(() => duelMusic(), 400); const el = document.getElementById('sim') || document.getElementById('app').appendChild(Object.assign(document.createElement('div'), { className: 'sim', id: 'sim' })); el.innerHTML = ''; draw(); if (G.mode !== 'guest') pump(); }
 };
 
@@ -210,6 +210,7 @@ async function present(it) {
 }
 // grands bandeaux « À toi de jouer », « Draw Phase »…
 async function showBanner(b) {
+  if (G?.done) return; // duel fini : plus de bandeau de phase par-dessus l'écran de fin
   const root = document.getElementById('sim'); if (!root) return;
   root.querySelector('.sban')?.remove();
   const el = document.createElement('div'); el.className = 'sban ' + (b.mine ? 'me' : 'op') + (b.turn ? ' turn' : ''); el.setAttribute('aria-live', 'polite');
@@ -253,7 +254,7 @@ function lineOf(m, viewer, opp, vdu = MYD()) {
   if (m.type === t.FLIPSUMMONING) return [`${vb(m.controller, 'retournes', 'retourne')} ${nameOf(m.code)}`, 1];
   if (m.type === t.SET) return [`${vb(m.controller, 'poses', 'pose')} une carte`, 1];
   if (m.type === t.CHAINING) return [`⚡ ${vb(m.controller, 'actives', 'active')} ${nameOf(m.code)}`, 1, 'coin'];
-  if (m.type === t.ATTACK) { const a = m.card, d = m.target; return [`⚔ ${nameOf(G.duel.side(a.controller).m[a.sequence]?.code)} attaque ${d ? nameOf(G.duel.side(d.controller).m[d.sequence]?.code) : 'directement'}`, 1]; }
+  if (m.type === t.ATTACK) { const a = m.card, d = m.target; return [`⚔ ${nameOf(G.duel.side(a.controller).m[a.sequence]?.code)} attaque ${d ? (fdAt({ ...d, location: L().MZONE, position: undefined }) ? 'un monstre face verso' : nameOf(G.duel.side(d.controller).m[d.sequence]?.code)) : 'directement'}`, 1]; }
   if (m.type === t.DAMAGE) return [`💥 ${G.tag ? (m.player === viewer ? 'Ton équipe perd' : 'L’équipe adverse perd') : m.player === viewer ? 'Tu perds' : opp + ' perd'} ${m.amount} PV`, 1, 'hit'];
   if (m.type === t.RECOVER) return [`✚ ${G.tag ? (m.player === viewer ? 'Ton équipe gagne' : 'L’équipe adverse gagne') : m.player === viewer ? 'Tu gagnes' : opp + ' gagne'} ${m.amount} PV`, 0, 'heal'];
   if (m.type === t.WIN) return [m.player === viewer ? '🏆 Victoire !' : 'Défaite', 0];
@@ -308,7 +309,7 @@ function ctxOf(m, viewer) {
   const t = T(); const opp = viewer === G.me ? G.oppName : G.myName; const mine = p => p === viewer;
   if (m.type === t.CHAINING) return { code: m.code, who: mine(m.controller) ? 'me' : 'opp', text: (mine(m.controller) ? 'Tu actives ' : opp + ' active ') + nameOf(m.code), fx: fxText(m.description, m.code) };
   if (m.type === t.SUMMONING || m.type === t.SPSUMMONING) return { code: m.code, who: mine(m.controller) ? 'me' : 'opp', text: (mine(m.controller) ? 'Tu invoques ' : opp + ' invoque ') + nameOf(m.code) };
-  if (m.type === t.ATTACK) { const a = m.card, d = m.target; const ac = G.duel.side(a.controller).m[a.sequence]?.code; return { code: ac, who: mine(a.controller) ? 'me' : 'opp', text: nameOf(ac) + ' attaque ' + (d ? nameOf(G.duel.side(d.controller).m[d.sequence]?.code) : 'directement') }; }
+  if (m.type === t.ATTACK) { const a = m.card, d = m.target; const ac = G.duel.side(a.controller).m[a.sequence]?.code; return { code: ac, who: mine(a.controller) ? 'me' : 'opp', text: nameOf(ac) + ' attaque ' + (d ? (fdAt({ ...d, location: L().MZONE, position: undefined }) ? 'un monstre face verso' : nameOf(G.duel.side(d.controller).m[d.sequence]?.code)) : 'directement') }; }
   if (m.type === t.NEW_PHASE) return { code: 0, who: 'phase', text: 'Début de la phase : ' + ({ 1: 'Pioche', 2: 'Standby', 4: 'Main 1', 8: 'Combat', 256: 'Main 2', 512: 'Fin' }[m.phase] || 'Combat') + (G.duel.turnPlayer === viewer ? ' (ton tour)' : ' (tour adverse)') };
   return null;
 }
@@ -443,12 +444,20 @@ function track(events) {
     else if (e.type === t.NEW_PHASE) st.atk = null;
   }
 }
+// récapitulatif de fin : les lignes arrivent une à une, les chiffres montent (rien si les animations sont réduites)
+function sumAnim(root) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  root.querySelectorAll('.sim-sum [data-cu]').forEach(b => { const to = +b.dataset.cu, row = +(b.closest('tr')?.style.getPropertyValue('--i') || 0); if (!to) return; b.textContent = '0';
+    setTimeout(() => { const t0 = performance.now(), ms = 700; const f = now => { const k = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - k, 3); b.textContent = Math.round(to * e).toLocaleString('fr-FR'); if (k < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); }, 350 + row * 160); });
+}
 function summaryHtml() {
   const st = G.st; if (!st) return ''; const me = G.me, op = 1 - me; const n = v => v >= 999999 ? '∞' : v.toLocaleString('fr-FR');
-  const top = p => { const e = Object.entries(st.best).filter(([k]) => +k.split(':')[0] === p).sort((a, b) => b[1] - a[1])[0]; return e ? `${esc(nameOf(+e[0].split(':')[1]))} (${n(e[1])})` : '—'; };
+  const cu = v => v >= 999999 ? '∞' : `<b class="num" data-cu="${v}">${n(v)}</b>`; // les chiffres montent à l'affichage
+  const top = p => { const e = Object.entries(st.best).filter(([k]) => +k.split(':')[0] === p).sort((a, b) => b[1] - a[1])[0]; if (!e) return '—'; const c = +e[0].split(':')[1];
+    return `<span class="sum-mvp"><img src="${img(c)}" alt="" loading="lazy"><span>${esc(nameOf(c))} <small>(${n(e[1])})</small></span></span>`; };
   const who = G.watch ? ['Ton deck', 'IA adverse'] : G.tag ? ['Ton équipe', 'Adversaires'] : ['Toi', G.mode === 'ai' ? 'IA' : esc(G.oppName || 'Adversaire')];
-  const row = (l, a, b) => `<tr><td>${l}</td><td>${a}</td><td>${b}</td></tr>`;
-  return `<table class="sim-sum"><tr><th></th><th>${who[0]}</th><th>${who[1]}</th></tr>${row('Dégâts infligés', n(st.dmg[me]), n(st.dmg[op]))}${row('Invocations', st.sum[me], st.sum[op])}${row('Effets activés', st.act[me], st.act[op])}${row('Meilleure carte', top(me), top(op))}</table>`;
+  let ri = 0; const row = (l, a, b) => `<tr style="--i:${ri++}"><td>${l}</td><td>${a}</td><td>${b}</td></tr>`;
+  return `<table class="sim-sum"><tr><th></th><th>${who[0]}</th><th>${who[1]}</th></tr>${row('Dégâts infligés', cu(st.dmg[me]), cu(st.dmg[op]))}${row('Invocations', cu(st.sum[me]), cu(st.sum[op]))}${row('Effets activés', cu(st.act[me]), cu(st.act[op]))}${row('Meilleure carte', top(me), top(op))}</table>`;
 }
 // l'IA fait-elle une vraie action (invoquer, activer, attaquer…) ou passe-t-elle ?
 function aiActs(ask, a) {
@@ -656,6 +665,33 @@ function patchKids(el, nodes, depth) {
     o.replaceWith(n); n._h = h; mark(n); });
   return true;
 }
+// ——— messages rapides pendant un duel en ligne (1 contre 1) : quelques phrases et émotes, sans clavier ———
+const EMO = { hi: ['👋', 'Salut !'], gg: ['👍', 'Bien joué !'], hm: ['🤔', 'Hmm…'], oh: ['😱', 'Oh non !'], lol: ['😂', 'Haha'], wait: ['⏳', 'Attends…'], gl: ['🍀', 'Bonne chance !'], wow: ['🔥', 'Joli coup !'] };
+let emoT = 0;
+function emoPop(btn) {
+  const old = document.getElementById('emopop'); if (old) { old.remove(); return; }
+  const r = btn.getBoundingClientRect(), off = !!S.data.settings?.emoOff;
+  const el = document.createElement('div'); el.id = 'emopop'; el.className = 'emo-pop'; el.setAttribute('role', 'menu');
+  el.innerHTML = `<div class="emo-g">${Object.entries(EMO).map(([k, [e, t]]) => `<button role="menuitem" data-emo="${k}"><i aria-hidden="true">${e}</i><span>${t}</span></button>`).join('')}</div><button class="emo-m" data-emoff>${off ? '🔔 Voir les messages de l’adversaire' : '🔕 Masquer les messages de l’adversaire'}</button>`;
+  document.body.appendChild(el); el.style.right = Math.max(8, innerWidth - r.right) + 'px'; el.style.bottom = Math.max(8, innerHeight - r.top + 8) + 'px';
+  el.addEventListener('click', e => {
+    const b = e.target.closest('[data-emo]'); if (e.target.closest('[data-emoff]')) { S.data.settings ||= {}; S.data.settings.emoOff = !off; save(); el.remove(); toast(off ? 'Messages de l’adversaire affichés' : 'Messages de l’adversaire masqués'); return; }
+    if (!b || !G?.net) return; el.remove();
+    if (Date.now() - emoT < 2500) return toast('Attends un peu avant le prochain message'); emoT = Date.now();
+    G.net.send('m', pack({ t: 'emo', k: b.dataset.emo, who: G.mode === 'host' ? 'h' : 'g' })); emoShow(b.dataset.emo, 'bot', true); buzz(6);
+  });
+  setTimeout(() => document.addEventListener('pointerdown', function out(e) { if (!el.contains(e.target) && !e.target.closest('[data-g="emo"]')) { el.remove(); document.removeEventListener('pointerdown', out, true); } }, true), 0);
+}
+// bulle à côté du nom du joueur qui l'envoie (en haut = adversaire, en bas = moi)
+function emoShow(k, side, mine) {
+  const m = EMO[k]; if (!m || (!mine && S.data.settings?.emoOff)) return;
+  const bar = document.querySelector('#sim .sbar.' + (side === 'top' ? 'top' : 'bot')); if (!bar) return; const r = bar.getBoundingClientRect();
+  document.querySelectorAll('.emo-b.' + side).forEach(x => x.remove());
+  const el = document.createElement('div'); el.className = 'emo-b ' + side; el.setAttribute('role', 'status'); el.innerHTML = `<i aria-hidden="true">${m[0]}</i>${m[1]}`;
+  document.body.appendChild(el);
+  if (side === 'top') { el.style.top = r.bottom + 6 + 'px'; el.style.right = Math.max(8, innerWidth - r.right) + 'px'; } else { el.style.bottom = innerHeight - r.top + 6 + 'px'; el.style.left = Math.max(8, r.left) + 'px'; }
+  setTimeout(() => el.classList.add('out'), 2600); setTimeout(() => el.remove(), 3000);
+}
 function draw() {
   const el = document.getElementById('sim'); if (!el || !G) return;
   if (G.done && el.querySelector(':scope > .sim-end')) return; // écran de fin affiché : un redessin tardif l'effaçait (victoire et Ogors invisibles)
@@ -695,7 +731,7 @@ function draw() {
     <div class="sglob">${G.ask && ![T().SELECT_IDLECMD, T().SELECT_BATTLECMD].includes(G.ask.type) ? '<button class="pg sm" data-g="reopen">⚡ Répondre</button>' : ''}${G.mode === 'train' ? '<button class="pg sm dark" data-g="reset">🔄 Nouvelle main</button>' : ''}${!myTurn && !G.ask ? `<span class="sb">Tour de ${esc(G.oppName)}…</span>` : ''}</div>
     ${phaseBtn(ph, myTurn, global)}
     <div class="shand">${myHand}</div>
-    ${detPanel()}${oppMay() ? '<i class="mdlt op" aria-hidden="true"></i><div class="mdopp" role="status"><i aria-hidden="true">⏳</i>L’adversaire peut activer une carte ou un effet.</div>' : ''}<div class="sbtns"><button class="sbt" data-g="askm" aria-label="Me proposer de répondre : ${(S.data.settings?.simAsk || 'all') === 'all' ? 'dès que possible' : 'quand l’adversaire agit'}"><b>${(S.data.settings?.simAsk || 'all') === 'all' ? 'ON' : 'AUTO'}</b><small>Réponses</small></button><button class="sbt" data-g="log" aria-label="Journal du duel"><b>📜</b><small>Journal</small></button><button class="sbt" data-g="menu" aria-label="Menu du duel"><b>☰</b><small>Menu</small></button></div>
+    ${detPanel()}${oppMay() ? '<i class="mdlt op" aria-hidden="true"></i><div class="mdopp" role="status"><i aria-hidden="true">⏳</i>L’adversaire peut activer une carte ou un effet.</div>' : ''}<div class="sbtns">${(G.mode === 'host' || G.mode === 'guest') && !G.spect ? '<button class="sbt" data-g="emo" aria-label="Envoyer un message rapide"><b>💬</b><small>Message</small></button>' : ''}<button class="sbt" data-g="askm" aria-label="Me proposer de répondre : ${(S.data.settings?.simAsk || 'all') === 'all' ? 'dès que possible' : 'quand l’adversaire agit'}"><b>${(S.data.settings?.simAsk || 'all') === 'all' ? 'ON' : 'AUTO'}</b><small>Réponses</small></button><button class="sbt" data-g="log" aria-label="Journal du duel"><b>📜</b><small>Journal</small></button><button class="sbt" data-g="menu" aria-label="Menu du duel"><b>☰</b><small>Menu</small></button></div>
     <div class="sbar bot">${G.myAv || avatar(null, 34)}<div class="grow" style="min-width:0"><b class="ell">${esc(G.myName || S.data.profile.pseudo || 'Toi')}</b><div class="mini"><span>Tour ${d.turn}</span><span>${myTurn ? 'à toi' : esc(G.oppName)}</span></div></div><div class="slp num ${G.hit === me ? 'hit' : ''}">${d.lp[me]}</div><button class="ib sm smenu" data-g="menu" aria-label="Menu du duel">☰</button></div>
     <div class="rotq" role="alert"><i aria-hidden="true">📱</i><b>Tourne ton téléphone</b><span>Le duel se joue en paysage</span></div>
     ${G.menu ? menuHtml() : ''}${G.pop ? `<button class="spop" data-popv="${G.pop}" aria-label="Carte jouée par l’adversaire : ${esc(nameOf(G.pop))}"><img src="${img(G.pop, true)}" data-yc="${G.pop}" alt=""><span class="ell">${esc(nameOf(G.pop))}</span></button>` : ''}`);
@@ -1001,6 +1037,7 @@ document.addEventListener('click', async e => {
     if (k === 'menu') return duelMenu();
     if (k === 'detx') { G.det = null; draw(); return; }
     if (k === 'log') return showLog();
+    if (k === 'emo') return emoPop(g);
     if (k === 'askm') { S.data.settings ||= {}; S.data.settings.simAsk = (S.data.settings.simAsk || 'all') === 'all' ? 'opp' : 'all'; save(); toast(S.data.settings.simAsk === 'all' ? 'ON : on te propose de répondre dès que possible' : 'AUTO : on te propose de répondre quand l’adversaire agit'); draw(); return; }
     if (k === 'reset') return resetTraining();
     if (k === 'reopen' && G.ask) return openAsk(G.ask);
@@ -1115,6 +1152,7 @@ function askNow(m) {
   if (m.type === t.SELECT_PLACE) { G.place = freePlaces(m).filter(x => x.mine).map(x => key(x.player, x.location, x.sequence)); G.placeAsk = m; draw(); toast('Touche la zone où poser la carte'); return; }
   if (m.type === t.SELECT_CARD || m.type === t.SELECT_TRIBUTE || m.type === t.SELECT_SUM) return pickCards(m);
   if (m.type === t.SELECT_UNSELECT_CARD) {
+    m = maskAsk(m, G.me);
     const list = [...cardGroups(m.select_cards).map(g => ({ c: g.c, i: g.ids[0], n: g.ids.length, on: false })), ...cardGroups(m.unselect_cards, (c, i) => i + m.select_cards.length).map(g => ({ c: g.c, i: g.ids[0], n: g.ids.length, on: true }))];
     return askSheet(`${askSource()}<div class="gt h2 center" style="margin-bottom:4px">Choisis des cartes</div><p class="sb center" style="margin:0 0 10px">${m.min === m.max ? m.min : m.min + ' à ' + m.max} carte(s) · touche pour ajouter ou retirer</p><div class="pick-grid">${list.map(x => `<div class="pick-w"><button class="pick ${x.on ? 'on' : ''}" data-i="${x.i}">${x.n > 1 ? `<em class="pk-n">×${x.n}</em>` : ''}<img src="${img(x.c.code)}" alt=""><span class="ell">${esc(nameOf(x.c.code))}</span><small>${locFr(x.c.location)}</small></button>${readBtn(x.c.code)}</div>`).join('')}</div>${m.can_finish ? '<button class="pg md" data-fin style="margin-top:10px">Valider</button>' : ''}${m.can_cancel ? '<button class="lnk" data-cancel style="display:block;margin:10px auto 0">Annuler</button>' : ''}`,
       el => el.addEventListener('click', e => { const rd = e.target.closest('[data-read]'); if (rd) { e.stopPropagation(); return readCard(+rd.dataset.read); } const b = e.target.closest('[data-i]'); if (b) answer({ type: r.SELECT_UNSELECT_CARD, index: +b.dataset.i }); if (e.target.closest('[data-fin]') || e.target.closest('[data-cancel]')) answer({ type: r.SELECT_UNSELECT_CARD, index: null }); }));
@@ -1171,6 +1209,11 @@ function mdAsk(m) {
 }
 function askSheet(html, onMount) { const el = sheet(`<div class="ask">${html}</div>`, null, true); if (land1()) document.getElementById('sheet')?.classList.add('mdsel'); if (onMount) onMount(el); return el; }
 // Master Duel : les exemplaires identiques (même carte, même endroit hors terrain) ne forment qu'une vignette « ×3 »
+// une carte face verso de l'adversaire sur le terrain ne doit jamais être montrée dans une liste de choix (ex. cible d'attaque)
+const fdAt = c => { const l = L(); if (!c || c.position != null && !(c.location === l.MZONE || c.location === l.SZONE)) return false; const x = c.location === l.MZONE ? G.duel.side(c.controller)?.m?.[c.sequence] : c.location === l.SZONE ? G.duel.side(c.controller)?.s?.[c.sequence] : null; return !!(((c.position ?? x?.position) || 0) & P().FACEDOWN); };
+const hiddenFor = (c, p) => { const l = L(); return !!c && c.controller !== p && (c.location === l.MZONE || c.location === l.SZONE) && fdAt(c); };
+function maskAsk(m, p) { const fix = a => Array.isArray(a) ? a.map(c => hiddenFor(c, p) ? { ...c, code: 0, hidden: true } : c) : a; return { ...m, selects: fix(m.selects), select_cards: fix(m.select_cards), unselect_cards: fix(m.unselect_cards), selects_must: fix(m.selects_must) }; }
+const pickFace = c => c.hidden ? '<span class="pk-back" aria-hidden="true"></span><span class="ell">Face verso</span>' : `<img src="${img(c.code)}" alt=""><span class="ell">${esc(nameOf(c.code))}</span>`;
 function cardGroups(list, idx = (c, i) => i) {
   const l = L(), G2 = [], byKey = {};
   list.forEach((c, i) => { const loose = [l.DECK, l.HAND, l.GRAVE, l.REMOVED, l.EXTRA].includes(c.location) && !c.must;
@@ -1179,13 +1222,14 @@ function cardGroups(list, idx = (c, i) => i) {
   return G2;
 }
 function pickCards(m) {
+  m = maskAsk(m, G.me);
   const t = T(), r = RT(); const list = m.type === t.SELECT_SUM ? [...m.selects_must.map(c => ({ ...c, must: true })), ...m.selects] : m.selects;
   let chosen = m.type === t.SELECT_SUM ? m.selects_must.map((_, i) => i) : [];
   const groups = cardGroups(list);
   const min = m.type === t.SELECT_SUM ? 1 : m.min, max = m.type === t.SELECT_SUM ? list.length : m.max;
   if (m.type !== t.SELECT_SUM && min > 0 && list.length === min) chosen = list.map((_, i) => i); // pas de vrai choix : la carte est déjà prise, il reste à valider
   const hint = m.type === t.SELECT_TRIBUTE ? 'Choisis les monstres à Sacrifier' : m.type === t.SELECT_SUM ? `Choisis des cartes pour un total de ${m.amount}` : 'Choisis ' + (min === max ? min : min + ' à ' + max) + ' carte' + (max > 1 ? 's' : '');
-  const el = askSheet(`${askSource()}<div class="gt h2 center" style="margin-bottom:4px">${hint}</div><p class="sb center" style="margin:0 0 10px" id="pkc">0 / ${max}</p><div class="pick-grid">${groups.map((g, gi) => { const c = g.c, i = g.ids[0]; return `<div class="pick-w"><button class="pick ${g.ids.some(x => chosen.includes(x)) ? 'on' : ''}" data-gp="${gi}" data-i="${i}" ${c.must ? 'disabled' : ''}>${g.ids.length > 1 ? `<em class="pk-n">×${g.ids.length}</em>` : ''}<img src="${img(c.code)}" alt=""><span class="ell">${esc(nameOf(c.code))}</span><small>${G.tag ? (o => o != null ? esc(tagName(c.controller, o >> 1)) + ' · ' : '')(ownerAt(c.controller, c.location, c.sequence)) : c.controller === G.me ? '' : 'Adv. · '}${locFr(c.location)}</small></button>${readBtn(c.code)}</div>`; }).join('')}</div><button class="pg md" data-ok style="margin-top:10px">Valider</button>${m.can_cancel ? '<button class="lnk" data-cancel style="display:block;margin:10px auto 0">Annuler</button>' : ''}`);
+  const el = askSheet(`${askSource()}<div class="gt h2 center" style="margin-bottom:4px">${hint}</div><p class="sb center" style="margin:0 0 10px" id="pkc">0 / ${max}</p><div class="pick-grid">${groups.map((g, gi) => { const c = g.c, i = g.ids[0]; return `<div class="pick-w"><button class="pick ${g.ids.some(x => chosen.includes(x)) ? 'on' : ''}" data-gp="${gi}" data-i="${i}" ${c.must ? 'disabled' : ''}>${g.ids.length > 1 ? `<em class="pk-n">×${g.ids.length}</em>` : ''}${pickFace(c)}<small>${G.tag ? (o => o != null ? esc(tagName(c.controller, o >> 1)) + ' · ' : '')(ownerAt(c.controller, c.location, c.sequence)) : c.controller === G.me ? '' : 'Adv. · '}${locFr(c.location)}</small></button>${c.hidden ? '' : readBtn(c.code)}</div>`; }).join('')}</div><button class="pg md" data-ok style="margin-top:10px">Valider</button>${m.can_cancel ? '<button class="lnk" data-cancel style="display:block;margin:10px auto 0">Annuler</button>' : ''}`);
   const upd = () => { el.querySelectorAll('[data-gp]').forEach(b => { const g = groups[+b.dataset.gp], k = g.ids.filter(x => chosen.includes(x)).length; b.classList.toggle('on', k > 0); const n = b.querySelector('.pk-n'); if (n) n.textContent = k ? k + '/' + g.ids.length : '×' + g.ids.length; }); el.querySelector('#pkc').textContent = chosen.length + ' / ' + max; const ok = el.querySelector('[data-ok]'); const off = chosen.length < min; ok.classList.toggle('off', off); ok.setAttribute('aria-disabled', off); ok.style.filter = off ? 'grayscale(.85) brightness(.55)' : 'none'; ok.textContent = chosen.length < min ? (min - chosen.length > 1 ? 'Touche encore ' + (min - chosen.length) + ' cartes' : 'Touche une carte') : 'Valider'; };
   upd();
   el.addEventListener('click', e => {
@@ -1271,12 +1315,44 @@ function duelMenu() {
     G.quitSelf = true; G.duel.winner = G.ai; G.duel.ended = true; if (G.mode === 'host') pushView(true); finish();
   };
 }
+// ——— revanche (1 contre 1 en ligne sur le plateau) : même adversaire, même deck, nouvelle salle prête en un geste ———
+// l'hôte crée la salle (il y est déjà « prêt ») et l'envoie ; l'invité la rejoint « prêt » : le compte à rebours de la salle lance le duel
+function rmLine(html) { const el = document.getElementById('rml'); if (el) { el.hidden = !html; el.innerHTML = html || ''; } }
+async function rematchCreate() {
+  const g = G, me = await whoami(); if (!me || !g?.net) throw new Error('Connexion perdue');
+  const old = await api.room(g.roomId).catch(() => null); const lp = old?.state?.start || 8000;
+  const r = await api.createRoom(me.id, '1v1', g.deckName || '', { mode: 'sim', start: lp, res: { [g.oppId]: { seat: '2A', pseudo: g.oppName } } });
+  await api.setSeat(r.id, me.id, { ready: true }).catch(() => {});
+  g.net.send('m', pack({ t: 'rm', room: r.id })); setTimeout(() => g.net?.send('m', pack({ t: 'rm', room: r.id })), 1500); // renvoyée une fois si elle se perd
+  return r.id;
+}
+async function rematchJoin(roomId) {
+  const g = G, me = await whoami(); if (!me) throw new Error('Connexion perdue');
+  const r = await api.room(roomId); if (!r || r.status !== 'waiting') throw new Error('La revanche n’est plus disponible');
+  await api.joinRoom(r, me.id, g.deckName || '', '2A'); await api.setSeat(roomId, me.id, { ready: true, deck_name: g.deckName || '' }).catch(() => {});
+  g.net?.close(); G = null; go('#/room/' + roomId);
+}
+async function rematchStart(btn) {
+  if (!G?.done || !G.net) return; btn.disabled = true;
+  try {
+    if (G.rmRoom && G.mode === 'guest') return await rematchJoin(G.rmRoom); // l'hôte l'a déjà proposée
+    if (G.mode === 'host') { const id = await rematchCreate(); G.net?.close(); G = null; go('#/room/' + id); return; }
+    G.rmAsked = true; G.net.send('m', pack({ t: 'rmq' })); rmLine(`Revanche proposée à <b>${esc(G.oppName)}</b>…`); btn.textContent = '⏳ En attente…';
+  } catch (e) { toast(e.message || 'Revanche impossible'); btn.disabled = false; }
+}
+function rematchMsg(x) {
+  if (!G?.done) return; const btn = document.querySelector('.sim-end [data-rematch]');
+  if (x.t === 'rmno') { rmLine(`${esc(G.oppName)} ne veut pas de revanche pour l’instant.`); if (btn) { btn.disabled = false; btn.textContent = '↻ Revanche'; } G.rmAsked = false; return; }
+  if (x.t === 'rm' && G.mode === 'guest') { if (!/^[\w-]{1,64}$/.test(String(x.room))) return; G.rmRoom = x.room; if (G.rmAsked) return rematchJoin(x.room).catch(e => toast(e.message));
+    rmLine(`<b>${esc(G.oppName)}</b> te propose une revanche !`); if (btn) btn.textContent = '↻ Accepter la revanche'; buzz(10); return; }
+  if (x.t === 'rmq' && G.mode === 'host') { rmLine(`<b>${esc(G.oppName)}</b> veut une revanche !`); if (btn) btn.textContent = '↻ Accepter la revanche'; buzz(10); }
+}
 function finish() {
   if (G?.puzzle) return puzzleEnd(G.duel.winner === G.me);
   if (!G || G.done) return; G.done = true; const win = G.duel.winner === G.me;
   if (G.replay) { toast('📼 Fin de la partie enregistrée'); return; }
   if (G.spect) { const w = G.duel.winner, n = w === G.me ? G.myName : w === G.ai ? G.oppName : null; document.getElementById('sim')?.insertAdjacentHTML('beforeend', `<div class="sim-end"><div class="pn center" style="padding:18px 22px"><div class="gt h2">${n ? '🏆 ' + esc(n) + ' gagne' : 'Partie terminée'}</div><button class="pg md" style="margin-top:12px" data-spq>Quitter</button></div></div>`); document.querySelector('[data-spq]')?.addEventListener('click', () => { G?.net?.close(); G = null; go('#/social'); }); return; }
-  if (!G.watch && G.mode !== 'train' && G.st) { const st = G.st, lp = G.duel.lp[G.me]; addFeats([win && lp >= st.lp0[G.me] && 'nolp', win && G.duel.turn <= 2 && 't2', st.big >= 8000 && 'big', st.spMax >= 5 && 'sp5', win && lp > 0 && lp <= 1000 && 'low'].filter(Boolean)); }
+  if (!G.watch && G.mode !== 'train' && G.mode !== 'guest' && G.st) { const st = G.st, lp = G.duel.lp[G.me]; addFeats([win && lp >= st.lp0[G.me] && 'nolp', win && G.duel.turn <= 2 && 't2', st.big >= 8000 && 'big', st.spMax >= 5 && 'sp5', win && lp > 0 && lp <= 1000 && 'low'].filter(Boolean)); }
   if (G.duel.opts && G.mode !== 'guest') try { const rec = gameRecord(); rec.win = win; (S.data.replays ||= []).unshift(rec); S.data.replays.length = Math.min(S.data.replays.length, 10); save(); } catch (e) {}
   const el = document.getElementById('sim');
   stopMusic(1, true);
@@ -1297,11 +1373,12 @@ function finish() {
   if (online && G.mode === 'host' && G.roomId) { const room = G.roomId, hw = G.duel.winner == null || G.duel.winner > 1 ? null : win, q = G.quitter, qs = G.quitSelf; Promise.resolve().then(async () => api.recordResult(room, hw, q || (qs ? (await whoami())?.id : null))).catch(() => {}); }
   if (!el) return;
   const ov = document.createElement('div'); ov.className = 'sim-end ' + (win ? 'w' : 'l'); const sumH = summaryHtml(); if (win && myCos().victory) ov.dataset.vi = myCos().victory;
-  ov.innerHTML = `<div class="sim-end-c"><div class="lab">${G.duel.turn} tours · ${esc(online ? 'contre ' + G.oppName : 'IA ' + LV[G.level])}</div><div class="gt" style="font-size:44px;margin:6px 0">${G.watch ? (win ? 'Ton deck gagne' : 'L’IA adverse gagne') : win ? 'Victoire !' : 'Défaite'}</div><div class="sb">${G.watch ? 'Duel IA contre IA, joué sans toi.' : win ? (online ? 'Bien joué, tu as battu ' + esc(G.oppName) + '.' : 'Bien joué, tu as battu l’ordinateur.') : (online ? esc(G.oppName) + ' a gagné cette fois.' : 'L’IA a gagné cette fois.')}${online ? ' Résultat ajouté à tes stats.' : ' Les duels contre l’IA ne comptent pas dans tes stats.'}</div><div class="col" style="margin-top:18px">${online ? '<button class="pg big" data-salle>⚔ Nouvelle salle</button>' : '<button class="pg big" data-again>⚔ Rejouer</button>'}<button class="pg md dark" data-out>Retour</button></div></div>`;
-  if (ov.dataset.vi) ov.querySelector('.sim-end-c')?.insertAdjacentHTML('afterbegin', victoryHtml(ov.dataset.vi)); el.appendChild(ov); if (sumH) { const c = ov.querySelector('.sim-end-c .col'); c ? c.insertAdjacentHTML('beforebegin', sumH) : ov.querySelector('.sim-end-c')?.insertAdjacentHTML('beforeend', sumH); }
+  ov.innerHTML = `<div class="sim-end-c"><div class="lab">${G.duel.turn} tours · ${esc(online ? 'contre ' + G.oppName : 'IA ' + LV[G.level])}</div><div class="gt" style="font-size:44px;margin:6px 0">${G.watch ? (win ? 'Ton deck gagne' : 'L’IA adverse gagne') : win ? 'Victoire !' : 'Défaite'}</div><div class="sb">${G.watch ? 'Duel IA contre IA, joué sans toi.' : win ? (online ? 'Bien joué, tu as battu ' + esc(G.oppName) + '.' : 'Bien joué, tu as battu l’ordinateur.') : (online ? esc(G.oppName) + ' a gagné cette fois.' : 'L’IA a gagné cette fois.')}${online ? ' Résultat ajouté à tes stats.' : ' Les duels contre l’IA ne comptent pas dans tes stats.'}</div><div class="col" style="margin-top:18px">${online ? '<div class="rm-l" id="rml" role="status" hidden></div><button class="pg big" data-rematch>↻ Revanche</button><button class="pg md dark" data-salle>⚔ Nouvelle salle</button>' : '<button class="pg big" data-again>⚔ Rejouer</button>'}<button class="pg md dark" data-out>Retour</button></div></div>`;
+  if (ov.dataset.vi) ov.querySelector('.sim-end-c')?.insertAdjacentHTML('afterbegin', victoryHtml(ov.dataset.vi)); el.appendChild(ov); if (sumH) { const c = ov.querySelector('.sim-end-c .col'); c ? c.insertAdjacentHTML('beforebegin', sumH) : ov.querySelector('.sim-end-c')?.insertAdjacentHTML('beforeend', sumH); } sumAnim(ov);
   if (!G.watch) { ov.querySelector('.sim-end-c .col')?.insertAdjacentHTML('beforebegin', rewardSlot()); const box = ov.querySelector('.ogr'), room = G.roomId, mid = m.id;
     if (!online && G.quitSelf) box.innerHTML = '<div class="ogr-l off"><span class="sb">Abandon : aucun Ogor</span></div>'; else rewardInto(box, () => online ? api.ogorsMatch(room) : api.ogorsAi(mid)); }
   ov.querySelector('[data-again]')?.addEventListener('click', () => { G = null; go('#/sim'); setTimeout(() => document.getElementById('sgo')?.click(), 400); });
+  ov.querySelector('[data-rematch]')?.addEventListener('click', e => rematchStart(e.currentTarget));
   ov.querySelector('[data-salle]')?.addEventListener('click', () => { G?.net?.close(); G = null; go('#/salle?mode=sim'); });
   ov.querySelector('[data-out]').onclick = () => { G?.net?.close(); G = null; go('#/ygo'); };
 }
@@ -1431,7 +1508,7 @@ function pushTag(force) {
   for (const st of G.seats.filter(x => x.kind === 'guest')) {
     const k = st.key; const mine = P2 && P2.ask.player === st.t && P2.wait.includes(st.du);
     const others = P2 ? P2.wait.filter(du => !(P2.ask.player === st.t && du === st.du)).map(du => tagName(P2.ask.player, du)) : [];
-    const body = { t: 'st', to: k, v: viewForTag(st.t), log: G.rlogs?.[k] || [], ask: mine ? { seq: P2.seq, ask: P2.ask, retry: P2.retry, acted: true } : null, flash: G.rflash || null, pop: G.rpops?.[k] || null, tgt: G.tgt || null, ctx: G.rctxs?.[k] || null, an: G.ranims?.[k] || null, glow: G.glow || null,
+    const body = { t: 'st', to: k, v: viewForTag(st.t), log: G.rlogs?.[k] || [], ask: mine ? { seq: P2.seq, ask: maskAsk(P2.ask, st.t), retry: P2.retry, acted: true } : null, flash: G.rflash || null, pop: G.rpops?.[k] || null, tgt: G.tgt || null, ctx: G.rctxs?.[k] || null, an: G.ranims?.[k] || null, glow: G.glow || null,
       thinkDu: P2 ? P2.wait.map(du => [P2.ask.player, du]) : [], mineIdx: st.t, myDu: st.du, names: G.names, labs: G.labs, dk: G.dk, xn: Object.fromEntries(Object.entries(G.xk || {}).map(([o, l]) => [o, l.length])), think: G.thinking ? G.thinker : others.join(' et '), many: others.length > 1, waitTeam: G.waitTeam || null, tag: 1 };
     const msg = pack(body); if (!force && msg.d === G.lastSentK[k]) continue; G.lastSentK[k] = msg.d; if (G.ranims) G.ranims[k] = null; if (G.rpops) G.rpops[k] = null; body.n = G.sn = (G.sn || 0) + 1; G.net.send('m', pack(body)); // n : numéro du message, pour ne jamais rejouer deux fois le même
   }
@@ -1440,9 +1517,9 @@ function pushTag(force) {
 function pushView(force) {
   if (!G || G.mode !== 'host' || !G.net) return;
   if (G.tag) return pushTag(force);
-  const body = { t: 'st', spect: G.watchers?.size || 0, v: viewFor(G.ai), log: G.rlog.slice(-40), ask: G.rask ? { seq: G.rask.seq, ask: G.rask.ask, acted: G.rask.acted, retry: G.rask.retry } : null, flash: G.rflash || null, pop: G.rpop || null, tgt: G.tgt || null, hit: G.rhit ?? null, ctx: G.rctx || null, an: G.ranim || null, glow: G.glow || null, myName: G.myName, mineIdx: G.ai };
+  const body = { t: 'st', spect: G.watchers?.size || 0, v: viewFor(G.ai), log: G.rlog.slice(-40), ask: G.rask ? { seq: G.rask.seq, ask: maskAsk(G.rask.ask, G.ai), acted: G.rask.acted, retry: G.rask.retry } : null, flash: G.rflash || null, pop: G.rpop || null, tgt: G.tgt || null, hit: G.rhit ?? null, ctx: G.rctx || null, an: G.ranim || null, glow: G.glow || null, myName: G.myName, mineIdx: G.ai, stats: G.duel.ended && G.st ? G.st : null };
   const msg = pack(body); if (!force && msg.d === G.lastSent) return; G.lastSent = msg.d;
-  if (G.spect) { // spectateurs : les deux mains et les cartes posées restent cachées, vu du côté de l'invité ; jamais de question
+  if (G.watchers?.size) { // spectateurs (G.spect n'est vrai QUE sur le téléphone du spectateur) : les deux mains et les cartes posées restent cachées, vu du côté de l'invité ; jamais de question
     const tu = l => l.replace(/(^|[^\p{L}])Tu (as|es|\p{L}+)/gu, (m, a, v) => a + G.oppName + ' ' + (v === 'as' ? 'a' : v === 'es' ? 'est' : v.replace(/is$/, 'it').replace(/s$/, ''))).replace(/(^|[^\p{L}])à toi(?![\p{L}])/gu, '$1à ' + G.oppName);
     const an = (G.ranim || []).map(it => it.k === 'draw' && it.codes ? { ...it, codes: it.codes.map(() => 0) } : it);
     G.net.send('m', pack({ t: 'sv', v: viewFor(-1), log: G.rlog.slice(-40).map(tu), flash: G.rflash || null, tgt: G.tgt || null, hit: G.rhit ?? null, an, glow: G.glow || null, mineIdx: G.ai, bName: G.oppName, tName: G.myName, bAv: G.oppAvatar || null, tAv: G.hostAvatar || null, cos: { m: G.oppCos || {}, o: G.hostCos || {} }, art: { ...(G.oppArt || {}), ...(G.hostArt || {}) }, n: (G.svn = (G.svn || 0) + 1) }));
@@ -1468,7 +1545,7 @@ async function watchStart(id) {
   wt('Chargement du moteur…'); await loadAll(p => { const e = document.getElementById('sldb'); if (e) e.style.width = Math.round(p * 100) + '%'; });
   wt('Connexion au duel…'); landLock();
   let lastN = 0, gq = Promise.resolve(), seen = false;
-  const net = await api.channel('sim:' + id, { broadcast: { m: p => { const x = unpack(p); if (x.t !== 'sv' || (x.n && x.n <= lastN && seen)) return; lastN = x.n || lastN; seen = true; gq = gq.then(() => watchNow(x)).catch(e => console.warn(e)); } } });
+  const net = await api.channel('sim:' + id, { broadcast: { m: p => { const x = unpack(p); if (x.t === 'emo' && G?.spect) return emoShow(x.k, x.who === 'g' ? 'bot' : 'top'); if (x.t !== 'sv' || (x.n && x.n <= lastN && seen)) return; lastN = x.n || lastN; seen = true; gq = gq.then(() => watchNow(x)).catch(e => console.warn(e)); } } });
   const ping = () => net.send('m', pack({ t: 'watch', from: me.id })); ping();
   const tm = setInterval(() => { if (!location.hash.startsWith('#/regarder/' + id) || (G && G.done)) { clearInterval(tm); if (!location.hash.startsWith('#/regarder/')) net.close?.(); return; } ping(); }, seen ? 6000 : 2000);
   setTimeout(() => { if (!seen && location.hash.startsWith('#/regarder/' + id)) wt('Le duel n’a pas répondu : il est peut-être terminé.'); }, 12000);
@@ -1505,7 +1582,7 @@ async function onlineStart() {
   const dk = decks().find(d => d.name === mine.deck) || decks()[0]; if (!dk) throw new Error('Choisis un deck dans la salle');
   const myDeck = { main: expand(verOf(dk).main), extra: expand(verOf(dk).extra), name: dk.name, cos: myCos(dk.id), art: artsOut(dk) };
   if (myDeck.main.filter(hasCard).length < 20) throw new Error('Ton deck doit contenir au moins 20 cartes reconnues');
-  const base = { roomId: id, oppName: opp.pseudo, oppAv: pav(opp, 34), oppCos: othersCos(opp.avatar), oppTitle: titleOf(opp), oppBadge: badgeOf(opp), myName: me.pseudo, deckId: dk.id, deckName: dk.name, aiName: opp.deck || '', log: [], ask: null, prev: {}, done: false };
+  const base = { roomId: id, oppId: opp.id, oppName: opp.pseudo, oppAv: pav(opp, 34), oppCos: othersCos(opp.avatar), oppTitle: titleOf(opp), oppBadge: badgeOf(opp), myName: me.pseudo, deckId: dk.id, deckName: dk.name, aiName: opp.deck || '', log: [], ask: null, prev: {}, done: false };
   let oppDeck = null, first = null, timer = null, gChain = Promise.resolve(), coinMsg = null, coinSeen = false, lastN = 0;
   // les deux joueurs passent en paysage avant le pile ou face : l'hôte attend son paysage pour ouvrir la partie, l'invité pour envoyer son deck
   wt('Tourne ton téléphone en paysage…'); landLock(); if (!(await landReady())) return; wt('En attente de ' + opp.pseudo + '…');
@@ -1515,13 +1592,17 @@ async function onlineStart() {
       if (x.t === 'deck' && !oppDeck) { oppDeck = x.deck; G0.aiName = x.deck.name; G0.oppCos = withDeckCos(G0.oppCos, x.deck.cos); G0.oppArt = artsIn(x.deck.art); wt('Pile ou face…'); coin(); }
       else if (x.t === 'deck' && coinMsg && first == null) net.send('m', coinMsg); // le pile ou face s'est perdu : on le renvoie
       else if ((x.t === 'deck' || x.t === 'hello') && G?.mode === 'host') pushView(true);
-      else if (x.t === 'watch') { const first = !(G0.watchers ||= new Set()).has(x.from); G0.watchers.add(x.from); G0.spect = true; if (G?.mode === 'host') { G.spect = true; G.watchers = G0.watchers; pushView(true); } if (first) toast('👁 Un ami regarde votre duel'); }
+      else if (x.t === 'emo') emoShow(x.k, 'top');
+      else if (x.t === 'rmq' || x.t === 'rmno') rematchMsg(x);
+      else if (x.t === 'watch') { const first = !(G0.watchers ||= new Set()).has(x.from); G0.watchers.add(x.from); if (G?.mode === 'host') { G.watchers = G0.watchers; pushView(true); } if (first) toast('👁 Un ami regarde votre duel'); }
       else if (x.t === 'first' && first == null) begin(x.me ? 'opp' : 'me');
       else if (x.t === 'resp' && G?.rask && x.seq === G.rask.seq) { G.rask = null; G.duel.respond(x.resp); pump(); }
       else if (x.t === 'ff' && G?.mode === 'host' && !G.done && (!x.from || x.from === opp.id)) { G.quitter = opp.id; G.duel.winner = G.me; G.duel.ended = true; pushView(true); finish(); }
     } else {
       if (x.t === 'coin' && !coinSeen) { coinSeen = true; G0.oppCos = withDeckCos(G0.oppCos, x.cos); G0.oppArt = artsIn(x.art); clearInterval(timer); coinShow(x.win === me.id, x.win === me.id ? choose : null); }
       else if (x.t === 'st' && !(x.n && x.n <= lastN)) lastN = x.n || lastN, gChain = gChain.then(() => guestState(x)).catch(() => {});
+      else if (x.t === 'emo') emoShow(x.k, 'top');
+      else if (x.t === 'rm' || x.t === 'rmno') rematchMsg(x);
     }
   } } });
   const G0 = { ...base, net, oppAvatar: opp.avatar || null, hostAvatar: me.avatar || null, hostCos: myDeck.cos || {}, hostArt: myDeck.art || {} };
@@ -1536,7 +1617,7 @@ async function onlineStart() {
       clearInterval(timer); document.getElementById('coinov')?.remove();
       if (!G || G.mode !== 'guest') { G = { ...G0, mode: 'guest', view: x.v, askSeq: 0, sent: 0, follow: true }; G.duel = viewDuel(); }
       if (x.spect > (G.spectSeen || 0)) toast('👁 Un ami regarde votre duel'); G.spectSeen = x.spect || G.spectSeen || 0;
-      G.view = x.v; G.log = x.log; G.oppName = x.myName || G.oppName; G.me = x.mineIdx;
+      G.view = x.v; G.log = x.log; G.oppName = x.myName || G.oppName; G.me = x.mineIdx; if (x.stats) G.st = x.stats; // récapitulatif de fin envoyé par l'hôte
       G.ai = 1 - G.me; G.flash = x.flash; G.hit = x.hit; if (x.pop) G.pop = x.pop; G.tgt = x.tgt; G.ctx = x.ctx; if (x.an?.length) G.anim = [...(G.anim || []), ...x.an]; G.glow = x.glow;
       if (G.lastResp && (!x.ask || x.ask.seq !== G.lastResp.seq)) G.lastResp = null; // l'hôte a bien reçu la réponse
       const fresh = x.ask && x.ask.seq !== G.askSeq;

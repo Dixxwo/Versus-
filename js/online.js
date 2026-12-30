@@ -7,7 +7,7 @@ export const pav = (p, size) => p && p.avatar && p.avatar.kind && p.avatar.kind 
 import { myCos, titleOf, badgeOf, badgeImg } from './cosmetics.js';
 import { refreshBal, giveBtn, giveSheet } from './ogors.js';
 const tl = p => { const n = titleOf(p); return badgeImg(badgeOf(p)) + (n ? ` <span class="ftitle">${esc(n)}</span>` : ''); };
-const pubAv = () => { const a = S.data.profile.avatar || {}; return { ...(a.kind === 'photo' ? { kind: 'portrait', id: 'rival', ring: a.ring || 0 } : a), cos: myCos() }; };
+const pubAv = () => { const a = S.data.profile.avatar || {}; return { ...(a.kind === 'photo' ? { kind: 'portrait', id: 'rival', ring: a.ring || 0 } : a), cos: myCos(), show: (S.data.profile.show || []).slice(0, 3).map(x => x && S.data.collection?.[x.id] ? { id: +x.id, r: String(x.r || '').slice(0, 40) } : null) }; }; // show = vitrine du profil
 import { sound } from './fx.js';
 
 const URL_SB = 'https://pmnqqkbhlufwjnzimrfm.supabase.co';
@@ -172,6 +172,13 @@ const real = {
   async invites(me) { const c = await sb(); const { data } = await c.from('invites').select('id,kind,room_id,team_id,seat,created_at,f:profiles!invites_from_user_fkey(' + PROF + '),t:teams(name),r:rooms(id,code,format,status,state)').eq('to_user', me).order('created_at', { ascending: false }).limit(20); return (data || []).filter(i => i.kind === 'team' ? i.t : i.r && i.r.status === 'waiting'); },
   async invite(to, kind, roomId, seat) { const c = await sb(); const { error } = await c.from('invites').insert({ to_user: to, kind, room_id: roomId || null, seat: seat || null }); if (error) fail(error); },
   async delInvite(id) { const c = await sb(); await c.from('invites').delete().eq('id', id); },
+  async tournaments() { const c = await sb(); const { data, error } = await c.rpc('tournaments_list'); if (error) fail(error); return data || []; },
+  async tournament(id) { const c = await sb(); const { data, error } = await c.rpc('tournament_get', { p_id: id }); if (error) fail(error); return data; },
+  async tCreate(name, size) { const c = await sb(); const { data, error } = await c.rpc('tournament_create', { p_name: name, p_size: size }); if (error) fail(error); return data; },
+  async tJoin(id) { const c = await sb(); const { error } = await c.rpc('tournament_join', { p_id: id }); if (error) fail(error); },
+  async tLeave(id) { const c = await sb(); const { error } = await c.rpc('tournament_leave', { p_id: id }); if (error) fail(error); },
+  async tStart(id) { const c = await sb(); const { error } = await c.rpc('tournament_start', { p_id: id }); if (error) fail(error); },
+  async tClaim(match, room) { const c = await sb(); const { data, error } = await c.rpc('tournament_claim', { p_match: match, p_room: room }); if (error) fail(error); return data; },
   async liveDuels() { const c = await sb(); const { data, error } = await c.rpc('live_duels'); if (error) fail(error); return data || []; },
   async friendRooms(ids) { if (!ids.length) return []; const c = await sb(); const { data } = await c.from('rooms').select('id,code,format,host,created_at').eq('status', 'waiting').in('host', ids).gt('created_at', new Date(Date.now() - 6 * 3600e3).toISOString()); return data || []; },
   async channel(name, handlers) {
@@ -205,11 +212,11 @@ R.social = {
     el.onclick = e => { if (e.target.closest('[data-rank]')) return rankSheet(me); onInvClick(e, me); };
     if (!me) { repaint(el).innerHTML = `<div class="pn soc-hero enter">${avatar(null, 76)}<div class="gt" style="font-size:20px;margin-top:10px">Joue avec tes amis</div><p class="sb" style="margin:6px 0 14px">Crée ton compte gratuit en 10 secondes : pseudo et mot de passe, sans e-mail. Ajoute tes potes et lance des duels en direct, PV partagés sur tous les téléphones.</p><a class="pg big" href="#/compte?next=social">Créer mon compte</a><a class="lnk" href="#/compte?next=social" style="display:block;margin-top:12px">J’ai déjà un compte</a></div>`; return; }
     const fr = await api.friends(me.id).catch(() => []); const acc = fr.filter(f => f.status === 'accepted'), inc = fr.filter(f => f.status === 'pending' && !f.mine);
-    const [rooms, invs, teams, chats, trs, lives] = await Promise.all([api.friendRooms(acc.map(f => f.who.id)).catch(() => []), api.invites(me.id).catch(() => []), api.myTeams(me.id).catch(() => []), api.chats().catch(() => []), api.trades().catch(() => []), api.liveDuels().catch(() => [])]);
+    const [rooms, invs, teams, chats, trs, lives, tns] = await Promise.all([api.friendRooms(acc.map(f => f.who.id)).catch(() => []), api.invites(me.id).catch(() => []), api.myTeams(me.id).catch(() => []), api.chats().catch(() => []), api.trades().catch(() => []), api.liveDuels().catch(() => []), api.tournaments().catch(() => [])]);
     ON.trades = trs.filter(x => x.to_user === me.id && x.status === 'pending').length;
     const { chatRow } = await import('./chat.js');
     repaint(el).innerHTML = cols('foot soc', `${invs.length ? sec('Invitations', `<span class="lab" style="order:3">${invs.length}</span>`) + `<div class="list">${invs.map(invRow).join('')}</div>` : ''}<a class="pn row-p soc-me enter" href="#/compte">${avatar(null, 52)}<div class="grow"><div class="nm" style="font-size:17px">${esc(me.pseudo)}</div><div class="sb"><span class="live-dot" aria-hidden="true" style="background:#7fc982;box-shadow:0 0 8px #7fc982"></span>connecté</div></div><span class="chev2">›</span></a>
-      <a class="pg big enter" href="#/salle" style="margin-top:14px">⚔ Salle de duel</a><div class="list soc-l enter"><button class="pn row-p" data-rank><span aria-hidden="true">🏆</span><span class="grow nm">Classement entre amis</span><span class="chev2">›</span></button><a class="pn row-p" href="#/echanges"><span aria-hidden="true">🔄</span><span class="grow nm">Échanges de cartes</span>${ON.trades ? `<b class="tr-n">${ON.trades}</b>` : ''}<span class="chev2">›</span></a></div>`, `${sec('Messages', `<a class="x" href="#/chats">${chats.length ? 'TOUT VOIR' : 'OUVRIR'}</a>`)}
+      <a class="pg big enter" href="#/salle" style="margin-top:14px">⚔ Salle de duel</a><div class="list soc-l enter"><button class="pn row-p" data-rank><span aria-hidden="true">🏆</span><span class="grow nm">Classement entre amis</span><span class="chev2">›</span></button><a class="pn row-p" href="#/tournois"><span aria-hidden="true">⚔</span><span class="grow nm">Tournois entre amis</span>${tns.filter(t => t.todo || (!t.mine && t.status === 'open')).length ? `<b class="tr-n">${tns.filter(t => t.todo || (!t.mine && t.status === 'open')).length}</b>` : ''}<span class="chev2">›</span></a><a class="pn row-p" href="#/echanges"><span aria-hidden="true">🔄</span><span class="grow nm">Échanges de cartes</span>${ON.trades ? `<b class="tr-n">${ON.trades}</b>` : ''}<span class="chev2">›</span></a></div>`, `${sec('Messages', `<a class="x" href="#/chats">${chats.length ? 'TOUT VOIR' : 'OUVRIR'}</a>`)}
       ${chats.length ? `<div class="list">${chats.slice(0, 3).map(c => chatRow(c, me)).join('')}</div>` : `<a class="pn hempty" href="#/chats" style="text-decoration:none;color:inherit"><span class="medal" style="width:44px;height:44px;font-size:20px">💬</span><div><b>Aucune discussion</b><span class="sb" style="display:block">Touche un ami pour lui écrire, ou crée un groupe.</span></div></a>`}
       ${lives.length ? sec('Duels en cours', '<span class="lab live-l"><span class="live-dot" aria-hidden="true"></span>EN DIRECT</span>') + `<div class="list">${lives.map(r => { const P = r.players || []; return `<a class="pn row-p" href="#/regarder/${r.id}"><span class="duo">${P.slice(0, 2).map(p => pav(p, 34)).join('')}</span><div class="grow" style="min-width:0"><div class="nm ell">${P.map(p => esc(p.pseudo)).join(' contre ')}</div><div class="sb">Sur le plateau · ${Math.max(1, Math.round((Date.now() - new Date(r.created_at)) / 60000))} min</div></div><span class="pg sm">👁 Regarder</span></a>`; }).join('')}</div>` : ''}
       ${rooms.length ? sec('Tes amis t’attendent') + `<div class="list">${rooms.map(r => { const f = acc.find(x => x.who.id === r.host); return `<a class="pn row-p" href="#/room/${r.id}">${pav(f?.who, 44)}<div class="grow"><div class="nm">${esc(f?.who.pseudo || '?')}</div><div class="sb">${r.format === '2v2' ? '2 contre 2' : '1 contre 1'} · code ${esc(r.code)}</div></div><span class="pg sm">Rejoindre</span></a>`; }).join('')}</div>` : ''}
@@ -221,7 +228,7 @@ R.social = {
 };
 
 // ——— Invitations (duel ou équipe) ———
-const invText = i => i.kind === 'team' ? `t’invite dans l’équipe « ${esc(i.t?.name || '?')} »` : `t’invite à un duel · ${esc(roomLabel(i.r))}`;
+const invText = i => i.kind === 'team' ? `t’invite dans l’équipe « ${esc(i.t?.name || '?')} »` : `t’invite à un duel · ${roomLabel(i.r || {})}`;
 // classement : toi et tes amis, 1 contre 1 et 2 contre 2 séparés (seuls les duels en ligne terminés comptent)
 async function rankSheet(me, fmt = '1v1') {
   const el = sheet(`<div class="gt h2 center" style="margin-bottom:10px">Classement entre amis</div>${seg('rkf', [['1v1', '1 contre 1'], ['2v2', '2 contre 2']], fmt)}<div id="rkl" style="margin-top:12px">${loader}</div>`);
@@ -437,7 +444,7 @@ R.amis = {
 
 // ——— Salle de duel : créer / rejoindre ———
 const MODE_FR = { lp: 'Points de vie', sim: 'Simulateur' };
-const roomLabel = r => `${r.format === '2v2' ? '2 contre 2' : '1 contre 1'} · ${MODE_FR[r.state?.mode || 'lp']} · ${(r.state?.start || (r.format === '2v2' ? 16000 : 8000)).toLocaleString('fr-FR')} PV`;
+const roomLabel = r => `${r.state?.tmatch ? '🏆 Match de tournoi' + (r.state.tname ? ' « ' + esc(r.state.tname) + ' »' : '') + ' · ' : ''}${r.format === '2v2' ? '2 contre 2' : '1 contre 1'} · ${MODE_FR[r.state?.mode || 'lp']} · ${(r.state?.start || (r.format === '2v2' ? 16000 : 8000)).toLocaleString('fr-FR')} PV`;
 R.salle = {
   nav: 'home',
   html: () => hdr('Salle de duel', 'EN DIRECT AVEC TES AMIS') + `<div id="onl">${loader}</div>`,

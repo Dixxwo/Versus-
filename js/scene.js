@@ -4,13 +4,14 @@ import { S } from './core.js';
 import { play as sfx, enabled } from './audio.js';
 import { frCard } from './frcard.js';
 import { artOf } from './booster.js';
+import { GRADE } from './grade.js';
 
 const V = document.querySelector('script[src*="app.js?v="]')?.getAttribute('src').split('v=')[1] || '';
 const quality = () => S.data.settings?.gfx || 'normal';
 let gl2 = null; const ko = new Set(); // écrans qui ont échoué : plus proposés jusqu'au prochain lancement
 export const can3d = name => { gl2 ??= !!document.createElement('canvas').getContext('webgl2'); return gl2 && !ko.has(name) && quality() !== 'low' && !matchMedia('(prefers-reduced-motion:reduce)').matches && matchMedia('(orientation:landscape)').matches; };
 export const retry3d = name => ko.delete(name); // un écran raté (réseau lent) a droit à un deuxième essai
-window.__vx = { sfx, enabled, quality, S, raw: (id, nf) => frCard(id, 'b', nf || ''), card: (id, r) => frCard(artOf(id), 'b', r || ''), small: (id, r) => frCard(artOf(id), 's', r || ''),
+window.__vx = { GRADE, sfx, enabled, quality, S, raw: (id, nf) => frCard(id, 'b', nf || ''), card: (id, r) => frCard(artOf(id), 'b', r || ''), small: (id, r) => frCard(artOf(id), 's', r || ''),
   fit: (im, w, doc = document) => { const c = doc.createElement('canvas'); c.width = w; c.height = Math.round(w / .69); const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height); return c; } };
 // ouvre un écran : data = données, on = { ready, fail, … } appelés par l'écran. Renvoie { el, win(), close() }
 export function open(name, data = {}, on = {}, { host = document.body, cls = '', before = null } = {}) {

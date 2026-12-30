@@ -125,7 +125,7 @@ export function pageHtml(hdr, av) {
     return `<div class="pn cos-c ${o ? '' : 'lock'} ${on ? 'on' : ''}"><div class="cos-pv">${preview(x, av)}${o ? '' : '<span class="cos-lk" aria-hidden="true">🔒</span>'}</div><div class="cos-b"><span class="r r${x.rare}">${RARE[x.rare]}</span><span class="nm">${esc(x.name)}</span><span class="sb">${o ? (on ? 'Équipé' : 'Débloqué') : esc(x.how) + (q > 1 ? ` · ${p}/${q}` : '')}</span></div>${o ? `<button class="pg sm ${on ? 'dark' : ''}" data-cos="eq" data-v="${x.id}">${on ? 'Désactiver' : 'Activer'}</button>` : price(x) ? `<button class="pg sm dark cos-buy" data-cos="buy" data-v="${x.id}"><img class="ogi" src="img/ogor.webp" alt="">${price(x).toLocaleString('fr-FR')}</button>` : ''}</div>`; }).join('')}</div>`).join('')}</div>`;
 }
 // ---- Page des quêtes : chaque quête, sa progression et sa récompense (même en mode créateur) ----
-const KIND1 = { ring: 'Anneau', sleeve: 'Sleeve', title: 'Titre' };
+const KIND1 = { ring: 'Anneau', sleeve: 'Sleeve', title: 'Titre', badge: 'Badge', frame: 'Cadre', banner: 'Bannière', victory: 'Écran de victoire' };
 export function questsHtml(hdr, av) {
   checkQuests();
   const Q = CATALOG.filter(x => x.rare).map(x => { const [p, q] = progress(x.id), done = C().earned.includes(x.id) || p >= q; return { x, p, q, done }; })

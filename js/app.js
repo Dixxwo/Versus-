@@ -87,7 +87,7 @@ let prog = 0; const step = p => { prog = Math.max(prog, p); if (bar) bar.style.w
 const pre = src => new Promise(r => { const i = new Image(); i.onload = i.onerror = r; i.src = src; });
 (async () => {
   const t0 = performance.now(); step(8);
-  const imgs = ['img/splash.webp', 'img/smoke.webp', 'img/hub_card.webp', 'img/field.webp'];
+  const imgs = ['img/splash.webp', 'img/smoke-v2.webp', 'img/hub_card.webp', 'img/field.webp'];
   const tasks = [load().then(() => { import('./booster.js').then(m => m.capCollection()); step(prog + 22); sfx('logo', { late: true }); }), loadLive().then(() => step(prog + 10)), document.fonts?.ready?.then(() => step(prog + 15)), ...imgs.map(s => pre(s).then(() => step(prog + 10)))];
   await Promise.all(tasks.filter(Boolean));
   const left = (!location.hash.replace(/^#\/?/, '') && can3d('ouverture') ? 500 : 1800) - (performance.now() - t0); if (left > 0) { step(90); await new Promise(r => setTimeout(r, left)); }

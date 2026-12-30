@@ -231,14 +231,15 @@ function fly(a, b, o) {
   const kf = [];
   if (o.destroy) kf.push({ transform: `translate(${x0}px,${y0}px) scale(${s0})`, offset: 0 }, { transform: `translate(${x0 - 3}px,${y0}px) scale(${s0}) rotate(-3deg)`, offset: .08 }, { transform: `translate(${x0 + 3}px,${y0}px) scale(${s0}) rotate(3deg)`, offset: .16 }, { transform: `translate(${x0}px,${y0}px) scale(${s0})`, offset: .24 });
   else kf.push({ transform: `translate(${x0}px,${y0}px) scale(${s0}) rotate(${o.fromRot || 0}deg) ${flipFrom}`, offset: 0 });
-  if (o.flip) kf.push({ transform: `translate(${(x0 + mx) / 2}px,${(y0 + my) / 2 - 8}px) scale(${(s0 + lift) / 2}) rotate(${rot / 4}deg) rotateY(180deg)`, offset: .22 });
-  kf.push({ transform: `translate(${mx}px,${my}px) scale(${lift}) rotate(${rot / 2}deg) ${o.flip ? 'rotateY(0deg)' : ''}`, offset: o.destroy ? .6 : o.flip ? .55 : .5 });
-  kf.push({ transform: `translate(${x1}px,${y1}px) scale(${o.shrink ?? 1}) rotate(${rot}deg) ${flipTo}`, opacity: o.fade ? 0 : 1, offset: 1 });
+  // vraie courbe : la carte passe par le sommet sans faire d'angle (mêmes départ, sommet, arrivée et durée)
+  const s1 = o.shrink ?? 1, r0 = o.destroy ? 0 : o.fromRot || 0, t0 = o.destroy ? .24 : 0, top = o.destroy ? .6 : o.flip ? .55 : .5, arc = (p, m, q, u) => p + (q - p) * u + (4 * m - 2 * p - 2 * q) * u * (1 - u), N = 12;
+  for (let i = 1; i < N; i++) { const u = i / N, f = u < .5 ? t0 + (top - t0) * u * 2 : top + (1 - top) * (u * 2 - 1); kf.push({ transform: `translate(${arc(x0, mx, x1, u)}px,${arc(y0, my, y1, u)}px) scale(${arc(s0, lift, s1, u)}) rotate(${r0 + (rot - r0) * u}deg)${o.flip ? ` rotateY(${180 * (1 - Math.min(1, Math.max(0, (u - .2) / .3)))}deg)` : ''}`, offset: f }); }
+  kf.push({ transform: `translate(${x1}px,${y1}px) scale(${s1}) rotate(${rot}deg) ${flipTo}`, opacity: o.fade ? 0 : 1, offset: 1 });
   const an = anim(g, kf, { duration: dur, delay: o.delay || 0, easing: 'cubic-bezier(.33,.7,.24,1)' });
   // ombre sur le plateau : elle suit la carte au sol, s'élargit et pâlit quand la carte monte (impression de hauteur réelle)
   if (!o.noShadow) { const sh = document.createElement('i'); sh.className = 'fshadow'; sh.style.width = b.w + 'px'; sh.style.height = b.h + 'px'; getLayer().insertBefore(sh, g);
     const gx = (x0 + x1) / 2, gy = (y0 + y1) / 2 + 18 * lift;
-    const sa = anim(sh, [{ transform: `translate(${x0}px,${y0 + 4}px) scale(${s0})`, opacity: 0 }, { transform: `translate(${gx}px,${gy}px) scale(${lift * 1.05})`, opacity: .55, offset: o.destroy ? .6 : .5 }, { transform: `translate(${x1}px,${y1 + 3}px) scale(${o.shrink ?? 1})`, opacity: o.fade ? 0 : .35, offset: .95 }, { transform: `translate(${x1}px,${y1 + 3}px) scale(${o.shrink ?? 1})`, opacity: 0 }], { duration: dur, delay: o.delay || 0, easing: 'cubic-bezier(.33,.7,.24,1)' });
+    const sa = anim(sh, [{ transform: `translate(${x0}px,${y0 + 4}px) scale(${s0})`, opacity: 0 }, { transform: `translate(${gx}px,${gy}px) scale(${lift * 1.05})`, opacity: .55, offset: o.destroy ? .6 : .5 }, { transform: `translate(${x1}px,${y1 + 3}px) scale(${s1})`, opacity: o.fade ? 0 : .35, offset: .95 }, { transform: `translate(${x1}px,${y1 + 3}px) scale(${s1})`, opacity: 0 }], { duration: dur, delay: o.delay || 0, easing: 'cubic-bezier(.33,.7,.24,1)' });
     sa.finished.then(() => sh.remove(), () => sh.remove()); }
   if (o.destroy && o.code) setTimeout(() => shatter({ x: a.x, y: a.y, w: b.w * s0, h: b.h * s0 }, o.code), (o.delay || 0) + dur * .24);
   if (o.destroy) { const fl = document.createElement('i'); fl.className = 'flash-red'; g.appendChild(fl); }

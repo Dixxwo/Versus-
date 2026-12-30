@@ -1,0 +1,16 @@
+import numpy as np,base64,io,json,os
+from PIL import Image
+from rd import rd
+V='/home/claude/versus/';o={}
+def uri(b,m): return f'data:{m};base64,'+base64.b64encode(b).decode()
+import sys; sub=sys.argv[1] if len(sys.argv)>1 else '.'
+for k in('base','fire','line','fus','opp'):
+    d=sub; a=rd(k if os.path.exists(f'{d}/p_{k}.exr') else 'fus',d)
+    im=Image.fromarray((np.clip(a/4,0,1)**(1/2.4)*255+.5).astype('uint8')); b=io.BytesIO(); im.save(b,'WEBP',quality=90,method=6); o[k]=uri(b.getvalue(),'image/webp'); print(k,im.size,len(b.getvalue())//1024,'Ko')
+f=lambda p:open(V+p,'rb').read()
+o['old']=uri(f('img/arene3d-premium.webp'),'image/webp')
+for k in('dragon','loup','flamme','aile','eclair','lune','epees','couronne','tour'): o[k]=uri(f(f'img/crest/embleme-{k}.webp'),'image/webp')
+o['cinzel']=uri(f('fonts/cinzel-latin-900-normal.woff2'),'font/woff2'); o['inter']=uri(f('fonts/inter-latin-600-normal.woff2'),'font/woff2')
+o['snd']={n:base64.b64encode(f(f'assets/audio/sceau/{n}.mp3')).decode() for n in 'act_spell act_trap sum_fusion sum_big sum_normal sum_special sum_synchro sum_xyz sum_link sum_ritual card_move card_activate card_place card_flip_up card_gy card_destroy card_banish card_draw card_to_hand atk_declare atk_launch atk_clash atk_destroy'.split()}
+o['cam']=json.load(open('cam.json')); o['bowls']=[[-3.93,2.9],[3.93,2.9],[-3.78,-.27],[3.78,-.27]]
+open('page/assets.js','w').write('window.ASSETS='+json.dumps(o)); print(os.path.getsize('page/assets.js')//1024,'Ko')

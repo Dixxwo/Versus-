@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Versus : plateau et animations</title>
+<meta name="claude:search" content="Aperçu animé pour l'appli de duel Versus : le plateau noir et or actuel comparé à une version améliorée avec un curseur avant/après, et quatorze animations de duel en 3D : invocations Normale, Spéciale, Fusion, Synchro, Xyz, Lien et Rituel, pose, Magie, Piège, attaque, destruction, bannissement et pioche. On touche un bouton pour lancer chaque animation avec ses sons.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="gsap.min.js"></script><script src="SplitText.min.js"></script><script src="CustomEase.min.js"></script><script src="assets.js"></script>
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#080605;color:#f1e7d2;font:16px/1.5 VInter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:VCinzel,Georgia,serif;color:#fff3cf;margin:0;text-wrap:balance;line-height:1.1}
+.w{max-width:1240px;margin:0 auto;padding:18px 16px 40px}
+h1{font-size:clamp(24px,4vw,38px);margin-bottom:14px}
+</style></head><body><div class="w">
+<h1>Nouveau plateau et animations de duel</h1>
+<style>
+#stage{position:relative;margin:0 -16px;aspect-ratio:1980/1113;background:#050302;overflow:hidden;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+@media(min-width:800px){#stage{margin:0;border-radius:14px}}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#stage.cmp{cursor:ew-resize}
+#txt{position:absolute;left:0;right:0;top:0;bottom:0;pointer-events:none;container-type:size}
+#kind,#name,#atk,#dmg{position:absolute;left:50%;white-space:nowrap;opacity:0;font-family:VCinzel,serif;text-align:center}
+#kind{top:41cqh;font-size:5.4cqw;color:#fff;text-shadow:0 0 .25em #a45cff,0 0 .9em #6a21e8,0 .05em .1em #000}
+#name{bottom:5cqh;font-size:3.1cqw;color:#fff3cf;text-shadow:0 0 .5em #000,0 .06em .1em #000,0 0 1.2em #7a35ff}
+#atk{top:62.6cqh;font-size:1.5cqw;color:#fff;text-shadow:0 0 .3em #000,0 .08em .1em #000}
+#dmg{top:18cqh;font-size:7cqw;color:#ff5a4a;text-shadow:0 0 .2em #fff,0 0 .7em #e01010,0 .05em .1em #000}
+#kind>div{display:inline-block;white-space:pre}
+.chips{display:flex;gap:8px;overflow-x:auto;margin:14px -16px 0;padding:2px 16px 8px;scrollbar-width:none}.chips button{flex:none}
+button[aria-pressed=true]{color:#2a1606;background:linear-gradient(#f6dc95,#c08d32);box-shadow:none}
+@media(min-width:800px){.chips{flex-wrap:wrap;margin-inline:0;padding-inline:0}}
+.tag{position:absolute;top:3cqh;padding:.25em .8em;border-radius:99px;background:#080605d9;color:#fff3cf;font-size:max(13px,1.4cqw);opacity:0}
+.cmp .tag{opacity:1}.tag.a{left:3cqw}.tag.b{right:3cqw}
+#knob{position:absolute;top:50%;width:44px;height:44px;margin:-22px;border-radius:50%;background:#f0cf7f;color:#2a1606;display:none;place-items:center;pointer-events:none;box-shadow:0 2px 12px #000}
+.cmp #knob{display:grid}
+#stage.big{position:fixed;z-index:9;margin:0;border-radius:0;inset:0;aspect-ratio:auto;touch-action:none}
+@media(orientation:portrait){#stage.big{inset:auto;left:50%;top:50%;width:100dvh;height:100dvw;transform:translate(-50%,-50%) rotate(90deg)}}
+#stage.big .in{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);aspect-ratio:1980/1113;height:min(100%,calc(100dvw*1113/1980))}
+@media(orientation:portrait){#stage.big .in{height:min(100dvw,calc(100dvh*1113/1980))}}
+.in{position:absolute;inset:0}#stage.big .in{inset:auto;left:50%;top:50%}
+#ov{display:none;position:absolute;right:14px;bottom:14px;gap:8px;z-index:2}.big #ov{display:flex}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0 6px}
+button{font:700 16px VInter,sans-serif;min-height:48px;padding:0 18px;border-radius:12px;border:0;cursor:pointer;color:#f0cf7f;background:#1b140c;box-shadow:inset 0 0 0 1px #6b4a1c;transition:transform .12s ease-out}
+button:active{transform:scale(.97)}button:focus-visible{outline:3px solid #fff3cf;outline-offset:2px}
+button.p{color:#2a1606;background:linear-gradient(#f6dc95,#c08d32);box-shadow:none}
+#ov button{min-height:44px;font-size:14px}
+@media(max-width:480px){.row button{flex:1 1 44%;padding:0 10px}.row .p{flex-basis:100%}}
+#msg{min-height:1.5em;color:#c9b48a;font-size:14px;margin:0}
+</style>
+<div id="stage"><div class="in"><canvas id="c" role="img" aria-label="Plateau de duel Versus en 3D, noir et or"></canvas>
+<div id="txt"><span class="tag a">Actuel</span><span class="tag b">Nouveau</span><div id="kind">Invocation Fusion</div><div id="name">Dragon d’Obsidienne</div><div id="atk"></div><div id="dmg"></div></div>
+<div id="knob" aria-hidden="true"><svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l-6 6 6 6M15 6l6 6-6 6"/></svg></div></div>
+<div id="ov"><button class="p" data-a="next">Suivante</button><button data-a="all">Tout voir</button><button data-a="cmp">Avant / après</button><button data-a="big">Fermer</button></div></div>
+<div class="chips" role="group" aria-label="Animations"></div><div class="row"><button class="p" data-a="all">Tout voir à la suite</button><button data-a="cmp" id="bc">Avant / après</button><button data-a="big">Grand écran</button><button data-a="slow" id="bs" aria-pressed="false">Ralenti</button></div>
+<p id="msg" role="status">Touche une animation. Active le son : chacune a ses bruitages.</p>
+<style>
+h2{font-size:22px;margin:30px 0 10px}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:6px 40px}
+.g p{margin:0;padding:10px 0;border-top:1px solid #2e2214;color:#d9c9a6}.g b{color:#f0cf7f}
+small{display:block;margin-top:26px;font-size:13px;color:#a99773}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<h2>Le plateau</h2>
+<div class="g">
+<p><b>Un vrai décor en 3D.</b> Socle sculpté à étages, ailes, cadres moulurés, avec le vide autour.</p>
+<p><b>Dragons gardiens.</b> Des statues entourent le terrain, au-dessus d’un gouffre de lave.</p>
+<p><b>Vraies matières.</b> Pierre et lave scannées, vieil or rayé et patiné, braises dans les pots.</p>
+<p><b>Mêmes cases, même vue.</b> Le jeu se pose dessus sans rien déplacer.</p>
+</div>
+<h2>Les animations</h2>
+<div class="g">
+<p><b>Synchro.</b> Le premier monstre devient des anneaux verts, l’autre les traverse.</p>
+<p><b>Xyz.</b> Deux orbes plongent dans une galaxie, puis restent en orbite autour du monstre.</p>
+<p><b>Lien.</b> Un portail carré s’ouvre et ses flèches s’allument une à une.</p>
+<p><b>Rituel.</b> Le sacrifice brûle dans un cercle de flammes bleues.</p>
+</div>
+<small>Aperçu seulement : rien n’est publié dans Versus. Cartes d’exemple inventées ; dans l’appli, ce seront tes vraies cartes. Dragon sculpté : Stanford Computer Graphics Laboratory (usage non commercial). Pot de braises : Khronos (CC BY 4.0). Emblèmes : game-icons.net (CC BY 3.0). Matières : ambientCG et Poly Haven (CC0). Animations : GSAP. Sons : bande-son de Versus.</small>
+</div>
+<script src="scenes.js"></script><script src="scene.js"></script>
+</body></html>

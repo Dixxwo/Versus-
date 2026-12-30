@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Versus : création de deck</title>
+<meta name="claude:search" content="Aperçu jouable de l'écran de création de deck pour l'appli de duel Versus : le deck à gauche, toutes les cartes à droite, on touche une carte pour ouvrir sa fiche et ajouter ou retirer des exemplaires, avec recherche, filtres, tri, fiche en grand et test de main de départ, en style obsidienne et or.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="gsap.min.js"></script><script src="assets.js"></script><script src="art.js"></script>
+<style>
+:root{color-scheme:dark;--gold:#f0cf7f;--gold2:#c9953f;--cream:#fff3cf;--txt:#f1e7d2;--mut:#c9b48a;--ruby:#ff8a92;--ok:#8fe59a}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#080605;color:var(--txt);font:16px/1.5 VInter,system-ui,sans-serif;overflow-x:clip}
+.w{max-width:1240px;margin:0 auto;padding:18px 16px 40px}
+h1,h2{font-family:VCinzel,Georgia,serif;color:var(--cream);margin:0;line-height:1.1;text-wrap:balance}
+h1{font-size:clamp(24px,4vw,38px);margin-bottom:14px}h2{font-size:20px;margin:24px 0 6px}
+button{font:600 13px VInter,sans-serif;color:var(--gold);border:0;background:none;cursor:pointer;padding:0;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:2px solid var(--cream);outline-offset:2px}
+.out{min-height:48px;padding:0 20px;border-radius:12px;font-size:16px;color:#2a1606;background:linear-gradient(#f6dc95,#c08d32)}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:0 36px}.g p{margin:0;padding:10px 0;border-top:1px solid #2e2214;color:#d9c9a6}.g b{color:var(--gold)}
+small{display:block;margin-top:24px;font-size:13px;color:#a99773}
+#stage{position:relative;margin:0 -16px 14px;aspect-ratio:844/390;background:#050302;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+@media(min-width:800px){#stage{margin-inline:0;border-radius:14px}}
+#stage.big{position:fixed;z-index:9;inset:0;margin:0;border-radius:0;aspect-ratio:auto}
+#app{position:absolute;left:0;top:0;height:390px;transform-origin:0 0;overflow:hidden;font-size:13px;line-height:1.25}
+#bg{position:absolute;inset:-14px;background:center/cover}
+#play{position:absolute;inset:0;z-index:50;display:none;place-items:center;background:#05030299}.tiny #play{display:grid}
+/* barre du haut */
+.top{position:absolute;left:12px;right:12px;top:7px;height:40px;display:flex;align-items:center;gap:8px}
+.pl{height:36px;padding:0 14px;flex:none;border-style:solid;border-width:7px 12px;border-image:var(--off) 60 110 fill/7px 12px;padding:0 3px;display:grid;place-items:center;transition:transform .12s ease-out,filter .2s,opacity .2s}
+.pl.on,.pl.p{border-image-source:var(--onn);color:#2a1606;text-shadow:0 1px #ffefc488}.pl:active{transform:scale(.95)}.pl[disabled]{opacity:.42;pointer-events:none}
+.rd{width:36px;height:36px;flex:none;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 28%,#3a3029,#0e0a08 70%);box-shadow:0 0 0 1.5px #c9953f,inset 0 1px 1px #fff3cf44,0 3px 8px #000a;transition:transform .12s ease-out,opacity .2s}.rd:active{transform:scale(.92)}.rd[disabled]{opacity:.42;pointer-events:none}.rd.on{background:linear-gradient(#f6dc95,#c08d32);color:#2a1606}
+svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ttl{flex:1;overflow:hidden}.ttl b{display:block;font:17px/1.15 VCinzel,serif;color:var(--cream);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ttl span{font-size:12px;color:var(--ok)}.ttl span.bad{color:var(--ruby)}
+/* panneaux */
+.pan{position:absolute;top:54px;bottom:9px;border-radius:9px;background:linear-gradient(#0b0807d9,#0b0807f0),var(--veine) center/cover;box-shadow:inset 0 0 0 1px #6b4a1c,inset 0 0 0 3px #0b0807,inset 0 0 0 4px #a87a33,0 10px 26px #000b;display:flex;flex-direction:column;padding:8px 5px 5px 9px}
+#L{left:12px;width:calc(44% - 12px)}#Rr{right:12px;left:calc(44% + 8px)}
+.hd{display:flex;gap:6px;height:32px;flex:none;margin-right:4px}
+.zn{flex:1;height:32px;border-radius:6px;display:flex;align-items:center;justify-content:center;gap:6px;color:var(--mut);background:#00000055;box-shadow:inset 0 0 0 1px #4a3417;transition:background .2s,color .2s,box-shadow .2s;white-space:nowrap}
+.zn b{font-size:14px;color:var(--cream);font-variant-numeric:tabular-nums}.zn.on{background:linear-gradient(#4a3413,#2a1c0a);color:var(--gold);box-shadow:inset 0 0 0 1px #c9953f}
+.sc{position:relative;flex:1;overflow-y:auto;overflow-x:hidden;margin-top:7px;padding:2px 5px 14px 0;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#8a6428 transparent;-webkit-mask:linear-gradient(transparent,#000 5px calc(100% - 14px),transparent);mask:linear-gradient(transparent,#000 5px calc(100% - 14px),transparent)}
+.lb{display:flex;align-items:center;gap:8px;margin:9px 0 6px;font:13px VCinzel,serif;color:var(--gold)}.lb::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,#c9953f,#c9953f00)}#L .lb:first-child{margin-top:2px}
+.gr{position:relative;display:grid;gap:7px 6px;min-height:20px}#L .gr{grid-template-columns:repeat(5,1fr)}#grid{grid-template-columns:repeat(6,1fr)}
+.vide{grid-column:1/-1;margin:0;padding:12px;border-radius:7px;border:1px dashed #6b4a1c;color:var(--mut);text-align:center}
+.c{position:relative;display:block;aspect-ratio:.69;border-radius:4px;color:var(--cream)}
+.c>img{position:absolute;inset:0;width:100%;height:100%;border-radius:4px;box-shadow:0 3px 7px #000c;pointer-events:none;-webkit-user-drag:none}
+.c:active>img{filter:brightness(1.18)}
+.ra{position:absolute;right:-2px;top:-2px;height:15px;padding:0 5px 0 9px;font:700 11px/15px VInter,sans-serif;clip-path:polygon(0 0,100% 0,100% 100%,7px 100%);pointer-events:none}
+.r0{background:linear-gradient(#6d6a68,#33302f);color:#fff}.r1{background:linear-gradient(#a9c3dd,#48637e);color:#0c1722}.r2{background:linear-gradient(#ffc27a,#b05a12);color:#241002}.r3{background:linear-gradient(#fff0b4,#cf9524);color:#2a1606}.r4{background:linear-gradient(100deg,#eef3ff,#a9b8e6 45%,#fff 60%,#8fa2d8);color:#1b2142}.r5{background:linear-gradient(100deg,#ffc0c8,#ffe9a0,#b5f5cf,#a9d6ff,#dcb8ff);color:#241838}
+.own{position:absolute;right:0;bottom:0;min-width:17px;padding:0 4px;border-radius:5px 0 4px;background:#0b0807e8;font-size:12px;line-height:17px;text-align:center;pointer-events:none}
+.pip{position:absolute;left:3px;bottom:3px;display:flex;gap:2px;pointer-events:none}.pip i{width:7px;height:7px;transform:rotate(45deg) scale(.85);background:#0b0807cc;box-shadow:0 0 0 1px #c9953f}.pip i.f{background:var(--gold);box-shadow:0 0 0 1px #2a1606,0 0 6px #f0cf7f}
+.c.max>img{filter:brightness(.42) saturate(.6)}.lim{position:absolute;left:-2px;top:-2px;width:17px;height:17px;border-radius:50%;background:#8e1420;box-shadow:0 0 0 1.5px #ffd9a0;font-size:12px;line-height:17px;text-align:center;pointer-events:none}
+.gh{visibility:hidden}
+/* recherche */
+.sr{display:flex;gap:7px;flex:none;margin:7px 5px 0 0}.sr label{flex:1;position:relative}.sr input{width:100%;height:36px;border-radius:7px;border:0;padding:0 10px 0 34px;font:600 16px VInter,sans-serif;color:var(--cream);background:#00000080;box-shadow:inset 0 0 0 1px #6b4a1c,inset 0 2px 6px #000;user-select:text;-webkit-user-select:text}.sr input::placeholder{color:#b8a67f;font-size:13px}.sr svg.lo{position:absolute;left:10px;top:9px;color:var(--gold)}
+.pop{position:absolute;z-index:6;right:9px;top:88px;width:300px;padding:12px;border-radius:9px;background:#14100df7;box-shadow:0 0 0 1px #a87a33,0 14px 34px #000;transform-origin:88% 0}.pop[hidden]{display:none}.pop p{margin:0 0 6px;font:13px VCinzel,serif;color:var(--gold)}.pop p:not(:first-child){margin-top:10px}
+.ch{display:flex;flex-wrap:wrap;gap:6px}.ch button{min-height:32px;padding:0 11px;border-radius:7px;background:#00000066;box-shadow:inset 0 0 0 1px #6b4a1c;color:var(--txt)}.ch .on{background:linear-gradient(#f6dc95,#c08d32);color:#2a1606;box-shadow:none}
+/* fiche */
+#fi{position:absolute;inset:0;z-index:20;display:none}#fi .sh{position:absolute;inset:0;background:#050302d9}
+.wn{position:absolute;left:50%;top:14px;width:716px;height:362px;margin-left:-358px;border-radius:10px;overflow:hidden;background:linear-gradient(90deg,#0b0807f5 46%,#17100af0 46%),var(--veine) center/cover;box-shadow:0 0 0 1px #0b0807,0 0 0 3px #a87a33,0 0 0 4px #ffe3a055,0 22px 60px #000}
+.tx{position:absolute;left:0;top:0;bottom:0;width:329px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#8a6428 transparent}
+.tx h3,.tx h4{margin:0;font-family:VCinzel,serif;color:#2a1606;background:linear-gradient(#f3d58c,#b98631)}.tx h3{padding:10px 14px;font-size:18px;line-height:1.12;text-wrap:balance}.tx h4{padding:5px 14px;font-size:14px}
+.nb{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:9px 14px;font-size:15px;color:var(--cream);font-variant-numeric:tabular-nums}.nb b{padding:2px 9px;border-radius:5px;font-size:12px}
+.fx{margin:0;padding:11px 14px 0;font-size:14.5px;line-height:1.45}.fx.li{color:var(--ruby)}.how{list-style:none;margin:0;padding:4px 14px}.how li{padding:8px 0;border-bottom:1px solid #4a3417;color:var(--mut)}.how b{display:block;color:var(--cream);font-size:14.5px}
+#fi .bc{position:absolute;left:calc(50% - 11px);top:28px;width:152px;height:220.3px;perspective:900px;z-index:2}#fi .bc img{width:100%;height:100%;border-radius:7px;box-shadow:0 10px 26px #000,0 0 0 1px #0008}
+.md{position:absolute;left:347px;top:240px;width:152px}.own2{margin:0;text-align:center;color:var(--mut);font-size:12px}
+.sl{display:flex;justify-content:center;gap:9px;margin-top:4px}.sl i{position:relative;width:38px;height:55px;border-radius:4px;background:#0009;box-shadow:inset 0 0 0 1px #8a6428,inset 0 3px 8px #000}.sl i.no{opacity:.25}.sl img{width:100%;height:100%;border-radius:3px}.sl em{position:absolute;left:0;right:0;bottom:0;font:600 11px/14px VInter,sans-serif;text-align:center;background:#0b0807e6;color:var(--gold);border-radius:0 0 3px 3px}
+.zz{display:flex;gap:6px;margin-top:9px}.zz .zn{height:34px}
+.bs{position:absolute;left:517px;right:14px;top:14px;display:flex;flex-direction:column;gap:9px}.bs .pl{width:100%;height:46px}.bs .pm{height:64px;font-size:23px}.bs p{margin:2px 0 0;text-align:center;color:var(--mut);font-size:13px;line-height:1.3}.ic{display:flex;align-items:center;gap:9px}
+.sd{position:absolute;width:44px;height:44px}.sd.pv{left:calc(50% - 410px);top:173px}.sd.nx{left:calc(50% + 366px);top:173px}.sd.x{left:calc(50% + 366px);top:14px}
+/* main de départ */
+#ha{position:absolute;inset:0;z-index:20;display:none;background:#050302e6;perspective:1100px}#ha h3{position:absolute;left:0;right:0;top:24px;margin:0;text-align:center;font:22px VCinzel,serif;color:var(--cream)}#ha .bt{position:absolute;left:0;right:0;bottom:24px;display:flex;justify-content:center;gap:12px}#ha .bt .pl{min-width:130px}
+.hc{position:absolute;left:50%;top:176px;width:124px;height:179.7px;margin:-90px 0 0 -62px;transform-style:preserve-3d}.hc img{position:absolute;inset:0;width:100%;height:100%;border-radius:6px;backface-visibility:hidden;-webkit-backface-visibility:hidden;box-shadow:0 8px 20px #000c}.hc img+img{transform:rotateY(180deg)}
+#fly,#fx{position:absolute;inset:0;z-index:30;pointer-events:none;width:100%;height:100%}#fly{perspective:900px}
+#fly img{position:absolute;left:0;top:0;border-radius:4px;will-change:transform;box-shadow:0 14px 30px #000c}
+#to{position:absolute;z-index:40;left:50%;bottom:20px;max-width:70%;padding:9px 16px;border-radius:9px;background:#14100df5;box-shadow:0 0 0 1px #c9953f,0 8px 24px #000;color:var(--cream);opacity:0;pointer-events:none;white-space:nowrap}
+#seal{position:absolute;z-index:35;left:50%;top:50%;width:150px;height:150px;margin:-75px;opacity:0;pointer-events:none}
+@media(max-width:480px){.out{width:100%}}
+</style></head><body><div class="w">
+<h1>Création de deck</h1>
+<div id="stage"><div id="app"><div id="bg"></div>
+<div class="top"><button class="rd" data-a="back" aria-label="Quitter le grand écran"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><div class="ttl"><b>Les Flammes d’Obsidienne</b><span id="ok" role="status"></span></div>
+<button class="rd" data-a="undo" id="un" aria-label="Annuler"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5M4 9h9a7 7 0 010 14h-2" transform="translate(0 -1)"/></svg></button><button class="pl" data-a="hand" style="min-width:86px">Tester</button><button class="pl p" data-a="save" id="sv" style="min-width:116px">Enregistrer</button></div>
+<div class="pan" id="L"><div class="hd"><button class="zn on" data-z="main">Main <b id="n-main"></b></button><button class="zn" data-z="extra">Extra <b id="n-extra"></b></button><button class="zn" data-z="side">Side <b id="n-side"></b></button></div><div class="sc" id="ds"><div class="lb">Main Deck</div><div class="gr" id="z-main"></div><div class="lb">Extra Deck</div><div class="gr" id="z-extra"></div><div class="lb">Side Deck</div><div class="gr" id="z-side"></div></div></div>
+<div class="pan" id="Rr"><div class="hd"><button class="zn on" data-t="all">Toutes les cartes</button><button class="zn" data-t="own">Ma collection</button><button class="zn" data-t="wish">Mes souhaits</button></div>
+<div class="sr"><label><svg class="lo" width="18" height="18" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/></svg><input id="q" type="search" placeholder="Chercher une carte" aria-label="Chercher une carte" autocomplete="off"></label><button class="rd" data-a="filt" id="bf" aria-label="Filtres"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M3 7h10M19 7h2M3 17h2M11 17h10"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button><button class="rd" data-a="sort" id="bt" aria-label="Trier"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M4 6h5M4 12h8M4 18h11M19 5v13M16 15l3 3 3-3"/></svg></button></div>
+<div class="sc" id="cs"><div class="gr" id="grid"></div></div></div>
+<div class="pop" id="pf" hidden></div><div class="pop" id="ps" hidden></div>
+<div id="fi" role="dialog" aria-label="Fiche de la carte"><div class="sh" data-a="close"></div><div class="wn"><div class="tx"></div><div class="md"><p class="own2"></p><div class="sl"></div><div class="zz"></div></div><div class="bs"></div></div><div class="bc"></div><button class="rd sd pv" data-a="prev" aria-label="Carte précédente"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button class="rd sd nx" data-a="nxt" aria-label="Carte suivante"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button><button class="rd sd x" data-a="close" aria-label="Fermer la fiche"><svg width="20" height="20" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div>
+<div id="ha" role="dialog" aria-label="Main de départ"><h3>Main de départ</h3><div class="hh"></div><div class="bt"><button class="pl" data-a="hclose">Fermer</button><button class="pl p" data-a="hand">Nouvelle main</button></div></div>
+<div id="fly"></div><canvas id="fx"></canvas><img id="seal" alt=""><div id="to" role="status"></div></div>
+<div id="play"><button class="out" data-a="big" style="width:auto">Ouvrir en grand écran</button></div></div>
+<button class="out" data-a="big">Grand écran</button>
+<h2>Comment ça marche</h2><div class="g"><p><b>Touche une carte.</b> Elle grandit et devient sa fiche, à gauche comme à droite.</p><p><b>+1 et −1.</b> L’exemplaire se pose dans un des trois emplacements, ou en sort.</p><p><b>Flèches.</b> Passe à la carte suivante sans fermer la fiche.</p><p><b>Main ou Side.</b> Choisis où va l’exemplaire, sous les emplacements.</p></div>
+<small>Aperçu seulement : rien n’est changé dans Versus. Les cartes sont des exemples inventés ; dans Versus, ce seront les vraies cartes. Emblèmes : game-icons.net (CC BY 3.0).</small>
+</div><script src="deck.js"></script></body></html>

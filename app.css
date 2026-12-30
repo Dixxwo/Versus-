@@ -2662,12 +2662,17 @@ body.mkon #nav .ng a.on{background:none}body.mkon #nav .ng a.on::before{opacity:
 /* v106 : tour d'un joueur, version sans 3D */
 .tlight{position:fixed;z-index:5;pointer-events:none;border-radius:12px;background:rgba(255,196,60,.16);box-shadow:inset 0 0 26px rgba(255,196,60,.6),0 0 22px rgba(255,196,60,.4);animation:tlight 3s ease both}
 @keyframes tlight{0%,100%{opacity:0}14%,72%{opacity:1}}
-/* 2 contre 2 : zone tactile du bouton de phase plus large que son disque */
-#sim#sim.tagm.tagm .sphb{overflow:visible}#sim#sim.tagm.tagm .sphb::after{content:'';position:absolute;inset:-9px}
-/* le disque de 2 contre 2 est petit : seule la phase s'y lit (le nom du joueur est déjà écrit sous son terrain), et il s'éclaire quand on peut changer de phase */
-#sim#sim.tagm.tagm .sphb{padding:0}#sim#sim.tagm.tagm .sphb small{display:none}#sim#sim.tagm.tagm .sphb b{font-size:clamp(13px,calc(var(--W) * .0205),24px)!important}
-#sim#sim.tagm.tagm .sphb.live::before{content:'';display:block;position:absolute;inset:-14% -6%;border-radius:50%;background:radial-gradient(closest-side,rgba(255,205,90,.55) 40%,transparent);z-index:-1;animation:sphLive 1.6s ease-in-out infinite alternate}
+/* bouton de phase (1 contre 1 et 2 contre 2) : zone tactile plus large que son disque ; seule la phase s'y lit (qui joue est déjà écrit ailleurs), et il s'éclaire quand on peut en changer */
+@media (orientation:landscape){
+  #sim#sim:not(.x) .sphb{overflow:visible;padding:0}#sim#sim:not(.x) .sphb::after{content:'';position:absolute;inset:-9px}
+  #sim#sim:not(.x) .sphb small{display:none}#sim#sim:not(.x) .sphb b{font-size:clamp(14px,calc(var(--W) * .024),28px)!important}#sim#sim.tagm.tagm .sphb b{font-size:clamp(13px,calc(var(--W) * .0205),24px)!important}
+  #sim#sim:not(.x) .sphb.live::before{content:'';display:block;position:absolute;inset:-14% -6%;border-radius:50%;background:radial-gradient(closest-side,rgba(255,205,90,.55) 40%,transparent);z-index:-1;animation:sphLive 1.6s ease-in-out infinite alternate}
+  body.b3play #sim#sim:not(.x) .sphb{opacity:0}
+  /* 2 contre 2 : les boutons remontent le long du mur, le Deck du coéquipier (en bas à droite) reste visible avec son nombre de cartes */
+  #sim#sim.tagm.tagm .sbtns{bottom:auto;top:calc(var(--Y0) + var(--H) * .165);gap:4px}#sim#sim.tagm.tagm .sbt{width:min(36px,calc(var(--W) * .046));height:min(36px,calc(var(--W) * .046))}
+}
 @keyframes sphLive{from{opacity:.35}to{opacity:1}}
-body.b3play #sim#sim.tagm.tagm .sphb{opacity:0}
+/* conseils sur un deck */
+.tip{align-items:center}.tip .grow{min-width:0;font-size:13.5px}.tip b{display:block}.tip small{display:block;color:var(--cream);opacity:.75;font-size:12px;line-height:1.35}.tip i{font-style:normal;color:var(--gold2,#f0cf7f);display:block;font-size:12px}
 /* fonds des pages : bords un peu plus sombres, le contenu ressort mieux ; sous l'interface, donc sans effet sur sa netteté */
 #bg::before{content:'';position:absolute;inset:0;background:radial-gradient(75% 85% at 52% 46%,transparent 45%,rgba(4,2,3,.5))}

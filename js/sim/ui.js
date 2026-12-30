@@ -3,6 +3,7 @@ import { S, esc, save, toast, sheet, closeSheet, confirmBox, uid, buzz } from '.
 import { R, render } from '../screens.js';
 import { cols, hdr, seg, sec, avatar } from '../ui.js';
 import { ensure, cname, typeLine, refreshEnglish } from '../cards.js';
+import { addLog, MIN as TIP_MIN } from '../conseils.js';
 import { sound } from '../fx.js';
 import { matchFx } from './fx.js';
 import { loadAll, Duel, getO, enName, descText, frDesc, fxHints, hasCard, freePlaces, stat } from './engine.js';
@@ -677,6 +678,7 @@ function seeCards() {
   const s = G.duel.side(G.me), own = G.tag ? G.me + 2 * MYD() : null, mine = c => c && c.code && (own == null || c.owner === own);
   const hand = (s.hand || []).filter(mine).map(c => c.code); if (!G.hand0 && hand.length) G.hand0 = hand;
   const seen = G.seen ||= new Set(); hand.forEach(x => seen.add(x)); [...(s.m || []), ...(s.s || [])].filter(mine).forEach(c => seen.add(c.code));
+  const old = G.hold || {}; G.hold = {}; hand.forEach(x => { G.hold[x] = old[x] ?? G.duel.turn; }); // depuis quel tour chaque carte attend en main
 }
 // redessin du plateau : seules les parties dont le HTML a changé sont remplacées (le reste garde ses images déjà décodées et dessinées) ;
 // on compare au HTML produit la fois d'avant (gardé dans _h), pas au DOM vivant que les animations et le dessin des cartes modifient
@@ -1403,18 +1405,21 @@ function finish() {
   // seuls les duels en ligne contre un ami comptent dans les stats (pas l'IA, pas l'entraînement)
   if (online && G.hand0) m.cards = { hand0: G.hand0, seen: [...(G.seen || [])] };
   if (online && !S.data.matches.some(x => x.id === m.id)) { S.data.matches.push(m); save(); import('../screens.js').then(x => x.checkBadges && x.checkBadges()); }
+  // journal des conseils (IA comprise) : une carte est « bloquée » si elle attend en main depuis au moins un de mes tours complets
+  if (!G.watch && G.hand0 && G.duel.turn > 2 && [0, 1].includes(G.duel.winner)) { S.data.simlog = addLog(S.data.simlog || [], { d: G.deckId, id: m.id, w: win ? 1 : 0, seen: [...G.seen], stuck: Object.keys(G.hold || {}).filter(c => G.duel.turn - G.hold[c] > (G.tag ? 4 : 2)).map(Number) }); save(); }
   if (!can3d('fin')) sfx(G.duel.winner == null || G.duel.winner > 1 ? 'draw_game' : win ? 'victory' : 'defeat');
   if (online && G.mode === 'host') api.updateRoom(G.roomId, { status: 'done' }).catch(() => {});
   // classement entre amis : l'hôte enregistre le résultat (le serveur lit lui-même les équipes de la salle)
   if (online && G.mode === 'host' && G.roomId) { const room = G.roomId, hw = G.duel.winner == null || G.duel.winner > 1 ? null : win, q = G.quitter, qs = G.quitSelf; Promise.resolve().then(async () => api.recordResult(room, hw, q || (qs ? (await whoami())?.id : null))).catch(() => {}); }
   if (!el) return;
   const nul = G.duel.winner == null || G.duel.winner > 1; const ov = document.createElement('div'); ov.className = 'sim-end ' + (win ? 'w' : 'l'); const sumH = summaryHtml(); if (win && myCos().victory) ov.dataset.vi = myCos().victory;
-  ov.innerHTML = `<div class="sim-end-c"><div class="lab">${G.duel.turn} tours · ${esc(online ? 'contre ' + G.oppName : 'IA ' + LV[G.level])}</div><div class="gt" style="font-size:44px;margin:6px 0">${nul ? 'Égalité' : G.watch ? (win ? 'Ton deck gagne' : 'L’IA adverse gagne') : win ? 'Victoire !' : 'Défaite'}</div><div class="sb">${G.watch ? 'Duel IA contre IA, joué sans toi.' : nul ? 'Personne ne gagne cette fois.' : win ? (online ? 'Bien joué, tu as battu ' + esc(G.oppName) + '.' : 'Bien joué, tu as battu l’ordinateur.') : (online ? esc(G.oppName) + ' a gagné cette fois.' : 'L’IA a gagné cette fois.')}${online ? ' Résultat ajouté à tes stats.' : ' Les duels contre l’IA ne comptent pas dans tes stats.'}</div><div class="col" style="margin-top:18px">${online ? '<div class="rm-l" id="rml" role="status" hidden></div><button class="pg big" data-rematch>↻ Revanche</button><button class="pg md dark" data-salle>⚔ Nouvelle salle</button>' : '<button class="pg big" data-again>⚔ Rejouer</button>'}<button class="pg md dark" data-out>Retour</button></div></div>`;
+  ov.innerHTML = `<div class="sim-end-c"><div class="lab">${G.duel.turn} tours · ${esc(online ? 'contre ' + G.oppName : 'IA ' + LV[G.level])}</div><div class="gt" style="font-size:44px;margin:6px 0">${nul ? 'Égalité' : G.watch ? (win ? 'Ton deck gagne' : 'L’IA adverse gagne') : win ? 'Victoire !' : 'Défaite'}</div><div class="sb">${G.watch ? 'Duel IA contre IA, joué sans toi.' : nul ? 'Personne ne gagne cette fois.' : win ? (online ? 'Bien joué, tu as battu ' + esc(G.oppName) + '.' : 'Bien joué, tu as battu l’ordinateur.') : (online ? esc(G.oppName) + ' a gagné cette fois.' : 'L’IA a gagné cette fois.')}${online ? ' Résultat ajouté à tes stats.' : ' Les duels contre l’IA ne comptent pas dans tes stats.'}</div><div class="col" style="margin-top:18px">${online ? '<div class="rm-l" id="rml" role="status" hidden></div><button class="pg big" data-rematch>↻ Revanche</button><button class="pg md dark" data-salle>⚔ Nouvelle salle</button>' : '<button class="pg big" data-again>⚔ Rejouer</button>'}${!G.watch && (S.data.simlog || []).filter(x => x.d === G.deckId).length >= TIP_MIN ? '<button class="pg md dark" data-tips>💡 Conseils sur mon deck</button>' : ''}<button class="pg md dark" data-out>Retour</button></div></div>`;
   if (ov.dataset.vi) ov.querySelector('.sim-end-c')?.insertAdjacentHTML('afterbegin', victoryHtml(ov.dataset.vi)); el.appendChild(ov); if (sumH) { const c = ov.querySelector('.sim-end-c .col'); c ? c.insertAdjacentHTML('beforebegin', sumH) : ov.querySelector('.sim-end-c')?.insertAdjacentHTML('beforeend', sumH); } sumAnim(ov);
   if (!G.watch) { ov.querySelector('.sim-end-c .col')?.insertAdjacentHTML('beforebegin', rewardSlot()); const box = ov.querySelector('.ogr'), room = G.roomId, mid = m.id;
     if (!online && G.quitSelf) box.innerHTML = '<div class="ogr-l off"><span class="sb">Abandon : aucun Ogor</span></div>'; else rewardInto(box, () => online ? api.ogorsMatch(room) : api.ogorsAi(mid)); }
   ov.querySelector('[data-again]')?.addEventListener('click', () => { G = null; go('#/sim'); setTimeout(() => document.getElementById('sgo')?.click(), 400); });
   ov.querySelector('[data-rematch]')?.addEventListener('click', e => rematchStart(e.currentTarget));
+  ov.querySelector('[data-tips]')?.addEventListener('click', () => { const id = G.deckId; G?.net?.close(); G = null; go('#/dstats/' + id); });
   ov.querySelector('[data-salle]')?.addEventListener('click', () => { G?.net?.close(); G = null; go('#/salle?mode=sim'); });
   ov.querySelector('[data-out]').onclick = () => { G?.net?.close(); G = null; go('#/ygo'); };
   endScene(ov, win);

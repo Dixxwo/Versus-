@@ -287,7 +287,8 @@ const CNT_ = .95, roll_ = (t, at) => 1 - (1 - cl((t - at) / CNT_)) ** 3; // déf
     nuit: { A: [.5, .3, 1], B: [1.6, 1, .3], SH: [2.5, 1.7, .7], H: [5, 3.8, 2], ray: [.35, .2, .8], light: [.95, .6, .3], gc: [2.4, 1.5, .5] },
     bleu: { A: [.05, .42, 1.5], B: [.5, 1.2, 1.8], SH: [.9, 2, 3.2], H: [3, 4.4, 5.4], ray: [.08, .5, 1.8], light: [.15, .5, 1], gc: [.5, 1.5, 3] },
     sacre: { A: [.14, .28, 1.5], B: [1.3, .95, .45], SH: [1.1, 1.6, 3], H: [3.4, 4, 5.4], ray: [.16, .3, 1.7], light: [.28, .42, 1], gc: [.7, 1.1, 3] },
-    jade: { A: [.03, .9, .72], B: [.7, 1.5, 1.1], SH: [.8, 2.6, 2.1], H: [3, 5, 4.4], ray: [.05, 1, .8], light: [.12, .9, .72], gc: [.4, 2.3, 1.8] },
+    magie: { A: [.03, .62, .92], B: [.6, 1.35, 1.55], SH: [.7, 2.3, 2.9], H: [3, 4.7, 5.2], ray: [.05, .72, 1], light: [.1, .7, .92], gc: [.35, 1.95, 2.3] },
+    piege: { A: [.66, .06, .92], B: [1.3, .55, 1.6], SH: [2, .6, 2.9], H: [4.6, 3, 5.3], ray: [.74, .1, 1.05], light: [.68, .18, .95], gc: [1.9, .5, 2.7] },
     maudit: { A: [1.15, .06, .5], B: [1.6, .5, .9], SH: [2.9, .6, 1.5], H: [5.2, 3, 4], ray: [1.4, .1, .6], light: [1, .16, .5], gc: [2.8, .5, 1.4] },
     feu: { A: [1.5, .3, .04], B: [1.8, 1, .25], SH: [3.2, 1.2, .3], H: [5.2, 3.6, 1.8], ray: [1.6, .4, .06], light: [1, .4, .12], gc: [3, 1, .25] }
   };
@@ -330,7 +331,7 @@ const CNT_ = .95, roll_ = (t, at) => 1 - (1 - cl((t - at) / CNT_)) ** 3; // déf
     const n = q.label; txt('#b3name', n ? ss(n.at, n.at + .25, t) * (1 - ss(n.at + n.d - .2, n.at + n.d, t)) : 0, n ? `translateY(${(1 - ss(n.at, n.at + .3, t)) * 40}%)` : '', n?.s);
     const s = q.stat; s ? stats(ss(s.at, s.at + .2, t), roll_(t, s.at), s.atk, s.def) : txt('#b3atk', 0);
   }
-  const TC = { or: '#c98412', blanc: '#8fa6d8', vert: '#12b46a', nuit: '#c48a1e', bleu: '#1a7dff', sacre: '#2f55ff', jade: '#0cae90', maudit: '#e0156e', feu: '#ff5a12' };
+  const TC = { or: '#c98412', blanc: '#8fa6d8', vert: '#12b46a', nuit: '#c48a1e', bleu: '#1a7dff', sacre: '#2f55ff', magie: '#0a9cc0', piege: '#a326dc', maudit: '#e0156e', feu: '#ff5a12' };
   // ---- particules (toutes calculées à partir de t : on peut avancer, reculer, ralentir)
   const burst = (q, at, o, n = 700, pow = 1, seed = 0) => q.parts.push((t, c) => { const b = t - at; if (b <= 0 || b > 2.2) return; const { A, B } = q.c; for (let i = 0; i < n; i++) { const L = .6 + h1(i + seed) * 1.4, f = b / L; if (f > 1) continue; const an = h1(i + 1 + seed) * 6.283, el = h1(i + 2) * 1.5 - .35, v = pow * (1.1 + h1(i + 3) * 3.4) * (1 - Math.exp(-b * 2.6)) / 1.6, k = h1(i + 4) > .45 ? mul(B, 2.2) : mul(A, 2.4); put(o[0] + Math.cos(an) * Math.cos(el) * v, o[1] + Math.sin(an) * Math.cos(el) * v * .8, Math.max(.02, o[2] + Math.sin(el) * v - b * b * .35), (13 + 28 * h1(i + 6) ** 3) * (1 - f * .6), ...k, (1 - f) * (.7 + .5 * Math.sin(c * 20 + i))); } });
   const crown = (q, at, o, n = 420, pow = 1, col) => q.parts.push(t => { const d = t - at; if (d <= 0 || d > 1.5) return; const { A, B } = col ? { A: col, B: mul(col, 1.3) } : q.c; for (let i = 0; i < n; i++) { const L = .45 + h1(i) * .95, f = d / L; if (f > 1) continue; const an = i / n * 6.283 * 7, v = pow * (.3 + h1(i + 3) * 1.4) * (1 - Math.exp(-d * 4)); put(o[0] + Math.cos(an) * (.2 + v), o[1] + Math.sin(an) * (.25 + v * .75), Math.max(.02, h1(i + 4) * 2.4 * pow * d - 2.4 * d * d), (11 + 20 * h1(i + 9)) * (1 - f * .5), ...(h1(i + 5) > .6 ? mul(A, 2.4) : mul(B, 2.2)), 1 - f); } });
@@ -427,7 +428,7 @@ const CNT_ = .95, roll_ = (t, at) => 1 - (1 - cl((t - at) / CNT_)) ** 3; // déf
     tl.fromTo(k, { gl: 0 }, { gl: 1, duration: .16, yoyo: true, repeat: 1, immediateRender: false }, h); trail(q, k, .2, h, 40, 16); q.snd = [['card_move', 0, .7], ['card_place', h, 1, .09]];
   });
   // 8 et 9. Magie et Piège : la carte se révèle, son cercle s'ouvre, l'effet balaie le terrain
-  DEF.activer = ({ tex, x: x0, y: y0, roll, trap: isTrap, flip, name: nom, foe, tint }) => scene('activer', 'Activer', 3.2, isTrap ? 'maudit' : 'jade', q => {
+  DEF.activer = ({ tex, x: x0, y: y0, roll, trap: isTrap, flip, name: nom, foe, tint }) => scene('activer', 'Activer', 3.2, isTrap ? 'piege' : 'magie', q => {
     const k = mkCard(tex, { x: x0, y: y0, roll, yaw: flip ? Math.PI : 0 }), { tl, g } = q, st = isTrap ? 7 : 6; k.top = 1; k.own = 1; k.lit = .5; q.cards.push(k); const P = { x: 0, y: -.62, z: 1.75 };
     if (flip) { tl.to(k, { z: .5, duration: .22, ease: 'power2.out' }, .1).to(k, { yaw: 0, duration: .42, ease: 'back.out(1.6)' }, .16).to(k, { ...P, th: FACE, roll: 0, sc: 1.75, lit: .66, duration: .5, ease: 'power3.out' }, .5); q.flashes.push([.42, .22]); }
     else tl.to(k, { z: .5, duration: .2, ease: 'power2.out' }, .08).to(k, { ...P, th: FACE, roll: 0, sc: 1.75, lit: .66, duration: .5, ease: 'power3.out' }, .26);
@@ -435,7 +436,7 @@ const CNT_ = .95, roll_ = (t, at) => 1 - (1 - cl((t - at) / CNT_)) ** 3; // déf
     const fl = { a: 0 }; tl.to(fl, { a: 1, duration: .3 }, .75).to(fl, { a: 0, duration: .5 }, 2.2); q.over.push((t, c) => { if (fl.a > .01) raysFx({ A: q.c.ray, B: mul(q.c.B, 1.2), H: mul(q.c.A, .6), t: c, a: fl.a * .55 }); });
     tl.fromTo(k, { sh: -2.4 }, { sh: 2.4, duration: .5, ease: 'none', immediateRender: false }, .85); q.flashes.push([at, .4]); q.hits.push([at, .45]); shock(q, at, { r: 5.2 }); burst(q, at, [0, TG[1], .6], 620, 1.25, 40); tl.fromTo(k, { gl: .9 }, { gl: .2, duration: .8, immediateRender: false }, at).to(k, { sc: 1.95, duration: .12, ease: 'power2.out' }, at).to(k, { sc: 1.75, duration: .3 }, at + .12);
     tl.to(k, { x: x0, y: y0, z: FLAT, th: 0, roll, sc: 1, lit: .5, gl: 0, duration: .42, ease: 'power3.inOut' }, 2.3); if (tint) { pose(q, 2.68, { x: x0, y: y0 }, k, tint); crown(q, 2.68, [x0, y0, 0], 260, .7, tint); tl.set(k, { gl: 1.6 }, 2.68).to(k, { gl: 0, duration: .5 }, 2.7); }
-    tl.to(r, { a: 0, duration: .5 }, 2.3).to(g, { scene: 0, me: 0, zoom: 0, duration: .6 }, 2.45); q.title = { s: isTrap ? 'Carte Piège' : 'Carte Magie', at: 1.36, d: .85, c: TC[isTrap ? 'maudit' : 'jade'] }; q.label = { s: nom, at: .8, d: 1.4 };
+    tl.to(r, { a: 0, duration: .5 }, 2.3).to(g, { scene: 0, me: 0, zoom: 0, duration: .6 }, 2.45); q.title = { s: isTrap ? 'Carte Piège' : 'Carte Magie', at: 1.36, d: .85, c: TC[isTrap ? 'piege' : 'magie'] }; q.label = { s: nom, at: .8, d: 1.4 };
     q.snd = [flip ? ['card_flip_up', .12, .9] : ['card_move', 0, .7], [isTrap ? 'act_trap' : 'act_spell', .35, 1]];
   });
   // ---- carte brisée en éclats

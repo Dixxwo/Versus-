@@ -9,6 +9,7 @@ import * as COS from './cosmetics.js';
 import * as BOO from './booster.js';
 import * as OGR from './ogors.js';
 import * as VIT from './vitrine.js';
+import { tips, MIN as TIP_MIN } from './conseils.js';
 import { open as scene, can3d, retry3d } from './scene.js';
 import { ICON, cols, hdr, sec, nav, seg, avatar, medal, toneOf, PORTRAITS, EMBLEMS, emblemSvg, RINGS, curVer, deckCounts, allIds, needs, missing, deckIssues, diff, changesTxt, coverOf, vcard, mcard, deckCardHtml, mstats, streak, bestStreak, deckById, heat, zoneCount, banIssues, repaint } from './ui.js';
 
@@ -215,7 +216,7 @@ function boxData(d) {
   const four = [M[0], M[1], by('spell')[0] ?? M[2], by('trap')[0] ?? M[3]].filter(Boolean), k = [...four.slice(0, 2), cov, ...four.slice(2)];
   return { id: d.id, n: d.name, c: cov, k, t: d.box || 'obs', main: c.main, v: d.vers.length, w: st.w, l: st.l, fav: favDeck() === d ? 1 : 0, mt: [c.monster, c.spell, c.trap], st: x.ok ? ['Complet', 'ok'] : [[x.ban && 'Carte interdite', x.add && `Il manque ${x.add} carte${x.add > 1 ? 's' : ''}`, x.buy && `${x.buy} à acheter`].filter(Boolean).join(', '), 'bad'] };
 }
-function deckMore(id) { const d = deckById(id); if (!d) return; const el = sheet(`<div class="gt h2 center" style="margin-bottom:10px">${esc(d.name)}</div><div class="dmore-m list"><button class="lnk" data-x="share">📤 Partager</button><a class="dc-more" href="#/dmiss/${id}">✨ Versions rares à trouver ›</a><a class="dc-more" href="#/dcos/${id}">🎨 Cosmétiques du deck ›</a><a class="dc-more" href="#/dstats/${id}">📊 Statistiques détaillées ›</a></div>`); el.addEventListener('click', e => { if (e.target.closest('[data-x]')) { closeSheet(); import('./chat.js').then(c => c.shareDeck(id)); } else if (e.target.closest('a')) closeSheet(); }); }
+function deckMore(id) { const d = deckById(id); if (!d) return; const el = sheet(`<div class="gt h2 center" style="margin-bottom:10px">${esc(d.name)}</div><div class="dmore-m list"><button class="lnk" data-x="share">📤 Partager</button><a class="dc-more" href="#/dmiss/${id}">✨ Versions rares à trouver ›</a><a class="dc-more" href="#/dcos/${id}">🎨 Cosmétiques du deck ›</a><a class="dc-more" href="#/dstats/${id}">📊 Statistiques et conseils ›</a></div>`); el.addEventListener('click', e => { if (e.target.closest('[data-x]')) { closeSheet(); import('./chat.js').then(c => c.shareDeck(id)); } else if (e.target.closest('a')) closeSheet(); }); }
 R.decks = {
   nav: 'decks',
   leave: () => { box3?.close(); box3 = null; document.body.classList.remove('page3d'); },
@@ -268,7 +269,7 @@ function deckCard(d, isFav) {
       <div class="grow" style="display:flex;flex-direction:column;min-width:0"><div class="nm dc-title" style="font-size:${fitName(d.name, 20, 112)}px">${esc(d.name)}</div><div class="dbadges">${dBadges(d)}</div>
       <div class="sb num" style="margin-top:10px">${c.main} / 40 cartes · v${d.vers.length}</div>
       <div class="hbtn"><a href="#/deck/${d.id}" class="pg sm dark">Modifier</a><button class="pg sm" data-act="duel" data-v="${d.id}">⚔ Duel</button></div>
-      <details class="dmore"><summary>⋯ Plus d’options</summary><div class="dmore-m"><button class="favb${isFav ? ' on' : ''}" data-act="fav" data-v="${d.id}" aria-pressed="${!!isFav}">${isFav ? '★ Deck favori' : '☆ Mettre en favori'}</button><button class="lnk" data-act="share" data-v="${d.id}">📤 Partager</button><a class="dc-more" href="#/dmiss/${d.id}">✨ Versions rares à trouver ›</a><a class="dc-more" href="#/dcos/${d.id}">🎨 Cosmétiques du deck ›</a><a class="dc-more" href="#/dstats/${d.id}">📊 Statistiques détaillées ›</a></div></details></div></div>
+      <details class="dmore"><summary>⋯ Plus d’options</summary><div class="dmore-m"><button class="favb${isFav ? ' on' : ''}" data-act="fav" data-v="${d.id}" aria-pressed="${!!isFav}">${isFav ? '★ Deck favori' : '☆ Mettre en favori'}</button><button class="lnk" data-act="share" data-v="${d.id}">📤 Partager</button><a class="dc-more" href="#/dmiss/${d.id}">✨ Versions rares à trouver ›</a><a class="dc-more" href="#/dcos/${d.id}">🎨 Cosmétiques du deck ›</a><a class="dc-more" href="#/dstats/${d.id}">📊 Statistiques et conseils ›</a></div></details></div></div>
       <div class="dc-stats"><div><b class="gt num">${st.n ? st.rate + '%' : '—'}</b><span>taux</span></div><i></i><div><b class="num win">${st.w}</b><span>vict.</span></div><i></i><div><b class="num loss">${st.l}</b><span>déf.</span></div><i></i><div><b class="num">${st.n}</b><span>match${st.n > 1 ? 's' : ''}</span></div>
       ${last.length ? `<i></i><div class="bars" style="height:28px">${last.map(m => `<i class="${m.result === 'W' ? '' : 'l'}" style="height:${m.result === 'W' ? 100 : 45}%"></i>`).join('')}</div>` : ''}</div>
     </div></div>`;
@@ -976,7 +977,7 @@ function teamSheet(key) {
 /* ---------- Statistiques d'un deck : tes vraies parties (les duels contre l'IA ne comptent pas) ---------- */
 R.dstats = {
   nav: 'decks',
-  mount: id => { const M = S.data.matches.filter(m => m.deckId === id && m.cards); const ids = [...new Set(M.flatMap(m => [...m.cards.seen, ...m.cards.hand0]))].filter(x => !S.cards.has(+x)); if (ids.length) ensure(ids.map(Number)).then(() => location.hash === '#/dstats/' + id && render()).catch(() => {}); },
+  mount: id => { const M = S.data.matches.filter(m => m.deckId === id && m.cards); const ids = [...new Set(M.flatMap(m => [...m.cards.seen, ...m.cards.hand0]).concat((S.data.simlog || []).filter(x => x.d === id).flatMap(x => x.seen)))].filter(x => !S.cards.has(+x)); if (ids.length) ensure(ids.map(Number)).then(() => location.hash === '#/dstats/' + id && render()).catch(() => {}); },
   html: id => {
     const d = deckById(id); if (!d) return hdr('Statistiques') + '<div class="pn empty">Deck introuvable</div>';
     const M = S.data.matches.filter(m => m.deckId === id).sort((a, b) => a.date - b.date), st = mstats(M);
@@ -992,10 +993,16 @@ R.dstats = {
     const h0 = C.map(m => m.cards.hand0), n0 = h0.length, avg = k => n0 ? (h0.reduce((a, h) => a + h.filter(x => kind(S.cards.get(+x)) === k).length, 0) / n0).toFixed(1).replace('.', ',') : '—';
     const of = {}; h0.forEach(h => new Set(h).forEach(x => of[x] = (of[x] || 0) + 1)); const topOpen = Object.entries(of).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([x, n]) => [x, pct(n, n0)]);
     const noCards = `<p class="sb">Joue ce deck dans le <b>simulateur en ligne</b> contre un ami : le moteur enregistre ta vraie main de départ et les cartes que tu as vues. Les duels avec tes vraies cartes ne donnent que le résultat.</p>`;
+    // conseils : journal des duels du simulateur (IA comprise) ; les duels en ligne d'avant le journal comptent aussi, sans les cartes bloquées
+    const log = (S.data.simlog || []).filter(x => x.d === id), has = new Set(log.map(x => x.id)), T = tips([...C.filter(m => !has.has(m.id)).map(m => ({ w: m.result === 'W' ? 1 : 0, seen: m.cards.seen.map(Number), stuck: [] })), ...log], curVer(d), c => maxCopies(S.cards.get(c)));
+    const tip = (x, l1, l2) => `<div class="ds-c tip"><img src="${img(x.c)}" alt="" loading="lazy"><span class="grow"><b class="ell">${esc(cname(x.c))}</b><small>${l1}</small>${l2 ? `<i>${l2}</i>` : ''}</span></div>`;
+    const tipH = sec('Conseils de Versus') + (T.n < TIP_MIN ? `<p class="sb">Encore <b>${TIP_MIN - T.n} duel${TIP_MIN - T.n > 1 ? 's' : ''}</b> avec ce deck pour débloquer tes conseils. Les duels contre l’IA comptent ici, pas dans tes statistiques.</p>`
+      : `${T.good.length ? `<div class="lab" style="margin:0 0 6px">ELLES T’AIDENT À GAGNER</div><div class="ds-l">${T.good.map(x => tip(x, `${x.w} victoire${x.w > 1 ? 's' : ''} sur ${x.n} duels quand tu l’as eue`, x.more ? 'Essaie d’en ajouter une.' : '')).join('')}</div>` : ''}${T.bad.length ? `<div class="lab" style="margin:12px 0 6px">ELLES RESTENT BLOQUÉES EN MAIN</div><div class="ds-l">${T.bad.map(x => tip(x, `Pas jouée ${x.k} fois sur ${x.n}`, x.less ? 'Essaie d’en enlever une.' : 'Elle est peut-être difficile à jouer dans ce deck.')).join('')}</div>` : ''}${T.good.length || T.bad.length ? '' : '<p class="sb">Rien ne ressort encore : ton deck est régulier. Continue à jouer.</p>'}
+      <p class="sb" style="margin:8px 0 0">Tendance sur ${T.n} duels (${Math.round(T.avg * 100)} % de victoires, IA comprise). Plus tu joues, plus c’est fiable.</p>`);
     return hdr(d.name, 'STATISTIQUES') + cols('even', `<div class="pn ds-k"><div class="kpis">${kpi(st.n, 'Parties')}<div class="vsep"></div>${kpi(st.w, 'Victoires', 'win')}<div class="vsep"></div>${kpi(st.l, 'Défaites', 'loss')}<div class="vsep"></div>${kpi(st.n ? st.rate + ' %' : '—', 'Taux')}</div>
       <div class="ds-two"><div><span class="lab">EN PREMIER</span><b class="num">${gr(g1)}</b><small>${g1.length} manche${g1.length > 1 ? 's' : ''}</small></div><div><span class="lab">EN SECOND</span><b class="num">${gr(g2)}</b><small>${g2.length} manche${g2.length > 1 ? 's' : ''}</small></div></div></div>
       ${sec('Decks adverses les plus difficiles')}${hard.length ? `<div class="list">${hard.map(([k, s]) => `<div class="pn row-p"><div class="grow"><div class="nm" style="font-size:14px">${esc(k)}</div><div class="sb num">${s.w} V – ${s.l} D · ${s.n} partie${s.n > 1 ? 's' : ''}</div></div><b class="num ${s.rate < 50 ? 'loss' : 'win'}">${s.rate} %</b></div>`).join('')}</div>` : '<p class="sb">Note le deck de ton adversaire à la fin d’un duel pour voir tes adversaires les plus difficiles.</p>'}`,
-      `${sec('Cartes dans tes victoires')}${W.length ? `<div class="ds-l">${freq(W).map(row).join('')}</div>` : C.length ? '<p class="sb">Pas encore de victoire enregistrée par le simulateur.</p>' : noCards}
+      `${tipH}${sec('Cartes dans tes victoires')}${W.length ? `<div class="ds-l">${freq(W).map(row).join('')}</div>` : C.length ? '<p class="sb">Pas encore de victoire enregistrée par le simulateur.</p>' : noCards}
       ${sec('Cartes dans tes défaites')}${L.length ? `<div class="ds-l">${freq(L).map(row).join('')}</div>` : C.length ? '<p class="sb">Pas encore de défaite enregistrée par le simulateur.</p>' : ''}
       ${sec('Main de départ')}${n0 ? `<div class="pn ds-k"><div class="kpis">${kpi(avg('monster'), 'Monstres')}<div class="vsep"></div>${kpi(avg('spell'), 'Magies')}<div class="vsep"></div>${kpi(avg('trap'), 'Pièges')}</div><p class="sb center" style="margin:6px 0 0">Moyenne sur ${n0} main${n0 > 1 ? 's' : ''} de départ</p></div><div class="ds-l" style="margin-top:8px">${topOpen.map(row).join('')}</div>` : C.length ? '' : '<p class="sb">Disponible après un duel dans le simulateur en ligne.</p>'}`);
   }

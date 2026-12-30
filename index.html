@@ -14,12 +14,13 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preload" href="fonts/cinzel-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="app.css?v=102">
-<link rel="stylesheet" href="paysage.css?v=102">
+<link rel="stylesheet" href="app.css?v=103">
+<link rel="stylesheet" href="paysage.css?v=103">
 </head>
 <body class="booting"><svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="vxEmboss" color-interpolation-filters="sRGB"><feConvolveMatrix order="3" kernelMatrix="-1 -1 0 -1 1 1 0 1 1" preserveAlpha="true" result="e"/><feComposite in="e" in2="SourceGraphic" operator="arithmetic" k2=".45" k3=".55"/></filter></svg>
 <div id="rotall" class="rotall" role="alert" aria-live="polite"><i aria-hidden="true">📱</i><b>Tourne ton téléphone</b><span>Versus se joue en paysage</span></div>
 <div id="bg" aria-hidden="true"></div>
+<div id="mur" aria-hidden="true"></div><div id="poutres" aria-hidden="true"><i style="top:109.7vh"></i><i style="top:229.7vh"></i><i style="top:349.7vh"></i><i style="top:469.7vh"></i><i style="top:589.7vh"></i></div>
 <div id="frame" aria-hidden="true"></div>
 <style>
 #boot{position:fixed;inset:0;z-index:999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:34px;background:radial-gradient(ellipse at 50% 42%,#2a1d0e 0%,#0b0805 55%,#050403 100%);transition:opacity .5s ease-out,visibility .5s}
@@ -38,7 +39,7 @@
 @media (prefers-reduced-motion:reduce){#boot .lg img,#boot .halo,#boot .fl{animation:none}}
 </style>
 <div id="boot" role="progressbar" aria-label="Chargement de Versus" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-  <div class="lg"><span class="halo"></span><img src="img/logo.webp" alt="Versus"><span class="fl"></span></div>
+  <div class="lg"><span class="halo"></span><img src="img/logo-v.webp" alt="Versus"><span class="fl"></span></div>
   <div class="bar"><i id="bootbar"></i></div><div class="lb">CHARGEMENT</div>
 </div>
 <div id="app"></div>
@@ -66,6 +67,6 @@
   document.addEventListener('visibilitychange', function () { beat(document.hidden); });
 })();
 </script>
-<script type="module" src="js/app.js?v=102"></script>
+<script type="module" src="js/app.js?v=103"></script>
 </body>
 </html>

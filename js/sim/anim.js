@@ -4,13 +4,14 @@
 // 3) play() fait voler des copies des cartes dans un calque au-dessus du plateau, puis rend la main au duel
 import { S } from '../core.js';
 import { artImg } from '../booster.js';
-import { arrowFx, summonFx } from '../cosfx.js';
+import { summonFx } from '../cosfx.js';
 import { play as sfx } from '../audio.js';
+import * as b3 from './b3d.js';
 
 const LOC = { DECK: 1, HAND: 2, MZONE: 4, SZONE: 8, GRAVE: 16, REMOVED: 32, EXTRA: 64 };
 const FACEDOWN = 10, DEFENSE = 12;
 const R = { BATTLE_: 0x20, DESTROY: 0x1, RELEASE: 0x2, MATERIAL: 0x8, SUMMON: 0x10, BATTLE: 0x20, SPSUMMON: 0x800, FUSION: 0x40000, SYNCHRO: 0x80000, RITUAL: 0x100000, XYZ: 0x200000, LINK: 0x10000000 };
-const T = { MOVE: 50, POS_CHANGE: 53, SET: 54, SUMMONING: 60, SPSUMMONING: 62, FLIPSUMMONING: 64, CHAINING: 70, DRAW: 90, ATTACK: 110, CONFIRM_CARDS: 31, SHUFFLE_DECK: 32, SHUFFLE_EXTRA: 39 };
+const T = { MOVE: 50, POS_CHANGE: 53, SET: 54, SUMMONING: 60, SPSUMMONING: 62, FLIPSUMMONING: 64, CHAINING: 70, DRAW: 90, ATTACK: 110, CONFIRM_CARDS: 31, SHUFFLE_DECK: 32, SHUFFLE_HAND: 33, SHUFFLE_EXTRA: 39 };
 const key = (c, l, s) => c + ':' + l + ':' + s;
 const rm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const isField = l => l === LOC.MZONE || l === LOC.SZONE;
@@ -67,6 +68,7 @@ export function collect(events, v) {
     else if (m.type === T.CHAINING) out.push({ k: 'act', at: key(m.controller, m.location, m.sequence), hand: m.location === LOC.HAND, code: m.code, p: m.controller });
     else if (m.type === T.ATTACK) { const a = m.card, d = m.target; out.push({ k: 'atk', from: key(a.controller, LOC.MZONE, a.sequence), to: d ? key(d.controller, LOC.MZONE, d.sequence) : null, side: a.controller }); }
     else if (m.type === T.CONFIRM_CARDS && m.cards?.length) out.push({ k: 'reveal', codes: m.cards.map(c => c.code).slice(0, 5) });
+    else if (m.type === T.SHUFFLE_HAND) { if (!out.some(x => x.k === 'hshuf' && x.p === m.player)) out.push({ k: 'hshuf', p: m.player }); }
     else if (m.type === T.SHUFFLE_DECK) out.push({ k: 'shuffle', pile: m.player + ':' + LOC.DECK });
     else if (m.type === 93) out.push({ k: 'sfx', id: 'card_equip' });
     else if (m.type === 112) out.push({ k: 'sfx', id: 'atk_negate' });
@@ -115,6 +117,7 @@ export function capture(list, root, me) {
     if (globalThis.__animTrace) { (globalThis.__animFrom ||= new WeakMap()).set(it, desc(it.k === 'move' ? (it.from[2] < 0 ? null : spot(root, me, ...it.from, it.own)) : it.k === 'draw' ? spot(root, me, it.p, LOC.DECK, -1, it.own) : null)); }
     if (it.k === 'move') { const z = it.from[2] < 0 ? root.querySelector(`[data-zone="${key(it.from[0], LOC.MZONE, 0)}"]`) : spot(root, me, ...it.from, it.own); return isField(it.from[1]) ? cardBox(z) : box(z); }
     if (it.k === 'draw') return box(spot(root, me, it.p, LOC.DECK, -1, it.own));
+    if (it.k === 'act' && !it.hand) return { flip: !!root.querySelector(`[data-zone="${it.at}"] .scd`)?.classList.contains('down') }; // carte posée qui se révèle
     if (it.k === 'act' && it.hand) return box(spot(root, me, it.p, LOC.HAND, +String(it.at).split(':')[2], it.own));
     return null;
   });
@@ -245,8 +248,7 @@ function fly(a, b, o) {
 
 // Master Duel (paysage 1v1) : flèche d'attaque et gros chiffre de dégâts
 const mdLand = root => !root.classList.contains('tagm') && matchMedia('(orientation:landscape)').matches;
-function atkArrow(r1, r2, mine, cos) {
-  if (cos && arrowFx(cos, r1.left + r1.width / 2, r1.top + r1.height / 2, r2.left + r2.width / 2, r2.top + r2.height / 2, rm() ? 700 : 1150)) return;
+function atkArrow(r1, r2, mine) {
   const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'); svg.setAttribute('class', 'mdarrow'); svg.setAttribute('aria-hidden', 'true');
   const x1 = r1.left + r1.width / 2, y1 = r1.top + r1.height / 2, x2 = r2.left + r2.width / 2, y2 = r2.top + r2.height / 2, a = Math.atan2(y2 - y1, x2 - x1);
   const ex = x2 - Math.cos(a) * 16, ey = y2 - Math.sin(a) * 16, col = mine ? '#7fb8ff' : '#ff7a8a', P = d => `${x2 - Math.cos(a + d) * 24},${y2 - Math.sin(a + d) * 24}`;
@@ -290,7 +292,7 @@ function attack(root, it, me) {
   let tgt = it.to ? seenZ(root, it.to) : null; if (!tgt) tgt = root.querySelector(lpSel); if (!tgt) { back(); ghost?.remove(); return 0; }
   const r1 = mover.getBoundingClientRect(), r2 = tgt.getBoundingClientRect();
   const dx = (r2.left + r2.width / 2) - (r1.left + r1.width / 2), dy = (r2.top + r2.height / 2) - (r1.top + r1.height / 2);
-  if (land && !hurried) atkArrow(r1, r2, it.side === me, root.dataset[it.side === me ? 'arm' : 'aro']);
+  if (land && !hurried) atkArrow(r1, r2, it.side === me);
   mover.style.zIndex = ghost ? 60 : 30; sfx('atk_declare'); const ac_ = S.cards.get(+(mover.querySelector('.scd')?.dataset.code || 0)); setTimeout(() => { sfx('atk_launch'); if ((ac_?.atk || 0) >= 2500) sfx('atk_energy'); }, hurried ? 70 : 270);
   const a = anim(mover, [{ transform: 'none' }, { transform: `translate(0,${dy > 0 ? -10 : 10}px) scale(1.2)`, offset: .3 }, { transform: `translate(${dx * .85}px,${dy * .85}px) scale(1.12)`, offset: .58, easing: 'cubic-bezier(.5,0,.75,0)' }, { transform: `translate(${dx * .72}px,${dy * .72}px) scale(1.08)`, offset: .66 }, { transform: 'none' }], { duration: 900, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'none' });
   a.finished.then(() => { mover.style.zIndex = ''; }, () => { mover.style.zIndex = ''; });
@@ -341,7 +343,7 @@ export function play(list, pre, root, me, speed = 1) {
       if (!isField(tl) && !it.conv) setTimeout(() => pulse(dest, dest.classList.contains('tmini') ? 1.1 : 1.07, 280), (start + dur) * sp);
       if (isField(tl) && !it.conv && !it.overlay) setTimeout(() => ring(b, SUMC[it.sum] || '#f0cf7f', ['ritual', 'fusion', 'synchro', 'xyz', 'link', 'special'].includes(it.sum)), (start + dur - 40) * sp);
       // pilier de lumière : invocations de l'Extra Deck, Rituel, et gros monstres (niveau 7+ ou 2500 ATK+) ; joué en même temps, sans allonger la scène
-      if (isSum && isField(tl) && !rm() && !hurried) { const cd = S.cards.get(+it.code), big = ['ritual', 'fusion', 'synchro', 'xyz', 'link'].includes(it.sum) || (cd && ((cd.level || 0) >= 7 || (cd.atk || 0) >= 2500)); if (big) setTimeout(() => summonFx(it.sum, box(real || dest), SUMC[it.sum], root.dataset[tc === me ? 'invm' : 'invo']), (start + dur - 60) * sp); }
+      if (isSum && isField(tl) && !rm() && !hurried) { const cd = S.cards.get(+it.code), big = ['ritual', 'fusion', 'synchro', 'xyz', 'link'].includes(it.sum) || (cd && ((cd.level || 0) >= 7 || (cd.atk || 0) >= 2500)); if (big) setTimeout(() => summonFx(it.sum, box(real || dest), SUMC[it.sum]), (start + dur - 60) * sp); }
       if (isSum) setTimeout(() => { burst(b, SUMC[it.sum] || '#f0cf7f', ['ritual', 'fusion', 'synchro', 'xyz', 'link'].includes(it.sum)); if (real) { const base = tl === LOC.MZONE && it.def ? 'rotate(90deg) scale(.86)' : ''; anim(real, [{ transform: `${base} translateZ(30px) scale(1.18)` }, { transform: `${base} translateZ(0) scale(.96)`, offset: .7 }, { transform: base || 'none' }], { duration: 380, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'none' }); } }, (start + dur) * sp);
       if (it.conv) matEnd = Math.max(matEnd, start + dur);
       t = start + (it.conv ? 120 : GAP); end = Math.max(end, start + dur + (isSum ? 420 : 140));
@@ -378,10 +380,68 @@ let SPEED = 1;
 export const wait = ms => timer(ms * SPEED * (hurried ? .25 : 1));
 // toucher l'écran pendant une animation : tout s'accélère jusqu'à la fin de la scène
 export function hurry() {
-  if (!pending.size && !cur) return; hurried = true; running.forEach(a => { try { a.playbackRate = 4; } catch (e) {} });
+  if (!pending.size && !cur) return; hurried = true; b3.skip(); running.forEach(a => { try { a.playbackRate = 4; } catch (e) {} });
   pending.forEach(p => { clearTimeout(p.timer); p.timer = setTimeout(p.fin, Math.max(0, p.endAt - performance.now()) / 4); });
 }
 export const busy = () => pending.size > 0 || !!cur;
+
+// ---------- grandes scènes en 3D (b3d.js) : une à la fois, le reste garde les animations de cartes ----------
+const can3 = speed => b3.ready() && !rm() && !hurried && speed >= .5;
+const zoneOf = (root, k) => root.querySelector(`[data-zone="${k}"]`), rollOf = (foe, def) => (foe ? Math.PI : 0) + (def ? Math.PI / 2 : 0);
+// cartes qui n'ont pas encore bougé : leur doublure est cachée pendant la scène, le plateau 3D les dessine
+const standing = root => [...pendingStand].filter(it => isField(it.from[1])).map(it => ({ zone: zoneOf(root, key(...it.from)), code: it.fdown ? 0 : it.fcode ?? it.code, roll: rollOf(it.from[0] !== meNow, it.fdef) }));
+let pendingStand = new Set(), meNow = 0;
+const SUM3 = { normal: 'normale', set: 'poser', special: 'speciale', fusion: 'fusion', synchro: 'synchro', xyz: 'xyz', link: 'link', ritual: 'rituel' };
+function scene3(it, list, me) {
+  if (it.k === 'move' && it.sum && !it.conv && !it.overlay && isField(it.to[1])) return it.sum === 'spell' ? null : it.to[1] === LOC.SZONE && it.sum !== 'set' ? null : SUM3[it.sum];
+  const alone = f => list.filter(f).length === 1;
+  if (it.k === 'move' && it.from[1] === LOC.MZONE && it.from[2] >= 0 && !it.conv && !it.overlay && it.fcode) { if (it.destroy && it.to[1] === LOC.GRAVE && alone(x => x.k === 'move' && x.destroy)) return 'destruction'; if (it.to[1] === LOC.REMOVED && alone(x => x.k === 'move' && x.to[1] === LOC.REMOVED)) return 'bannir'; }
+  if (it.k === 'draw' && it.p === me && it.codes.length === 1 && it.codes[0] && alone(x => x.k === 'draw')) return 'pioche';
+  if (it.k === 'shuffle' && it.pile.endsWith(':' + LOC.DECK) && !list.some(x => x.k === 'draw' && x.codes.length > 1)) return 'melange';
+  return null;
+}
+async function segment(list, pre, root, me, speed) {
+  if (!can3(speed) || list.filter(x => x.k === 'draw' && x.codes.length > 1).length) return play(list, pre, root, me, speed);
+  meNow = me; let buf = [], bp = []; const flush = async keep => { const a = [], b = []; buf.forEach((x, i) => { if (!keep || !keep.includes(x)) { a.push(x); b.push(bp[i]); } }); a.forEach(x => pendingStand.delete(x)); buf = []; bp = []; await play(a, b, root, me, speed); };
+  pendingStand = new Set(list.filter(x => STAND.has(x))); const used = new Set();
+  for (let i = 0; i < list.length; i++) {
+    const it = list[i]; if (used.has(it)) continue; const kind = can3(speed) ? scene3(it, list, me) : null; if (!kind) { buf.push(it); bp.push(pre[i]); continue; }
+    const k = it.k === 'move' ? key(...it.to) : ''; const mats = it.k === 'move' && it.sum ? [...buf.filter(x => x.conv === k), ...list.slice(i + 1).filter(x => x.conv === k || (x.overlay && key(...x.to) === k))] : []; mats.forEach(x => used.add(x)); // Xyz : les matériaux s'attachent juste après
+    await flush(mats); if (!root.isConnected) return; if (!can3(speed)) { await play([...mats, it], [...mats, it].map(x => pre[list.indexOf(x)]), root, me, speed); continue; }
+    try { await run3(kind, it, mats, pre[i], root, me, speed); } catch (e) { console.warn('scène 3D', e); await play([it], [pre[i]], root, me, speed); }
+  }
+  await flush();
+}
+async function run3(kind, it, mats, a, root, me, speed) {
+  [it, ...mats].forEach(x => pendingStand.delete(x)); const wait3 = standing(root); const tag = root.classList.contains('tagm');
+  if (kind === 'pioche') { const el = myDrawn(root, it)[0], tb = tag ? root.querySelector(`.tb[data-side="${it.own == null || it.own >> 1 === +(root.querySelector('.tb[data-side="0"]')?.dataset.tb || 0) ? 0 : 1}"]`) : root; if (el) el.style.visibility = 'hidden'; const d = spot(root, me, it.p, LOC.DECK, -1, it.own), n = +(d?.querySelector('.num')?.dataset.n ?? d?.querySelector('.num')?.textContent) || 1; await b3.play(kind, { code: it.codes[0], big: 1, zone: d, deckN: n, wait: wait3, tb }, speed); moved(it, 'src', root, me); if (el) { el.style.visibility = ''; pulse(el, 1.06, 260); } return; }
+  if (kind === 'melange') { const d = spot(root, me, +it.pile.split(':')[0], LOC.DECK, -1, it.own); await b3.play(kind, { zone: d, foe: +it.pile.split(':')[0] !== me, wait: wait3 }, speed); return; }
+  if (kind === 'destruction' || kind === 'bannir') { const foe = it.from[0] !== me; unstand(it); moved(it, 'src', root, me); const gy = spot(root, me, ...it.to, it.own); await b3.play(kind, { zone: zoneOf(root, key(...it.from)), code: it.fcode, foe, def: it.fdef, gy, wait: wait3 }, speed); moved(it, 'dst', root, me); const t = gy?.querySelector(':scope > .scd'); if (t) t.style.visibility = ''; pulse(gy, 1.07, 280); return; }
+  const foe = it.to[0] !== me, zone = zoneOf(root, key(...it.to)); [it, ...mats].forEach(x => { unstand(x); moved(x, 'src', root, me); });
+  const big = /fusion|synchro|xyz|link|rituel/.test(kind);
+  await b3.play(kind, { zone, code: it.down ? 0 : it.code, big: big || kind !== 'poser', foe, def: it.def, mats: mats.map(m => ({ code: m.fcode ?? m.code, zone: isField(m.from[1]) && m.from[2] >= 0 ? zoneOf(root, key(...m.from)) : null, roll: rollOf(m.from[0] !== me, m.fdef) })), wait: wait3 }, speed);
+  mats.forEach(m => moved(m, 'dst', root, me)); const r = zone?.querySelector('.scd'); if (r) r.style.visibility = '';
+}
+const DONE3 = new WeakSet(); // activations déjà montrées en 3D (la présentation vient avant l'événement du moteur)
+async function b3Act(list, pre, i, me, speed) {
+  let it = list[i], j = i; if (it.k === 'present') { j = list.findIndex((x, n) => n > i && x.k === 'act' && +x.code === +it.code); if (j < 0) return false; it = list[j]; }
+  if (DONE3.has(it)) return true; if (it.hand || !can3(speed)) return false; const fr = frame(it.code), [c, l] = it.at.split(':').map(Number); if (l !== LOC.SZONE || !/spell|trap/.test(fr)) return false;
+  const root = document.getElementById('sim'), zone = root && zoneOf(root, it.at); if (!zone?.querySelector('.scd')) return false; DONE3.add(it); pendingStand = new Set(list.filter(x => STAND.has(x))); meNow = me;
+  return b3.play('activer', { zone, code: it.code, big: 1, foe: c !== me, trap: /trap/.test(fr), flip: !!pre[j]?.flip, wait: standing(root) }, speed);
+}
+async function b3Atk(it, me, speed) {
+  const root = document.getElementById('sim'); if (!root || !can3(speed)) return false; const zone = zoneOf(root, it.from), to = it.to && zoneOf(root, it.to), c = zone?.querySelector('.scd'); if (!c || (it.to && !to?.querySelector('.scd'))) return false;
+  const done = await b3.play('attaque', { zone, to: to || null, direct: !to, code: +c.dataset.code || 0, big: 1, foe: it.side !== me, def: c.classList.contains('def') }, speed);
+  if (done && !to) { const lp = root.querySelector(it.side === me ? '.slp.o' : '.slp:not(.o)'); lp?.classList.add('hitme'); setTimeout(() => lp?.classList.remove('hitme'), 450); } return done;
+}
+
+// main mélangée (après une recherche) : les cartes se rassemblent, se croisent et se redéploient, sans jamais se déformer
+async function handShuffle(root, mine, speed) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || hurried || document.hidden) return; const L = [...root.querySelectorAll(mine ? '.shand .hcd' : '.ohand i')].filter(e => e.offsetWidth && e.style.visibility !== 'hidden'); if (L.length < 2 || L.length > 14) return;
+  const R = L.map(e => { const r = e.getBoundingClientRect(); return r.left + r.width / 2; }), c = R.reduce((a, b) => a + b, 0) / R.length, n = L.length, ms = 620 * speed; sfx('card_shuffle');
+  L.forEach((e, i) => { const x = c - R[i], j = (i * 2 + 1) % n - (n - 1) / 2, base = getComputedStyle(e).transform, t = base === 'none' ? '' : ' ' + base; e.animate([{ transform: 'translate(0,0)' + t }, { transform: `translate(${x + j * 5}px,0) rotate(${j * 1.6}deg)${t}`, offset: .34 }, { transform: `translate(${x - j * 9}px,${(i % 2 ? -1 : 1) * 7}px) rotate(${j * -2.2}deg)${t}`, offset: .56 }, { transform: 'translate(0,0)' + t }], { duration: ms, easing: 'cubic-bezier(.45,0,.3,1)' }); });
+  await wait(ms);
+}
 
 // ---------- le metteur en scène : joue toutes les scènes dans l'ordre exact du moteur ----------
 let cur = null;
@@ -395,17 +455,20 @@ export async function direct(list, pre, root, me, speed, hooks) {
     while (i < list.length) {
       if (!root.isConnected || cur !== mine) break;
       const it = list[i];
-      if (GROUP.has(it.k)) { let j = i; while (j < list.length && GROUP.has(list[j].k)) j++; mine.idx = j; await play(list.slice(i, j), pre.slice(i, j), root, me, speed); i = j; continue; }
+      if (GROUP.has(it.k)) { let j = i; while (j < list.length && GROUP.has(list[j].k)) j++; mine.idx = j; await segment(list.slice(i, j), pre.slice(i, j), root, me, speed); i = j; continue; }
       mine.idx = i + 1;
       if (it.k === 'ban') await hooks.ban(it);
       else if (it.k === 'chain') await hooks.chain(it);
-      else if (it.k === 'present') await hooks.present(it);
+      else if (it.k === 'present') { if (!await b3Act(list, pre, i, me, speed)) await hooks.present(it); }
+      else if (it.k === 'hshuf') await handShuffle(root, it.p === me, speed);
       else if (it.k === 'sfx') { sfx(it.id); await wait(250); }
       else if (it.k === 'lp') {
         const el = root.querySelector(it.p === me ? '.slp:not(.o)' : '.slp.o'); const from = mine.lp ? mine.lp[it.p] : it.to;
         if (el && from !== it.to) { el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); lpRoll(el, from, it.to); const dlt = it.to - from; if (dlt < 0 && mdLand(root)) dmgPop(-dlt, from, it.to, it.p === me); if (dlt < 0) { sfx(-dlt >= 2000 ? 'dmg_big' : 'dmg_small'); sfx('lp_down', { delay: .15 }); } else sfx('lp_up'); await wait(650); }
         if (mine.lp) mine.lp[it.p] = it.to;
-      } else await play([it], [pre[i]], root, me, speed);
+      } else if (it.k === 'act' && await b3Act(list, pre, i, me, speed)) { /* carte révélée en 3D */ }
+      else if (it.k === 'atk' && await b3Atk(it, me, speed)) { /* attaque jouée en 3D */ }
+      else await play([it], [pre[i]], root, me, speed);
       i++;
     }
   } finally { list.forEach(unstand); release(list); pileCounts(root, me); if (cur === mine) { cur = null; hurried = false; } hooks.end?.(); }

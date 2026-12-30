@@ -1,6 +1,6 @@
 // Versus service worker : coquille hors ligne + cache des images de cartes
-const V = 'versus-v102';
-const SHELL = ['/', '/index.html', '/app.css?v=102', '/paysage.css?v=102', '/js/app.js?v=102', '/js/core.js', '/js/cards.js', '/js/ui.js', '/js/cosmetics.js', '/js/cosfx.js', '/js/booster.js', '/js/ogors.js', '/js/trades.js', '/js/push.js', '/js/screens.js', '/js/duel.js', '/js/frcard.js', '/js/fx.js', '/js/online.js', '/js/crest.js', '/js/gen.js', '/manifest.webmanifest', '/img/logo.webp', '/img/smoke.webp', '/img/frame.webp', '/img/splash.webp', '/img/nav.webp', '/fonts/cinzel-latin-700-normal.woff2', '/fonts/inter-latin-400-normal.woff2'];
+const V = 'versus-v103';
+const SHELL = ['/', '/index.html', '/app.css?v=103', '/paysage.css?v=103', '/js/app.js?v=103', '/js/core.js', '/js/cards.js', '/js/ui.js', '/js/cosmetics.js', '/js/cosfx.js', '/js/booster.js', '/js/ogors.js', '/js/trades.js', '/js/push.js', '/js/screens.js', '/js/duel.js', '/js/frcard.js', '/js/fx.js', '/js/online.js', '/js/crest.js', '/js/gen.js', '/manifest.webmanifest', '/js/scene.js', '/js/trans.js', '/js/predual.js', '/js/vendor/gsap.min.js', '/img/logo-v.webp', '/img/smoke.webp', '/img/frame.webp', '/img/splash.webp', '/img/nav.webp', '/fonts/cinzel-latin-700-normal.woff2', '/fonts/inter-latin-400-normal.woff2'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V && k !== 'versus-cards').map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
@@ -21,7 +21,7 @@ self.addEventListener('fetch', e => {
 // notifications (échanges reçus, défi du jour) : envoyées par la fonction Supabase « push »
 self.addEventListener('push', e => {
   let m = {}; try { m = e.data ? e.data.json() : {}; } catch (er) { m = { body: e.data && e.data.text() }; }
-  e.waitUntil(self.registration.showNotification(m.title || 'Versus', { body: m.body || '', icon: '/img/logo.webp', badge: '/img/logo.webp', data: { url: m.url || '#/' }, tag: m.url || 'versus' }));
+  e.waitUntil(self.registration.showNotification(m.title || 'Versus', { body: m.body || '', icon: '/img/logo-v.webp', badge: '/img/logo-v.webp', data: { url: m.url || '#/' }, tag: m.url || 'versus' }));
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close(); const url = '/' + (e.notification.data?.url || '#/');

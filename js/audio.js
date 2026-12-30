@@ -25,7 +25,7 @@ export function setPref(kind, key, val) {
 export function resetPrefs() { S.data.settings.audio = { ...JSON.parse(JSON.stringify(DEFAULTS)), t: Date.now() }; save(); applyVolumes(); if (musicWanted) playMusic(musicWanted); dispatchEvent(new CustomEvent('audio-prefs', { detail: prefs() })); }
 // réglages venus du compte en ligne (s'ils sont plus récents)
 export function mergeRemote(r) { if (!r || !r.on) return; const a = prefs(); if ((r.t || 0) > (a.t || 0)) { S.data.settings.audio = { on: { ...DEFAULTS.on, ...r.on }, vol: { ...DEFAULTS.vol, ...r.vol }, t: r.t }; save(); applyVolumes(); if (!enabled('music')) stopMusic(.3); else if (musicWanted) playMusic(musicWanted); } }
-const enabled = cat => { const a = prefs(); return a.on.master && a.on[cat] !== false; };
+export const enabled = cat => { const a = prefs(); return a.on.master && a.on[cat] !== false; };
 
 // ---------- moteur ----------
 function ctx() {

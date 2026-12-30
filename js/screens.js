@@ -9,6 +9,7 @@ import * as COS from './cosmetics.js';
 import * as BOO from './booster.js';
 import * as OGR from './ogors.js';
 import * as VIT from './vitrine.js';
+import { open as scene, can3d } from './scene.js';
 import { ICON, cols, hdr, sec, nav, seg, avatar, medal, toneOf, PORTRAITS, EMBLEMS, emblemSvg, RINGS, curVer, deckCounts, allIds, needs, missing, deckIssues, diff, changesTxt, coverOf, vcard, mcard, deckCardHtml, mstats, streak, bestStreak, deckById, heat, zoneCount, banIssues, repaint } from './ui.js';
 
 export const R = {}; // route -> {html, mount}
@@ -27,12 +28,17 @@ R.splash = {
   html: () => `<div class="splash" data-act="enter">
     <div class="art" aria-hidden="true"></div><div class="bolt" aria-hidden="true"></div>
     <svg class="sky" viewBox="0 0 390 320" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><path class="b b0" d="M60 -5 L65.7 9.0 L65.6 23.2 L67.9 40.6 L80.4 55.0 L80.7 75.1 L93.8 90.3 L104.4 102.2 L105.7 117.7 L119.0 134.6 L121.0 154.9 L124.4 174.1 M80.4472285777612 55.0406080961903 L72.2 67.9 L82.6 79.1 L76.9 93.3 L91.1 98.9 M104.36574542790588 102.20335801682387 L115.8 112.3 L128.5 120.8 L119.4 133.0 L129.8 144.2"/><path class="b b1" d="M320 -5 L311.7 9.7 L301.6 21.9 L303.4 35.8 L297.0 47.0 L297.5 68.8 L295.7 90.8 L301.7 107.6 L299.0 126.4 L305.9 144.5 L298.1 165.5 L290.0 178.2 M297.04890411758424 47.01609673893249 L284.4 52.6 L274.0 61.7 L279.5 74.4 L269.8 84.2 M301.6981310984913 107.61012815787524 L291.1 116.5 L279.4 123.8 L270.1 134.1 L280.5 143.3"/><path class="b b2" d="M200 -5 L200.8 10.0 L207.1 21.7 L210.4 31.7 L217.3 45.9 L209.7 60.7 L212.0 73.4 L213.5 90.1 L217.1 100.5 L219.9 111.6 L218.9 126.0 L220.8 135.3 M217.32074385676665 45.93306398808883 L223.9 54.7 L217.2 63.3 L209.3 70.8 L199.7 76.0"/><path class="b b3" d="M30 40 L37.8 50.9 L45.7 67.6 L49.9 81.7 L55.9 96.6 L62.2 105.8 L66.5 116.0 L72.8 129.5 L76.9 139.5 L87.3 148.0 L93.8 165.4 L99.4 178.6 M55.91415708969651 96.60693951522786 L53.5 108.0 L52.9 119.6 L52.5 131.2 L64.1 131.3"/><path class="b b4" d="M360 30 L359.3 43.5 L347.2 49.5 L344.1 59.8 L332.6 70.4 L328.6 84.6 L328.2 101.1 L319.4 115.6 L316.8 129.1 L313.4 138.3 L314.1 150.1 L310.6 164.9 M332.6146940415962 70.35420822128063 L335.5 80.9 L340.7 90.5 L330.9 95.2 L335.1 105.2 M319.3564998529519 115.56161258100559 L322.4 126.0 L311.6 128.1 L316.1 138.1 L305.3 139.5"/></svg>
-    <img class="logo" src="img/logo.webp" alt="">
+    <img class="logo" src="img/logo-v.webp" alt="">
     <h1 class="gt tt">VERSUS</h1><div class="tag">LE DUEL DES DESTINS</div>
     <button class="pg go" data-act="enter">Touche pour entrer</button>
     <div class="ver">VERSION 1.0 · PRÊT HORS LIGNE</div></div>`,
-  act: { enter: () => go(!S.data.onboarded ? '#/welcome' : '#/hub') }
+  act: { enter: () => go(!S.data.onboarded ? '#/welcome' : '#/hub') },
+  // ouverture en 3D : longue la première fois (éclair, le V se forge), courte ensuite ; « Touche pour entrer » plonge vers l'accueil
+  mount: () => { if (open3 || !can3d('ouverture')) return; let first = false; try { first = !localStorage.getItem('vxOuv'); localStorage.setItem('vxOuv', '1'); } catch (e) {}
+    openUp = new Promise(ok => { open3 = scene('ouverture', { long: first }, { ready: () => ok(true), fail: () => { open3 = null; ok(false); }, enter: () => S.data.onboarded ? R.hub.act.ygo() : go('#/welcome'), fini: () => { open3?.close(true); open3 = null; } }, { cls: 'top ouv' }); }); },
+  leave: () => { const x = open3; setTimeout(() => { x?.close(true); if (open3 === x) open3 = null; }, 900); }
 };
+let open3 = null; export let openUp = null; // promesse : l'ouverture 3D est affichée (ou non)
 
 /* ---------- 2. Bienvenue ---------- */
 const ONB = [
@@ -56,7 +62,7 @@ function firstAccount() { S.data.onboarded = true; save(); go('#/compte?first=1&
 
 /* ---------- 3. Compte ---------- */
 R.account = {
-  html: () => cols('mid', `<div class="center" style="padding-top:14px"><img src="img/logo.webp" alt="" style="width:92px;animation:glow 3s infinite"><h1 class="gt h1" style="margin:8px 0 6px">Rejoins l’arène</h1>
+  html: () => cols('mid', `<div class="center" style="padding-top:14px"><img src="img/logo-v.webp" alt="" style="width:92px;animation:glow 3s infinite"><h1 class="gt h1" style="margin:8px 0 6px">Rejoins l’arène</h1>
     <p class="mut" style="margin:0 0 18px">Crée ton profil de duelliste</p></div>`, `<div class="pn form" style="padding:20px">
       <label class="fld"><span>Ton pseudo</span><input class="inp" id="ps" maxlength="20" placeholder="Ton nom de duelliste" value="${esc(S.data.profile.pseudo)}" autocomplete="nickname"></label>
       <p class="sb" style="margin:0">Les comptes en ligne (amis, équipes, salles de duel) arrivent très bientôt. En attendant, tout est enregistré sur ce téléphone.</p>
@@ -137,8 +143,11 @@ function dayPills(trades = 0, quests = 0) {
   return P.join('');
 }
 /* ---------- 6. Accueil Yu-Gi-Oh! ---------- */
+let home3 = null; // sanctuaire vivant derrière l'accueil (scenes/accueil.html)
+const GLOW = { fusion: [1.9, 1, 2.4], synchro: [1.7, 1.9, 2.1], xyz: [2.4, 1.5, .5], link: [.6, 1.4, 2.6], ritual: [.8, 1.2, 2.6], spell: [.6, 2, 1.6], trap: [2.2, .7, 1.5] };
 R.ygo = {
   nav: 'home',
+  leave: () => { home3?.close(); home3 = null; document.body.classList.remove('home3d'); },
   html: () => {
     const M = [...S.data.matches].sort((a, b) => b.date - a.date); const st = mstats(M);
     const hour = new Date().getHours(); const hello = hour < 6 ? 'Bonne nuit' : hour < 18 ? 'Bonjour' : 'Bonsoir';
@@ -152,12 +161,16 @@ R.ygo = {
     ${S.live && (S.live.free || S.live.games) ? `<div class="pn row-p resume enter"><a class="res-go" href="#/${S.live.free ? 'lp' : 'duel'}" aria-label="Reprendre le duel"></a><span class="medal" style="width:38px;height:38px">⚔</span><div class="grow"><div class="lab" style="color:var(--gold2)">DUEL EN COURS</div><div class="nm ell" style="font-size:14px">${S.live.free ? 'Duel libre' : 'contre ' + esc(S.live.opps.map(o => o.name).join(' & '))}</div><div class="sb num">${S.live.lp[0]} – ${S.live.lp[1]} PV</div></div><span class="pg sm" aria-hidden="true">Reprendre</span><button class="res-x" data-act="cancellive" aria-label="Annuler le duel en cours">✕</button></div>` : ''}
     </div></div>`;
   },
-  mount: async () => { // solde et échanges reçus arrivent du serveur : on complète les pastilles
+  mount: async () => {
+    if (!home3 && can3d('accueil')) { const d = S.data.decks.find(x => x.id === S.data.profile.favDeck) || S.data.decks.find(x => !x.archived), code = favCardId(d) || 89631139, M = [...S.data.matches].sort((a, b) => b.date - a.date);
+      document.body.classList.add('home3d'); const off = () => { home3 = null; document.body.classList.remove('home3d'); };
+      home3 = scene('accueil', { deck: d?.name, code, serie: streak(M), glow: GLOW[Object.keys(GLOW).find(k => (S.cards.get(+code)?.frameType || '').includes(k))], fin: 3 }, { fail: off, deck: () => d && go('#/deck/' + d.id) }, { before: document.getElementById('app') }); }
+    // solde et échanges reçus arrivent du serveur : on complète les pastilles
     try { const [O, G] = await Promise.all([import('./online.js'), OGR.refreshBal()]); const me = await OGR.whoami(); if (!me) return;
       if (O.ON.trades == null) O.ON.trades = (await O.api.trades()).filter(x => x.to_user === me.id && x.status === 'pending').length;
       const q = await O.api.quests().then(OGR.questReady, () => 0);
       const el = document.getElementById('hday'); if (el) el.innerHTML = dayPills(O.ON.trades, q); } catch (e) {} },
-  act: { newdeck: () => newDeck(), duel: () => duelChoice(), cancellive: async () => { if (await confirmBox('Annuler ce duel ? Il ne comptera ni comme victoire ni comme défaite.', 'Annuler le duel', true, 'Continuer')) { const { cancelLive } = await import('./duel.js'); await cancelLive(); toast('Duel annulé'); render(); } } }
+  act: { newdeck: () => newDeck(), duel: () => { const q = home3?.win()?.Q; if (!q) return duelChoice(); document.body.classList.add('hgo'); q.duel(() => { document.body.classList.remove('hgo'); if (location.hash.startsWith('#/ygo')) duelChoice(); }); }, cancellive: async () => { if (await confirmBox('Annuler ce duel ? Il ne comptera ni comme victoire ni comme défaite.', 'Annuler le duel', true, 'Continuer')) { const { cancelLive } = await import('./duel.js'); await cancelLive(); toast('Duel annulé'); render(); } } }
 };
 function matchRow(m) {
   const opp = m.opps?.map(o => o.name).join(' & ') || 'Adversaire'; const od = m.opps?.map(o => o.deck).filter(Boolean).join(' & ');
@@ -191,17 +204,33 @@ R.match = {
 };
 
 /* ---------- 9. Mes decks ---------- */
+// boîtes en 3D (scenes/boites.html) ou liste : le choix est gardé
+let box3 = null, boxAt = 0; const boxes = () => can3d('boites') && S.data.settings?.decksView !== 'list' && S.data.decks.some(d => !d.archived);
+function boxData(d) {
+  const v = curVer(d), c = deckCounts(v), st = mstats(S.data.matches.filter(m => m.deckId === d.id)), x = dstate(d), cov = +(coverOf(d) || sampleOf(d)), main = Object.keys(v.main).map(Number), by = k => main.filter(i => i !== cov && kind(S.cards.get(i)) === k), ex = Object.keys(v.extra).map(Number).filter(i => i !== cov), M = [...ex.slice(0, 1), ...by('monster')];
+  const four = [M[0], M[1], by('spell')[0] ?? M[2], by('trap')[0] ?? M[3]].filter(Boolean), k = [...four.slice(0, 2), cov, ...four.slice(2)];
+  return { id: d.id, n: d.name, c: cov, k, t: d.box || 'obs', main: c.main, v: d.vers.length, w: st.w, l: st.l, fav: favDeck() === d ? 1 : 0, mt: [c.monster, c.spell, c.trap], st: x.ok ? ['Complet', 'ok'] : [[x.ban && 'Carte interdite', x.add && `Il manque ${x.add} carte${x.add > 1 ? 's' : ''}`, x.buy && `${x.buy} à acheter`].filter(Boolean).join(', '), 'bad'] };
+}
+function deckMore(id) { const d = deckById(id); if (!d) return; const el = sheet(`<div class="gt h2 center" style="margin-bottom:10px">${esc(d.name)}</div><div class="dmore-m list"><button class="lnk" data-x="share">📤 Partager</button><a class="dc-more" href="#/dmiss/${id}">✨ Versions rares à trouver ›</a><a class="dc-more" href="#/dcos/${id}">🎨 Cosmétiques du deck ›</a><a class="dc-more" href="#/dstats/${id}">📊 Statistiques détaillées ›</a></div>`); el.addEventListener('click', e => { if (e.target.closest('[data-x]')) { closeSheet(); import('./chat.js').then(c => c.shareDeck(id)); } else if (e.target.closest('a')) closeSheet(); }); }
 R.decks = {
   nav: 'decks',
+  leave: () => { box3?.close(); box3 = null; document.body.classList.remove('page3d'); },
+  mount: () => {
+    if (!boxes()) { R.decks.leave(); return; } if (box3) return; const L = S.data.decks.filter(d => !d.archived), fav = favDeck(), D = fav ? [fav, ...L.filter(d => d !== fav)] : L; document.body.classList.add('page3d');
+    ensure(D.flatMap(d => allIds(curVer(d)))).catch(() => {}).then(() => { if (box3 || !document.body.classList.contains('page3d') || !location.hash.startsWith('#/decks')) return;
+      box3 = scene('boites', { decks: D.map(boxData), at: Math.max(0, Math.min(boxAt, D.length)) }, { fail: () => { box3 = null; document.body.classList.remove('page3d'); render(); }, at: i => { boxAt = i; }, duel: id => duelChoice(id), edit: id => go('#/deck/' + id), plus: deckMore, neuf: () => newDeck(), fav: id => { P().favDeck = id; save(); }, teinte: (id, t) => { const d = deckById(id); if (d) { d.box = t; save(); } } }, { before: document.getElementById('app') }); });
+  },
   html: () => {
+    if (boxes()) return `<div class="row pgh p3h"><div class="grow"><h1 class="gt h1">Mes decks</h1></div><button class="pg sm dark" data-act="vue">Vue liste</button><button class="ib plus" data-act="new" aria-label="Créer un deck">${ICON.plus}</button></div>`;
     const D = S.data.decks.filter(d => !d.archived); const fav = favDeck();
     const others = D.filter(d => d !== fav); const arch = S.data.decks.filter(d => d.archived);
-    return `<div class="row pgh" style="margin-bottom:14px"><div class="grow"><div class="lab">COLLECTION · ${D.length} DECK${D.length > 1 ? 'S' : ''}</div><h1 class="gt h1" style="margin:4px 0 0">Mes decks</h1></div><button class="ib plus" data-act="new" aria-label="Créer un deck">${ICON.plus}</button></div>
+    return `<div class="row pgh" style="margin-bottom:14px"><div class="grow"><div class="lab">COLLECTION · ${D.length} DECK${D.length > 1 ? 'S' : ''}</div><h1 class="gt h1" style="margin:4px 0 0">Mes decks</h1></div>${can3d('boites') && D.length ? '<button class="pg sm dark" data-act="vue" style="margin-right:8px">Boîtes 3D</button>' : ''}<button class="ib plus" data-act="new" aria-label="Créer un deck">${ICON.plus}</button></div>
     ${cols('decks', `${fav ? `<div class="list">${deckCard(fav, true)}</div>` : `<div class="pn hero empty" style="padding:30px 20px"><b>Aucun deck</b>Crée ton premier deck et ajoute tes cartes.<div class="sp"></div><button class="pg md" data-act="new">Créer un deck</button></div>`}`, `${others.length ? sec('Autres decks') + `<div class="list">${others.map(d => deckCard(d)).join('')}</div>` : ''}
     ${arch.length ? sec('Archivés') + `<div class="list">${arch.map(d => deckCard(d)).join('')}</div>` : ''}`)}`;
   },
   act: {
     new: newDeck,
+    vue: () => { const st = S.data.settings ||= {}; st.decksView = boxes() ? 'list' : 'box'; save(); render(); },
     fav: (e, b) => { const id = b.dataset.v; if (P().favDeck === id && favDeck()?.id === id) return toast('C’est déjà ton deck favori'); P().favDeck = id; save(); sound('badge'); toast('★ Nouveau deck favori'); render(); scrollTo({ top: 0, behavior: 'smooth' }); },
     duel: (e, b) => duelChoice(b.dataset.v),
     share: (e, b) => import('./chat.js').then(c => c.shareDeck(b.dataset.v)),
@@ -406,6 +435,7 @@ R.deck = {
   html: id => {
     const d = deckById(id); if (!d) return hdr('Deck') + '<div class="pn empty">Deck introuvable</div>';
     if (!B.dirty || B.dirty.id !== id) B.dirty = { id, v: structuredClone(curVer(d)) };
+    if (can3d('deck')) return `<div class="sr"><h1>${esc(d.name)}</h1></div>`; // l'atelier (scenes/deck.html) couvre l'écran
     const v = B.dirty.v; const c = deckCounts(v); const z = v[B.zone];
     const ids = Object.keys(z).sort((a, b) => { const A = S.cards.get(+a), Bc = S.cards.get(+b); return (kind(A) > kind(Bc) ? 1 : kind(A) < kind(Bc) ? -1 : 0) || cname(a).localeCompare(cname(b)); });
     const ch = diff(curVer(d), v); const iss = deckIssues(v); const tot = c.monster + c.spell + c.trap || 1;
@@ -422,8 +452,9 @@ R.deck = {
       <button class="pg" data-act="savever" ${ch.length ? '' : 'disabled'}>${ch.length ? 'Enregistrer la version ' + (d.vers.length + 1) : '✓ Version ' + d.vers.length + ' enregistrée'}</button>
       <div class="sb" style="margin-top:8px;color:${iss.length ? 'var(--ruby)' : 'var(--ok)'}">${iss.length ? '● ' + esc(iss.slice(0, 2).join(' · ')) : '● DECK VALIDE · PRÊT POUR LE DUEL'}</div></div>`);
   },
+  leave: () => { deck3?.x.close(true); deck3 = null; },
   mount: id => {
-    const d = deckById(id); if (!d) return;
+    const d = deckById(id); if (!d) return; if (can3d('deck')) return openDeck(d); R.deck.leave();
     ensure(allIds(curVer(d))).then(n => { if (allIds(curVer(d)).some(i => !S.cards.has(+i))) return; });
     const inp = document.getElementById('cs'); let t;
     inp.addEventListener('input', () => { clearTimeout(t); B.q = inp.value; t = setTimeout(runSearch, 380); });
@@ -438,6 +469,28 @@ R.deck = {
     hand: () => handSheet(B.dirty.v), anal: () => analysisSheet(B.dirty.v), combo: () => import('./sim/combos.js').then(m => m.openCombos(B.dirty.v)), gen: () => genSheet(deckById(B.dirty.id))
   }
 };
+// ---- atelier de deck (scenes/deck.html) : la scène montre et anime, cette page garde les données (B.dirty) et tous les outils
+let deck3 = null; const TY3 = { normal: 'norm', effect: 'effet', ritual: 'effet', fusion: 'fusion', synchro: 'synchro', xyz: 'xyz', link: 'lien', spell: 'magie', trap: 'piege' };
+const bestR = id => Math.max(0, ...prints(id).filter(r => S.data.prints[id][r] > 0).map(BOO.RK));
+const card3 = id => { const c = S.cards.get(+id), t = c ? kind(c) === 'monster' ? TY3[(c.frameType || 'effect').replace('_pendulum', '')] || 'effet' : kind(c) === 'spell' ? 'magie' : 'piege' : 'effet';
+  return { i: +id, n: c?.name || cname(id), en: c?.en || '', t, line: c ? typeLine(c) : '', at: c?.attr ? attrFr(c) : '', lv: c?.level || 0, atk: c?.atk ?? null, def: t === 'lien' ? null : c?.def ?? null, desc: c?.desc || '', r: bestR(+id), own: S.data.collection[id] || 0, lim: maxCopies(c), ex: isExtra(c), wish: !!deck3?.wish.has(+id) }; };
+function openDeck(d) {
+  const V = () => structuredClone(B.dirty.v); if (deck3?.id === d.id) { const q = deck3.x.win()?.Q; if (q) { q.name(d.name); B.sealed ? q.saved(V()) : q.load(V()); B.sealed = false; } return; }
+  deck3?.x.close(); const me = deck3 = { id: d.id, wish: new Set(), x: null }, Q = () => deck3 === me && me.x.win()?.Q, css = getComputedStyle(document.body), art = id => d.art?.[id] || id;
+  const wishes = import('./online.js').then(async O => { const u = await O.whoami(); if (u) for (const w of await O.api.wishes()) if (w.user_id === u.id) me.wish.add(w.card_id); }).catch(() => {});
+  const F = () => import('./frcard.js'), nf = id => { const r = d.finish?.[id]; return r ? BOO.NAMEF(r) || '' : ''; };
+  // cartes proposées sans recherche : celles des thèmes du deck, puis de la collection, puis les autres déjà connues
+  const pool = async t => { if (t === 'wish') await wishes; const ids = t === 'wish' ? [...me.wish] : t === 'own' ? Object.keys(S.data.collection).filter(i => S.data.collection[i] > 0).map(Number) : null; if (ids) { await ensure(ids).catch(() => {}); return ids; }
+    const A = {}; for (const i of allIds(B.dirty.v)) { const a = S.cards.get(+i)?.arch; if (a) A[a] = (A[a] || 0) + 1; } const sc = c => (A[c.arch] || 0) * 10 + (S.data.collection[c.id] ? 5 : 0);
+    return [...S.cards.values()].filter(c => c.name && c.type && !/Token|Skill/.test(c.type)).sort((a, b) => sc(b) - sc(a) || a.name.localeCompare(b.name)).slice(0, 240).map(c => c.id); };
+  const go3 = () => { me.x = scene('deck', { name: d.name, v: V(), saved: structuredClone(curVer(d)), sl: parseFloat(css.getPropertyValue('--sl')) || 0, sr: parseFloat(css.getPropertyValue('--sr')) || 0 }, {
+    fail: () => { deck3 = null; if (location.hash === '#/deck/' + d.id) render(); }, card: card3, pool, search: async q => { try { return (await search(q)).filter(c => c.type && !/Token|Skill/.test(c.type)).map(c => c.id); } catch (e) { throw new Error(navigator.onLine ? 'Le serveur de cartes ne répond pas. Réessaie dans un instant.' : 'Pas de connexion : la recherche a besoin d’internet.'); } },
+    small: id => F().then(f => f.frCard(art(id), 's', nf(id))), big: id => F().then(f => f.frCard(art(id), 'b', nf(id))),
+    change: v => { if (deck3 === me && B.dirty?.id === d.id) for (const z of ['main', 'extra', 'side']) B.dirty.v[z] = { ...v[z] }; }, issues: v => { const L = deckIssues(v); return [L[0] ? L[0] + (L.length > 1 ? ` (+${L.length - 1})` : '') : '', banIssues(v).length]; },
+    back: () => history.length > 1 ? history.back() : go('#/decks'), menu: deckMenu, bans: () => banSheet(B.dirty.v, () => Q()?.load(V())), save: saveVersion, more: id => { cardSheet(id); addEventListener('sheet-close', () => { Q()?.refresh(id); }, { once: true }); },
+    wish: async (id, on) => { await (await import('./trades.js')).toggleWish(id, on); on ? me.wish.add(id) : me.wish.delete(id); }, where: (id, el) => BOO.findVersions(id, el), nav: h => { if (/^#\//.test(h)) go(h); } }, { cls: 'page' }); };
+  ensure(allIds(B.dirty.v)).catch(() => {}).then(() => { if (deck3 === me) go3(); });
+}
 function resultsHtml(v) {
   if (B.loading) return '<div class="pn empty" style="margin-bottom:10px">Recherche…</div>';
   if (!B.q.trim()) return '';
@@ -586,7 +639,7 @@ function saveVersion() {
     if (emptyPrev && d.vers.length === 1) { v.n = 1; v.changes = []; d.vers = [v]; } // une v1 vide est simplement remplie
     else if (replace) { const before = d.vers[d.vers.length - 2]; v.n = prev.n; v.changes = before ? diff(before, v) : []; d.vers[d.vers.length - 1] = v; }
     else { v.changes = diff(prev, v); v.n = d.vers.length + 1; d.vers.push(v); }
-    save(); B.dirty = null; sound('badge'); toast(replace ? `Version ${v.n} mise à jour` : `Version ${v.n} enregistrée`); render();
+    save(); B.dirty = null; B.sealed = true; sound('badge'); toast(replace ? `Version ${v.n} mise à jour` : `Version ${v.n} enregistrée`); render(); B.sealed = false;
     import('./online.js').then(o => o.syncDecks()).catch(() => {}); // tes amis voient la nouvelle version
   };
   if (emptyPrev && d.vers.length === 1) return commit(false);
@@ -706,13 +759,32 @@ async function collPick(what) {
   el.querySelector('#cpq')?.addEventListener('input', e => { const q = e.target.value.toLowerCase(); el.querySelectorAll('[data-pk]').forEach(b => { b.hidden = q && !b.dataset.pk.toLowerCase().includes(q); }); });
   el.addEventListener('click', e => { const b = e.target.closest('[data-pk]'); if (!b) return; C[what] = b.dataset.pk; C.lim = 60; closeSheet(); render(); });
 }
+// classeur en 3D (scenes/classeur.html) ou liste avec recherche et filtres : le choix est gardé
+let bind3 = null; const binder = () => can3d('classeur') && S.data.settings?.collView !== 'list' && Object.keys(S.data.collection || {}).length > 0;
+const FINN = { '': 0, r: 1, sr: 2, ur: 3, scr: 4, fx: 5 };
+function bindCard(id, own, r) { const c = S.cards.get(+id) || {}, rar = r ?? Object.keys(S.data.prints?.[id] || {}).sort((a, b) => BOO.RK(b) - BOO.RK(a))[0] ?? ''; return { id: +id, n: c.name || cname(id), own, r: FINN[BOO.FIN(rar)] ?? 0, rk: rar, rf: rar ? BOO.RFR[rar] || rar : '', nf: BOO.NAMEF(rar) || '', l: typeLine(c) + (c.atk != null ? ` · ATK ${c.atk}${c.def != null && !/link/.test(c.frameType || '') ? ' / DEF ' + c.def : ''}` : '') }; }
+async function openBinder(set) {
+  const col = S.data.collection, ids = Object.keys(col).map(Number); document.body.classList.add('page3d'); const here = location.hash;
+  const eds = (async () => { const O = await import('./online.js'); const names = set ? [set] : (await O.boosterApi.albums(ids)).sort((x, y) => y.owned - x.owned).slice(0, 2).map(a => a.set_name);
+    return Promise.all(names.map(async n => { const rows = await O.boosterApi.cards(n), L = [...new Set(rows.map(r => +r.card_id))]; await ensure(L.slice(0, 400)).catch(() => {}); const best = Object.fromEntries(rows.map(r => [r.card_id, r.rarity])); return { name: n, cards: L.map(id => bindCard(id, col[id] || 0, col[id] ? undefined : best[id])).sort((a, b) => (b.own > 0) - (a.own > 0) || a.n.localeCompare(b.n)) }; })); })().catch(() => []);
+  const [E3] = await Promise.all([Promise.race([eds, new Promise(r => setTimeout(() => r([]), set ? 9000 : 3000))]), ensure(ids).catch(() => {})]);
+  if (bind3 || location.hash !== here) return; const O_ = { monster: 0, extra: 1, spell: 2, trap: 3 }, ord = id => { const c = S.cards.get(id); return isExtra(c) ? 1 : O_[kind(c)] ?? 4; };
+  const all = { name: 'Toutes mes cartes', all: 1, cards: ids.sort((a, b) => ord(a) - ord(b) || cname(a).localeCompare(cname(b))).map(id => bindCard(id, col[id])) }; const sections = set ? E3 : [all, ...E3];
+  if (!sections.length) { document.body.classList.remove('page3d'); toast('Impossible de charger l’édition (connexion ?)'); return history.back(); }
+  const news = set ? [] : (S.data.fresh || []).filter(id => col[id]); if (!set && S.data.fresh?.length) { S.data.fresh = []; save(); }
+  bind3 = scene('classeur', { sections, news }, { fail: () => { bind3 = null; document.body.classList.remove('page3d'); render(); }, go: h => go(h), list: () => { if (set) return go('#/album/' + encodeURIComponent(set)); (S.data.settings ||= {}).collView = 'list'; save(); render(); }, card: (id, r) => { B.dirty = null; cardSheet(id, { r: r || '' }); } }, { before: document.getElementById('app') });
+}
+const closeBinder = () => { bind3?.close(); bind3 = null; document.body.classList.remove('page3d'); };
+R.classeur = { nav: 'coll', html: () => '', leave: closeBinder, mount: a => { can3d('classeur') ? openBinder(a) : history.back(); } };
 R.collection = {
   nav: 'coll',
+  leave: closeBinder,
   html: () => {
+    if (binder()) return '';
     const col = S.data.collection; const tot = Object.values(col).reduce((a, b) => a + b, 0); const diffN = Object.keys(col).length;
     const D = S.data.decks.filter(d => !d.archived); const complete = D.filter(d => dstate(d).ok).length;
     const fan = Object.keys(col).slice(0, 3);
-    return cols('coll', `<h1 class="gt h1 center" style="margin:6px 0 10px">Ma collection</h1><a href="#/booster" class="pn row-p bst-lnk"><span class="bst-ic" aria-hidden="true"></span><span class="grow"><span class="nm" style="display:block">Ouvrir un booster</span><span class="sb" style="display:block">Éditions réelles · cartes brillantes</span></span><span class="pg sm">Ouvrir</span></a>
+    return cols('coll', `<h1 class="gt h1 center" style="margin:6px 0 10px">Ma collection</h1>${can3d('classeur') && diffN ? '<button class="pg md dark" data-act="vue" style="margin:0 0 10px">📖 Ouvrir mon classeur 3D</button>' : ''}<a href="#/booster" class="pn row-p bst-lnk"><span class="bst-ic" aria-hidden="true"></span><span class="grow"><span class="nm" style="display:block">Ouvrir un booster</span><span class="sb" style="display:block">Éditions réelles · cartes brillantes</span></span><span class="pg sm">Ouvrir</span></a>
     <div class="row coll-lk"><a class="pn row-p" href="#/albums"><span aria-hidden="true">📚</span><span class="grow nm">Albums</span><span class="chev2">›</span></a><a class="pn row-p" href="#/souhaits"><span aria-hidden="true">⭐</span><span class="grow nm">Souhaits</span><span class="chev2">›</span></a></div>
     <div class="row" style="gap:14px;align-items:center"><div style="position:relative;width:46%;height:150px;flex:none">${(fan.length ? fan : [null, null, null]).map((id, i) => `<img src="${img(id || [46986414, 89631139, 38033121][i])}" alt="" onerror="this.src='img/hero.webp'" style="position:absolute;left:${4 + i * 20}%;top:${i === 1 ? 0 : 10}px;width:48%;aspect-ratio:59/86;object-fit:cover;border-radius:6px;transform:rotate(${(i - 1) * 9}deg);box-shadow:0 0 0 2px #b88a3a,0 10px 20px rgba(0,0,0,.7)">`).join('')}</div>
       <div class="grow cstat">${[[tot, 'cartes'], [`${collValue()} €`, 'valeur'], [`${complete}/${D.length}`, 'decks complets']].map(([n, l]) => `<div><div class="gt num">${n}</div><div class="lab">${l}</div></div>`).join('')}</div></div>
@@ -721,6 +793,7 @@ R.collection = {
       <details class="cfd" ${C.kind || C.mine || C.arch || C.set || C.fo ? 'open' : ''}><summary class="chip">Filtres${[C.kind, C.mine, C.arch, C.set].filter(Boolean).length ? ' · ' + [C.kind, C.mine, C.arch, C.set].filter(Boolean).length : ''} ▾</summary><div class="cfilt cfilt2">${[['', 'Tout'], ['monster', 'Monstres'], ['spell', 'Magies'], ['trap', 'Pièges'], ['extra', 'Extra']].map(([k, l]) => `<button class="chip ${C.kind === k ? 'on' : ''}" data-act="ckind" data-v="${k}">${l}</button>`).join('')}<span class="cfilt-s"></span><button class="chip ${C.mine ? 'on' : ''}" data-act="cmine" aria-pressed="${C.mine}">Mes decks</button><button class="chip ${C.arch ? 'on' : ''}" data-act="cpick" data-v="arch">${C.arch ? esc(C.arch) + ' ✕' : 'Archétype ▾'}</button><button class="chip ${C.set ? 'on' : ''}" data-act="cpick" data-v="set">${C.set ? esc(C.set.length > 22 ? C.set.slice(0, 21) + '…' : C.set) + ' ✕' : 'Édition ▾'}</button></div></details>${collGrid()}` : '<div class="pn empty"><b>Collection vide</b>Cherche une carte et indique combien tu en as.</div>'}`);
   },
   mount: () => {
+    if (binder()) { if (!bind3) openBinder(); return; } closeBinder();
     ensure([...Object.keys(S.data.collection), ...S.data.decks.flatMap(d => allIds(curVer(d)))]).then(() => {});
     document.querySelector('#app .cfd')?.addEventListener('toggle', e => { C.fo = e.target.open; });
     const inp = document.getElementById('ccs'); if (!inp) return; let t;
@@ -728,6 +801,7 @@ R.collection = {
     inp.addEventListener('input', () => { clearTimeout(t); t = setTimeout(run, 380); });
   },
   act: {
+    vue: () => { (S.data.settings ||= {}).collView = 'binder'; save(); render(); },
     tick: (e, b) => { const id = b.dataset.v; if (S.data.wishlistDone[id]) delete S.data.wishlistDone[id]; else S.data.wishlistDone[id] = 1; save(); render(); },
     cshow: (e, b) => { C.show = b.dataset.v; C.lim = 60; render(); },
     ckind: (e, b) => { C.kind = b.dataset.v; C.lim = 60; render(); },
@@ -1029,7 +1103,7 @@ async function notifMount() {
 R.settings = {
   html: () => hdr('Réglages') + cols('even', `<a class="pn form arow" href="#/audio" style="padding:16px 20px;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;text-decoration:none;color:inherit"><div><div class="gt h3">🔊 Paramètres audio</div><div class="sb">${prefs().on.master ? 'Son activé' : 'Son coupé'} · musique, bruitages, volumes</div></div><span class="gt" aria-hidden="true">›</span></a><button class="pn row-p" data-act="intro" style="width:100%;text-align:left;margin-bottom:14px"><div class="grow"><div class="nm" style="font-size:14px">Écran « C’est l’heure du duel »</div><div class="sb">Afficher à chaque entrée dans Yu-Gi-Oh!</div></div><span class="chk ${P().showIntro ? 'on' : ''}">${P().showIntro ? '✓' : ''}</span></button><details class="pn form fold" style="padding:16px 20px"><summary><span class="gt h3">Sauvegarde</span><span class="sb">Exporter · importer</span></summary><p class="sb">Tes données sont sur ce téléphone. Exporte une sauvegarde de temps en temps (fichier à garder dans tes fichiers ou ton cloud).</p>
       <div class="col"><button class="pg md" data-act="exp">Exporter une sauvegarde</button><label class="pg dark md" style="cursor:pointer">Importer une sauvegarde<input type="file" accept=".json,application/json" id="imp" class="sr"></label></div></details>`, `${hideBox()}
-    <div class="sp"></div><div class="pn" id="notif"><div class="gt h3">🔔 Notifications</div><p class="sb">Chargement…</p></div><div class="sp"></div><div class="pn"><div class="gt h3">À propos</div><p class="sb">Versus 1.0 · données de cartes : YGOPRODeck (noms français non officiels). Appli non affiliée à Konami. Emblèmes des blasons d’après game-icons.net (Lorc, Delapouite et contributeurs, licence CC BY 3.0).</p>
+    <div class="sp"></div><div class="pn form" style="padding:16px 20px"><div class="gt h3">✨ Qualité des images 3D</div><p class="sb" style="margin:2px 0 10px">Élevée : plus net. Normale : conseillée. Légère : écrans d’avant, pour économiser la batterie ou si ça saccade.</p>${seg('gfx', [['high', 'Élevée'], ['normal', 'Normale'], ['low', 'Légère']], S.data.settings?.gfx || 'normal')}</div><div class="sp"></div><div class="pn" id="notif"><div class="gt h3">🔔 Notifications</div><p class="sb">Chargement…</p></div><div class="sp"></div><div class="pn"><div class="gt h3">À propos</div><p class="sb">Versus 1.0 · données de cartes : YGOPRODeck (noms français non officiels). Appli non affiliée à Konami. Braises des décors : Khronos Group, PotOfCoals (CC BY 4.0). Dragon du plateau : Stanford 3D Scanning Repository. Emblèmes des blasons d’après game-icons.net (Lorc, Delapouite et contributeurs, licence CC BY 3.0).</p>
       <p class="sb">${S.data.decks.length} decks · ${S.data.matches.length} matchs · ${Object.keys(S.data.collection).length} cartes en collection</p></div>
     <div class="sp"></div><button class="pg red md" data-act="reset">Tout effacer</button>`),
   mount: () => { notifMount(); const hd = document.querySelector('#app .hide-all, #app .hide-list')?.closest('details'); if (hd) hd.addEventListener('toggle', () => { HOPEN.v = hd.open; }); document.getElementById('imp').addEventListener('change', async e => {
@@ -1038,6 +1112,7 @@ R.settings = {
       if (!(await confirmBox('Remplacer toutes les données de ce téléphone par cette sauvegarde ?', 'Remplacer', true))) return;
       S.data = Object.assign(S.data, d); save(); toast('Sauvegarde importée'); render(); } catch (err) { toast('Fichier de sauvegarde invalide'); }
   }); },
+  seg: { gfx: v => { S.data.settings ||= {}; S.data.settings.gfx = v; save(); render(); } },
   act: {
     intro: () => { P().showIntro = !P().showIntro; save(); render(); },
     hide: (e, b) => { const all = b.dataset.v === '*'; const D = S.data.decks.filter(d => !d.archived); if (all) { const on = !D.every(d => d.hidden); D.forEach(d => { d.hidden = on; }); } else { const d = S.data.decks.find(x => x.id === b.dataset.v); if (d) d.hidden = !d.hidden; }

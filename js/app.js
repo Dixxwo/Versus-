@@ -1,6 +1,6 @@
 // Versus — routeur
 import { S, load } from './core.js';
-import { R, setRender } from './screens.js';
+import { R, setRender, openUp } from './screens.js';
 import { loadLive } from './duel.js';
 import './online.js';
 import './chat.js';
@@ -14,6 +14,8 @@ cosfx(); applyCos();
 import('./cosmetics.js').then(m => { m.checkQuests(); addEventListener('hashchange', () => m.checkQuests()); });
 import { hydrate } from './frcard.js';
 import { particles, sound } from './fx.js';
+import * as T from './trans.js';
+import { can3d } from './scene.js';
 import { play as sfx, pageMusic } from './audio.js';
 
 const app = document.getElementById('app');
@@ -44,13 +46,14 @@ function render(keepScroll) {
   // même écran redessiné (un bouton touché) : seul ce qui change bouge, rien ne rejoue l'entrée de l'écran
   const segX = {}; if (!changed) app.querySelectorAll('.seg[data-seg] > .hl').forEach(h => { segX[h.parentElement.dataset.seg] = h.getBoundingClientRect().left; });
   app.classList.toggle('rr', !changed);
+  const old = changed && !r.full ? T.grab(app, prevName, name) : null;
   app.innerHTML = r.full ? body : `<main class="scr enter-no ${r.nav ? 'has-nav' : ''}">${body}</main>${r.nav ? nav(r.nav) : ''}`;
   if (!changed) {
     app.querySelectorAll('.enter').forEach(el => el.classList.remove('enter'));
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) app.querySelectorAll('.seg[data-seg] > .hl').forEach(h => { const x0 = segX[h.parentElement.dataset.seg]; if (x0 == null) return; const dx = x0 - h.getBoundingClientRect().left; if (Math.abs(dx) > 1) h.animate([{ transform: `translateX(${dx}px)` }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' }); });
   }
   document.getElementById('frame').hidden = !!r.full && name !== 'result';
-  if (changed) { window.scrollTo(0, 0); const ORD = ['ygo', 'decks', 'deck', 'palmares', 'social', 'collection', 'stats']; const i1 = ORD.indexOf(prevName), i2 = ORD.indexOf(name); const dir = i1 >= 0 && i2 >= 0 && i1 !== i2 ? (i2 > i1 ? 'pg-r' : 'pg-l') : 'pg-in'; const el = app.firstElementChild; if (el && !r.full) { el.classList.add(dir); if (prevName) veil(); el.addEventListener('animationend', () => el.classList.remove(dir), { once: true }); } else el?.classList.add('enter'); } else window.scrollTo(0, y);
+  if (changed) { window.scrollTo(0, 0); const ORD = ['ygo', 'decks', 'deck', 'palmares', 'social', 'collection', 'stats']; const i1 = ORD.indexOf(prevName), i2 = ORD.indexOf(name); const dir = i1 >= 0 && i2 >= 0 && i1 !== i2 ? (i2 > i1 ? 'pg-r' : 'pg-l') : 'pg-in'; const el = app.firstElementChild; T.floor(name); if (T.play(app, old)) { /* arrivée animée par trans.js */ } else if (el && !r.full) { el.classList.add(dir); if (prevName) veil(); el.addEventListener('animationend', () => el.classList.remove(dir), { once: true }); } else el?.classList.add('enter'); } else window.scrollTo(0, y);
   if (!changed) { for (const [id, t] of Object.entries(keep)) { const el = document.getElementById(id); if (el) el.scrollTop = t; } if (window.scrollY !== y) window.scrollTo(0, y); const m = app.querySelector('main.scr'); if (m && mainY) m.scrollTop = mainY; }
   prevName = name;
   r.mount && r.mount(arg);
@@ -74,7 +77,7 @@ addEventListener('resize', setNW); setNW();
 addEventListener('hashchange', () => render());
 new MutationObserver(() => hydrate()).observe(document.body, { childList: true, subtree: true });
 setTimeout(() => import('./cards.js').then(c => c.refreshEnglish()), 6000);
-addEventListener('cards-loaded', () => { if (!document.getElementById('sheet')) render(true); });
+addEventListener('cards-loaded', () => { if (!document.getElementById('sheet') && !document.querySelector('.scn.top,.scn.page,#bstage:not([hidden])')) render(true); }); // jamais pendant l'ouverture d'un booster ou dans l'atelier de deck
 
 // Écran de chargement : barre qui avance avec les vraies étapes, 1,8 s minimum
 const boot = document.getElementById('boot'), bar = document.getElementById('bootbar');
@@ -85,7 +88,7 @@ const pre = src => new Promise(r => { const i = new Image(); i.onload = i.onerro
   const imgs = ['img/splash.webp', 'img/smoke.webp', 'img/hub_card.webp', 'img/field.webp'];
   const tasks = [load().then(() => { import('./booster.js').then(m => m.capCollection()); step(prog + 22); sfx('logo', { late: true }); }), loadLive().then(() => step(prog + 10)), document.fonts?.ready?.then(() => step(prog + 15)), ...imgs.map(s => pre(s).then(() => step(prog + 10)))];
   await Promise.all(tasks.filter(Boolean));
-  const left = 1800 - (performance.now() - t0); if (left > 0) { step(90); await new Promise(r => setTimeout(r, left)); }
+  const left = (!location.hash.replace(/^#\/?/, '') && can3d('ouverture') ? 500 : 1800) - (performance.now() - t0); if (left > 0) { step(90); await new Promise(r => setTimeout(r, left)); }
   step(100);
   if (!location.hash && S.data.onboarded) history.replaceState(null, '', '#/');
   render();
@@ -95,8 +98,9 @@ const pre = src => new Promise(r => { const i = new Image(); i.onload = i.onerro
 
 // Fin du chargement : le logo recule, puis glisse se poser à la place du logo de l'écran d'ouverture
 async function handoff() {
-  if (boot) sfx('logo_whoosh', { late: true }); // le navigateur ne joue un son qu'après un premier toucher : souvent muet au tout premier lancement
+  if (boot && !openUp) sfx('logo_whoosh', { late: true }); // le navigateur ne joue un son qu'après un premier toucher : souvent muet au tout premier lancement
   if (!boot) { document.body.classList.remove('booting'); return; }
+  if (openUp && await openUp) { document.body.classList.remove('booting'); boot.classList.add('out'); setTimeout(() => boot.remove(), 600); return; } // l'ouverture 3D prend la suite
   const from = boot.querySelector('.lg img'); const to = document.querySelector('.splash .logo');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const fade = () => { document.body.classList.remove('booting'); boot.classList.add('out'); setTimeout(() => boot.remove(), 600); };

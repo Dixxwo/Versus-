@@ -1,0 +1,42 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Booster</title><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<script>
+// encoche : la page donne ses marges ; avec l'orientation on sait de quel côté elle est vraiment (classe nr = à droite). --nav = bord droit du menu
+(function () { var E = document.documentElement, f = function () { try { var P = parent, c = P.getComputedStyle(P.document.documentElement), g = function (k) { return parseFloat(c.getPropertyValue(k)) || 0; }, l = g('--sl'), r = g('--sr'), a = P.orientation != null ? (P.orientation + 360) % 360 : P.screen.orientation ? P.screen.orientation.angle : -1, n = P.document.getElementById('nav'); if (l && r) { if (a === 90) r = 0; else if (a === 270) l = 0; }
+  E.style.setProperty('--sl', l + 'px'); E.style.setProperty('--sr', r + 'px'); E.style.setProperty('--nav', (n ? n.getBoundingClientRect().right : 78) + 'px'); E.style.setProperty('--sh', (n ? Math.max(0, n.getBoundingClientRect().right - 78) / 2 : 0) + 'px'); E.classList.toggle('nr', r > 0); } catch (e) {} }; f(); addEventListener('resize', function () { setTimeout(f, 60); }); })();
+</script><script src="../js/vendor/gsap.min.js"></script><script src="../js/vendor/CustomEase.min.js"></script><script src="mesh.js"></script><script src="art.js"></script><style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#080605;color:#f1e7d2;font:16px/1.5 VInter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:VCinzel,Georgia,serif;color:#fff3cf;margin:0;text-wrap:balance;line-height:1.1}
+.w{max-width:1240px;margin:0 auto;padding:18px 16px 40px}
+h1{font-size:clamp(24px,4vw,38px);margin-bottom:14px}h2{font-size:20px;margin:22px 0 8px}
+#stage{position:relative;margin:0 -16px;aspect-ratio:2172/1000;background:#050302;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;outline-offset:-3px}
+@media(min-width:800px){#stage{margin:0;border-radius:14px}}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.in{position:absolute;inset:0;container-type:size}
+#stage.big{position:fixed;z-index:9;margin:0;border-radius:0;inset:0;aspect-ratio:auto}
+#stage.big .in{inset:auto;left:50%;top:50%;transform:translate(-50%,-50%);aspect-ratio:2172/1000;height:min(100%,calc(100dvw*1000/2172))}
+@media(orientation:portrait){#stage.big{inset:auto;left:50%;top:50%;width:100dvh;height:100dvw;transform:translate(-50%,-50%) rotate(90deg)}#stage.big .in{height:min(100dvw,calc(100dvh*1000/2172))}}
+button{font:700 16px VInter,sans-serif;min-height:48px;padding:0 18px;border-radius:12px;border:0;cursor:pointer;color:#f0cf7f;background:#1b140c;box-shadow:inset 0 0 0 1px #6b4a1c;transition:transform .12s ease-out}
+button:active{transform:scale(.97)}button:focus-visible,#stage:focus-visible{outline:3px solid #fff3cf}
+button.p,button[aria-pressed=true]{color:#2a1606;background:linear-gradient(#f6dc95,#c08d32);box-shadow:none}
+#ui button{font-size:max(13px,1.55cqw);min-height:44px;padding:0 max(10px,1.2cqw);line-height:1.15}
+.col{position:absolute;right:1.4cqw;top:50%;width:11.6cqw;transform:translateY(-50%);display:grid}.col button{white-space:normal;padding:8px 6px!important}
+.skip{position:absolute;right:1.6cqw;bottom:3cqh;background:#0d0906cc}
+.hint{position:absolute;left:50%;top:9.5cqh;width:27cqw;transform:translateX(-50%);pointer-events:none;color:#fff3cf}
+.hint i{position:absolute;left:0;top:3.4cqh;width:100%;height:2px;background:linear-gradient(90deg,#fff3cf00,#fff3cf);transform-origin:0 50%;animation:cut 1.9s cubic-bezier(.5,0,.2,1) infinite}
+.hint span{position:absolute;left:calc(100% + 1.6cqw);top:3.4cqh;transform:translateY(-50%);font-size:max(13px,1.7cqw);line-height:1.2;width:12cqw;text-shadow:0 1px 6px #000}
+@keyframes cut{0%{transform:scaleX(0);opacity:0}25%{opacity:1}75%{transform:none;opacity:1}100%{opacity:0}}
+#lab,#marks{position:absolute;inset:0;pointer-events:none}#marks[hidden]{display:none}
+#marks i{position:absolute;transform:translate(-50%,-62%);font:max(11px,1.5cqw)/1.35 VInter,sans-serif;padding:0 .5em;border-radius:99px;background:#0c0906e6;box-shadow:0 0 0 1px #c99540}
+.nm{position:absolute;left:3cqw;top:50%;width:27cqw;transform:translateY(-50%);translate:0 -50%}
+.nm b{display:block;font:2.75cqw/1.1 VCinzel,serif;color:#fff3cf;text-shadow:0 0 .4em #000,0 .05em .1em #000;text-wrap:balance}
+.nm span{display:inline-block;margin-top:1.2cqh;font-size:max(13px,1.7cqw);color:#e9dfca}.nm em{display:block;font-style:normal;font-size:max(12px,1.4cqw);color:#f0cf7f}
+.nm .f2,.nm .f3{color:#ffcf6a}.nm .f4{color:#dfe9ff}.nm .f5{background:linear-gradient(90deg,#ff9aa8,#ffe08a,#9dffc4,#9ad4ff,#dba8ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 6px}
+#msg{min-height:3em;color:#c9b48a;font-size:14px;margin:8px 0 0}
+#x{display:none;position:absolute;left:1.6cqw;bottom:3cqh;background:#0d0906cc;font-size:14px;min-height:44px}.big #x{display:block}
+small{display:block;margin-top:24px;font-size:13px;color:#a99773}
+@media(max-width:480px){.row button{flex:1 1 44%;padding:0 10px}}
+
+html,body{height:100%;overflow:hidden;background:transparent}#stage.big .in{width:min(100vw,240vh);height:auto;aspect-ratio:2172/1000;left:50%;top:50%;transform:translate(-50%,-50%)}#msg{display:none}#stage{background:#050302}#x{left:auto;right:12px}.nr :is(.col,.skip,#x){right:auto;left:1.4cqw}.nm{left:max(3cqw,var(--sl))}.nr .col{left:1cqw}.col{gap:8px}</style></head><body><div id="stage" class="big" tabindex="0" role="application" aria-label="Booster en 3D. Entrée pour ouvrir, puis pour retourner les cartes."><div class="in"><canvas id="c"></canvas><div id="marks"></div><div id="lab" aria-live="polite"></div><div id="ui"></div><button id="x" data-a="big">Fermer</button></div></div><p id="msg"></p><script src="booster.js"></script></body></html>

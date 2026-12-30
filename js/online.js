@@ -7,7 +7,8 @@ export const pav = (p, size) => p && p.avatar && p.avatar.kind && p.avatar.kind 
 import { myCos, titleOf, badgeOf, badgeImg } from './cosmetics.js';
 import { refreshBal, giveBtn, giveSheet } from './ogors.js';
 const tl = p => { const n = titleOf(p); return badgeImg(badgeOf(p)) + (n ? ` <span class="ftitle">${esc(n)}</span>` : ''); };
-const pubAv = () => { const a = S.data.profile.avatar || {}; return { ...(a.kind === 'photo' ? { kind: 'portrait', id: 'rival', ring: a.ring || 0 } : a), cos: myCos(), show: (S.data.profile.show || []).slice(0, 3).map(x => x && S.data.collection?.[x.id] ? { id: +x.id, r: String(x.r || '').slice(0, 40) } : null) }; }; // show = vitrine du profil
+const pubAv = () => { const a = S.data.profile.avatar || {}, fd = (S.data.decks || []).find(d => d.id === S.data.profile.favDeck) || (S.data.decks || []).find(d => !d.archived); return { fav: +fd?.cover || 0, w: (S.data.matches || []).filter(m => m.result === 'W').length, // carte fétiche et victoires : écran VS
+     ...(a.kind === 'photo' ? { kind: 'portrait', id: 'rival', ring: a.ring || 0 } : a), cos: myCos(), show: (S.data.profile.show || []).slice(0, 3).map(x => x && S.data.collection?.[x.id] ? { id: +x.id, r: String(x.r || '').slice(0, 40) } : null) }; }; // show = vitrine du profil
 import { sound } from './fx.js';
 
 const URL_SB = 'https://pmnqqkbhlufwjnzimrfm.supabase.co';
@@ -485,12 +486,15 @@ function preLoad() {
   return new Promise(ok => {
     const rm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const ov = document.createElement('div'); ov.className = 'pre-ov'; ov.setAttribute('role', 'progressbar'); ov.setAttribute('aria-label', 'Préparation du duel');
-    ov.innerHTML = '<div class="pre-lg"><span class="pre-halo"></span><img src="img/logo.webp" alt="Versus"></div><div class="pre-bar"><i></i></div><div class="pre-lb">PRÉPARATION DU DUEL</div>';
+    ov.innerHTML = '<div class="pre-lg"><span class="pre-halo"></span><img src="img/logo-v.webp" alt="Versus"></div><div class="pre-bar"><i></i></div><div class="pre-lb">PRÉPARATION DU DUEL</div>';
     document.body.appendChild(ov);
     setTimeout(() => { ov.classList.add('out'); ok(); setTimeout(() => ov.remove(), 400); }, rm ? 500 : 1050);
   });
 }
+let PD0 = null; import('./predual.js').then(m => { PD0 = m; }).catch(() => {});
 export async function showVS(top, bottom, label) {
+  const PD = await import('./predual.js'), meId = ON.me?.id, inf = s => p => p.id && p.id === meId ? PD.meP(p.deck, titleOf(p)) : p.id ? PD.himP(p, s, { av: pav(p, 120), title: titleOf(p) }) : PD.aiP(p.pseudo, '', s);
+  const v3 = PD.vs([...[...bottom].sort((a, b) => (b.id === meId) - (a.id === meId)).map(inf(-1)), ...top.map(inf(1))], label); if (v3) { await v3; return; }
   await preLoad();
   return new Promise(ok => {
     document.getElementById('vsov')?.remove();
@@ -727,8 +731,8 @@ document.addEventListener('click', e => {
   if (x === 'end') endSheet(LV.lp[0] === 0 ? 2 : LV.lp[1] === 0 ? 1 : 0);
   if (x === 'undo') { const l = LV.log[LV.log.length - 1]; if (!l) return toast('Rien à annuler'); LV.log = LV.log.slice(0, -1); LV.lp = LV.lp.map((v, k) => k === tIdx(l.t) ? l.old : v); paint(); roomCh?.send('lp', { lp: LV.lp, log: LV.log, by: LV.me.id, d: 1 }); api.updateRoom(LV.id, { state: { lp: LV.lp, start: LV.start, log: LV.log, t: Date.now() } }).catch(() => {}); toast('Action annulée'); }
   if (x === 'log') sheet(`<div class="gt h2 center" style="margin-bottom:10px">Historique</div><div class="hist">${[...LV.log].reverse().map(l => `<div class="row" style="padding:6px 0;border-bottom:1px solid rgba(212,166,81,.12)"><span class="grow ell">${esc(teamOf(l.t).map(p => p.pseudo).join(' & '))}<span class="sb"> · par ${esc(l.by || '?')}</span></span><b class="${l.nv < l.old ? 'loss' : 'win'} num">${l.nv < l.old ? '−' : '+'}${Math.abs(l.nv - l.old)}</b></div>`).join('') || '<div class="empty">Aucun changement</div>'}</div>`);
-  if (x === 'coin') { const r = Math.random() < .5 ? 'PILE' : 'FACE'; sound('coin'); toast('🪙 ' + r); }
-  if (x === 'dice') { sound('card'); toast('🎲 ' + (1 + Math.floor(Math.random() * 6))); }
+  if (x === 'coin') { if (PD0?.toss()) return; const r = Math.random() < .5 ? 'PILE' : 'FACE'; sound('coin'); toast('🪙 ' + r); }
+  if (x === 'dice') { if (PD0?.die()) return; sound('card'); toast('🎲 ' + (1 + Math.floor(Math.random() * 6))); }
 });
 
 // garder l'avatar en ligne à jour

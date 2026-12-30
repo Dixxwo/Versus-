@@ -2541,3 +2541,105 @@ body:has(#sim .mdopp) .chain-ov.md:not(.quiet)::after{content:"⏳ L’adversair
 .tm-p i{margin-left:auto;font-style:normal;color:#7fc982}
 .tm-q{flex:none;width:24px;height:24px;display:flex;align-items:center;justify-content:center;border-radius:50%;border:1px dashed rgba(240,207,127,.3);color:#8d7f62;font-size:11px}
 .tm .pg.sm{margin-top:4px}.tm-s{margin-top:2px;font-size:11px}
+
+/* ===== v103 : plateau 3D (js/sim/b3d.js). Les cases sont posées par la caméra du décor (style calculé par layout()) ; ici, seulement l'habillage ===== */
+#b3d{position:fixed;inset:0;z-index:1;background:#050302;overflow:hidden;pointer-events:none;--bw:min(100vw,240dvh)}
+#b3d::before,#b3d canvas{content:"";position:absolute;left:50%;top:50%;width:var(--bw);height:calc(var(--bw) * 1186 / 2576);transform:translate(-50%,-50%);display:block}
+#b3d::before{background:url(img/b3d/p1-fixe.webp) 0 0/100% 100%}#b3d.p2::before{background-image:url(img/b3d/p2-fixe.webp)}
+#b3t{position:fixed;inset:0;z-index:36;pointer-events:none;overflow:hidden;--bw:min(100vw,240dvh)}#b3t>div{position:absolute;left:50%;top:50%;width:var(--bw);height:calc(var(--bw) * 1186 / 2576);transform:translate(-50%,-50%);container-type:size}
+#b3kind,#b3name,#b3atk{position:absolute;left:50%;white-space:nowrap;opacity:0;font-family:Cinzel,serif;font-weight:700;text-align:center}
+#b3kind{top:41cqh;font-size:5.4cqw;color:#fff;text-shadow:0 0 .25em #a45cff,0 0 .9em #6a21e8,0 .05em .1em #000}#b3kind>div{display:inline-block;white-space:pre}
+#b3name{bottom:7cqh;font-size:3.1cqw;color:#fff3cf;text-shadow:0 0 .5em #000,0 .06em .1em #000,0 0 1.2em #7a35ff}
+#b3atk{font-size:1.7cqw;color:#fff;text-shadow:0 0 .3em #000,0 .08em .1em #000}
+.sfield,.tb-h{transition:opacity .12s linear}
+body.b3play .sfield,body.b3play .flyl,body.b3play .tb-h{opacity:0}
+@media (orientation:landscape){
+  #sim#sim{--W:min(100vw,240dvh);--H:calc(var(--W) * 1186 / 2576);--X0:calc((100vw - var(--W)) / 2);--Y0:calc((100dvh - var(--H)) / 2);background:none}
+  #sim#sim .sfield{background:none;-webkit-mask-image:none;mask-image:none;pointer-events:none}#sim#sim .sfield .sz{pointer-events:auto}
+  #sim#sim .srow .sz:not(.pile){display:flex;align-items:center;justify-content:center}
+  #sim#sim .srow .sz:not(.pile)>.scd{height:96%;animation:none;border-radius:2.5px}
+  #sim#sim .srow .sz.o>.scd>img{rotate:180deg}
+  #sim#sim .scd.down:not([data-sv=m],[data-sv=o]),#sim#sim .ohand i{background:url(img/b3d/dos.webp) center/100% 100%}
+  /* piles : dessinées en 3D ; sans 3D, le dos de la pile est montré par la page */
+  body:not(.b3on) #sim#sim .srow .sz.pile.pk1>.scd,body:not(.b3on) #sim#sim .srow .sz.pile.pk64>.scd{opacity:1}
+}
+@media (orientation:landscape){
+  /* mains : grandes cartes coupées par le bord, sans cacher les cases (comme l'aperçu validé) */
+  #sim#sim .shand{top:calc(var(--Y0) + var(--H) * .862);width:calc(var(--W) * .5);height:calc(var(--W) * .118)}
+  #sim#sim .shand .hcd{width:calc(var(--W) * .081);height:calc(var(--W) * .1174)}
+  #sim:not(.tagm):not(.x) .ohand{top:calc(var(--Y0) + var(--H) * .062 - var(--W) * .0826);height:calc(var(--W) * .0826)}
+  #sim:not(.tagm):not(.x) .ohand i{width:calc(var(--W) * .057);height:calc(var(--W) * .0826);margin:0 calc(var(--W) * -.006)}
+  /* phase : posée dans le médaillon à droite */
+  #sim#sim .sphb{left:calc(var(--X0) + var(--W) * .7535);top:calc(var(--Y0) + var(--H) * .4635);width:calc(var(--W) * .07);height:calc(var(--W) * .058);transform:translate(-50%,-50%);clip-path:none;border-radius:50%;box-shadow:none!important;background:none!important;border:0}
+  #sim#sim .sphb:active{transform:translate(-50%,-50%) scale(.95)}
+  #sim#sim .sphb small{font-size:clamp(6.5px,calc(var(--W) * .0078),10px);white-space:nowrap;text-shadow:0 1px 3px #000}
+  #sim:not(.tagm):not(.x) .sph-pop{left:auto;right:calc(var(--sr) + 66px)}
+  /* points de vie compacts dans les coins : le Deck et l'Extra Deck restent visibles */
+  #sim:not(.tagm):not(.x) .sbar{display:grid;grid-template:auto auto/auto 1fr;column-gap:7px;align-items:center;width:auto;max-width:150px;padding:4px 9px 3px 5px}
+  #sim:not(.tagm):not(.x) .sbar>:first-child{grid-row:1/3}#sim:not(.tagm):not(.x) .sbar .mini,#sim:not(.tagm):not(.x) .sbar .smenu{display:none}
+  #sim:not(.tagm):not(.x) .sbar .grow b{display:block;font-size:10px;line-height:1.1;max-width:92px;text-align:left}
+  #sim:not(.tagm):not(.x) .sbar .slp{font-size:21px;line-height:1.05;text-align:left}#sim:not(.tagm):not(.x) .sbar .slp::before{font-size:8px;margin-right:4px}
+  #sim:not(.tagm):not(.x) .sbtns{flex-direction:column;gap:7px}#sim:not(.tagm):not(.x) .sbt{width:44px;height:44px}
+  #sim:not(.tagm):not(.x) .sglob{right:calc(var(--sr) + 56px)}
+  #sim:not(.tagm):not(.x) .sglob .sb{display:none}
+}
+@media (orientation:landscape){
+  #sim#sim .sfield::after,#sim#sim .tb.cur .sfield::after{display:none}
+  /* 2 contre 2 : les 4 terrains à la fois, mon terrain à gauche et celui du coéquipier à droite */
+  #sim#sim.tagm.tagm .tmini,#sim#sim.tagm.tagm .tcur,#sim#sim.tagm.tagm .tsel,#sim#sim.tagm.tagm .tband{display:none!important}
+  #sim#sim.tagm.tagm .srow .sz:not(.pile)>.scd{height:94%}
+  #sim#sim.tagm.tagm .sphb{left:calc(var(--X0) + var(--W) * .4315);top:calc(var(--Y0) + var(--H) * .4665);width:calc(var(--W) * .06);height:calc(var(--W) * .05)}
+  #sim#sim.tagm.tagm .sph-pop{left:50%;right:auto}
+  #sim#sim.tagm.tagm .tb-h{display:flex!important;position:absolute;align-items:center;gap:5px;left:calc(var(--X0) + var(--W) * .253);transform:translateX(-50%);margin:0;padding:2px 9px;min-height:0;width:auto;max-width:calc(var(--W) * .2);border-radius:99px;background:#0a0705d9;box-shadow:0 0 0 1px #6b4a1c;font:700 10px Inter,sans-serif;color:#d9c9a6;z-index:5;pointer-events:none}
+  #sim#sim.tagm.tagm .tb[data-side="1"] .tb-h{left:calc(var(--X0) + var(--W) * .747)}
+  #sim#sim.tagm.tagm .tb-h.o{top:calc(var(--Y0) + var(--H) * .062);color:#ff9aa6}#sim#sim.tagm.tagm .tb-h.me{top:calc(var(--Y0) + var(--H) * .792);color:#9fc6ff}
+  #sim#sim.tagm.tagm .tb-h.turn{box-shadow:0 0 0 1.5px #f0cf7f,0 0 14px #f0cf7f80;color:#fff3cf}#sim#sim.tagm.tagm .tb-h .chip{display:none}#sim#sim.tagm.tagm .tb-h em{font:600 9px Inter;color:#a99773}
+  #sim#sim.tagm.tagm .ohand{left:calc(var(--X0) + var(--W) * .253);top:calc(var(--Y0) - var(--W) * .038);height:calc(var(--W) * .058);z-index:4}#sim#sim.tagm.tagm .tb[data-side="1"] .ohand{left:calc(var(--X0) + var(--W) * .747)}
+  #sim#sim.tagm.tagm .ohand i{width:calc(var(--W) * .04);height:calc(var(--W) * .058);margin:0 calc(var(--W) * -.004)}
+  #sim#sim.tagm.tagm:has(.tb.cur .mhand) .shand{display:flex}
+  #sim#sim.tagm.tagm .shand{left:calc(var(--X0) + var(--W) * .39);top:calc(var(--Y0) + var(--H) * .858);width:calc(var(--W) * .42);height:calc(var(--W) * .112)}
+  #sim#sim.tagm.tagm .shand .hcd{width:calc(var(--W) * .074);height:calc(var(--W) * .1072)}
+  #sim#sim.tagm.tagm .tb .mhand,#sim#sim.tagm.tagm .tb.cur .mhand{position:absolute;display:flex;justify-content:center;min-height:0;padding:0;gap:2px;left:calc(var(--X0) + var(--W) * .747);right:auto;top:calc(var(--Y0) + var(--H) * .888);bottom:auto;transform:translateX(-50%);z-index:5}
+  #sim#sim.tagm.tagm .tb .mhand .hcd{width:calc(var(--W) * .044);height:calc(var(--W) * .0638);margin:0}
+  #sim#sim.tagm.tagm.noh .shand,#sim#sim.tagm.tagm.noh .mhand{display:none}
+  #sim#sim.tagm.tagm .sbar{display:grid;grid-template:auto auto/auto 1fr;column-gap:7px;align-items:center;width:auto;max-width:150px;padding:4px 9px 3px 5px}
+  #sim#sim.tagm.tagm .sbar>:first-child{grid-row:1/3}#sim#sim.tagm.tagm .sbar .mini,#sim#sim.tagm.tagm .sbar .smenu{display:none}
+  #sim#sim.tagm.tagm .sbar .grow b{display:block;font-size:10px;line-height:1.1;max-width:92px;text-align:left}
+  #sim#sim.tagm.tagm .sbar .slp{font-size:19px;line-height:1.05;text-align:left}#sim#sim.tagm.tagm .sbar .slp::before{font-size:8px;margin-right:4px}
+  #sim#sim.tagm.tagm .sbar.top{left:50%;right:auto;transform:translateX(-50%)}
+  #sim#sim.tagm.tagm .sbtns{flex-direction:column;gap:5px;right:6px}#sim#sim.tagm.tagm .sbt{width:36px;height:36px}#sim#sim.tagm.tagm .sbt small{display:none}
+  #sim#sim.tagm.tagm .sglob{right:52px}#sim#sim.tagm.tagm .sglob .sb{display:none}
+  #sim#sim.tagm.tagm .srow .sz .sad{font-size:clamp(7.5px,calc(var(--W) * .0098),12px)}
+}
+/* écrans 3D (js/scene.js) */
+.scn{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:1;opacity:0;transition:opacity .45s ease-out;background:transparent;color-scheme:normal}.scn.on{opacity:1}.scn.top{z-index:200}
+@media (orientation:landscape){
+  body.home3d #bg{opacity:0}body.home3d .sanct{opacity:0;transition:opacity .5s}
+  body.home3d #app,body.home3d main.scr{pointer-events:none}body.home3d #app :is(a,button,input){pointer-events:auto}
+  body.home3d .ygp{padding-bottom:calc(var(--gy) + 4px)}
+  body.home3d .ygm{margin:0 0 0 auto;width:min(354px,43vw);max-width:none;gap:clamp(6px,2.4dvh,14px);justify-content:center}
+  body.home3d .hhero-t h1{font-size:clamp(30px,min(12dvh,5.6vw),62px);letter-spacing:0;white-space:nowrap}body.home3d .hhero-t h1 .lab,body.home3d .hhero-t .orn{display:none}body.home3d .hhero-sub{margin-top:4px}
+  body.home3d .homeb{gap:7px;display:grid;grid-template-columns:repeat(3,1fr)}body.home3d .homeb .cta{grid-column:1/-1}body.home3d .homeb .row{display:contents}
+  body.home3d .homeb .pg.big{height:clamp(50px,15dvh,62px);font-size:clamp(15px,2.2vw,21px);letter-spacing:1px!important}body.home3d .homeb .pg.big2{height:46px;min-height:0;font-size:11px;letter-spacing:0;padding:0 4px;white-space:nowrap;width:100%}
+  body.home3d .resume{margin:0}
+  body.hgo .ygp,body.hgo #nav{opacity:0;transition:opacity .22s}
+}
+@media (orientation:landscape){
+  body.page3d #app,body.page3d main.scr{pointer-events:none}body.page3d #app :is(a,button,input,select){pointer-events:auto}body.page3d main.scr{background:none}
+  body.page3d .p3h{gap:8px}body.page3d .p3h h1{margin:0;text-shadow:none;filter:drop-shadow(0 2px 5px #000)}
+}
+.quiet .bcard,.quiet .bc-in{transition:none!important;animation:none!important}
+/* ---- v103 : passages d'un écran à l'autre (js/trans.js) ---- */
+#mur,#poutres{position:fixed;left:0;right:0;top:0;z-index:0;pointer-events:none;opacity:0;transition:opacity .35s ease-out}
+#mur{top:-20px;height:382vh;background:url(img/ui/mur-etages.webp) center/100% 100%;will-change:transform}
+#poutres{height:0;will-change:transform}#poutres i{position:absolute;left:0;right:0;height:9px;background:linear-gradient(#0000,#3b2812 12%,#f6dc95 22%,#a87a33 40%,#5c3d14 70%,#1a1006);box-shadow:0 8px 22px #000a}
+#poutres i::after{content:"";position:absolute;left:calc(50% + 33px);top:-6px;width:19px;height:19px;transform:rotate(45deg);background:linear-gradient(135deg,#fff1c4,#a8761f 60%,#5c3d14);box-shadow:0 0 0 2px #14100b,0 0 0 3px #c9953f}
+body.mur :is(#mur,#poutres){opacity:1}
+#oldpg{position:fixed;inset:0;z-index:1;pointer-events:none;overflow:hidden}
+#seam{position:fixed;left:calc(var(--rail) + var(--sl));right:0;top:0;height:2px;z-index:50;opacity:0;pointer-events:none;background:linear-gradient(90deg,#ffdf9a00,#fff3cf 30%,#ffcf73 70%,#ffdf9a00);box-shadow:0 0 22px 5px #ff9f3055}
+#mkr{position:fixed;z-index:60;opacity:0;pointer-events:none;transform-origin:0 0;background:linear-gradient(90deg,#f0b04a5c,#f0cf7f00 88%)}#mkr::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:linear-gradient(90deg,#fff6d8,#e0a03c);box-shadow:0 0 14px 1px #ffb84d}
+body.mkon #nav .ng a.on{background:none}body.mkon #nav .ng a.on::before{opacity:0}
+#portail{position:fixed;inset:0;z-index:0;opacity:0;pointer-events:none;background:radial-gradient(70% 90% at 50% 45%,#5a3510,#1c0f07 60%,#080504)}
+#anneau{position:fixed;left:0;top:0;z-index:55;width:100px;height:100px;margin:-50px;border-radius:50%;opacity:0;pointer-events:none;box-shadow:0 0 0 .35px #fff1c4,0 0 0 .9px #c99540,0 0 4px 1.3px #ffb84d,inset 0 0 3px .5px #ffb84d}
+.grandit{position:fixed;z-index:1200;transform-origin:0 0;border-radius:4px;pointer-events:none;box-shadow:0 10px 30px #000c}
+@media (orientation:landscape){body.b3on #sim#sim .sglob [data-g=reset]{position:fixed;left:auto;bottom:auto;right:calc(var(--sr,0px) + 12px);top:62px;z-index:12}} /* entraînement : ne cache plus le deck */

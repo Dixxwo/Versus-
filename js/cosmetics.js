@@ -2,7 +2,7 @@
 import { S, esc, save, toast } from './core.js';
 import { PUZZLES } from './sim/puzzles.js';
 
-export const KINDS = [['ring', 'Anneaux d’avatar'], ['sleeve', 'Sleeves'], ['card', 'Effets sur les cartes'], ['arrow', 'Flèches d’attaque'], ['summon', 'Effets d’invocation'], ['title', 'Titres'], ['badge', 'Badges'], ['frame', 'Cadres des menus'], ['banner', 'Bannières de profil'], ['victory', 'Écrans de victoire']];
+export const KINDS = [['ring', 'Anneaux d’avatar'], ['sleeve', 'Sleeves'], ['title', 'Titres'], ['badge', 'Badges'], ['frame', 'Cadres des menus'], ['banner', 'Bannières de profil'], ['victory', 'Écrans de victoire']];
 export const RARE = { 0: 'Offert', 1: 'Commun', 2: 'Rare', 3: 'Épique', 4: 'Légendaire' };
 // how : comment le débloquer (les quêtes et les défis donneront ces récompenses)
 export const CATALOG = [
@@ -12,17 +12,17 @@ export const CATALOG = [
   ['sl-obsidienne', 'sleeve', 'Obsidienne et or', 0, ''], ['sl-magma', 'sleeve', 'Magma', 2, 'Gagner 5 duels d’affilée'],
   ['sl-abysses', 'sleeve', 'Abysses', 2, 'Gagner 25 duels en ligne'], ['sl-foret', 'sleeve', 'Forêt ancienne', 2, 'Avoir 100 cartes en collection'],
   ['sl-tempete', 'sleeve', 'Tempête', 3, 'Infliger 8000 dégâts d’un coup'], ['sl-pharaon', 'sleeve', 'Pharaon', 4, 'Finir les Défis Expert'],
-  ['cd-feu', 'card', 'Feu', 2, 'Finir les Défis Intermédiaire'], ['cd-eau', 'card', 'Eau', 3, 'Gagner sans perdre un seul PV'],
-  ['cd-foudre', 'card', 'Foudre', 3, 'Gagner au tour 2'], ['cd-lianes', 'card', 'Lianes', 3, 'Faire 5 Invocations Spéciales en un tour'],
-  ['cd-neon', 'card', 'Néon rose', 3, 'Gagner avec moins de 1000 PV'],
-  ['ar-flamme', 'arrow', 'Flamme', 2, 'Finir les Défis Avancé'], ['ar-torrent', 'arrow', 'Torrent', 3, 'Gagner 50 duels en ligne'],
-  ['ar-eclair', 'arrow', 'Éclair', 4, 'Gagner 10 duels d’affilée'], ['ar-or', 'arrow', 'Néon d’or', 2, 'Gagner en 2 contre 2 avec un ami'],
-  ['inv-yeux-bleus', 'summon', 'Éclair blanc', 3, 'Gagner 5 duels avec un deck Yeux Bleus'], ['inv-magicien', 'summon', 'Arcanes', 3, 'Gagner 5 duels avec un deck Magicien Sombre'],
-  ['inv-branded', 'summon', 'Marque écarlate', 3, 'Gagner 5 duels avec un deck Branded'], ['inv-salamandre', 'summon', 'Brasier ardent', 3, 'Gagner 5 duels avec un deck Salamangrande'],
-  ['inv-archdemon', 'summon', 'Écarlate démoniaque', 3, 'Gagner 5 duels avec un deck Dragon Rouge Archdémon'], ['inv-naturia', 'summon', 'Souffle de Naturia', 3, 'Gagner 5 duels avec un deck Naturia'],
-  ['inv-heros', 'summon', 'Éclat héroïque', 3, 'Gagner 5 duels avec un deck Héros Élémentaire'],
+  
+  
+  
+  
+  
+  
+  
+  
+  
   // Défi du jour : variantes de couleur et titres (aucun nouveau dessin à produire)
-  ['ring-emeraude', 'ring', 'Néon émeraude', 2, 'Réussir 7 défis du jour'], ['cd-saphir', 'card', 'Néon saphir', 3, 'Réussir 30 défis du jour'], ['ar-rubis', 'arrow', 'Néon rubis', 4, 'Réussir 100 défis du jour'],
+  ['ring-emeraude', 'ring', 'Néon émeraude', 2, 'Réussir 7 défis du jour'], 
   ['t-stratege', 'title', 'Stratège', 1, 'Réussir 10 défis du jour'], ['t-infatigable', 'title', 'Infatigable', 2, 'Faire une série de 7 jours de défis du jour'],
   ['t-pharaon', 'title', 'Pharaon des énigmes', 4, 'Réussir 50 défis du jour'], ['t-maitre', 'title', 'Maître des énigmes', 3, 'Finir les Défis Maître'],
   // sobres : un détail de couleur, rien de plus
@@ -43,28 +43,23 @@ const best = () => { let s = 0, b = 0; for (const m of [...S.data.matches].sort(
 const online = m => /^(on|sim)-/.test(m.id || '');
 const lvl = n => { const p = PUZZLES.filter(x => n == null || x.lvl === n); return [p.filter(x => (S.data.puzzles || {})[x.id]).length, p.length]; };
 const feat = k => [C().feats?.[k] ? 1 : 0, 1];
-const ARCH = (deckId, a) => { const A = [].concat(a); const d = S.data.decks.find(x => x.id === deckId); if (!d) return false; const v = d.vers?.[d.vers.length - 1]; let n = 0; for (const [id, q] of Object.entries(v?.main || {})) if (A.includes(S.cards.get(+id)?.arch || '')) n += q; return n >= 6; };
 const coll = () => Object.values(S.data.collection || {}).reduce((a, b) => a + (+b || 0), 0);
 const daily = () => Object.keys(S.data.daily?.done || {}).sort();
 const dailyBest = () => { let b = 0, s = 0, prev = null; for (const k of daily()) { const t = Date.parse(k + 'T12:00:00Z'); s = prev != null && t - prev < 1.5 * 864e5 ? s + 1 : 1; b = Math.max(b, s); prev = t; } return b; };
-const ARCHS = { 'inv-yeux-bleus': 'Blue-Eyes', 'inv-magicien': 'Dark Magician', 'inv-branded': 'Branded', 'inv-salamandre': 'Salamangreat', 'inv-archdemon': ['Resonator', 'Archfiend', 'Red Dragon Archfiend'], 'inv-naturia': 'Naturia', 'inv-heros': ['Elemental HERO', 'HERO', 'Masked HERO', 'Vision HERO'] };
-// thèmes d'archétype qui vont avec ce deck (même règle que les quêtes : 6 cartes de l'archétype)
-export const packsFor = deckId => Object.keys(ARCHS).filter(id => ARCH(deckId, ARCHS[id]));
 const QUEST = {
-  'ring-emeraude': () => [daily().length, 7], 'cd-saphir': () => [daily().length, 30], 'ar-rubis': () => [daily().length, 100],
+  'ring-emeraude': () => [daily().length, 7],
   't-stratege': () => [daily().length, 10], 't-infatigable': () => [dailyBest(), 7], 't-pharaon': () => [daily().length, 50], 't-maitre': () => lvl(4),
-  'ring-or': () => lvl(0), 'cd-feu': () => lvl(1), 'ar-flamme': () => lvl(2), 'sl-pharaon': () => lvl(3), 'ring-runes': () => lvl(),
-  'ring-feu': () => [best(), 3], 'sl-magma': () => [best(), 5], 'ring-orage': () => [best(), 10], 'ar-eclair': () => [best(), 10],
-  'ring-maree': () => [wins(online), 10], 'sl-abysses': () => [wins(online), 25], 'ar-torrent': () => [wins(online), 50],
-  'ar-or': () => [wins(m => m.format === '2v2' && !!m.mate), 1],
+  'ring-or': () => lvl(0), 'sl-pharaon': () => lvl(3), 'ring-runes': () => lvl(),
+  'ring-feu': () => [best(), 3], 'sl-magma': () => [best(), 5], 'ring-orage': () => [best(), 10],
+  'ring-maree': () => [wins(online), 10], 'sl-abysses': () => [wins(online), 25],
+ 
   'bd-ankh': () => [wins(online), 1], 'bd-oeil': () => [daily().length, 3], 'bd-pyramide': () => [coll(), 300], 'bd-soleil': () => [wins(() => 1), 50],
   'fr-emeraude': () => [wins(online), 3], 'fr-saphir': () => [daily().length, 15], 'fr-rubis': () => [wins(() => 1), 20], 'fr-argent': () => [S.data.decks.filter(d => !d.archived).length, 10],
   'bn-nuit': () => [wins(online), 5], 'bn-sable': () => [lvl()[0], 12], 'bn-oeil': () => [wins(online), 15],
   'vi-azur': () => [wins(() => 1), 30], 'vi-emeraude': () => [wins(m => m.format === '2v2'), 3], 'vi-pourpre': () => [wins(() => 1), 100],
   'ring-lianes': () => [S.data.decks.filter(d => !d.archived).length, 5], 'sl-foret': () => [coll(), 100],
-  'sl-tempete': () => feat('big'), 'cd-eau': () => feat('nolp'), 'cd-foudre': () => feat('t2'), 'cd-lianes': () => feat('sp5'), 'cd-neon': () => feat('low')
+  'sl-tempete': () => feat('big'),
 };
-for (const id in ARCHS) QUEST[id] = () => [wins(m => ARCH(m.deckId, ARCHS[id])), 5];
 export const progress = id => { const [a, b] = QUEST[id]?.() || [0, 1]; return [Math.min(a, b), b]; };
 // à appeler après un duel, un défi, un deck créé… : débloque ce qui vient d'être gagné
 export function checkQuests() {
@@ -79,7 +74,7 @@ export const allOpen = () => { const a = C().access; return !!(a && a.granted &&
 export const owned = id => { const it = CATALOG.find(x => x.id === id); return !!it && (it.rare === 0 || allOpen() || C().earned.includes(id)); };
 export const equipped = kind => { const id = C().equipped[kind]; return id && owned(id) ? id : null; }; // un objet repris (accès coupé) n'est plus porté
 
-// ce que je porte : { ring, sleeve, card, arrow } (seulement ce qui est débloqué)
+// ce que je porte : { ring, sleeve… } (seulement ce qui est débloqué)
 // badges : médaillons d'or rendus en 3D (Blender, /home/claude/cosm/v2/emblems.py)
 export const badgeImg = (id, cls = 'fbadge') => ID.has(id) && id.startsWith('bd-') ? `<img class="${cls}" src="img/cos/${id}.webp" alt="" aria-hidden="true">` : '';
 // blason et étincelles de l'écran de victoire
@@ -91,8 +86,8 @@ export const applyCos = () => { const f = FRAME[equipped('frame')]; f ? document
 // titre d'un autre joueur (reçu avec son avatar, vérifié dans le catalogue)
 export const titleOf = p => { const id = othersCos(p?.avatar).title; return id ? CATALOG.find(x => x.id === id).name : ''; };
 export const myTitle = () => { const id = equipped('title'); return id ? CATALOG.find(x => x.id === id).name : ''; };
-// cosmétiques portés : ceux du profil, remplacés par ceux du deck joué (sleeve, effet sur les cartes, flèche, invocation)
-export const DECK_KINDS = ['sleeve', 'card', 'arrow', 'summon'];
+// cosmétiques portés : ceux du profil, remplacés par ceux du deck joué (sleeve)
+export const DECK_KINDS = ['sleeve'];
 const deckOf = id => id && S.data.decks.find(x => x.id === id);
 export const myCos = deckId => { const o = Object.fromEntries(KINDS.map(([k]) => [k, equipped(k)]).filter(x => x[1])); const dc = deckOf(deckId)?.cos || {};
   for (const k of DECK_KINDS) { const v = dc[k]; if (v === 'none') delete o[k]; else if (v && owned(v)) o[k] = v; } return o; };
@@ -113,27 +108,24 @@ const tg = (act, v, on, lab) => `<button class="tgl ${on ? 'on' : ''}" data-cos=
 export const questLine = () => { const Q = CATALOG.filter(x => x.rare), n = Q.filter(x => C().earned.includes(x.id) || progress(x.id)[0] >= progress(x.id)[1]).length; return `${n} sur ${Q.length} réussies · chaque quête débloque un cosmétique`; };
 export const summary = () => { const n = CATALOG.filter(x => owned(x.id)).length, e = Object.keys(myCos()).length; return `${n} sur ${CATALOG.length} débloqués · ${e} équipé${e > 1 ? 's' : ''}`; };
 // aperçu de chaque objet, dessiné en vrai (effets en direct)
-const SAMPLE = 46986414; // carte d'exemple pour les effets
 function preview(x, av) {
   if (x.kind === 'ring') return `<span class="avw" data-cfx="${x.id}">${av}</span>`;
   if (x.kind === 'sleeve') return `<img class="cos-sl" src="img/cos/${x.id}.webp" alt="">`;
-  if (x.kind === 'card') return `<span class="cos-cd" data-cfx="${x.id}"><img src="/card-img/small/${SAMPLE}.jpg" alt="" loading="lazy"></span>`;
   if (x.kind === 'badge') return `<span class="cos-bd">${badgeImg(x.id, 'fbadge lg')}</span>`;
   if (x.kind === 'frame') return `<span class="cos-fr" style="--frf:${FRAME[x.id]}"><span class="pn"></span></span>`;
   if (x.kind === 'banner') return `<span class="cos-bn pid" data-bn="${x.id}"></span>`;
   if (x.kind === 'victory') return `<span class="cos-vi" data-vi="${x.id}">${victoryHtml(x.id)}<b>Victoire</b></span>`;
   if (x.kind === 'title') return `<span class="cos-title">${esc(x.name)}</span>`;
-  if (x.kind === 'summon') return `<span class="cos-inv" data-cfx="${x.id}"><img src="/card-img/small/${SAMPLE}.jpg" alt="" loading="lazy"></span>`;
-  return `<span class="cos-ar" data-cfx="${x.id}"></span>`;
+  return '';
 }
 export function pageHtml(hdr, av) {
   checkQuests();
-  const head = `<div class="cos-top" id="cosadm"></div><div class="pn row-p cos-opt"><div class="grow"><div class="nm" style="font-size:14px">Voir les cosmétiques des autres joueurs</div><div class="sb">Anneaux, sleeves, effets et flèches de tes amis</div></div>${tg('oth', '', !C().hideOthers, 'Voir les cosmétiques des autres')}</div>`;
+  const head = `<div class="cos-top" id="cosadm"></div><div class="pn row-p cos-opt"><div class="grow"><div class="nm" style="font-size:14px">Voir les cosmétiques des autres joueurs</div><div class="sb">Anneaux, sleeves, titres et badges de tes amis</div></div>${tg('oth', '', !C().hideOthers, 'Voir les cosmétiques des autres')}</div>`;
   return hdr('Mes cosmétiques', summary().toUpperCase(), 'back', '<a href="#/quetes" class="pg sm">Quêtes</a>') + `<div class="cospage">${head}${KINDS.map(([k, lab]) => `<div class="lab cos-h">${lab.toUpperCase()}</div><div class="cos-grid">${CATALOG.filter(x => x.kind === k).map(x => { const o = owned(x.id), on = C().equipped[k] === x.id && o, [p, q] = progress(x.id);
     return `<div class="pn cos-c ${o ? '' : 'lock'} ${on ? 'on' : ''}"><div class="cos-pv">${preview(x, av)}${o ? '' : '<span class="cos-lk" aria-hidden="true">🔒</span>'}</div><div class="cos-b"><span class="r r${x.rare}">${RARE[x.rare]}</span><span class="nm">${esc(x.name)}</span><span class="sb">${o ? (on ? 'Équipé' : 'Débloqué') : esc(x.how) + (q > 1 ? ` · ${p}/${q}` : '')}</span></div>${o ? `<button class="pg sm ${on ? 'dark' : ''}" data-cos="eq" data-v="${x.id}">${on ? 'Désactiver' : 'Activer'}</button>` : price(x) ? `<button class="pg sm dark cos-buy" data-cos="buy" data-v="${x.id}"><img class="ogi" src="img/ogor.webp" alt="">${price(x).toLocaleString('fr-FR')}</button>` : ''}</div>`; }).join('')}</div>`).join('')}</div>`;
 }
 // ---- Page des quêtes : chaque quête, sa progression et sa récompense (même en mode créateur) ----
-const KIND1 = { ring: 'Anneau', sleeve: 'Sleeve', card: 'Effet de carte', arrow: 'Flèche', summon: 'Effet d’invocation', title: 'Titre' };
+const KIND1 = { ring: 'Anneau', sleeve: 'Sleeve', title: 'Titre' };
 export function questsHtml(hdr, av) {
   checkQuests();
   const Q = CATALOG.filter(x => x.rare).map(x => { const [p, q] = progress(x.id), done = C().earned.includes(x.id) || p >= q; return { x, p, q, done }; })
@@ -174,12 +166,10 @@ export function pageMount(rerender) {
 const KNAME = Object.fromEntries(KINDS);
 export function deckPageHtml(hdr, d, av) {
   if (!d) return hdr('Cosmétiques du deck') + '<div class="pn empty">Deck introuvable</div>';
-  const dc = d.cos || {}, packs = packsFor(d.id);
-  const pack = packs.length ? `<div class="pn dcos-pack"><div class="grow"><div class="lab" style="color:var(--gold2)">PACK D’ARCHÉTYPE</div>${packs.map(id => { const x = CATALOG.find(y => y.id === id), o = owned(id), on = dc.summon === id;
-      return `<div class="row-p" style="padding:6px 0"><div class="grow"><div class="nm">${esc(x.name)}</div><div class="sb">${o ? (on ? 'Appliqué à ce deck' : 'Effet d’invocation de cet archétype') : esc(x.how) + ' · ' + progress(id).join('/')}</div></div>${o ? `<button class="pg sm ${on ? 'dark' : ''}" data-dc="summon" data-v="${on ? '' : id}">${on ? 'Retirer' : 'Appliquer'}</button>` : '<span aria-hidden="true">🔒</span>'}</div>`; }).join('')}</div></div>` : '';
+  const dc = d.cos || {};
   const opt = (k, v, label, pv, sb) => { const on = (dc[k] || '') === v; return `<button class="pn cos-c dcos-o ${on ? 'on' : ''}" data-dc="${k}" data-v="${v}" aria-pressed="${on}"><div class="cos-pv">${pv}</div><div class="cos-b"><span class="nm">${esc(label)}</span><span class="sb">${on ? 'Choisi' : sb}</span></div></button>`; };
   const prof = k => { const id = equipped(k); return id ? CATALOG.find(x => x.id === id).name : 'aucun'; };
-  return hdr('Cosmétiques du deck', esc(d.name).toUpperCase(), 'back') + `<div class="cospage dcos">${pack}<p class="sb" style="margin:0 2px 10px">Ces choix remplacent ceux de ton profil seulement quand tu joues ce deck. Tes adversaires en ligne les voient aussi.</p>${DECK_KINDS.map(k => `<div class="lab cos-h">${KNAME[k].toUpperCase()}</div><div class="cos-grid">${opt(k, '', 'Comme mon profil', equipped(k) ? preview(CATALOG.find(x => x.id === equipped(k)), av) : '<span class="dcos-p">—</span>', 'Actuel : ' + esc(prof(k)))}${opt(k, 'none', 'Aucun', '<span class="dcos-p">∅</span>', 'Rien sur ce deck')}${CATALOG.filter(x => x.kind === k && owned(x.id)).map(x => opt(k, x.id, x.name, preview(x, av), RARE[x.rare])).join('')}</div>`).join('')}</div>`;
+  return hdr('Cosmétiques du deck', esc(d.name).toUpperCase(), 'back') + `<div class="cospage dcos"><p class="sb" style="margin:0 2px 10px">Ces choix remplacent ceux de ton profil seulement quand tu joues ce deck. Tes adversaires en ligne les voient aussi.</p>${DECK_KINDS.map(k => `<div class="lab cos-h">${KNAME[k].toUpperCase()}</div><div class="cos-grid">${opt(k, '', 'Comme mon profil', equipped(k) ? preview(CATALOG.find(x => x.id === equipped(k)), av) : '<span class="dcos-p">—</span>', 'Actuel : ' + esc(prof(k)))}${opt(k, 'none', 'Aucun', '<span class="dcos-p">∅</span>', 'Rien sur ce deck')}${CATALOG.filter(x => x.kind === k && owned(x.id)).map(x => opt(k, x.id, x.name, preview(x, av), RARE[x.rare])).join('')}</div>`).join('')}</div>`;
 }
 export function deckPageMount(d, rerender) {
   const root = document.querySelector('.dcos'); if (!root || !d) return;

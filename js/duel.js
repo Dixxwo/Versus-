@@ -1,4 +1,5 @@
 // Duel : préparation, points de vie, fin de manche, résultat
+import * as PD from './predual.js';
 import { S, esc, save, toast, sheet, closeSheet, confirmBox, uid, kvGet, kvSet, buzz, pct } from './core.js';
 import { archetypes } from './cards.js';
 import { R, render, checkBadges } from './screens.js';
@@ -156,8 +157,8 @@ function mountDuel() {
     if (b.dataset.d != null) keypad(+b.dataset.d, +b.dataset.s);
     else if (b.dataset.half != null) { const p = +b.dataset.half; setLP(p, Math.ceil(L.lp[p] / 2), '÷2'); }
     else if (b.dataset.x === 'undo') { const l = L.log.pop(); if (!l) return toast('Rien à annuler'); L.lp[l.p] = l.old; saveLive(); document.getElementById('lp' + l.p).textContent = l.old; toast('Action annulée'); }
-    else if (b.dataset.x === 'coin') { const r = Math.random() < .5; sound('coin'); flash(r ? 'PILE' : 'FACE'); }
-    else if (b.dataset.x === 'dice') sound('card'), flash('🎲 ' + (1 + Math.floor(Math.random() * 6)));
+    else if (b.dataset.x === 'coin') { if (PD.toss()) return; const r = Math.random() < .5; sound('coin'); flash(r ? 'PILE' : 'FACE'); }
+    else if (b.dataset.x === 'dice') PD.die() || (sound('card'), flash('🎲 ' + (1 + Math.floor(Math.random() * 6))));
     else if (b.dataset.x === 'log') logSheet();
     else if (b.dataset.x === 'tokens') tokensSheet();
     else if (b.dataset.x === 'turn') turnSheet();

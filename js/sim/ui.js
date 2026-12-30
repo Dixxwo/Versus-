@@ -186,7 +186,7 @@ R.simplay = {
   full: true,
   html: () => G ? `<div class="sim" id="sim"></div>` : `<div class="sim"><div class="onl-load" style="margin:auto">Aucune partie en cours</div></div>`,
   leave: () => { document.getElementById('emopop')?.remove(); document.querySelectorAll('.emo-b').forEach(x => x.remove()); document.body.classList.remove('in-duel'); document.getElementById('chainov')?.remove(); document.getElementById('mdask')?.remove(); document.getElementById('rotwait')?.remove(); landUnlock(); b3.close(); stopMusic(1.2, true); },
-  mount: () => { if (!G) { setTimeout(() => go('#/sim'), 300); return; } document.body.classList.add('in-duel'); landLock(); preload(['cards', 'combat', 'effects', 'summons']); if (!G.started && matchMedia('(orientation:portrait)').matches) return rotWait(R.simplay.mount); if (!G.started) { G.started = true; b3.newDuel(); G.startLp = Math.max(...[0, 1].map(p => G.duel.lp[p] < 999999 ? G.duel.lp[p] : 0)) || 8000; if (G.mode === 'ai' || G.mode === 'train') sfx('duel_start'); } setTimeout(() => duelMusic(), 400); const el = document.getElementById('sim') || document.getElementById('app').appendChild(Object.assign(document.createElement('div'), { className: 'sim', id: 'sim' })); el.innerHTML = ''; draw(); if (G.mode !== 'guest') pump(); }
+  mount: () => { if (!G) { setTimeout(() => go('#/sim'), 300); return; } document.body.classList.add('in-duel'); landLock(); preload(['cards', 'combat', 'effects', 'summons']); if (!G.started && matchMedia('(orientation:portrait)').matches) return rotWait(R.simplay.mount); if (!G.started) { G.started = true; G.startLp = Math.max(...[0, 1].map(p => G.duel.lp[p] < 999999 ? G.duel.lp[p] : 0)) || 8000; if (G.mode === 'ai' || G.mode === 'train') sfx('duel_start'); } setTimeout(() => duelMusic(), 400); const el = document.getElementById('sim') || document.getElementById('app').appendChild(Object.assign(document.createElement('div'), { className: 'sim', id: 'sim' })); el.innerHTML = ''; draw(); if (G.mode !== 'guest') pump(); }
 };
 
 const L = () => getO().OcgLocation, P = () => getO().OcgPosition, T = () => getO().OcgMessageType, RT = () => getO().OcgResponseType;
@@ -201,7 +201,7 @@ function duelMusic(phaseBig) {
   const lp = G.duel.lp[G.me]; const danger = lp < 999999 && lp <= Math.max(2000, (G.startLp || 8000) * .25);
   playMusic(danger ? 'danger' : G.inBattle ? 'intense' : 'calm');
 }
-const animSpeed = () => G?.catchUp ? .3 : 1; // vitesse unique et constante ; seule exception : revenir d'une longue coupure en ligne
+const animSpeed = () => G?.catchUp ? .3 : 1.5; // vitesse unique et constante (celle des anciennes animations « Lentes ») ; seule exception : revenir d'une longue coupure en ligne
 // une étape de la chaîne (ajout d'un maillon, résolution, annulation, fin)
 async function chainStep(st) {
   if (!G) return; G.chain ||= [];
@@ -1319,7 +1319,7 @@ function duelMenu() {
     <button class="pg md dark" data-log style="margin-top:14px">📜 Journal du duel</button>${G.duel?.opts && G.mode !== 'guest' ? '<button class="pg md dark" data-rec style="margin-top:8px">💾 Enregistrer la partie (pour un bug)</button>' : ''}
     <button class="lnk danger" data-ff style="display:block;margin:16px auto 0">${G.mode === 'train' ? 'Quitter l’entraînement' : G.replay ? 'Quitter la relecture' : G.watch || G.spect ? 'Arrêter de regarder' : 'Abandonner le duel'}</button>`);
   el.querySelector('[data-seg=sak]').addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) { S.data.settings ||= {}; S.data.settings.simAsk = v; save(); el.querySelectorAll('[data-seg=sak] button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); } });
-  el.querySelector('[data-seg=gfx]').addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) { S.data.settings ||= {}; S.data.settings.gfx = v; save(); el.querySelectorAll('[data-seg=gfx] button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); b3.close(); b3.newDuel(); draw(); } });
+  el.querySelector('[data-seg=gfx]').addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) { S.data.settings ||= {}; S.data.settings.gfx = v; save(); el.querySelectorAll('[data-seg=gfx] button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); b3.close(); draw(); } });
   el.querySelector('[data-reset]')?.addEventListener('click', () => { closeSheet(); resetTraining(); });
   el.querySelector('[data-log]').onclick = showLog;
   el.querySelector('[data-restart]')?.addEventListener('click', () => { closeSheet(); startReplay(G.replay.src); });
@@ -1728,7 +1728,7 @@ async function onlineTag(rm, me, id) {
     } else {
       if (x.t === 'pre') { clearInterval(timer); preTag(x); }
       else if (x.t === 'coin2') { clearInterval(timer); teamCoin(x.team === mySeat.rt, x.team); }
-      else if (x.t === 'st' && x.to === me.id && !(x.n && x.n <= lastN)) { if (x.n) lastN = x.n; gPend++; if (gPend > 6) hurry(); gq = gq.then(() => guestTag(x)).catch(e => console.warn(e)).finally(() => { gPend--; }); }
+      else if (x.t === 'st' && x.to === me.id && !(x.n && x.n <= lastN)) { if (x.n) lastN = x.n; gPend++; if (gPend > 12) hurry(); gq = gq.then(() => guestTag(x)).catch(e => console.warn(e)).finally(() => { gPend--; }); }
     }
   } } });
   const G0 = { ...base, net };
@@ -1741,7 +1741,7 @@ async function onlineTag(rm, me, id) {
       if (!G || G.mode !== 'guest') { G = { ...G0, mode: 'guest', view: x.v, askSeq: 0, sent: 0, follow: true, vs: !!tagDone, vsP: tagDone }; G.duel = viewDuel(); }
       G.xk ||= {}; for (const [o, n] of Object.entries(x.xn || {})) if ((G.xk[o] || []).length !== n) G.xk[o] = (G.xk[o] || []).slice(0, n).concat(Array.from({ length: Math.max(0, n - (G.xk[o] || []).length) }, () => ({ code: 0, owner: +o, position: 8 })));
       Object.assign(G, { thinkDu: x.thinkDu || [], view: x.v, log: x.log, me: x.mineIdx, ai: 1 - x.mineIdx, myDu: x.myDu, names: x.names, labs: x.labs, dk: x.dk, flash: x.flash, tgt: x.tgt, ctx: x.ctx, glow: x.glow, thinker: x.think || null, rask: x.think ? { many: x.many } : null, waitTeam: x.waitTeam });
-      if (x.pop) G.pop = x.pop; if (x.an?.length) G.anim = [...(G.anim || []), ...x.an]; G.catchUp = gPend > 6; // des états attendent derrière : animations accélérées
+      if (x.pop) G.pop = x.pop; if (x.an?.length) G.anim = [...(G.anim || []), ...x.an]; G.catchUp = gPend > 12; // des états attendent derrière : animations accélérées
       if (G.lastResp && (!x.ask || x.ask.seq !== G.lastResp.seq)) G.lastResp = null; // l'hôte a bien reçu la réponse
       const fresh = x.ask && x.ask.seq !== G.askSeq;
       if (x.ask) { G.askSeq = x.ask.seq; G.ask = G.sent === x.ask.seq ? null : x.ask.ask; } else G.ask = null;

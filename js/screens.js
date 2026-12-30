@@ -143,11 +143,15 @@ function dayPills(trades = 0, quests = 0) {
   return P.join('');
 }
 /* ---------- 6. Accueil Yu-Gi-Oh! ---------- */
+let homeShot = false;
+const homeWall = c => { const e = document.getElementById('et0'); if (!e || !c) return !!e?.firstChild; e.replaceChildren(c); return true; };
 let home3 = null; // sanctuaire vivant derrière l'accueil (scenes/accueil.html)
 const GLOW = { fusion: [1.9, 1, 2.4], synchro: [1.7, 1.9, 2.1], xyz: [2.4, 1.5, .5], link: [.6, 1.4, 2.6], ritual: [.8, 1.2, 2.6], spell: [.6, 2, 1.6], trap: [2.2, .7, 1.5] };
 R.ygo = {
   nav: 'home',
-  leave: () => { home3?.close(); home3 = null; document.body.classList.remove('home3d'); },
+  leave: () => { // une photo de la salle prend la place de l'écran 3D sur le mur : ni trou ni ancien décor en partant et en revenant
+    if (home3) { const b = document.body.classList; homeShot = homeWall(home3.win()?.Q?.snap?.(document)); b.add('home3o'); setTimeout(() => b.remove('home3o'), 700); }
+    home3?.close(); home3 = null; document.body.classList.remove('home3d'); },
   html: () => {
     const M = [...S.data.matches].sort((a, b) => b.date - a.date); const st = mstats(M);
     const hour = new Date().getHours(); const hello = hour < 6 ? 'Bonne nuit' : hour < 18 ? 'Bonjour' : 'Bonsoir';
@@ -164,7 +168,7 @@ R.ygo = {
   mount: async () => {
     if (!home3 && can3d('accueil')) { const d = S.data.decks.find(x => x.id === S.data.profile.favDeck) || S.data.decks.find(x => !x.archived), code = favCardId(d) || 89631139, M = [...S.data.matches].sort((a, b) => b.date - a.date);
       document.body.classList.add('home3d'); const off = () => { home3 = null; document.body.classList.remove('home3d'); };
-      home3 = scene('accueil', { deck: d?.name, code, serie: streak(M), glow: GLOW[Object.keys(GLOW).find(k => (S.cards.get(+code)?.frameType || '').includes(k))], fin: 3 }, { fail: off, deck: () => d && go('#/deck/' + d.id) }, { before: document.getElementById('app') }); }
+      home3 = scene('accueil', { deck: d?.name, code, serie: streak(M), vite: homeShot, glow: GLOW[Object.keys(GLOW).find(k => (S.cards.get(+code)?.frameType || '').includes(k))], fin: 3 }, { fail: off, deck: () => d && go('#/deck/' + d.id) }, { cls: homeShot ? 'pose' : '', before: document.getElementById('app') }); }
     // solde et échanges reçus arrivent du serveur : on complète les pastilles
     try { const [O, G] = await Promise.all([import('./online.js'), OGR.refreshBal()]); const me = await OGR.whoami(); if (!me) return;
       if (O.ON.trades == null) O.ON.trades = (await O.api.trades()).filter(x => x.to_user === me.id && x.status === 'pending').length;

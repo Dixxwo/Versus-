@@ -46,6 +46,7 @@ const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const [F, H, D, PIT, CX, SY, MID] = A.cam, TAG = A.tag, CTS = TAG ? [-A.OFF, A.OFF] : [0], IW = A.W, IH = A.H, PX = A.PX, AR = (IW / IH).toFixed(4), SN = Math.sin(PIT), CS = Math.cos(PIT);
 const TG = [0, -MID / 2, 0]; // case où arrive le monstre Fusion
 // temps de la scène (secondes)
+const TAIL = .32; // fondu entre la fin d'une scène et le plateau
 const FLASH = 2.1, SLAM = 3.6, HIT = 3.92, END = 5.6;
 const cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), ss = (a, b, x) => { x = cl((x - a) / (b - a)); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k;
 const h1 = n => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
@@ -162,7 +163,7 @@ function orbit(i, t) { // matériau i : décolle, puis spirale jusqu'au centre
   const k = ss(.1, .75, t), g = cl((t - .55) / 1.5), an = (i % 2 ? 0 : Math.PI) + (i >> 1) * .9 + g * g * 11, r = mix(1, .02, Math.pow(g, 1.7)), sp = [C0[0] + Math.cos(an) * r, C0[1] + Math.sin(an) * r * .55, C0[2] + Math.sin(an * .5) * .12 * (1 - g)];
   return M0[i].map((v, j) => mix(v, sp[j], k));
 }
-let np = 0; const put = (x, y, z, s, r, g, b, a) => { if (np < NP && a > .003) { const h = OS[0] || OS[1] ? hk(z) : 0; buf.set([x + OX + OS[0] * h, y + OS[1] * h, z, s, r, g, b, a], np * 8); np++; } };
+let np = 0, PM = 1, PA = 1; /* PA : fondu de sortie d'une scène, PM : appliqué aux seules particules de la scène */ const put = (x, y, z, s, r, g, b, a) => { a *= PM; if (np < NP && a > .003) { const h = OS[0] || OS[1] ? hk(z) : 0; buf.set([x + OX + OS[0] * h, y + OS[1] * h, z, s, r, g, b, a], np * 8); np++; } };
 const BR = A.bowls;
 function ambient(c) {
   np = 0;
@@ -192,7 +193,7 @@ function beamFx(q) { use(P.beam); for (const k of ['A', 'B', 'H']) gl.uniform3fv
 function raysFx(q) { use(P.dark); gl.uniform1f(cur.a, q.a * .72); q4(); use(P.rays); for (const k of ['A', 'B', 'H']) gl.uniform3fv(cur[k], q[k]); gl.uniform2f(cur.c, .5, .53); gl.uniform1f(cur.t, q.t); gl.uniform1f(cur.a, q.a * .26); q4(); }
 function frame(e, c, under, over_, parts) {
   size(); gl.enable(gl.BLEND); over(); const cmp = false, fk = .92 + .1 * Math.sin(c * 7.3) * Math.sin(c * 3.1) + .06 * Math.sin(c * 17.7);
-  const ko = OS; OS = [0, 0]; ambient(c); OS = ko; if (parts) parts();
+  const ko = OS; OS = [0, 0]; ambient(c); OS = ko; if (parts) { PM = PA; parts(); PM = 1; }
   to(R.s); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
   const dim = (1 - e.scene * .62) * (1 - e.gap * .55);
   use(P.bg); bindT([['b', T.base], ['f', T.fire], ['l', T.line], ['u', T.fus], ['w', T.opp]]); gl.uniform3f(cur.k, dim, fk * (1 - e.scene * .4) * (1 - e.gap * .5), (.85 + .18 * Math.sin(c * 1.6)) * (1 - e.scene * .3)); gl.uniform3fv(cur.T1, FOE_ ? e.foe : e.me); gl.uniform3fv(cur.T2, FOE_ ? e.me : e.foe); gl.uniform1f(cur.t, still ? 1 : c); q4();
@@ -234,7 +235,7 @@ function fusion(t, c) {
   const cut = ss(FLASH + .1, FLASH + .5, t) * (1 - ss(SLAM, HIT, t)), core = ss(1.2, FLASH - .1, t) * (t < FLASH ? 1 : 0);
   const vio = (ss(.4, FLASH, t) * .9 * (1 - gap * .7) * (t < FLASH ? 1 : 0) + fl * 3.2 + (t > FLASH ? 0.55 * (1 - ss(HIT + .6, END, t)) : 0) + hit * 3) * (.85 + .15 * Math.sin(c * 31)) * mix(.5, 1, FX) + ss(HIT, END, t) * .3;
   const zoom = ss(.2, FLASH - .1, t) * .2 * (1 - ss(FLASH, FLASH + .35, t)) + .05 * cut + hit * .05;
-  frame({ scene, gap, fl, hit, cut, core, zoom, me: [.55 * vio, .25 * vio, vio], foe: [0, 0, 0], foc: TG }, c, lit => {
+  frame({ scene, gap, fl, hit, cut, core, zoom, me: [.55 * vio * PA, .25 * vio * PA, vio * PA], foe: [0, 0, 0], foc: TG }, c, lit => {
     rest(lit); const k = ss(.35, 1.5, t), s1 = t - FLASH, s2 = t - HIT, s = s2 > 0 ? s2 : s1;
     ringFx({ ...FCOL, t: c, k, a: k * (1 + fl + hit * .8) * (1 - ss(HIT + .3, END - .3, t)) * (1 - cut * .5), shock: s > 0 ? .95 * (1 - Math.exp(-s * 3.2)) : 0, sa: s > 0 ? Math.exp(-s * 3.4) * .75 * FX : 0 });
     if (t < FLASH) for (let i = 0; i < FM.length; i++) { const p = orbit(i, t), k = ss(.1, .75, t), g = cl((t - .55) / 1.5), sp = i % 2 ? 1 : -1; card(FM[i].t, T.back, p, k * FACE * .85, sp * g * g * 9, sp * k * .12, 1 + k * .45 - g * g * .75, { shadow: .75 * (1 - k * .75), lit: mix(lit, .6, k), gl: k * .8 + g * 1.6, gc: i % 2 ? [2.6, 1.1, .3] : [1.1, .35, 2.8], dis: ss(1.35, 2.0, t) * .95 }); }
@@ -246,16 +247,18 @@ function fusion(t, c) {
     if (t >= FLASH) {
       const a = ss(FLASH, FLASH + .75, t), dist = FK * mix(5.6, 4.05, ss(FLASH, FLASH + .9, t)) - ss(FLASH + .9, SLAM, t) * .12, e = cl((t - SLAM) / (HIT - SLAM)), wind = Math.sin(cl((t - SLAM + .16) / .3) * Math.PI) * .18;
       const pc = [0, -D + CS * (dist - wind), H - SN * (dist - wind) + .06], z = e * e * e, o = pc.map((v, i) => mix(v, [TG[0], TG[1], FLAT][i], z)), done = t > HIT;
-      const bob = Math.sin(c * 1.7) * .05 * cut; card(FT.tex, T.back, o, mix(FACE, 0, ss(0, 1, e)), (1 - Math.pow(a, .6)) * -Math.PI * 1.5 + bob, (FT.roll || 0) * ss(0, 1, e), mix(1.92, 1, z) * mix(.35, 1, ss(FLASH, FLASH + .35, t)), { shadow: ss(.5, 1, e) * .8, lit: done ? mix(.42 * dim + .3, .5, ss(HIT, END, t)) : mix(.95, .62, a), gl: done ? (.25 + hit * 1.6) + .12 * Math.sin(c * 2.4) : Math.exp(-(t - FLASH) * 3.5) * 1.8 + .12, gc: [1.3, .55, 2.6], sh: done ? 9 : mix(-2.6, 2.6, ss(FLASH + .7, FLASH + 1.35, t)) });
+      const bob = Math.sin(c * 1.7) * .05 * cut; card(FT.tex, T.back, o, mix(FACE, 0, ss(0, 1, e)), (1 - Math.pow(a, .6)) * -Math.PI * 1.5 + bob, (FT.roll || 0) * ss(0, 1, e), mix(1.92, 1, z) * mix(.35, 1, ss(FLASH, FLASH + .35, t)), { shadow: ss(.5, 1, e) * .8, lit: done ? mix(.42 * dim + .3, .5, ss(HIT, END, t)) : mix(.95, .62, a), gl: done ? ((.25 + hit * 1.6) + .12 * Math.sin(c * 2.4)) * PA : Math.exp(-(t - FLASH) * 3.5) * 1.8 + .12, gc: [1.3, .55, 2.6], sh: done ? 9 : mix(-2.6, 2.6, ss(FLASH + .7, FLASH + 1.35, t)) });
     }
   }, () => fusionParts(t, c));
   txt('#b3kind', ss(FLASH + .02, FLASH + .16, t) * (1 - ss(FLASH + .62, FLASH + .85, t)), `scale(${mix(1.5, 1, ss(FLASH, FLASH + .3, t)) + (t - FLASH) * .06})`, 'Invocation Fusion');
   txt('#b3name', ss(FLASH + .75, FLASH + 1, t) * (1 - ss(SLAM - .05, SLAM + .12, t)), `translateY(${(1 - ss(FLASH + .75, FLASH + 1.05, t)) * 40}%)`, FT.name);
-  stats(ss(HIT + .15, HIT + .35, t), ss(HIT + .15, HIT + .8, t), FT.atk, FT.def);
+  stats(ss(HIT + .15, HIT + .35, t), roll_(t, HIT + .15), FT.atk, FT.def);
 }
 function txt(id, a, tr, s) { const e = $(id); if (s && e.textContent !== s) e.textContent = s; e.style.opacity = a; e.style.transform = `translate(-50%,0) ${tr || ''}`; }
 let statAt = null;
-function stats(a, k, atk, def) { const g = statAt || TG, p = proj([g[0] + OS[0], g[1] + OS[1], g[2] || 0]), e = $('#b3atk'); e.style.left = p[0] * 100 + '%'; e.style.top = (1 - p[1]) * 100 + (TAG ? 6.8 : 9.6) + 'cqh'; txt('#b3atk', atk == null ? 0 : a, '', 'ATK ' + Math.round(atk * k) + (def == null ? '' : '  /  DEF ' + Math.round(def * k))); }
+function stats(a, k, atk, def) { const g = statAt || TG, p = proj([g[0] + OS[0], g[1] + OS[1], g[2] || 0]), e = $('#b3atk'); e.style.left = p[0] * 100 + '%'; e.style.top = (1 - p[1]) * 100 + (TAG ? 6.8 : 9.6) + 'cqh'; const id = atk + '/' + def; if (e.dataset.id !== id) { e.dataset.id = id; e.innerHTML = atk == null ? '' : `ATK <i>${atk}</i>` + (def == null ? '' : `  /  DEF <i>${def}</i>`); e.querySelectorAll('i').forEach(i => { i.style.width = i.offsetWidth / parseFloat(getComputedStyle(e).fontSize) + 'em'; }); } // largeur finale réservée : le texte ne bouge pas pendant que ça défile
+  const [i1, i2] = e.children; if (i1) i1.textContent = Math.round(atk * k); if (i2) i2.textContent = Math.round(def * k); txt('#b3atk', atk == null ? 0 : a * PA, ''); }
+const CNT_ = .95, roll_ = (t, at) => 1 - (1 - cl((t - at) / CNT_)) ** 3; // défilement ATK / DEF : ralentit jusqu'au chiffre exact
   gsap.registerPlugin(SplitText, CustomEase); 
   if (!CustomEase.get('abat')) CustomEase.create('abat', 'M0,0 C0.5,-0.18 0.72,0.12 1,1'); // la carte recule un peu, puis s'abat d'un coup
   // familles de couleurs : A = énergie, B = accent, SH = onde de choc, H = cœur du rayon, me = lumière sur le plateau
@@ -279,13 +282,13 @@ function stats(a, k, atk, def) { const g = statAt || TG, p = proj([g[0] + OS[0],
   function scene(id, name, end, col, build) {
     const c = K[col], g = { scene: 0, gap: 0, cut: 0, core: 0, zoom: 0, me: 0, foe: 0 }, tl = gsap.timeline({ paused: true, defaults: { duration: .5, ease: 'power2.inOut' } });
     const q = { id, name, end, c, g, tl, cards: [], rings: [], beams: [], hits: [], flashes: [], parts: [], under: [], over: [], skip: '', foc: TG, snd: [], title: null, label: null, stat: null, light: null };
-    build(q); tl.to({}, { duration: .01 }, end);
+    build(q); if (q.stat?.atk != null) q.end = Math.max(end, q.stat.at + CNT_ + .4); tl.to({}, { duration: .01 }, q.end); // le chiffre final reste lisible
     q.draw = (t, clk) => {
       tl.time(t, true); statAt = q.statPos || null; const dec = (L, k) => L.reduce((m, [a, p = 1]) => t > a ? Math.max(m, p * Math.exp(-(t - a) * k)) : m, 0), fl = dec(q.flashes, 6), hit = dec(q.hits, 5), fk = .9 + .1 * Math.sin(clk * 29), lc = q.light || c.light;
       const me = (g.me + (q.foeSide ? 0 : fl * 3 + hit * 2.6)) * fk * mix(.5, 1, FX), foe = (g.foe + (q.foeSide ? fl * 3 + hit * 2.6 : 0)) * fk * mix(.5, 1, FX);
-      const drawCard_ = (k, lit) => { if (!k.on || k.al <= .001) return; card(k.tex, k.back || T.back, [k.x, k.y, k.z], k.th, k.yaw, k.roll, k.sc, { shadow: .75 * cl(1 - k.z * .8), lit: k.own ? k.lit : mix(lit, .62, cl(k.z * 2)), gl: k.gl, gc: k.gc || c.gc, dis: k.dis, al: k.al, sh: k.sh, kx: k.kx, ky: k.ky }); };
-      frame({ scene: g.scene, gap: g.gap, fl, hit, cut: g.cut, core: g.core, zoom: g.zoom + hit * .04, me: mul(lc, me), foe: mul(lc, foe), foc: q.foc, noDeck: q.noDeck }, clk, lit => {
-        rest(lit); for (const r of q.rings) if (r.a > .003) ringFx({ A: c.A, B: c.B, SH: c.SH, t: clk, ...r, shock: r.s ? .95 * (1 - Math.exp(-r.s * 3.2)) : 0, sa: r.s ? Math.exp(-r.s * 3.4) * .75 * FX : 0, a: r.a });
+      const drawCard_ = (k, lit) => { if (!k.on || k.al <= .001) return; card(k.tex, k.back || T.back, [k.x, k.y, k.z], k.th, k.yaw, k.roll, k.sc, { shadow: .75 * cl(1 - k.z * .8), lit: k.own ? k.lit : mix(lit, .62, cl(k.z * 2)), gl: k.gl * PA, gc: k.gc || c.gc, dis: k.dis, al: k.al, sh: k.sh, kx: k.kx, ky: k.ky }); };
+      frame({ scene: g.scene, gap: g.gap, fl, hit, cut: g.cut, core: g.core, zoom: g.zoom + hit * .04, me: mul(lc, me * PA), foe: mul(lc, foe * PA), foc: q.foc, noDeck: q.noDeck }, clk, lit => {
+        rest(lit); for (const r of q.rings) if (r.a > .003) ringFx({ A: c.A, B: c.B, SH: c.SH, t: clk, ...r, shock: r.s ? .95 * (1 - Math.exp(-r.s * 3.2)) : 0, sa: r.s ? Math.exp(-r.s * 3.4) * .75 * FX : 0, a: r.a * PA });
         q.under.forEach(f => f(t, clk, lit)); q.cards.filter(k => !k.top).forEach(k => drawCard_(k, lit));
       }, lit => {
         for (const b of q.beams) if (b.a > .003) beamFx({ A: c.A, B: c.B, H: c.H, t: clk, ...b, a: b.a * mix(.4, 1, FX) });
@@ -307,7 +310,7 @@ function stats(a, k, atk, def) { const g = statAt || TG, p = proj([g[0] + OS[0],
       titleTl.time(t - w.at, true); kind.style.opacity = 1 - ss(w.at + w.d - .22, w.at + w.d, t); kind.style.transform = `translate(-50%,0) scale(${1 + (t - w.at) * .05})`; kind.style.textShadow = `0 0 .25em ${w.c},0 0 .9em ${w.c},0 .05em .1em #000`;
     } else { kind.style.opacity = 0; if (shown && (!w || t < w.at)) { split?.revert(); split = null; shown = ''; } }
     const n = q.label; txt('#b3name', n ? ss(n.at, n.at + .25, t) * (1 - ss(n.at + n.d - .2, n.at + n.d, t)) : 0, n ? `translateY(${(1 - ss(n.at, n.at + .3, t)) * 40}%)` : '', n?.s);
-    const s = q.stat; s ? stats(ss(s.at, s.at + .2, t), ss(s.at, s.at + .6, t), s.atk, s.def) : txt('#b3atk', 0);
+    const s = q.stat; s ? stats(ss(s.at, s.at + .2, t), roll_(t, s.at), s.atk, s.def) : txt('#b3atk', 0);
   }
   const TC = { or: '#c98412', blanc: '#8fa6d8', vert: '#12b46a', nuit: '#c48a1e', bleu: '#1a7dff', sacre: '#2f55ff', jade: '#0cae90', maudit: '#e0156e', feu: '#ff5a12' };
   // ---- particules (toutes calculées à partir de t : on peut avancer, reculer, ralentir)
@@ -442,14 +445,14 @@ function stats(a, k, atk, def) { const g = statAt || TG, p = proj([g[0] + OS[0],
     inhale(q, .4, 1.75, [0, TG[1], .05], 420, 1.1); q.flashes.push([1.72, .45]); q.hits.push([1.72, .35]); shock(q, 1.72, { r: 2 }); tl.to(r, { r: .05, a: 0, duration: .28, ease: 'power3.in' }, 1.55).to(g, { scene: 0, me: 0, zoom: 0, duration: .6 }, 1.85); q.snd = [['card_banish', .1, 1]];
   });
   // 13. Pioche : le Deck glisse au centre du terrain, la carte se lève et se dévoile, puis le Deck retourne à sa place
-  DEF.pioche = ({ tex, dx, n: n0, ct }) => scene('pioche', 'Pioche', 2.7, 'or', q => {
+  DEF.pioche = ({ tex, dx, n: n0, ct }) => scene('pioche', 'Pioche', 2.4, 'or', q => {
     const home = { x: 2.19 + dx, y: -1.72, z: .245, th: 0, roll: .40, sc: 1 }, d = { ...home, gl: 0 }, mid = { x: 0, y: -.72, z: 1.0, th: FACE * .75, roll: 0, sc: 1.55 }, k = mkCard(tex, { on: 0, own: 1, lit: .8, top: 1, yaw: Math.PI, ...mid }), { tl, g } = q; q.cards.push(k); q.noDeck = [ct, 0]; const n = Math.max(1, Math.min(60, n0));
     q.under.push((t, c, lit) => stack([d.x, d.y, d.z], d.th, d.roll, d.sc, n, mix(lit, .6, cl(d.z)), d.gl));
     tl.to(g, { scene: .6, me: .35, duration: .4 }, 0).to(d, { ...mid, duration: .55, ease: 'power3.inOut' }, .05); ringOn(q, { st: 1, r: 1.9, pow: .8, y: -.72 }, .35, .4); tl.to(d, { gl: .7, duration: .2, yoyo: true, repeat: 1 }, .55);
     const h = n * .0085 * 1.55, top = { y: mid.y - Math.sin(mid.th) * h, z: mid.z + Math.cos(mid.th) * h };
     tl.set(k, { on: 1, ...top }, .72).to(k, { y: -.30, z: 1.75, th: FACE, sc: 1.7, duration: .42, ease: 'power3.out' }, .72).to(k, { yaw: 0, duration: .5, ease: 'power2.inOut' }, .82).to(k, { y: -1.0, z: 2.2, sc: 1.9, duration: .4, ease: 'power2.out' }, 1.0).fromTo(k, { sh: -2.4 }, { sh: 2.4, duration: .45, ease: 'none', immediateRender: false }, 1.2).to(k, { x: .5, y: -2.55, z: 1.15, sc: 1.2, duration: .42, ease: 'power2.in' }, 1.75);
     tl.to(d, { ...home, duration: .55, ease: 'power3.inOut' }, 1.5).to(q.rings[0], { a: 0, duration: .4 }, 1.6).to(g, { scene: 0, me: 0, duration: .5 }, 1.9);
-    q.flashes.push([.95, .22]); burst(q, .95, [0, .1, 1.6], 260, .5, 7); trail(q, k, 1.75, 2.17, 60, 20); trail(q, d, .08, .6, 60, 18); q.snd = [['card_shuffle', .02, .35], ['card_draw', .72, 1], ['card_reveal', .95, .6], ['card_to_hand', 1.95, .8]];
+    q.flashes.push([.95, .22]); burst(q, .95, [0, .1, 1.6], 260, .5, 7); trail(q, k, 1.75, 2.17, 60, 20); trail(q, d, .08, .6, 60, 18); tl.to(k, { al: 0, duration: TAIL, ease: 'none' }, 2.4); q.snd = [['card_shuffle', .02, .35], ['card_draw', .72, 1], ['card_reveal', .95, .6], ['card_to_hand', 1.95, .8]];
   });
   // 14. Mélange du Deck : il se lève, se coupe en deux et les cartes s'entrelacent une à une, deux fois
   DEF.melange = ({ foe, dx, ct }) => scene('melange', 'Mélange du Deck', 2.5, 'or', q => {
@@ -476,29 +479,33 @@ let dead = false; const inUse = new Set();
 const cardT = (code, big) => want(code + (big ? 'b' : 's'), async () => fitTex(await pic(await frCard(artOf(code), big ? 'b' : 's')), big ? 480 : 260)), sleeveT = u => want(u, async () => fitTex(await pic(u), 260));
 const within = (p, ms) => Promise.race([p, new Promise(r => setTimeout(r, ms))]);
 // ---------- boucle ----------
-let cur_ = null, raf = 0, lost = false, last = 0; const SEEN = new Map();
-function show(t, c) { if (!cur_) { OS = [0, 0]; statAt = null; frame(NEUTRAL, c, lit => rest(lit), () => drawPts()); return; } OS = cur_.os; FOE_ = cur_.foe; cur_.draw(t, c); OS = [0, 0]; }
+let cur_ = null, tail = null, raf = 0, lost = false, last = 0;
+function show(t, c) { const q = cur_ || tail; PA = q ? 1 - ss(q.end, q.end + TAIL, t) : 1; if (!q) { OS = [0, 0]; statAt = null; frame(NEUTRAL, c, lit => rest(lit), () => drawPts()); return; } OS = q.os; FOE_ = q.foe; q.draw(t, c); OS = [0, 0]; }
 const clearTxt = () => { for (const i of ['#b3kind', '#b3name', '#b3atk']) { const e = $(i); if (e) e.style.opacity = 0; } };
 function tick(now) {
   raf = 0; if (dead || lost) return; if (document.hidden) return;
-  if (!cur_ && now - last < 30) { raf = requestAnimationFrame(tick); return; } last = now; // plateau au repos : 30 images par seconde suffisent
-  if (cur_) { cur_.t0 ??= now; const t = (now - cur_.t0) / 1000 * cur_.speed; if (t >= cur_.end) { const f = cur_.ok; show(cur_.end, now / 1000); cur_ = null; clearTxt(); f(); } else show(t, now / 1000); } else show(-1, now / 1000);
+  if (!cur_ && !tail && now - last < 30) { raf = requestAnimationFrame(tick); return; } const dt = Math.min(50, now - last) / 1000; last = now; // plateau au repos : 30 images par seconde suffisent
+  // le temps avance image par image (50 ms au plus) : un ralentissement du téléphone ne fait jamais sauter la fin
+  const q = cur_ || tail; if (q) q.t = q.t == null ? 0 : q.t + dt * q.speed; show(q ? q.t : -1, now / 1000);
+  if (cur_ && cur_.t >= cur_.end) { const f = cur_.ok; tail = cur_; cur_ = null; f(); } // la scène s'efface en douceur pendant que les vraies cartes reviennent
+  else if (tail && !cur_ && tail.t >= tail.end + TAIL) endTail();
   raf = requestAnimationFrame(tick);
 }
+const endTail = () => { if (tail) { tail.free(); tail = null; clearTxt(); } };
 const kick = () => { if (!raf && !dead && !lost) raf = requestAnimationFrame(tick); };
 document.addEventListener('visibilitychange', kick); addEventListener('resize', kick);
 cv.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; if (cur_) { const f = cur_.ok; cur_ = null; clearTxt(); f(); } cv.style.display = 'none'; });
 const setField = f => { FIELD = f; inUse.clear(); f.forEach(c => { inUse.add(c.t); if (c.b) inUse.add(c.b); }); };
 // joue une scène : o.x / o.y = vraie case ; les cartes de o.tex, o.mats… sont déjà des textures
-function run(kind, o, speed) {
-  if (dead || lost) return Promise.resolve(); const n = SEEN.get(kind) || 0; SEEN.set(kind, n + 1);
-  const big = /fusion|synchro|xyz|link|rituel/.test(kind), k = speed * (big ? (n ? 1.7 : 1.05) : kind === 'speciale' || kind === 'activer' ? (n ? 1.75 : 1.25) : 1.45); // la première fois en entier, ensuite plus court
+function run(kind, o) {
+  if (dead || lost) return Promise.resolve(); endTail();
+  const big = /fusion|synchro|xyz|link|rituel/.test(kind), k = big ? 1.1 : 1; // vitesse d'origine des scènes, la même à chaque fois
   const centred = big || /speciale|destruction|bannir/.test(kind); o.os = centred ? [o.x, o.y + MID / 2] : [0, 0]; o.mats ||= []; const all = [o.tex, o.ttex, ...o.mats.map(m => m.t)].filter(Boolean); all.forEach(t => inUse.add(t));
   let q; if (kind === 'fusion') { FM = o.mats.length ? o.mats : [{ t: T.back, x: o.x - PX, y: -3 }, { t: T.back, x: o.x + PX, y: -3 }]; M0 = FM.map(m => [m.x - o.os[0], m.y - o.os[1], .012]); FT = o; q = { end: END, draw: (t, c) => { statAt = TG; fusion(t, c); } }; sfx('act_spell', { delay: .05 / k, vol: .6 }); sfx('sum_fusion', { delay: Math.max(0, FLASH / k - .98) }); sfx('sum_big', { delay: Math.max(0, HIT / k - .88), vol: .9 }); }
   else { S = { x: 0, y: TG[1], z: FLAT, roll: o.roll || 0 }; q = DEF[kind](o); for (const [id, at, v = .9, lead = 0] of q.snd) sfx(id, { delay: Math.max(0, at / k - lead), vol: v }); }
-  return new Promise(ok => { cur_ = { ...q, draw: q.draw, os: o.os, foe: !!o.foe, speed: k, ok: () => { all.forEach(t => inUse.delete(t)); q.tl?.kill(); ok(); } }; kick(); });
+  return new Promise(ok => { cur_ = { ...q, draw: q.draw, os: o.os, foe: !!o.foe, speed: k, ok, free: () => { all.forEach(t => inUse.delete(t)); q.tl?.kill(); } }; kick(); });
 }
-return { run, kick, cardT, sleeveT, within, setField, setCount: c => { CNT = c; }, setBacks: b => { BK = b; }, T, proj, playing: () => !!cur_, skip: () => { if (cur_) { cur_.t0 = performance.now() - cur_.end * 1000 / cur_.speed; } }, ok: () => !dead && !lost, newDuel: () => SEEN.clear(), step: (t, c) => show(t, c),
+return { run, kick, cardT, sleeveT, within, setField, setCount: c => { CNT = c; }, setBacks: b => { BK = b; }, T, proj, playing: () => !!cur_, skip: () => { if (cur_) { cur_.t = cur_.end; } }, ok: () => !dead && !lost, step: (t, c) => show(t, c),
   close() { dead = true; cancelAnimationFrame(raf); if (cur_) { const f = cur_.ok; cur_ = null; f(); } document.removeEventListener('visibilitychange', kick); removeEventListener('resize', kick); gl.getExtension('WEBGL_lose_context')?.loseContext(); } };
 }
 
@@ -508,7 +515,6 @@ const wanted = () => quality() !== 'low' && !reduce() && matchMedia('(orientatio
 export const ready = () => !!E && E.ok() && !reduce();
 export const playing = () => !!E && E.playing();
 export const skip = () => E?.skip();
-export const newDuel = () => E?.newDuel();
 function box(tag) { let b = document.getElementById('b3d'); if (!b) { b = document.createElement('div'); b.id = 'b3d'; b.setAttribute('aria-hidden', 'true'); document.getElementById('app').before(b); const t = document.createElement('div'); t.id = 'b3t'; t.setAttribute('aria-hidden', 'true'); t.innerHTML = '<div><div id="b3kind"></div><div id="b3name"></div><div id="b3atk"></div></div>'; document.body.appendChild(t); } b.className = tag ? 'p2' : 'p1'; return b; }
 async function open(tag) {
   if (opening) return opening; close(); const b = box(tag); if (!wanted()) return;
@@ -535,7 +541,7 @@ function field(extra = []) {
 }
 const st = code => { const c = S.cards.get(+code) || {}; return { name: c.name || '', atk: c.atk ?? null, def: /link/.test(c.frameType || '') ? null : c.def ?? null }; };
 // joue une scène sur le plateau. it : { zone, code, foe, def, mats: [{ zone, code, roll }], wait: [{ zone, code, roll }], to, direct, trap, flip, gy, deckN, big }
-export async function play(kind, it, speed = 1) {
+export async function play(kind, it) {
   if (!ready()) return false; const p = it.zone ? place(it.zone) : { x: 0, y: 0, ct: it.ct || 0 }; if (!p) return false;
   const main = it.code ? E.cardT(it.code, it.big) : null, mats = (it.mats || []).map(m => ({ ...m, e: m.code ? E.cardT(m.code) : null })), tg = it.to ? place(it.to) : null, tz = it.to?.querySelector('.scd'), tc = tz && !tz.classList.contains('down') && +tz.dataset.code ? E.cardT(+tz.dataset.code) : null;
   await E.within(Promise.all([main, tc, ...mats.map(m => m.e)].filter(Boolean).map(e => e.p)), 1500); if (!ready() || !root?.isConnected) return false;
@@ -544,5 +550,5 @@ export async function play(kind, it, speed = 1) {
   if (it.gy) { const g = place(it.gy); o.gx = g?.x ?? p.x; o.gy = g?.y ?? p.y; } if (kind === 'attaque') { const s = it.foe ? -1 : 1; o.tx = tg ? tg.x : p.x * .3; o.ty = tg ? tg.y : 2.0 * s; o.ttex = tc?.t || T0; o.troll = (it.foe ? 0 : Math.PI) + (tz?.classList.contains('def') ? Math.PI / 2 : 0); }
   const hide = [it.zone, it.to].filter(Boolean).map(z => z.querySelector(':scope > .scd')).filter(Boolean), was = hide.map(e => e.style.visibility); if (/attaque|activer|destruction|bannir/.test(kind)) hide.forEach(e => { e.style.visibility = 'hidden'; });
   E.setField(field(it.wait)); hide.forEach((e, i) => { e.style.visibility = was[i]; });
-  document.body.classList.add('b3play'); try { await E.run(kind, o, speed); } finally { document.body.classList.remove('b3play'); } return true;
+  document.body.classList.add('b3play'); try { await E.run(kind, o); } finally { document.body.classList.remove('b3play'); } return true;
 }

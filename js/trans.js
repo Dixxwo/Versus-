@@ -9,16 +9,16 @@ const mk = (id, html = '') => { let e = document.getElementById(id); if (!e) { e
 const OUT = 'cubic-bezier(.16,1,.3,1)', INOUT = 'cubic-bezier(.65,0,.35,1)';
 
 // ---- mur : une image haute, un étage par onglet
-let wall = null, beams = null, y = 0, f = 0;
+let wall = null;
 const H = () => innerHeight / 390;
 export function floor(name) { // appelé à chaque changement d'écran
-  const i = FLOOR[name]; if (!wall) { wall = document.getElementById('mur'); beams = document.getElementById('poutres'); if (!wall) return; }
+  const i = FLOOR[name]; if (!wall) { wall = document.getElementById('mur'); if (!wall) return; }
   document.body.classList.toggle('mur', i != null && ok()); if (i == null) return;
-  const y1 = -WY[i] * H(), f1 = -i * 1.2 * innerHeight, go = ok() && moving;
-  const cur = new DOMMatrix(getComputedStyle(wall).transform).m42, cb = new DOMMatrix(getComputedStyle(beams).transform).m42;
-  wall.getAnimations().forEach(a => a.cancel()); beams.getAnimations().forEach(a => a.cancel());
-  wall.style.transform = `translate3d(0,${y1}px,0)`; beams.style.transform = `translate3d(0,${f1}px,0)`;
-  if (go) { const o = { duration: 620 + Math.abs(y1 - cur) / 4.2, easing: INOUT }; wall.animate([{ transform: `translate3d(0,${cur}px,0)` }, { transform: `translate3d(0,${y1}px,0)` }], o); beams.animate([{ transform: `translate3d(0,${cb}px,0)` }, { transform: `translate3d(0,${f1}px,0)` }], o); }
+  const y1 = -WY[i] * H(), go = ok() && moving;
+  const cur = new DOMMatrix(getComputedStyle(wall).transform).m42;
+  wall.getAnimations().forEach(a => a.cancel());
+  wall.style.transform = `translate3d(0,${y1}px,0)`;
+  if (go) { const o = { duration: 620 + Math.abs(y1 - cur) / 4.2, easing: INOUT }; wall.animate([{ transform: `translate3d(0,${cur}px,0)` }, { transform: `translate3d(0,${y1}px,0)` }], o); }
 }
 addEventListener('resize', () => { const n = document.body.dataset.page; if (FLOOR[n] != null) { moving = false; floor(n); } });
 let moving = false;
@@ -51,7 +51,6 @@ export function play(app, g) {
   o.forEach((e, i) => { e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 150, delay: i * so, fill: 'both' }); e.animate([{ transform: 'none' }, { transform: `perspective(900px) translateY(${-D * 96}px) rotateX(${D * 16}deg)` }], { duration: 240, delay: i * so, easing: 'cubic-bezier(.4,0,1,1)', fill: 'both' }); }); bye(340);
   const n = blocks(m); if (D < 0) n.reverse(); const sn = Math.min(34, 240 / n.length);
   n.forEach((e, i) => e.animate([{ opacity: 0, transform: `perspective(900px) translateY(${D * (118 + (i % 4) * 16)}px) rotateX(${-D * 20}deg)` }, { opacity: 1, transform: 'perspective(900px) translateY(0) rotateX(0deg)' }], { duration: 520, delay: 160 + i * sn, easing: OUT, fill: 'backwards' }));
-  const s = mk('seam'); s.getAnimations().forEach(a => a.cancel()); const A = D > 0 ? innerHeight + 4 : -6, B = D > 0 ? -6 : innerHeight + 4; s.animate([{ transform: `translateY(${A}px)`, opacity: 0 }, { opacity: .9, offset: .2 }, { opacity: .9, offset: .8 }, { transform: `translateY(${B}px)`, opacity: 0 }], { duration: 460, delay: 40, easing: 'ease-in-out' });
   marker(g.nav0, D); return true;
 }
 // repère doré du menu : l'avant part vite, l'arrière suit

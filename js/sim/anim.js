@@ -43,7 +43,7 @@ export function collect(events, v) {
       const f = m.from, t = m.to; if (!f.location && !t.location) return;
       const ov = t.overlay_sequence != null; const fromOv = f.overlay_sequence != null;
       const code = seen(m, v) ? m.card : 0;
-      const it = { k: 'move', code, from: [f.controller, f.location, fromOv ? -1 : f.sequence], to: [t.controller, t.location, t.sequence], down: !!(t.position & FACEDOWN), def: !!(t.position & DEFENSE), fdown: isField(f.location) && !!(f.position & FACEDOWN), fdef: f.location === LOC.MZONE && !!(f.position & DEFENSE) };
+      const it = { k: 'move', code, from: [f.controller, f.location, fromOv ? -1 : f.sequence], to: [t.controller, t.location, t.sequence], down: !!(t.position & FACEDOWN), def: t.location === LOC.MZONE && !!(t.position & DEFENSE), fdown: isField(f.location) && !!(f.position & FACEDOWN), fdef: f.location === LOC.MZONE && !!(f.position & DEFENSE) };
       if (it.fdown && !seenFrom(m, v)) it.fcode = 0; else it.fcode = m.card;
       if (m.reason & R.DESTROY) it.destroy = 1; if (m.reason & R.BATTLE_) it.battle = 1;
       if (ov) it.to = [t.controller, LOC.MZONE, t.sequence], it.overlay = 1;
@@ -61,8 +61,8 @@ export function collect(events, v) {
     else if (m.type === T.POS_CHANGE && isField(m.location)) {
       const k = key(m.controller, m.location, m.sequence);
       if ((m.prev_position & FACEDOWN) && !(m.position & FACEDOWN)) out.push({ k: 'flip', at: k });
-      else if (!(m.prev_position & FACEDOWN) && (m.position & FACEDOWN)) out.push({ k: 'pos', at: k, def: !!(m.position & DEFENSE), down: 1 });
-      else if (!!(m.prev_position & DEFENSE) !== !!(m.position & DEFENSE)) out.push({ k: 'pos', at: k, def: !!(m.position & DEFENSE) });
+      else if (!(m.prev_position & FACEDOWN) && (m.position & FACEDOWN)) out.push({ k: 'pos', at: k, def: m.location === LOC.MZONE && !!(m.position & DEFENSE), down: 1 });
+      else if (m.location === LOC.MZONE && !!(m.prev_position & DEFENSE) !== !!(m.position & DEFENSE)) out.push({ k: 'pos', at: k, def: !!(m.position & DEFENSE) });
     }
     else if (m.type === T.FLIPSUMMONING && isField(m.location)) out.push({ k: 'flip', at: key(m.controller, m.location, m.sequence) });
     else if (m.type === T.CHAINING) out.push({ k: 'act', at: key(m.controller, m.location, m.sequence), hand: m.location === LOC.HAND, code: m.code, p: m.controller });
@@ -148,7 +148,7 @@ export function conceal(list, root, me, pre) {
       const a = pre && pre[i]; const fl = it.from[1];
       if (a && (isField(fl) || fl === LOC.HAND) && !STAND.has(it)) {
         // toujours une vraie forme de carte : une carte en défense mesurée couchée est redressée puis tournée, sinon on retrouve sa largeur
-        let w = a.w, h = a.h, rot = it.fdef; if (h / w < 1.3) { if (w / h > 1.2) { [w, h] = [h, w]; rot = true; } else w = h / 1.45; }
+        let w = a.w, h = a.h, rot = it.fdef; if (h / w < 1.3) { if (w / h > 1.2 && fl === LOC.MZONE) { [w, h] = [h, w]; rot = true; } else w = h / 1.45; }
         const g = ghost(it.fcode ?? it.code, w, h, it.fdown || !(it.fcode ?? it.code)); g.classList.add('stand');
         g.style.transform = `translate(${a.x - w / 2}px,${a.y - h / 2}px)${rot ? ' rotate(90deg)' + (w === a.w ? ' scale(.86)' : '') : ''}`; STAND.set(it, g);
       }
@@ -171,13 +171,13 @@ const SUMC = { normal: '#f0cf7f', set: '#c9a35a', special: '#fff1c4', ritual: '#
 
 function burst(at, color, big) {
   if (!at) return; const b = document.createElement('i'); b.className = 'burst' + (big ? ' big' : ''); b.style.left = at.x + 'px'; b.style.top = at.y + 'px'; b.style.setProperty('--c', color);
-  getLayer().appendChild(b); const a = anim(b, [{ transform: 'translate(-50%,-50%) scale(.3)', opacity: .95 }, { transform: `translate(-50%,-50%) scale(${big ? 2.6 : 1.8})`, opacity: 0 }], { duration: big ? 700 : 520, easing: 'cubic-bezier(.2,.7,.3,1)' }); a.finished.then(() => b.remove(), () => b.remove());
+  getLayer().appendChild(b); const a = anim(b, [{ transform: 'translate(-50%,-50%) scale(.3)', opacity: .95 }, { transform: `translate(-50%,-50%) scale(${big ? 2.6 : 1.8})`, opacity: 0 }], { duration: (big ? 700 : 520) * FK, easing: 'cubic-bezier(.2,.7,.3,1)' }); a.finished.then(() => b.remove(), () => b.remove());
 }
 
 // onde de choc posée à plat sur le plateau quand une carte arrive (plus forte pour une Invocation)
 function ring(at, color, big) {
   if (!at) return; const r = document.createElement('i'); r.className = 'ring3d' + (big ? ' big' : ''); r.style.left = at.x + 'px'; r.style.top = at.y + 'px'; r.style.width = r.style.height = Math.max(at.w, at.h) + 'px'; r.style.setProperty('--c', color);
-  getLayer().appendChild(r); const a = anim(r, [{ transform: 'translate(-50%,-50%) scaleY(.42) scale(.35)', opacity: .9 }, { transform: `translate(-50%,-50%) scaleY(.42) scale(${big ? 2.4 : 1.6})`, opacity: 0 }], { duration: big ? 760 : 480, easing: 'cubic-bezier(.15,.7,.3,1)' }); a.finished.then(() => r.remove(), () => r.remove());
+  getLayer().appendChild(r); const a = anim(r, [{ transform: 'translate(-50%,-50%) scaleY(.42) scale(.35)', opacity: .9 }, { transform: `translate(-50%,-50%) scaleY(.42) scale(${big ? 2.4 : 1.6})`, opacity: 0 }], { duration: (big ? 760 : 480) * FK, easing: 'cubic-bezier(.15,.7,.3,1)' }); a.finished.then(() => r.remove(), () => r.remove());
 }
 // carte détruite : elle se brise en éclats qui tombent
 function shatter(at, code) {
@@ -186,7 +186,7 @@ function shatter(at, code) {
     e.style.backgroundImage = `url(${img(code)})`; const poly = []; for (let k = 0; k < pt.length; k += 2) poly.push(pt[k] + '% ' + pt[k + 1] + '%'); e.style.clipPath = `polygon(${poly.join(',')})`;
     getLayer().appendChild(e); let cx = 0, cy = 0; for (let k = 0; k < pt.length; k += 2) { cx += pt[k]; cy += pt[k + 1]; } cx = cx / (pt.length / 2) - 50; cy = cy / (pt.length / 2) - 50;
     const dx = cx * (1.4 + Math.random()), dy = cy * 1.2 + 40 + Math.random() * 30, rz = (Math.random() - .5) * 90, rx = (Math.random() - .5) * 140;
-    const an = anim(e, [{ transform: 'translate(0,0) rotate(0) rotateX(0)', opacity: 1 }, { transform: `translate(${dx * .5}px,${dy * .2 - 14}px) rotate(${rz * .5}deg) rotateX(${rx * .5}deg)`, opacity: 1, offset: .35 }, { transform: `translate(${dx}px,${dy}px) rotate(${rz}deg) rotateX(${rx}deg)`, opacity: 0 }], { duration: 720 + i * 25, easing: 'cubic-bezier(.3,.6,.5,1)' });
+    const an = anim(e, [{ transform: 'translate(0,0) rotate(0) rotateX(0)', opacity: 1 }, { transform: `translate(${dx * .5}px,${dy * .2 - 14}px) rotate(${rz * .5}deg) rotateX(${rx * .5}deg)`, opacity: 1, offset: .35 }, { transform: `translate(${dx}px,${dy}px) rotate(${rz}deg) rotateX(${rx}deg)`, opacity: 0 }], { duration: (720 + i * 25) * FK, easing: 'cubic-bezier(.3,.6,.5,1)' });
     an.finished.then(() => e.remove(), () => e.remove()); });
 }
 
@@ -216,7 +216,7 @@ function soundOnly(it) {
   else if (it.k === 'flip') sfx('card_flip_up'); else if (it.k === 'pos') sfx(it.down ? 'card_flip_down' : 'card_move');
 }
 // un vol de carte : départ a, arrivée b, avec un arc vers le haut (la carte se soulève)
-let FK = 1; // vitesse choisie (Lentes / Normales / Rapides) : la durée des vols suit le réglage
+let FK = 1; // durée des vols et des petits mouvements : suit la vitesse du duel
 // petite pulsation d'une pile ou d'une main : on voit d'où part et où arrive la carte
 function pulse(el, k = 1.08, ms = 280) { if (!el || el.classList.contains('tmini') && k > 1.1) return; const t0 = getComputedStyle(el).transform, base = t0 && t0 !== 'none' ? ' ' + t0 : ''; anim(el, [{ transform: base || 'none' }, { transform: `translateY(-3px) scale(${k})${base}`, offset: .4 }, { transform: base || 'none' }], { duration: ms * FK, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'none' }); }
 function fly(a, b, o) {
@@ -344,28 +344,28 @@ export function play(list, pre, root, me, speed = 1) {
       if (isField(tl) && !it.conv && !it.overlay) setTimeout(() => ring(b, SUMC[it.sum] || '#f0cf7f', ['ritual', 'fusion', 'synchro', 'xyz', 'link', 'special'].includes(it.sum)), (start + dur - 40) * sp);
       // pilier de lumière : invocations de l'Extra Deck, Rituel, et gros monstres (niveau 7+ ou 2500 ATK+) ; joué en même temps, sans allonger la scène
       if (isSum && isField(tl) && !rm() && !hurried) { const cd = S.cards.get(+it.code), big = ['ritual', 'fusion', 'synchro', 'xyz', 'link'].includes(it.sum) || (cd && ((cd.level || 0) >= 7 || (cd.atk || 0) >= 2500)); if (big) setTimeout(() => summonFx(it.sum, box(real || dest), SUMC[it.sum]), (start + dur - 60) * sp); }
-      if (isSum) setTimeout(() => { burst(b, SUMC[it.sum] || '#f0cf7f', ['ritual', 'fusion', 'synchro', 'xyz', 'link'].includes(it.sum)); if (real) { const base = tl === LOC.MZONE && it.def ? 'rotate(90deg) scale(.86)' : ''; anim(real, [{ transform: `${base} translateZ(30px) scale(1.18)` }, { transform: `${base} translateZ(0) scale(.96)`, offset: .7 }, { transform: base || 'none' }], { duration: 380, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'none' }); } }, (start + dur) * sp);
+      if (isSum) setTimeout(() => { burst(b, SUMC[it.sum] || '#f0cf7f', ['ritual', 'fusion', 'synchro', 'xyz', 'link'].includes(it.sum)); if (real) { const base = tl === LOC.MZONE && it.def ? 'rotate(90deg) scale(.86)' : ''; anim(real, [{ transform: `${base} translateZ(30px) scale(1.18)` }, { transform: `${base} translateZ(0) scale(.96)`, offset: .7 }, { transform: base || 'none' }], { duration: 380 * FK, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'none' }); } }, (start + dur) * sp);
       if (it.conv) matEnd = Math.max(matEnd, start + dur);
       t = start + (it.conv ? 120 : GAP); end = Math.max(end, start + dur + (isSum ? 420 : 140));
     } else if (it.k === 'pos' || it.k === 'flip') {
       at(0, () => { const c = root.querySelector(`[data-zone="${it.at}"] .scd`); sfx(it.k === 'flip' ? 'card_flip_up' : it.down ? 'card_flip_down' : 'card_move'); if (!c) return;
-        if (it.k === 'flip') { const t0 = getComputedStyle(c).transform, bs = t0 && t0 !== 'none' ? ' ' + t0 : ''; anim(c, [{ transform: 'rotateY(180deg) translateZ(20px)' + bs }, { transform: 'rotateY(90deg) translateZ(30px) scale(1.15)' + bs }, { transform: bs || 'none' }], { duration: 520, easing: 'ease-out', fill: 'none' }); }
-        else anim(c, [{ transform: `rotate(${it.def ? 0 : 90}deg) translateZ(14px)` }, { transform: `rotate(${it.def ? 90 : 0}deg) scale(${it.def ? .86 : 1})` }], { duration: 420, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'none' }); });
+        if (it.k === 'flip') { const t0 = getComputedStyle(c).transform, bs = t0 && t0 !== 'none' ? ' ' + t0 : ''; anim(c, [{ transform: 'rotateY(180deg) translateZ(20px)' + bs }, { transform: 'rotateY(90deg) translateZ(30px) scale(1.15)' + bs }, { transform: bs || 'none' }], { duration: 520 * FK, easing: 'cubic-bezier(.3,.6,.25,1)', fill: 'none' }); }
+        else anim(c, [{ transform: `rotate(${it.def ? 0 : 90}deg) translateZ(14px)` }, { transform: `rotate(${it.def ? 90 : 0}deg) scale(${it.def ? .86 : 1})` }], { duration: 420 * FK, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'none' }); });
       t += 260; end = Math.max(end, t + 300);
     } else if (it.k === 'act') {
       { const fr = frame(it.code); sfx(/spell/.test(fr) ? 'act_spell' : /trap/.test(fr) ? 'act_trap' : 'act_effect'); }
       if (it.hand) { at(0, () => { const b = box(root.querySelector('.sboard')); if (!a || !b) return; const w = b.w * .3; const g = { x: b.x, y: b.y, w, h: w / .69 }; fly(a, g, { code: it.code, dur: 700, lift: 1.2, fade: false }); setTimeout(() => burst(g, '#ffffff', true), 650 * sp); }); t += 900; }
-      else at(0, () => { const c = root.querySelector(`[data-zone="${it.at}"] .scd`); if (!c) return; c.classList.add('lifting'); const t0 = getComputedStyle(c).transform, bs = t0 && t0 !== 'none' ? ' ' + t0 : ''; anim(c, [{ transform: 'translateZ(0)' + bs }, { transform: 'translateY(-12px) translateZ(34px) scale(1.16)' + bs, offset: .35 }, { transform: 'translateY(-14px) translateZ(36px) scale(1.16)' + bs, offset: .7 }, { transform: bs || 'none' }], { duration: 1000, easing: 'ease-in-out', fill: 'none' }).finished.then(() => c.classList.remove('lifting'), () => c.classList.remove('lifting')); }), t += 700;
+      else at(0, () => { const c = root.querySelector(`[data-zone="${it.at}"] .scd`); if (!c) return; c.classList.add('lifting'); const t0 = getComputedStyle(c).transform, bs = t0 && t0 !== 'none' ? ' ' + t0 : ''; anim(c, [{ transform: 'translateZ(0)' + bs }, { transform: 'translateY(-12px) translateZ(34px) scale(1.16)' + bs, offset: .35 }, { transform: 'translateY(-14px) translateZ(36px) scale(1.16)' + bs, offset: .7 }, { transform: bs || 'none' }], { duration: 1000 * FK, easing: 'ease-in-out', fill: 'none' }).finished.then(() => c.classList.remove('lifting'), () => c.classList.remove('lifting')); }), t += 700;
       end = Math.max(end, t + 300);
     } else if (it.k === 'atk') { const d = at(0, () => attack(root, it, me)); t = d + 950; end = Math.max(end, t); }
     else if (it.k === 'reveal') {
       sfx('card_reveal');
       at(0, () => { const ov = document.createElement('div'); ov.className = 'reveal'; ov.innerHTML = it.codes.filter(Boolean).map(c => `<i class="fly rv"><i class="ff"><img src="${img(c, true)}" data-yc="${c}" alt=""></i><i class="fb"></i></i>`).join(''); getLayer().appendChild(ov);
-        ov.querySelectorAll('.rv').forEach((c, j) => anim(c, [{ transform: 'rotateY(180deg) scale(.6)', opacity: 0 }, { transform: 'rotateY(0) scale(1)', opacity: 1, offset: .35 }, { transform: 'rotateY(0) scale(1)', opacity: 1, offset: .85 }, { transform: 'scale(.9)', opacity: 0 }], { duration: 1500, delay: j * 90 }));
+        ov.querySelectorAll('.rv').forEach((c, j) => anim(c, [{ transform: 'rotateY(180deg) scale(.6)', opacity: 0 }, { transform: 'rotateY(0) scale(1)', opacity: 1, offset: .35 }, { transform: 'rotateY(0) scale(1)', opacity: 1, offset: .85 }, { transform: 'scale(.9)', opacity: 0 }], { duration: 1500 * FK, delay: j * 90 }));
         setTimeout(() => ov.remove(), 1700 * sp + 200); });
       t += 1500; end = Math.max(end, t);
     } else if (it.k === 'shuffle') {
-      at(0, () => { const [pc, pl] = it.pile.split(':').map(Number); const p = spot(root, me, pc, pl, -1, it.own)?.querySelector('.scd'); sfx('card_shuffle'); if (!p) return; anim(p, [{ transform: 'none' }, { transform: 'translateX(-6px) rotate(-6deg)' }, { transform: 'translateX(6px) rotate(6deg)' }, { transform: 'translateX(-4px) rotate(-3deg)' }, { transform: 'none' }], { duration: 480, fill: 'none' }); });
+      at(0, () => { const [pc, pl] = it.pile.split(':').map(Number); const p = spot(root, me, pc, pl, -1, it.own)?.querySelector('.scd'); sfx('card_shuffle'); if (!p) return; anim(p, [{ transform: 'none' }, { transform: 'translateX(-6px) rotate(-6deg)' }, { transform: 'translateX(6px) rotate(6deg)' }, { transform: 'translateX(-4px) rotate(-3deg)' }, { transform: 'none' }], { duration: 480 * FK, easing: 'ease-in-out', fill: 'none' }); });
       t += 300; end = Math.max(end, t + 200);
     }
   });
@@ -414,12 +414,12 @@ async function segment(list, pre, root, me, speed) {
 }
 async function run3(kind, it, mats, a, root, me, speed) {
   [it, ...mats].forEach(x => pendingStand.delete(x)); const wait3 = standing(root); const tag = root.classList.contains('tagm');
-  if (kind === 'pioche') { const el = myDrawn(root, it)[0], tb = tag ? root.querySelector(`.tb[data-side="${it.own == null || it.own >> 1 === +(root.querySelector('.tb[data-side="0"]')?.dataset.tb || 0) ? 0 : 1}"]`) : root; if (el) el.style.visibility = 'hidden'; const d = spot(root, me, it.p, LOC.DECK, -1, it.own), n = +(d?.querySelector('.num')?.dataset.n ?? d?.querySelector('.num')?.textContent) || 1; await b3.play(kind, { code: it.codes[0], big: 1, zone: d, deckN: n, wait: wait3, tb }, speed); moved(it, 'src', root, me); if (el) { el.style.visibility = ''; pulse(el, 1.06, 260); } return; }
-  if (kind === 'melange') { const d = spot(root, me, +it.pile.split(':')[0], LOC.DECK, -1, it.own); await b3.play(kind, { zone: d, foe: +it.pile.split(':')[0] !== me, wait: wait3 }, speed); return; }
-  if (kind === 'destruction' || kind === 'bannir') { const foe = it.from[0] !== me; unstand(it); moved(it, 'src', root, me); const gy = spot(root, me, ...it.to, it.own); await b3.play(kind, { zone: zoneOf(root, key(...it.from)), code: it.fcode, foe, def: it.fdef, gy, wait: wait3 }, speed); moved(it, 'dst', root, me); const t = gy?.querySelector(':scope > .scd'); if (t) t.style.visibility = ''; pulse(gy, 1.07, 280); return; }
+  if (kind === 'pioche') { const el = myDrawn(root, it)[0], tb = tag ? root.querySelector(`.tb[data-side="${it.own == null || it.own >> 1 === +(root.querySelector('.tb[data-side="0"]')?.dataset.tb || 0) ? 0 : 1}"]`) : root; if (el) el.style.visibility = 'hidden'; const d = spot(root, me, it.p, LOC.DECK, -1, it.own), n = +(d?.querySelector('.num')?.dataset.n ?? d?.querySelector('.num')?.textContent) || 1; await b3.play(kind, { code: it.codes[0], big: 1, zone: d, deckN: n, wait: wait3, tb }); moved(it, 'src', root, me); if (el) { el.style.visibility = ''; pulse(el, 1.06, 260); } return; }
+  if (kind === 'melange') { const d = spot(root, me, +it.pile.split(':')[0], LOC.DECK, -1, it.own); await b3.play(kind, { zone: d, foe: +it.pile.split(':')[0] !== me, wait: wait3 }); return; }
+  if (kind === 'destruction' || kind === 'bannir') { const foe = it.from[0] !== me; unstand(it); moved(it, 'src', root, me); const gy = spot(root, me, ...it.to, it.own); await b3.play(kind, { zone: zoneOf(root, key(...it.from)), code: it.fcode, foe, def: it.fdef, gy, wait: wait3 }); moved(it, 'dst', root, me); const t = gy?.querySelector(':scope > .scd'); if (t) t.style.visibility = ''; pulse(gy, 1.07, 280); return; }
   const foe = it.to[0] !== me, zone = zoneOf(root, key(...it.to)); [it, ...mats].forEach(x => { unstand(x); moved(x, 'src', root, me); });
   const big = /fusion|synchro|xyz|link|rituel/.test(kind);
-  await b3.play(kind, { zone, code: it.down ? 0 : it.code, big: big || kind !== 'poser', foe, def: it.def, mats: mats.map(m => ({ code: m.fcode ?? m.code, zone: isField(m.from[1]) && m.from[2] >= 0 ? zoneOf(root, key(...m.from)) : null, roll: rollOf(m.from[0] !== me, m.fdef) })), wait: wait3 }, speed);
+  await b3.play(kind, { zone, code: it.down ? 0 : it.code, big: big || kind !== 'poser', foe, def: it.def, mats: mats.map(m => ({ code: m.fcode ?? m.code, zone: isField(m.from[1]) && m.from[2] >= 0 ? zoneOf(root, key(...m.from)) : null, roll: rollOf(m.from[0] !== me, m.fdef) })), wait: wait3 });
   mats.forEach(m => moved(m, 'dst', root, me)); const r = zone?.querySelector('.scd'); if (r) r.style.visibility = '';
 }
 const DONE3 = new WeakSet(); // activations déjà montrées en 3D (la présentation vient avant l'événement du moteur)
@@ -427,11 +427,11 @@ async function b3Act(list, pre, i, me, speed) {
   let it = list[i], j = i; if (it.k === 'present') { j = list.findIndex((x, n) => n > i && x.k === 'act' && +x.code === +it.code); if (j < 0) return false; it = list[j]; }
   if (DONE3.has(it)) return true; if (it.hand || !can3(speed)) return false; const fr = frame(it.code), [c, l] = it.at.split(':').map(Number); if (l !== LOC.SZONE || !/spell|trap/.test(fr)) return false;
   const root = document.getElementById('sim'), zone = root && zoneOf(root, it.at); if (!zone?.querySelector('.scd')) return false; DONE3.add(it); pendingStand = new Set(list.filter(x => STAND.has(x))); meNow = me;
-  return b3.play('activer', { zone, code: it.code, big: 1, foe: c !== me, trap: /trap/.test(fr), flip: !!pre[j]?.flip, wait: standing(root) }, speed);
+  return b3.play('activer', { zone, code: it.code, big: 1, foe: c !== me, trap: /trap/.test(fr), flip: !!pre[j]?.flip, wait: standing(root) });
 }
 async function b3Atk(it, me, speed) {
   const root = document.getElementById('sim'); if (!root || !can3(speed)) return false; const zone = zoneOf(root, it.from), to = it.to && zoneOf(root, it.to), c = zone?.querySelector('.scd'); if (!c || (it.to && !to?.querySelector('.scd'))) return false;
-  const done = await b3.play('attaque', { zone, to: to || null, direct: !to, code: +c.dataset.code || 0, big: 1, foe: it.side !== me, def: c.classList.contains('def') }, speed);
+  const done = await b3.play('attaque', { zone, to: to || null, direct: !to, code: +c.dataset.code || 0, big: 1, foe: it.side !== me, def: c.classList.contains('def') });
   if (done && !to) { const lp = root.querySelector(it.side === me ? '.slp.o' : '.slp:not(.o)'); lp?.classList.add('hitme'); setTimeout(() => lp?.classList.remove('hitme'), 450); } return done;
 }
 
@@ -464,7 +464,7 @@ export async function direct(list, pre, root, me, speed, hooks) {
       else if (it.k === 'sfx') { sfx(it.id); await wait(250); }
       else if (it.k === 'lp') {
         const el = root.querySelector(it.p === me ? '.slp:not(.o)' : '.slp.o'); const from = mine.lp ? mine.lp[it.p] : it.to;
-        if (el && from !== it.to) { el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); lpRoll(el, from, it.to); const dlt = it.to - from; if (dlt < 0 && mdLand(root)) dmgPop(-dlt, from, it.to, it.p === me); if (dlt < 0) { sfx(-dlt >= 2000 ? 'dmg_big' : 'dmg_small'); sfx('lp_down', { delay: .15 }); } else sfx('lp_up'); await wait(650); }
+        if (el && from !== it.to) { el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); lpRoll(el, from, it.to); const dlt = it.to - from; if (dlt < 0 && mdLand(root)) dmgPop(-dlt, from, it.to, it.p === me); if (dlt < 0) { sfx(-dlt >= 2000 ? 'dmg_big' : 'dmg_small'); sfx('lp_down', { delay: .15 }); } else sfx('lp_up'); await wait(720); }
         if (mine.lp) mine.lp[it.p] = it.to;
       } else if (it.k === 'act' && await b3Act(list, pre, i, me, speed)) { /* carte révélée en 3D */ }
       else if (it.k === 'atk' && await b3Atk(it, me, speed)) { /* attaque jouée en 3D */ }
@@ -481,7 +481,7 @@ export function afterRender(root) {
 // points de vie qui défilent
 export function lpRoll(el, from, to) {
   if (!el || from === to || rm() || from >= 999999 || to >= 999999) return;
-  const t0 = performance.now(), dur = 700; el.classList.add('rolling');
+  const t0 = performance.now(), dur = 700 * SPEED; el.classList.add('rolling');
   const step = now => { const k = Math.min(1, (now - t0) / dur); const e = 1 - Math.pow(1 - k, 3); el.textContent = Math.round(from + (to - from) * e); if (k < 1) requestAnimationFrame(step); else { el.textContent = to; el.classList.remove('rolling'); } };
   requestAnimationFrame(step);
 }

@@ -2643,3 +2643,20 @@ body.mkon #nav .ng a.on{background:none}body.mkon #nav .ng a.on::before{opacity:
 #anneau{position:fixed;left:0;top:0;z-index:55;width:100px;height:100px;margin:-50px;border-radius:50%;opacity:0;pointer-events:none;box-shadow:0 0 0 .35px #fff1c4,0 0 0 .9px #c99540,0 0 4px 1.3px #ffb84d,inset 0 0 3px .5px #ffb84d}
 .grandit{position:fixed;z-index:1200;transform-origin:0 0;border-radius:4px;pointer-events:none;box-shadow:0 10px 30px #000c}
 @media (orientation:landscape){body.b3on #sim#sim .sglob [data-g=reset]{position:fixed;left:auto;bottom:auto;right:calc(var(--sr,0px) + 12px);top:62px;z-index:12}} /* entraînement : ne cache plus le deck */
+/* v104 : choix d'effet lisible */
+#sheet.mdsel .col .pg.md[data-o]{clip-path:none;flex:1 1 100%;width:100%;max-width:none;height:auto;min-height:46px;padding:11px 16px;border-radius:8px;font:600 13.5px/1.45 Inter,system-ui,sans-serif;letter-spacing:0;text-transform:none;text-align:left;white-space:normal;color:#fff3cf;background:#1b1309;box-shadow:inset 0 0 0 1px #c9a254;text-shadow:none}
+#sheet.mdsel .col .pg.md[data-o]::before,#sheet.mdsel .col .pg.md[data-o]::after{display:none}
+#sheet.mdsel .col .pg.md[data-o]:active{background:#3a2a10}
+#sheet.mdsel .ctx{align-items:center;gap:12px;padding:8px 12px}#sheet.mdsel .ctx-img{width:auto}
+@media (orientation:landscape){
+  /* pile utilisable : une lueur qui respire, sans cadre (le Deck est penché, le Cimetière est rond) */
+  #sim#sim .srow .sz.pile:is(.can,.fxa){box-shadow:none!important;animation:none;border-color:transparent}
+  #sim#sim .srow .sz.pile:is(.can,.fxa)::after{content:"";display:block;position:absolute;inset:-38%;pointer-events:none;mix-blend-mode:screen;background:radial-gradient(closest-side,rgba(255,222,120,.95),rgba(255,176,50,.5) 45%,rgba(255,150,30,0));animation:lueur 1.7s ease-in-out infinite}
+  #sim#sim .srow .sz.pile:is(.can,.fxa):not(.pk1,.pk64)::after{background:radial-gradient(closest-side,rgba(255,200,80,.18) 30%,rgba(255,222,120,.95) 58%,rgba(255,160,40,.35) 74%,rgba(255,150,30,0))}
+  /* nombre de cartes : Deck et Extra Deck de l'adversaire, et mon Extra Deck (caché derrière mes points de vie) */
+  #sim#sim .srow .sz.pile.o:is(.pk1,.pk64) em,#sim#sim .srow .sz.pile.pk64:not(.o) em{inset:auto;left:50%;translate:-50% 0;display:block;min-width:24px;padding:1px 7px;border-radius:99px;font-size:12px;line-height:17px;text-align:center;background:#0b0705e8;box-shadow:0 0 0 1px #c99540;z-index:3}
+  #sim#sim .srow .sz.pile.o:is(.pk1,.pk64) em{bottom:0}#sim#sim .srow .sz.pile.pk64:not(.o) em{top:0}
+  #sim#sim .sphb{padding-bottom:calc(var(--W) * .009)}#sim#sim .sphb small{letter-spacing:0;font-size:clamp(6px,calc(var(--W) * .0074),10px)}
+}
+@keyframes lueur{0%,100%{opacity:.4;transform:scale(.94)}50%{opacity:1;transform:scale(1.04)}}
+@media (prefers-reduced-motion:reduce){#sim#sim .srow .sz.pile:is(.can,.fxa)::after{animation:none}}

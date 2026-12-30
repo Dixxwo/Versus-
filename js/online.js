@@ -486,7 +486,7 @@ function preLoad() {
   return new Promise(ok => {
     const rm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const ov = document.createElement('div'); ov.className = 'pre-ov'; ov.setAttribute('role', 'progressbar'); ov.setAttribute('aria-label', 'Préparation du duel');
-    ov.innerHTML = '<div class="pre-lg"><span class="pre-halo"></span><img src="img/logo-v.webp" alt="Versus"></div><div class="pre-bar"><i></i></div><div class="pre-lb">PRÉPARATION DU DUEL</div>';
+    ov.innerHTML = '<div class="pre-lg"><span class="pre-halo"></span><img src="img/logo-v2.webp" alt="Versus"></div><div class="pre-bar"><i></i></div><div class="pre-lb">PRÉPARATION DU DUEL</div>';
     document.body.appendChild(ov);
     setTimeout(() => { ov.classList.add('out'); ok(); setTimeout(() => ov.remove(), 400); }, rm ? 500 : 1050);
   });

@@ -75,6 +75,8 @@ app.addEventListener('click', e => {
 const setNW = () => document.documentElement.style.setProperty('--nw', Math.min(innerWidth, 480) + 'px');
 addEventListener('resize', setNW); setNW();
 addEventListener('hashchange', () => render());
+// lancé téléphone droit puis tourné : l'écran 3D de la page s'ouvre à ce moment-là
+matchMedia('(orientation:landscape)').addEventListener('change', e => { if (e.matches && cur && !document.body.classList.contains('in-duel') && !document.getElementById('sheet') && !document.querySelector('.scn')) render(true); });
 new MutationObserver(() => hydrate()).observe(document.body, { childList: true, subtree: true });
 setTimeout(() => import('./cards.js').then(c => c.refreshEnglish()), 6000);
 addEventListener('cards-loaded', () => { if (!document.getElementById('sheet') && !document.querySelector('.scn.top,.scn.page,#bstage:not([hidden])')) render(true); }); // jamais pendant l'ouverture d'un booster ou dans l'atelier de deck

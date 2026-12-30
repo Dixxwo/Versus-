@@ -201,7 +201,7 @@ function duelMusic(phaseBig) {
   const lp = G.duel.lp[G.me]; const danger = lp < 999999 && lp <= Math.max(2000, (G.startLp || 8000) * .25);
   playMusic(danger ? 'danger' : G.inBattle ? 'intense' : 'calm');
 }
-const animSpeed = () => (({ slow: 1.5, fast: .6 })[S.data.settings?.animSpeed] || 1) * (G?.catchUp ? .3 : 1); // en ligne : on rattrape vite le retard
+const animSpeed = () => G?.catchUp ? .3 : 1; // vitesse unique et constante ; seule exception : revenir d'une longue coupure en ligne
 // une étape de la chaîne (ajout d'un maillon, résolution, annulation, fin)
 async function chainStep(st) {
   if (!G) return; G.chain ||= [];
@@ -221,7 +221,6 @@ async function present(it) {
   const tg = (it.tg || []).map(x => (x.ctrl === G.me ? 'ton ' : 'son ') + '« ' + nameOf(x.code) + ' »');
   const el = document.createElement('div'); el.id = 'presov'; el.className = 'pres ' + (mine ? 'me' : 'op'); el.setAttribute('aria-live', 'assertive');
   el.innerHTML = `<div class="pres-in"><div class="pres-card"><img src="${img(it.code, true)}" data-yc="${it.code}" alt=""></div><div class="pres-t"><span class="lab">${who} · MAILLON ${it.n || 1}</span><b>${esc(nameOf(it.code))}</b>${it.fx ? `<em>⚡ ${esc(cut(it.fx, 220))}</em>` : ''}${tg.length ? `<i>🎯 Sur ${esc(tg.join(', '))}</i>` : ''}</div></div>`;
-  el.addEventListener('pointerdown', () => hurry());
   document.body.appendChild(el); buzz(mine ? 8 : 18);
   await wait(mine ? 1200 : 1900);
   el.classList.add('out'); await wait(220); el.remove();
@@ -624,7 +623,7 @@ function slideHand(el, before) {
   });
 }
 // Master Duel : ATK/DEF sous la carte et niveau (étoile) sur la carte
-function mdStats(c, code) { const d = S.cards.get(+code); const lk = d?.linkval; const lv = c.level || d?.level || 0; const rk = /XYZ/i.test(d?.type || ''); return `<span class="sad num"><b>${c.attack ?? ''}</b>${lk ? `<small>/LINK-${lk}</small>` : `<small>/${c.defense ?? ''}</small>`}</span>${lk || !lv ? '' : `<span class="slv${rk ? ' rk' : ''}">${lv}</span>`}`; }
+function mdStats(c, code) { const d = S.cards.get(+code); const lk = /link/.test(d?.frameType || '') && d.level; const lv = c.level || d?.level || 0; const rk = /XYZ/i.test(d?.type || ''); return `<span class="sad num"><b>${c.attack ?? ''}</b>${lk ? `<small>/LINK-${lk}</small>` : `<small>/${c.defense ?? ''}</small>`}</span>${lk || !lv ? '' : `<span class="slv${rk ? ' rk' : ''}">${lv}</span>`}`; }
 const oppMay = () => { if (!land1()) return false; const t = T(); return (G.thinking && [t.SELECT_CHAIN, t.SELECT_EFFECTYN].includes(G.thinkT)) || (G.rask && G.rask.ask?.type === t.SELECT_CHAIN && G.rask.ask.selects?.length); };
 const land1 = () => G && matchMedia('(orientation:landscape)').matches; // 1v1 et 2v2 en paysage
 // panneau de détail à gauche (comme Master Duel) : la carte touchée, son niveau, ATK/DEF, type et texte
@@ -637,8 +636,8 @@ function detFx(code, desc) {
 }
 function detPanel() {
   const code = G.pop || G.det; if (!code) return ''; // la carte que l'adversaire vient de jouer s'affiche ici (comme Master Duel)
-  const c = S.cards.get(+code); const mon = c && /Monstre/.test(typeLine(c));
-  return `<aside class="sdet" aria-label="Détail de ${esc(nameOf(code))}"><button class="sdet-x" data-g="detx" aria-label="Fermer le détail">✕</button><div class="sdet-h">${esc(nameOf(code))}</div><div class="sdet-top"><button class="sdet-img" data-read="${code}" aria-label="Lire la carte en grand"><img src="${img(code)}" alt=""></button><div class="sdet-st">${mon && c.linkval ? `<span>LINK-${c.linkval}</span>` : mon && c.level ? `<span><i class="st">★</i>${c.level}</span>` : ''}${mon ? `<span><i>ATK</i>${c.atk ?? '?'}</span>${c.linkval ? '' : `<span><i>DEF</i>${c.def ?? '?'}</span>`}` : ''}</div></div>${c && typeLine(c) ? `<div class="sdet-ty">[${esc(typeLine(c))}]</div>` : ''}<div class="sdet-tx">${detFx(code, c?.desc || '')}</div></aside>`;
+  const c = S.cards.get(+code); const mon = c && /Monstre/.test(typeLine(c)), lk = /link/.test(c?.frameType || '') && c.level;
+  return `<aside class="sdet" aria-label="Détail de ${esc(nameOf(code))}"><button class="sdet-x" data-g="detx" aria-label="Fermer le détail">✕</button><div class="sdet-h">${esc(nameOf(code))}</div><div class="sdet-top"><button class="sdet-img" data-read="${code}" aria-label="Lire la carte en grand"><img src="${img(code)}" alt=""></button><div class="sdet-st">${mon && lk ? `<span>LINK-${lk}</span>` : mon && c.level ? `<span><i class="st">★</i>${c.level}</span>` : ''}${mon ? `<span><i>ATK</i>${c.atk ?? '?'}</span>${lk ? '' : `<span><i>DEF</i>${c.def ?? '?'}</span>`}` : ''}</div></div>${c && typeLine(c) ? `<div class="sdet-ty">[${esc(typeLine(c))}]</div>` : ''}<div class="sdet-tx">${detFx(code, c?.desc || '')}</div></aside>`;
 }
 const COS = () => G._cos ||= { m: myCos(G.deckId), o: G.oppCos || {} };
 // à qui sont les cosmétiques de cette carte : 'm' (moi), 'o' (adversaire en ligne) ; en 2 contre 2, seulement mes propres cartes
@@ -790,7 +789,6 @@ function afterDraw(el, { an, pre, lp0, handBefore, sides }) {
     if (!busy()) { if (lp0[ai] !== d.lp[ai]) lpRoll(el.querySelector('.slp.o'), lp0[ai], d.lp[ai]); if (lp0[me] !== d.lp[me]) lpRoll(el.querySelector('.slp:not(.o)'), lp0[me], d.lp[me]); G.lpShown = [...d.lp]; }
   }
   slideHand(el, handBefore);
-  el.onpointerdown = () => hurry();
   if (G.mode === 'host') pushView();
 }
 /* ---------- 2 contre 2 (Tag Duel TCG) ---------- */
@@ -1207,7 +1205,7 @@ function mdAsk(m) {
   let sel = multi ? -1 : 0; // plusieurs effets possibles : rien n'est choisi d'avance
   const row = (it, n) => { const c = it.c, d = S.cards.get(+c.code), same = list.filter(x => x.c.code === c.code && kOf(x.c) === kOf(c));
     const body = `<b>${esc(nameOf(c.code))}</b><i>${d ? '[' + esc(typeLine(d)) + ']' : ''}${where(c)}</i>${multi ? '' : `<u>${yn ? 'CHOIX PROPOSÉ' : 'EFFET ACTIVABLE'}</u>`}${same.length > 1 ? `<u>EFFET ${same.indexOf(it) + 1} SUR ${same.length}</u>` : ''}<p>${fxOn(c.description, c.code, ch ? 0 : c.location)}</p>${!multi && c.code && !fxText(c.description, c.code, ch ? 0 : c.location) && d?.desc ? `<p class="fxall">${esc(d.desc)}</p>` : ''}`;
-    const th = `<button class="mdth" data-read="${c.code}" aria-label="Lire « ${esc(nameOf(c.code))} » en grand"><img src="${img(c.code)}" alt="">${d?.level && !d.linkval ? `<span class="lv">★${d.level}</span>` : ''}</button>`;
+    const th = `<button class="mdth" data-read="${c.code}" aria-label="Lire « ${esc(nameOf(c.code))} » en grand"><img src="${img(c.code)}" alt="">${d?.level && !/link/.test(d.frameType || '') ? `<span class="lv">★${d.level}</span>` : ''}</button>`;
     return `<div class="mdrow ${sel === n ? 'on' : ''}">${c.code ? th : ''}${multi ? `<button class="mdtx" data-s="${n}" aria-pressed="${sel === n}">${body}</button><span class="ck" aria-hidden="true">${sel === n ? '✓' : ''}</span>` : `<div class="mdtx">${body}</div>`}</div>`; };
   const el = document.createElement('div'); el.id = 'mdask'; el.className = 'mdask' + (multi ? ' multi' : '') + (list.some(x => x.c.location && x.c.controller === G.me) ? ' top' : ''); // en haut : mes cartes surlignées restent visibles el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Répondre');
   el.innerHTML = `<i class="mdlt me" aria-hidden="true"></i><div class="mdpan"><button class="mdfold" data-fold aria-label="Réduire ou ouvrir la fenêtre">▾</button><div class="mdq">${q}</div>${multi ? `<div class="mdn">${list.length} EFFETS POSSIBLES · TOUCHE CELUI QUE TU VEUX</div>` : ''}<div class="mdbody"></div><div class="mdbt">${ch && m.forced ? '' : `<button class="mdno" data-pass><span>${yn ? 'NON' : 'ANNULER'}</span></button>`}<button class="mdyes" data-go>${yn ? 'OUI' : 'ACTIVER L’EFFET'}</button></div></div>`;
@@ -1315,16 +1313,13 @@ function duelMenu() {
   const title = G.replay ? 'Revoir la partie' : G.watch ? 'IA contre IA ' + LV[G.level] : G.mode === 'ai' ? 'Duel contre l’IA ' + LV[G.level] : G.mode === 'train' ? 'Entraînement' : 'Duel contre ' + G.oppName;
   const el = sheet(`<div class="gt h2 center" style="margin-bottom:12px">${esc(title)}</div>
     <div class="lab" style="margin-bottom:6px">ME PROPOSER DE RÉPONDRE</div>${seg('sak', [['all', 'Dès que possible'], ['opp', 'Quand l’adversaire agit']], ask)}
-    <div class="lab" style="margin:14px 0 6px">ANIMATIONS</div>${seg('san', [['slow', 'Lentes'], ['normal', 'Normales'], ['fast', 'Rapides']], S.data.settings?.animSpeed || 'normal')}
     <div class="lab" style="margin:14px 0 6px">QUALITÉ 3D</div>${seg('gfx', [['high', 'Élevée'], ['normal', 'Normale'], ['low', 'Légère']], S.data.settings?.gfx || 'normal')}
-    <p class="sb" style="margin:6px 0 0;font-size:11.5px">La vitesse ne change jamais tes possibilités de réponse. Touche l’écran pendant une animation pour l’accélérer.</p>
     ${G.watch ? `<button class="pg md" data-pause style="margin-top:14px">${G.paused ? '▶ Reprendre' : '⏸ Mettre en pause'}</button>` : ''}${G.replay ? '<button class="pg md dark" data-restart style="margin-top:8px">⏮ Recommencer depuis le début</button>' : ''}
     ${G.mode === 'train' ? '<button class="pg md" data-reset style="margin-top:14px">🔄 Nouvelle main (rebattre le deck)</button>' : ''}
     <button class="pg md dark" data-log style="margin-top:14px">📜 Journal du duel</button>${G.duel?.opts && G.mode !== 'guest' ? '<button class="pg md dark" data-rec style="margin-top:8px">💾 Enregistrer la partie (pour un bug)</button>' : ''}
     <button class="lnk danger" data-ff style="display:block;margin:16px auto 0">${G.mode === 'train' ? 'Quitter l’entraînement' : G.replay ? 'Quitter la relecture' : G.watch || G.spect ? 'Arrêter de regarder' : 'Abandonner le duel'}</button>`);
   el.querySelector('[data-seg=sak]').addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) { S.data.settings ||= {}; S.data.settings.simAsk = v; save(); el.querySelectorAll('[data-seg=sak] button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); } });
   el.querySelector('[data-seg=gfx]').addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) { S.data.settings ||= {}; S.data.settings.gfx = v; save(); el.querySelectorAll('[data-seg=gfx] button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); b3.close(); b3.newDuel(); draw(); } });
-  el.querySelector('[data-seg=san]').addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) { S.data.settings ||= {}; S.data.settings.animSpeed = v; save(); el.querySelectorAll('[data-seg=san] button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); } });
   el.querySelector('[data-reset]')?.addEventListener('click', () => { closeSheet(); resetTraining(); });
   el.querySelector('[data-log]').onclick = showLog;
   el.querySelector('[data-restart]')?.addEventListener('click', () => { closeSheet(); startReplay(G.replay.src); });
@@ -1733,7 +1728,7 @@ async function onlineTag(rm, me, id) {
     } else {
       if (x.t === 'pre') { clearInterval(timer); preTag(x); }
       else if (x.t === 'coin2') { clearInterval(timer); teamCoin(x.team === mySeat.rt, x.team); }
-      else if (x.t === 'st' && x.to === me.id && !(x.n && x.n <= lastN)) { if (x.n) lastN = x.n; gPend++; if (gPend > 1) hurry(); gq = gq.then(() => guestTag(x)).catch(e => console.warn(e)).finally(() => { gPend--; }); }
+      else if (x.t === 'st' && x.to === me.id && !(x.n && x.n <= lastN)) { if (x.n) lastN = x.n; gPend++; if (gPend > 6) hurry(); gq = gq.then(() => guestTag(x)).catch(e => console.warn(e)).finally(() => { gPend--; }); }
     }
   } } });
   const G0 = { ...base, net };
@@ -1746,7 +1741,7 @@ async function onlineTag(rm, me, id) {
       if (!G || G.mode !== 'guest') { G = { ...G0, mode: 'guest', view: x.v, askSeq: 0, sent: 0, follow: true, vs: !!tagDone, vsP: tagDone }; G.duel = viewDuel(); }
       G.xk ||= {}; for (const [o, n] of Object.entries(x.xn || {})) if ((G.xk[o] || []).length !== n) G.xk[o] = (G.xk[o] || []).slice(0, n).concat(Array.from({ length: Math.max(0, n - (G.xk[o] || []).length) }, () => ({ code: 0, owner: +o, position: 8 })));
       Object.assign(G, { thinkDu: x.thinkDu || [], view: x.v, log: x.log, me: x.mineIdx, ai: 1 - x.mineIdx, myDu: x.myDu, names: x.names, labs: x.labs, dk: x.dk, flash: x.flash, tgt: x.tgt, ctx: x.ctx, glow: x.glow, thinker: x.think || null, rask: x.think ? { many: x.many } : null, waitTeam: x.waitTeam });
-      if (x.pop) G.pop = x.pop; if (x.an?.length) G.anim = [...(G.anim || []), ...x.an]; G.catchUp = gPend > 1; // des états attendent derrière : animations accélérées
+      if (x.pop) G.pop = x.pop; if (x.an?.length) G.anim = [...(G.anim || []), ...x.an]; G.catchUp = gPend > 6; // des états attendent derrière : animations accélérées
       if (G.lastResp && (!x.ask || x.ask.seq !== G.lastResp.seq)) G.lastResp = null; // l'hôte a bien reçu la réponse
       const fresh = x.ask && x.ask.seq !== G.askSeq;
       if (x.ask) { G.askSeq = x.ask.seq; G.ask = G.sent === x.ask.seq ? null : x.ask.ask; } else G.ask = null;

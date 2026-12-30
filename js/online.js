@@ -138,9 +138,10 @@ const real = {
     const c = await sb();
     const { data: taken } = await c.from('room_players').select('team,slot').eq('room_id', room.id);
     const free = (room.format === '2v2' ? ['2A', '2B', '1B', '1A'] : ['2A', '1A']).filter(k => !(taken || []).some(t => t.team + t.slot === k));
-    const res = room.state?.res?.[me]?.seat; const pick = [seat, res].find(k => k && free.includes(k)) || free[0] || '2A';
+    const res = room.state?.res?.[me]?.seat; const pick = [seat, res].find(k => k && free.includes(k)) || free[0];
+    if (!pick) { if ((taken || []).length && (await c.from('room_players').select('user_id').eq('room_id', room.id).eq('user_id', me)).data?.length) return; fail({ message: 'La salle est pleine : il n’y a plus de place pour jouer' }); }
     const { error } = await c.from('room_players').insert({ room_id: room.id, user_id: me, team: +pick[0], slot: pick[1], deck_name: deck || '' });
-    if (error && error.code !== '23505') fail({ message: /row-level/i.test(error.message) ? 'Cette salle n’accepte plus de joueurs' : '' });
+    if (error && error.code !== '23505') fail({ message: /pleine/.test(error.message) ? error.message : /row-level/i.test(error.message) ? 'Cette salle n’accepte plus de joueurs' : '' });
   },
   async room(id) {
     const c = await sb(); const [{ data: r, error }, { data: ps }] = await Promise.all([c.from('rooms').select('id,code,format,status,host,state').eq('id', id).maybeSingle(), c.from('room_players').select('user_id,team,slot,deck_name,ready,p:profiles(' + PROF + ')').eq('room_id', id).order('joined_at')]);
@@ -171,6 +172,7 @@ const real = {
   async invites(me) { const c = await sb(); const { data } = await c.from('invites').select('id,kind,room_id,team_id,seat,created_at,f:profiles!invites_from_user_fkey(' + PROF + '),t:teams(name),r:rooms(id,code,format,status,state)').eq('to_user', me).order('created_at', { ascending: false }).limit(20); return (data || []).filter(i => i.kind === 'team' ? i.t : i.r && i.r.status === 'waiting'); },
   async invite(to, kind, roomId, seat) { const c = await sb(); const { error } = await c.from('invites').insert({ to_user: to, kind, room_id: roomId || null, seat: seat || null }); if (error) fail(error); },
   async delInvite(id) { const c = await sb(); await c.from('invites').delete().eq('id', id); },
+  async liveDuels() { const c = await sb(); const { data, error } = await c.rpc('live_duels'); if (error) fail(error); return data || []; },
   async friendRooms(ids) { if (!ids.length) return []; const c = await sb(); const { data } = await c.from('rooms').select('id,code,format,host,created_at').eq('status', 'waiting').in('host', ids).gt('created_at', new Date(Date.now() - 6 * 3600e3).toISOString()); return data || []; },
   async channel(name, handlers) {
     const c = await sb(); const ch = c.channel(name, { config: { broadcast: { self: false } } });
@@ -183,7 +185,7 @@ export const api = window.__VERSUS_API || real;
 
 // ——— état du compte ———
 export const ON = { me: null, checked: false };
-export async function whoami(force) { if (ON.checked && !force) return ON.me; try { ON.me = await api.session(); } catch (e) { ON.me = ON.me || null; } ON.checked = true; if (ON.me) setTimeout(() => { watchInvites(); syncAudio(ON.me); }, 0); return ON.me; }
+export async function whoami(force) { if (ON.checked && !force) return ON.me; try { ON.me = await api.session(); ON.checked = true; } catch (e) { ON.me = ON.me || null; /* erreur réseau : on revérifiera la prochaine fois */ } if (ON.me) setTimeout(() => { watchInvites(); syncAudio(ON.me); }, 0); return ON.me; }
 // réglages audio : suivent le compte en ligne (le plus récent gagne)
 addEventListener('audio-prefs', async e => { try { const me = ON.me || await whoami(); if (me && api.saveAudio) await api.saveAudio(me.id, e.detail); } catch (err) {} });
 async function syncAudio(me) { try { if (!me || !api.loadAudio) return; const r = await api.loadAudio(me.id); const { mergeRemote, prefs } = await import('./audio.js'); if (r) mergeRemote(r); if (!r || (prefs().t || 0) > (r.t || 0)) await api.saveAudio(me.id, prefs()); } catch (err) {} }
@@ -203,12 +205,13 @@ R.social = {
     el.onclick = e => { if (e.target.closest('[data-rank]')) return rankSheet(me); onInvClick(e, me); };
     if (!me) { repaint(el).innerHTML = `<div class="pn soc-hero enter">${avatar(null, 76)}<div class="gt" style="font-size:20px;margin-top:10px">Joue avec tes amis</div><p class="sb" style="margin:6px 0 14px">Crée ton compte gratuit en 10 secondes : pseudo et mot de passe, sans e-mail. Ajoute tes potes et lance des duels en direct, PV partagés sur tous les téléphones.</p><a class="pg big" href="#/compte?next=social">Créer mon compte</a><a class="lnk" href="#/compte?next=social" style="display:block;margin-top:12px">J’ai déjà un compte</a></div>`; return; }
     const fr = await api.friends(me.id).catch(() => []); const acc = fr.filter(f => f.status === 'accepted'), inc = fr.filter(f => f.status === 'pending' && !f.mine);
-    const [rooms, invs, teams, chats, trs] = await Promise.all([api.friendRooms(acc.map(f => f.who.id)).catch(() => []), api.invites(me.id).catch(() => []), api.myTeams(me.id).catch(() => []), api.chats().catch(() => []), api.trades().catch(() => [])]);
+    const [rooms, invs, teams, chats, trs, lives] = await Promise.all([api.friendRooms(acc.map(f => f.who.id)).catch(() => []), api.invites(me.id).catch(() => []), api.myTeams(me.id).catch(() => []), api.chats().catch(() => []), api.trades().catch(() => []), api.liveDuels().catch(() => [])]);
     ON.trades = trs.filter(x => x.to_user === me.id && x.status === 'pending').length;
     const { chatRow } = await import('./chat.js');
     repaint(el).innerHTML = cols('foot soc', `${invs.length ? sec('Invitations', `<span class="lab" style="order:3">${invs.length}</span>`) + `<div class="list">${invs.map(invRow).join('')}</div>` : ''}<a class="pn row-p soc-me enter" href="#/compte">${avatar(null, 52)}<div class="grow"><div class="nm" style="font-size:17px">${esc(me.pseudo)}</div><div class="sb"><span class="live-dot" aria-hidden="true" style="background:#7fc982;box-shadow:0 0 8px #7fc982"></span>connecté</div></div><span class="chev2">›</span></a>
       <a class="pg big enter" href="#/salle" style="margin-top:14px">⚔ Salle de duel</a><div class="list soc-l enter"><button class="pn row-p" data-rank><span aria-hidden="true">🏆</span><span class="grow nm">Classement entre amis</span><span class="chev2">›</span></button><a class="pn row-p" href="#/echanges"><span aria-hidden="true">🔄</span><span class="grow nm">Échanges de cartes</span>${ON.trades ? `<b class="tr-n">${ON.trades}</b>` : ''}<span class="chev2">›</span></a></div>`, `${sec('Messages', `<a class="x" href="#/chats">${chats.length ? 'TOUT VOIR' : 'OUVRIR'}</a>`)}
       ${chats.length ? `<div class="list">${chats.slice(0, 3).map(c => chatRow(c, me)).join('')}</div>` : `<a class="pn hempty" href="#/chats" style="text-decoration:none;color:inherit"><span class="medal" style="width:44px;height:44px;font-size:20px">💬</span><div><b>Aucune discussion</b><span class="sb" style="display:block">Touche un ami pour lui écrire, ou crée un groupe.</span></div></a>`}
+      ${lives.length ? sec('Duels en cours', '<span class="lab live-l"><span class="live-dot" aria-hidden="true"></span>EN DIRECT</span>') + `<div class="list">${lives.map(r => { const P = r.players || []; return `<a class="pn row-p" href="#/regarder/${r.id}"><span class="duo">${P.slice(0, 2).map(p => pav(p, 34)).join('')}</span><div class="grow" style="min-width:0"><div class="nm ell">${P.map(p => esc(p.pseudo)).join(' contre ')}</div><div class="sb">Sur le plateau · ${Math.max(1, Math.round((Date.now() - new Date(r.created_at)) / 60000))} min</div></div><span class="pg sm">👁 Regarder</span></a>`; }).join('')}</div>` : ''}
       ${rooms.length ? sec('Tes amis t’attendent') + `<div class="list">${rooms.map(r => { const f = acc.find(x => x.who.id === r.host); return `<a class="pn row-p" href="#/room/${r.id}">${pav(f?.who, 44)}<div class="grow"><div class="nm">${esc(f?.who.pseudo || '?')}</div><div class="sb">${r.format === '2v2' ? '2 contre 2' : '1 contre 1'} · code ${esc(r.code)}</div></div><span class="pg sm">Rejoindre</span></a>`; }).join('')}</div>` : ''}
       ${sec('Mes équipes', '<a class="x" href="#/equipes">GÉRER</a>')}
       ${teams.length ? `<div class="list">${teams.map(t => `<a class="pn row-p" href="#/equipes">${crest(t.crest, 38)}<div class="grow" style="min-width:0"><div class="nm ell">${esc(t.name)}</div><div class="sb ell">${esc(t.members.map(m => m.pseudo + (m.status === 'pending' ? ' (invité)' : '')).join(' & '))}</div></div><span class="chev2">›</span></a>`).join('')}</div>` : `<a class="pn hempty" href="#/equipes" style="text-decoration:none;color:inherit"><span class="medal" style="width:44px;height:44px;font-size:20px">⚑</span><div><b class="cz">Crée ton équipe</b><div class="sb">Un nom et un coéquipier pour les 2 contre 2.</div></div></a>`}`, `${sec('Mes amis', '<a class="x" href="#/amis">GÉRER</a>')}
@@ -521,7 +524,7 @@ async function inviteSheet(me, rm, freeSeats) {
   el.addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return; b.disabled = true;
     try {
-      if (b.dataset.friend) { const f = friends.find(x => x.id === b.dataset.friend); await reserve([[f, freeSeats()[0] || null]].filter(x => x[1])); if (!freeSeats().length) await api.invite(f.id, 'room', rm.id, null); toast('Invitation envoyée à ' + f.pseudo); b.outerHTML = '<span class="sb">invité ✓</span>'; }
+      if (b.dataset.friend) { const f = friends.find(x => x.id === b.dataset.friend); if (!freeSeats().length) return toast('La salle est pleine : plus de place pour un joueur'); await reserve([[f, freeSeats()[0]]]); toast('Invitation envoyée à ' + f.pseudo); b.outerHTML = '<span class="sb">invité ✓</span>'; }
       if (b.dataset.myteam) { const t = myT.find(x => x.id === b.dataset.myteam); const mate = t.members.find(m => m.id !== me.id);
         const mineSeat = rm.players.find(p => p.id === me.id); if (!(mineSeat.team === 1 && mineSeat.slot === 'A')) { if (rm.players.some(p => p.team === 1 && p.slot === 'A' && p.id !== me.id)) throw new Error('La place 1A est prise'); await api.setSeat(rm.id, me.id, { team: 1, slot: 'A' }); }
         await reserve([[mate, '1B']]); closeSheet(); toast(`Équipe ${t.name} placée · invitation envoyée à ${mate.pseudo}`); }

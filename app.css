@@ -2473,3 +2473,11 @@ details.fold>summary .sb{margin-left:auto}details.fold[open]>summary{margin-bott
 @keyframes rlTw{from{opacity:.12}to{opacity:.35}}
 /* illustration étendue : l'image couvre tout le haut de la carte, le reflet aussi (pas de carré au milieu) */
 .rl.ext-art:is(.rl-sr,.rl-ur,.rl-scr,.rl-gscr,.rl-pscr,.rl-qc,.rl-prism,.rl-ghost,.rl-mosaic,.rl-gold)::before{inset:0 0 26.5% 0;border-radius:inherit}
+/* v101 : duel plus fluide — la lueur du terrain a son propre calque, les reflets de rareté restent fixes sur le plateau (ils bougent toujours sur la fiche) */
+#sim .rl::before,#sim .rl::after{animation:none}
+/* chaîne affichée à droite : « L'adversaire peut activer… » s'écrit en bas de la chaîne au lieu d'être caché derrière elle */
+body:has(.chain-ov.md:not(.quiet)) #sim .mdopp{display:none}
+body:has(#sim .mdopp) .chain-ov.md:not(.quiet)::after{content:"⏳ L’adversaire peut activer une carte ou un effet.";display:block;margin:6px -9px -7px;padding:6px 9px;border-radius:0 0 8px 8px;background:linear-gradient(90deg,rgba(140,20,35,.92),rgba(90,10,20,.95));color:#fff;font:600 10.5px/1.3 Inter,system-ui,sans-serif}
+/* spectateur : les cartes en main sont montrées de dos */
+#sim .shand .hcd.hback{border-radius:4px;border:1px solid #c99540;background:repeating-linear-gradient(45deg,rgba(240,207,127,.08) 0 3px,transparent 3px 7px),radial-gradient(circle at 50% 50%,#7a4a14 0 18%,#2a1a0a 19% 34%,#5b3a12 35% 37%,#1a0f06 38%);box-shadow:0 3px 8px #000;pointer-events:none}
+#sim.svm .shand .hcd.hback{background:var(--sv-m) center/100% 100% no-repeat;border-color:rgba(0,0,0,.6)}

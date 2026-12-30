@@ -50,7 +50,7 @@ const TAIL = .32; // fondu entre la fin d'une scène et le plateau
 const FLASH = 2.1, SLAM = 3.6, HIT = 3.92, END = 5.6;
 const cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), ss = (a, b, x) => { x = cl((x - a) / (b - a)); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k;
 const h1 = n => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
-let OX = 0, OS = [0, 0]; const hk = z => 1 - ss(1.3, 2.3, z), VW = { x: .5, y: .5, z: 1 }, OFF = A.OFF;
+let OX = 0, OS = [0, 0], RX = .5, LX = 0; /* RX : milieu du terrain à l'écran ; LX : colonne d'arrivée de la carte dans la scène */ const hk = z => 1 - ss(1.3, 2.3, z), VW = { x: .5, y: .5, z: 1 }, OFF = A.OFF;
 const proj = (p, ox = OX) => { p = [p[0] + ox, p[1], p[2]]; const y = p[1] + D, z = p[2] - H, w = y * CS - z * SN; return [.5 + ((CX + F * p[0] / w) / IW - VW.x) * VW.z, .5 + (.5 + F * (y * SN + z * CS) / w / IH - VW.y) * VW.z, w]; };
 
 const gl = cv.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' });
@@ -71,8 +71,11 @@ const FULL = 'out vec2 v;void main(){v=vec2(gl_VertexID&1,gl_VertexID>>1);gl_Pos
 // quad 3D : centre + deux demi-axes
 const QUAD = PROJ + 'uniform vec3 O,X,Y;out vec2 v;void main(){v=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;gl_Position=pj(O+X*v.x+Y*v.y);}';
 const P = {
-  bg: prog(FULL, NOISE + `in vec2 v;out vec4 o;uniform sampler2D b,f,l,u,w;uniform vec3 k,T1,T2,vw;uniform float t;vec2 v2;vec3 d(sampler2D s){return pow(texture(s,vec2(v2.x,1.-v2.y)).rgb,vec3(2.4))*4.;}
-    void main(){vec2 V=v;v2=vw.xy+(V-.5)/vw.z;o=vec4(d(b)*k.x+d(f)*k.y+d(l)*k.z+d(u)/vec3(.55,.25,1.)*T1+d(w)/vec3(.55,.25,1.)*T2,1.);vec2 q=v2*vec2(${AR},1.);float n=fb(q*2.1+vec2(t*.035,-t*.02)+fb(q*3.-t*.03)*.9);float e=smoothstep(.24,.5,abs(v.x-.5))+smoothstep(.36,.5,abs(v.y-.5))*.5;o.rgb+=vec3(.085,.056,.022)*smoothstep(.42,.86,n)*(.18+e)*k.x;}`),
+  bg: prog(FULL, NOISE + `in vec2 v;out vec4 o;uniform sampler2D b,f,l,u,w;uniform vec3 k,T1,T2,vw,tz;uniform float t,ta;vec2 v2;vec3 d(sampler2D s){return pow(texture(s,vec2(v2.x,1.-v2.y)).rgb,vec3(2.4))*4.;}
+    void main(){vec2 V=v;v2=vw.xy+(V-.5)/vw.z;o=vec4(d(b)*k.x+d(f)*k.y+d(l)*k.z+d(u)/vec3(.55,.25,1.)*T1+d(w)/vec3(.55,.25,1.)*T2,1.);vec2 q=v2*vec2(${AR},1.);float n=fb(q*2.1+vec2(t*.035,-t*.02)+fb(q*3.-t*.03)*.9);float e=smoothstep(.24,.5,abs(v.x-.5))+smoothstep(.36,.5,abs(v.y-.5))*.5;o.rgb+=vec3(.085,.056,.022)*smoothstep(.42,.86,n)*(.18+e)*k.x;
+      if(ta>.001){float s=(v2.y-.5)*${(IH / F).toFixed(6)},Y=${H.toFixed(5)}*(${CS.toFixed(6)}+s*${SN.toFixed(6)})/(${SN.toFixed(6)}-s*${CS.toFixed(6)}),w_=Y*${CS.toFixed(6)}+${(H * SN).toFixed(6)};vec2 g=vec2((v2.x*${IW.toFixed(1)}-${CX.toFixed(4)})/${F.toFixed(4)}*w_-tz.x,(Y-${D.toFixed(5)})*tz.y);
+        float m=smoothstep(2.62,2.3,abs(g.x))*smoothstep(-.04,.1,g.y)*smoothstep(2.35,1.95,g.y),r=length(g*vec2(.8,1.)),wv=exp(-pow((r-tz.z)*2.6,2.));vec3 B=d(b);float L=dot(B,vec3(.3,.6,.1));
+        o.rgb+=vec3(1.,.66,.13)*ta*m*(L*2.6+.035+dot(d(l),vec3(.5))*2.2+wv*(.10+L*4.));}}`),
   flame: prog(QUAD, NOISE + `in vec2 v;out vec4 o;uniform float t,s,a;void main(){float y=v.y*.5+.5,x=v.x;
     x+=(ns(vec2(y*2.2-t*1.5,s))-.5)*.75*y;float n=fb(vec2(x*2.4+s*9.,y*2.1-t*1.9)),n2=fb(vec2(x*5.+s*3.,y*4.-t*3.1));
     float w=mix(.80,.06,pow(y,.8))*smoothstep(-.02,.12,y+.1*(1.-x*x));float e=1.-abs(x)/w;float g=e*.9+(n-.5)*1.9+(n2-.5)*.7-y*.45;
@@ -143,7 +146,9 @@ function size() { const w = Math.min(quality() === 'high' ? 1600 : 1280, Math.ma
 let cur; const use = p => { cur = p.u; gl.useProgram(p.p); gl.bindVertexArray(vao0); if (cur.vw) gl.uniform3f(cur.vw, VW.x, VW.y, VW.z); return cur; };
 const bindT = (list) => list.forEach(([n, t], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(cur[n], i); });
 const q4 = () => gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4), to = r => { gl.bindFramebuffer(gl.FRAMEBUFFER, r ? r.f : null); gl.viewport(0, 0, r ? r.w : cv.width, r ? r.h : cv.height); };
-const quad = (o, x, y, z = o[2]) => { const h = OS[0] || OS[1] ? hk(z) : 0; gl.uniform3f(cur.O, o[0] + OX + OS[0] * h, o[1] + OS[1] * h, o[2]); gl.uniform3fv(cur.X, x); gl.uniform3fv(cur.Y, y); };
+// 2 contre 2 : une scène décalée vers un des deux terrains glisse tout entière dans l'image (aucune inclinaison), au lieu d'être penchée par la perspective
+const W0 = () => (TG[1] + OS[1] + D) * CS + H * SN, decX = (y, z, h) => TAG ? OS[0] * ((y + OS[1] * h + D) * CS - (z - H) * SN) / W0() : OS[0] * h, pen = v => TAG && OS[0] ? [v[0] + OS[0] / W0() * (v[1] * CS - v[2] * SN), v[1], v[2]] : v;
+const quad = (o, x, y, z = o[2]) => { const h = OS[0] || OS[1] ? hk(z) : 0; x = pen(x); y = pen(y); gl.uniform3f(cur.O, o[0] + OX + decX(o[1], o[2], h), o[1] + OS[1] * h, o[2]); gl.uniform3fv(cur.X, x); gl.uniform3fv(cur.Y, y); };
 const over = () => gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); // couleurs prémultipliées ; alpha 0 = lumière ajoutée
 const CH = .305, CW = CH * .69;
 // carte : th = inclinaison (0 à plat, FACE = face caméra), yaw = rotation autour de son axe vertical, roll = dans son plan
@@ -163,7 +168,7 @@ function orbit(i, t) { // matériau i : décolle, puis spirale jusqu'au centre
   const k = ss(.1, .75, t), g = cl((t - .55) / 1.5), an = (i % 2 ? 0 : Math.PI) + (i >> 1) * .9 + g * g * 11, r = mix(1, .02, Math.pow(g, 1.7)), sp = [C0[0] + Math.cos(an) * r, C0[1] + Math.sin(an) * r * .55, C0[2] + Math.sin(an * .5) * .12 * (1 - g)];
   return M0[i].map((v, j) => mix(v, sp[j], k));
 }
-let np = 0, PM = 1, PA = 1; /* PA : fondu de sortie d'une scène, PM : appliqué aux seules particules de la scène */ const put = (x, y, z, s, r, g, b, a) => { a *= PM; if (np < NP && a > .003) { const h = OS[0] || OS[1] ? hk(z) : 0; buf.set([x + OX + OS[0] * h, y + OS[1] * h, z, s, r, g, b, a], np * 8); np++; } };
+let np = 0, PM = 1, PA = 1; /* PA : fondu de sortie d'une scène, PM : appliqué aux seules particules de la scène */ const put = (x, y, z, s, r, g, b, a) => { a *= PM; if (np < NP && a > .003) { const h = OS[0] || OS[1] ? hk(z) : 0; buf.set([x + OX + decX(y, z, h), y + OS[1] * h, z, s, r, g, b, a], np * 8); np++; } };
 const BR = A.bowls;
 function ambient(c) {
   np = 0;
@@ -180,8 +185,8 @@ function fusionParts(t, c) {
   const b = t - FLASH; if (b > 0 && b < 2.2) for (let i = 0; i < 900; i++) { // explosion
     const L = .7 + h1(i) * 1.5, f = b / L; if (f > 1) continue; const an = h1(i + 1) * 6.283, el = h1(i + 2) * 1.5 - .35, v = (1.2 + h1(i + 3) * 3.6) * (1 - Math.exp(-b * 2.6)) / 1.6, g = h1(i + 4) > .45; put(C0[0] + Math.cos(an) * Math.cos(el) * v, C0[1] + Math.sin(an) * Math.cos(el) * v * .8, Math.max(.02, C0[2] + Math.sin(el) * v - b * b * .35), (14 + 30 * h1(i + 6) ** 3) * (1 - f * .6), g ? 3.2 : 1.3, g ? 1.6 : .4, g ? .5 : 3.4, (1 - f) * (.7 + .5 * Math.sin(c * 20 + i))); }
   const d = t - HIT; if (d > 0 && d < 1.5) for (let i = 0; i < 520; i++) { // impact : couronne d'étincelles
-    const L = .5 + h1(i) * .95, f = d / L; if (f > 1) continue; const an = i / 520 * 6.283 * 7, v = (.35 + h1(i + 3) * 1.5) * (1 - Math.exp(-d * 4)), z = Math.max(.02, (h1(i + 4) * 2.6) * d - 2.4 * d * d); put(TG[0] + Math.cos(an) * (CW + v), TG[1] + Math.sin(an) * (CH * .8 + v * .75), z, (12 + 22 * h1(i + 9)) * (1 - f * .5), 3.4, 1.5, h1(i + 5) > .6 ? 2.6 : .4, (1 - f)); }
-  if (t > HIT) for (let i = 0; i < 60; i++) { const L = 1.1 + h1(i), f = (c / L + h1(i + 3)) % 1; put(TG[0] + (h1(i + 5) - .5) * .55, TG[1] + (h1(i + 6) - .5) * .7, f * .9, 12 * (1 - f) + 4, 1.3, .45, 2.8, (1 - f) * .55 * ss(HIT, HIT + .6, t)); }
+    const L = .5 + h1(i) * .95, f = d / L; if (f > 1) continue; const an = i / 520 * 6.283 * 7, v = (.35 + h1(i + 3) * 1.5) * (1 - Math.exp(-d * 4)), z = Math.max(.02, (h1(i + 4) * 2.6) * d - 2.4 * d * d); put(LX + Math.cos(an) * (CW + v), TG[1] + Math.sin(an) * (CH * .8 + v * .75), z, (12 + 22 * h1(i + 9)) * (1 - f * .5), 3.4, 1.5, h1(i + 5) > .6 ? 2.6 : .4, (1 - f)); }
+  if (t > HIT) for (let i = 0; i < 60; i++) { const L = 1.1 + h1(i), f = (c / L + h1(i + 3)) % 1; put(LX + (h1(i + 5) - .5) * .55, TG[1] + (h1(i + 6) - .5) * .7, f * .9, 12 * (1 - f) + 4, 1.3, .45, 2.8, (1 - f) * .55 * ss(HIT, HIT + .6, t)); }
 }
 // ---- une image commune à toutes les scènes. e = état (lumières, caméra), under/over = dessins avant/après les flammes
 const FX = still ? .25 : 1;
@@ -190,13 +195,14 @@ const NEUTRAL = { scene: 0, gap: 0, fl: 0, hit: 0, cut: 0, core: 0, zoom: 0, me:
 const drawPts = () => { use(P.pt); gl.bindVertexArray(vaoP); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, buf.subarray(0, np * 8)); gl.uniform1f(cur.R, W / IW * 6.7 * VW.z); gl.drawArrays(gl.POINTS, 0, np); };
 function ringFx(q) { use(P.ring); gl.uniform1i(cur.st, q.st || 0); for (const k of ['A', 'B', 'SH']) gl.uniform3fv(cur[k], q[k]); for (const k of ['t', 'k', 'a', 'shock', 'sa']) gl.uniform1f(cur[k], q[k] || 0); const s = q.r || 2.5; quad([q.x ?? TG[0], q.y ?? TG[1], q.z ?? .01], [s, 0, 0], [0, s, 0]); q4(); }
 function beamFx(q) { use(P.beam); for (const k of ['A', 'B', 'H']) gl.uniform3fv(cur[k], q[k]); gl.uniform1f(cur.t, q.t); gl.uniform1f(cur.a, q.a); gl.uniform1f(cur.w, q.w); quad(q.o || [q.x || 0, q.y ?? C0[1], 3], q.X || [1.5, 0, 0], q.Y || [0, 0, 3], q.o ? undefined : 0); q4(); }
-function raysFx(q) { use(P.dark); gl.uniform1f(cur.a, q.a * .72); q4(); use(P.rays); for (const k of ['A', 'B', 'H']) gl.uniform3fv(cur[k], q[k]); gl.uniform2f(cur.c, .5, .53); gl.uniform1f(cur.t, q.t); gl.uniform1f(cur.a, q.a * .26); q4(); }
+function raysFx(q) { use(P.dark); gl.uniform1f(cur.a, q.a * .72); q4(); use(P.rays); for (const k of ['A', 'B', 'H']) gl.uniform3fv(cur[k], q[k]); gl.uniform2f(cur.c, RX, .53); gl.uniform1f(cur.t, q.t); gl.uniform1f(cur.a, q.a * .26); q4(); }
+const TGL = { t: -99, x: 0, foe: false }, TGL_D = 3; // moitié de terrain allumée au début d'un tour
 function frame(e, c, under, over_, parts) {
   size(); gl.enable(gl.BLEND); over(); const cmp = false, fk = .92 + .1 * Math.sin(c * 7.3) * Math.sin(c * 3.1) + .06 * Math.sin(c * 17.7);
   const ko = OS; OS = [0, 0]; ambient(c); OS = ko; if (parts) { PM = PA; parts(); PM = 1; }
   to(R.s); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
   const dim = (1 - e.scene * .62) * (1 - e.gap * .55);
-  use(P.bg); bindT([['b', T.base], ['f', T.fire], ['l', T.line], ['u', T.fus], ['w', T.opp]]); gl.uniform3f(cur.k, dim, fk * (1 - e.scene * .4) * (1 - e.gap * .5), (.85 + .18 * Math.sin(c * 1.6)) * (1 - e.scene * .3)); gl.uniform3fv(cur.T1, FOE_ ? e.foe : e.me); gl.uniform3fv(cur.T2, FOE_ ? e.me : e.foe); gl.uniform1f(cur.t, still ? 1 : c); q4();
+  use(P.bg); bindT([['b', T.base], ['f', T.fire], ['l', T.line], ['u', T.fus], ['w', T.opp]]); gl.uniform3f(cur.k, dim, fk * (1 - e.scene * .4) * (1 - e.gap * .5), (.85 + .18 * Math.sin(c * 1.6)) * (1 - e.scene * .3)); gl.uniform3fv(cur.T1, FOE_ ? e.foe : e.me); gl.uniform3fv(cur.T2, FOE_ ? e.me : e.foe); gl.uniform1f(cur.t, still ? 1 : c); { const u = c - TGL.t, on = u >= 0 && u < TGL_D; gl.uniform1f(cur.ta, on ? ss(0, .35, u) * (1 - ss(TGL_D - .8, TGL_D, u)) * (still ? .8 : .85 + .15 * Math.sin(u * 5)) : 0); gl.uniform3f(cur.tz, TGL.x, TGL.foe ? 1 : -1, still ? 9 : u * 2.4); } q4();
   if (!cmp) { const l = .42 * dim + .05; OS = [0, 0]; table(e, l, c); OS = ko; under(l); }
   // feu : cinq langues plantées dans les braises (ouverture du pot : rayon .20, hauteur .42), de l'arrière vers l'avant
   OS = [0, 0]; BR.forEach(([x, y], i) => { put(x, y, .44, 95, .9, .30, .05, (.30 + .10 * fk) * (1 - e.scene * .35)); for (const [dx, dy, w, h, n] of FIRE) { use(P.flame); gl.uniform1f(cur.t, still ? 1 : c * (.95 + n * .05) + i * 5 + n * 3); gl.uniform1f(cur.s, i * 1.7 + n * .9); gl.uniform1f(cur.a, (.62 + .12 * fk) * (1 - e.scene * .35)); quad([x + dx, y + dy + h * .30, .40 + h * .92], [w, 0, 0], [0, h * .30, h * .92]); q4(); } }); OS = ko;
@@ -246,7 +252,7 @@ function fusion(t, c) {
     drawPts();
     if (t >= FLASH) {
       const a = ss(FLASH, FLASH + .75, t), dist = FK * mix(5.6, 4.05, ss(FLASH, FLASH + .9, t)) - ss(FLASH + .9, SLAM, t) * .12, e = cl((t - SLAM) / (HIT - SLAM)), wind = Math.sin(cl((t - SLAM + .16) / .3) * Math.PI) * .18;
-      const pc = [0, -D + CS * (dist - wind), H - SN * (dist - wind) + .06], z = e * e * e, o = pc.map((v, i) => mix(v, [TG[0], TG[1], FLAT][i], z)), done = t > HIT;
+      const pc = [0, -D + CS * (dist - wind), H - SN * (dist - wind) + .06], z = e * e * e, o = pc.map((v, i) => mix(v, [LX, TG[1], FLAT][i], z)), done = t > HIT;
       const bob = Math.sin(c * 1.7) * .05 * cut; card(FT.tex, T.back, o, mix(FACE, 0, ss(0, 1, e)), (1 - Math.pow(a, .6)) * -Math.PI * 1.5 + bob, (FT.roll || 0) * ss(0, 1, e), mix(1.92, 1, z) * mix(.35, 1, ss(FLASH, FLASH + .35, t)), { shadow: ss(.5, 1, e) * .8, lit: done ? mix(.42 * dim + .3, .5, ss(HIT, END, t)) : mix(.95, .62, a), gl: done ? ((.25 + hit * 1.6) + .12 * Math.sin(c * 2.4)) * PA : Math.exp(-(t - FLASH) * 3.5) * 1.8 + .12, gc: [1.3, .55, 2.6], sh: done ? 9 : mix(-2.6, 2.6, ss(FLASH + .7, FLASH + 1.35, t)) });
     }
   }, () => fusionParts(t, c));
@@ -256,7 +262,7 @@ function fusion(t, c) {
 }
 function txt(id, a, tr, s) { const e = $(id); if (s && e.textContent !== s) e.textContent = s; e.style.opacity = a; e.style.transform = `translate(-50%,0) ${tr || ''}`; }
 let statAt = null;
-function stats(a, k, atk, def) { const g = statAt || TG, p = proj([g[0] + OS[0], g[1] + OS[1], g[2] || 0]), e = $('#b3atk'); e.style.left = p[0] * 100 + '%'; e.style.top = (1 - p[1]) * 100 + (TAG ? 6.8 : 9.6) + 'cqh'; const id = atk + '/' + def; if (e.dataset.id !== id) { e.dataset.id = id; e.innerHTML = atk == null ? '' : `ATK <i>${atk}</i>` + (def == null ? '' : `  /  DEF <i>${def}</i>`); e.querySelectorAll('i').forEach(i => { i.style.width = i.offsetWidth / parseFloat(getComputedStyle(e).fontSize) + 'em'; }); } // largeur finale réservée : le texte ne bouge pas pendant que ça défile
+function stats(a, k, atk, def) { const g = statAt || [LX, TG[1], 0], p = proj([g[0] + OS[0], g[1] + OS[1], g[2] || 0]), e = $('#b3atk'); e.style.left = p[0] * 100 + '%'; e.style.top = (1 - p[1]) * 100 + (TAG ? 6.8 : 9.6) + 'cqh'; const id = atk + '/' + def; if (e.dataset.id !== id) { e.dataset.id = id; e.innerHTML = atk == null ? '' : `ATK <i>${atk}</i>` + (def == null ? '' : `  /  DEF <i>${def}</i>`); e.querySelectorAll('i').forEach(i => { i.style.width = i.offsetWidth / parseFloat(getComputedStyle(e).fontSize) + 'em'; }); } // largeur finale réservée : le texte ne bouge pas pendant que ça défile
   const [i1, i2] = e.children; if (i1) i1.textContent = Math.round(atk * k); if (i2) i2.textContent = Math.round(def * k); txt('#b3atk', atk == null ? 0 : a * PA, ''); }
 const CNT_ = .95, roll_ = (t, at) => 1 - (1 - cl((t - at) / CNT_)) ** 3; // défilement ATK / DEF : ralentit jusqu'au chiffre exact
   gsap.registerPlugin(SplitText, CustomEase); 
@@ -274,7 +280,7 @@ const CNT_ = .95, roll_ = (t, at) => 1 - (1 - cl((t - at) / CNT_)) ** 3; // déf
     feu: { A: [1.5, .3, .04], B: [1.8, 1, .25], SH: [3.2, 1.2, .3], H: [5.2, 3.6, 1.8], ray: [1.6, .4, .06], light: [1, .4, .12], gc: [3, 1, .25] }
   };
   const mul = (v, k) => v.map(x => x * k), front = (d_, dy = .06, d = d_ * FK) => ({ x: 0, y: -D + CS * d, z: H - SN * d + dy });
-  const HAND = { x: .25, y: TAG ? -2.55 : -1.95, z: 1.1 }; let S = { x: 0, y: TG[1], z: FLAT };
+  const HAND = { x: .25, y: TAG ? -2.55 : -1.95, z: 1.1 }; let S = { x: 0, y: TG[1], z: FLAT }, PC = null; // PC : couleur de la carte jouée
   const kind = $('#b3kind'); let split = null, shown = '';
   // état animable d'une carte
   const mkCard = (tex, p) => ({ tex, back: null, x: 0, y: 0, z: FLAT, th: 0, yaw: 0, roll: 0, sc: 1, lit: .5, own: 0, gl: 0, dis: 0, al: 1, sh: 9, kx: 1, ky: 1, on: 1, ...p });
@@ -286,7 +292,7 @@ const CNT_ = .95, roll_ = (t, at) => 1 - (1 - cl((t - at) / CNT_)) ** 3; // déf
     q.draw = (t, clk) => {
       tl.time(t, true); statAt = q.statPos || null; const dec = (L, k) => L.reduce((m, [a, p = 1]) => t > a ? Math.max(m, p * Math.exp(-(t - a) * k)) : m, 0), fl = dec(q.flashes, 6), hit = dec(q.hits, 5), fk = .9 + .1 * Math.sin(clk * 29), lc = q.light || c.light;
       const me = (g.me + (q.foeSide ? 0 : fl * 3 + hit * 2.6)) * fk * mix(.5, 1, FX), foe = (g.foe + (q.foeSide ? fl * 3 + hit * 2.6 : 0)) * fk * mix(.5, 1, FX);
-      const drawCard_ = (k, lit) => { if (!k.on || k.al <= .001) return; card(k.tex, k.back || T.back, [k.x, k.y, k.z], k.th, k.yaw, k.roll, k.sc, { shadow: .75 * cl(1 - k.z * .8), lit: k.own ? k.lit : mix(lit, .62, cl(k.z * 2)), gl: k.gl * PA, gc: k.gc || c.gc, dis: k.dis, al: k.al, sh: k.sh, kx: k.kx, ky: k.ky }); };
+      const drawCard_ = (k, lit) => { if (!k.on || k.al <= .001) return; card(k.tex, k.back || T.back, [k.x, k.y, k.z], k.th, k.yaw, k.roll, k.sc, { shadow: .75 * cl(1 - k.z * .8), lit: k.own ? k.lit : mix(lit, .62, cl(k.z * 2)), gl: k.gl * PA, gc: k.gcAt != null && t < k.gcAt ? c.gc : k.gc || c.gc, dis: k.dis, al: k.al, sh: k.sh, kx: k.kx, ky: k.ky }); };
       frame({ scene: g.scene, gap: g.gap, fl, hit, cut: g.cut, core: g.core, zoom: g.zoom + hit * .04, me: mul(lc, me * PA), foe: mul(lc, foe * PA), foc: q.foc, noDeck: q.noDeck }, clk, lit => {
         rest(lit); for (const r of q.rings) if (r.a > .003) ringFx({ A: c.A, B: c.B, SH: c.SH, t: clk, ...r, shock: r.s ? .95 * (1 - Math.exp(-r.s * 3.2)) : 0, sa: r.s ? Math.exp(-r.s * 3.4) * .75 * FX : 0, a: r.a * PA });
         q.under.forEach(f => f(t, clk, lit)); q.cards.filter(k => !k.top).forEach(k => drawCard_(k, lit));
@@ -315,7 +321,7 @@ const CNT_ = .95, roll_ = (t, at) => 1 - (1 - cl((t - at) / CNT_)) ** 3; // déf
   const TC = { or: '#c98412', blanc: '#8fa6d8', vert: '#12b46a', nuit: '#c48a1e', bleu: '#1a7dff', sacre: '#2f55ff', jade: '#0cae90', maudit: '#e0156e', feu: '#ff5a12' };
   // ---- particules (toutes calculées à partir de t : on peut avancer, reculer, ralentir)
   const burst = (q, at, o, n = 700, pow = 1, seed = 0) => q.parts.push((t, c) => { const b = t - at; if (b <= 0 || b > 2.2) return; const { A, B } = q.c; for (let i = 0; i < n; i++) { const L = .6 + h1(i + seed) * 1.4, f = b / L; if (f > 1) continue; const an = h1(i + 1 + seed) * 6.283, el = h1(i + 2) * 1.5 - .35, v = pow * (1.1 + h1(i + 3) * 3.4) * (1 - Math.exp(-b * 2.6)) / 1.6, k = h1(i + 4) > .45 ? mul(B, 2.2) : mul(A, 2.4); put(o[0] + Math.cos(an) * Math.cos(el) * v, o[1] + Math.sin(an) * Math.cos(el) * v * .8, Math.max(.02, o[2] + Math.sin(el) * v - b * b * .35), (13 + 28 * h1(i + 6) ** 3) * (1 - f * .6), ...k, (1 - f) * (.7 + .5 * Math.sin(c * 20 + i))); } });
-  const crown = (q, at, o, n = 420, pow = 1) => q.parts.push(t => { const d = t - at; if (d <= 0 || d > 1.5) return; const { A, B } = q.c; for (let i = 0; i < n; i++) { const L = .45 + h1(i) * .95, f = d / L; if (f > 1) continue; const an = i / n * 6.283 * 7, v = pow * (.3 + h1(i + 3) * 1.4) * (1 - Math.exp(-d * 4)); put(o[0] + Math.cos(an) * (.2 + v), o[1] + Math.sin(an) * (.25 + v * .75), Math.max(.02, h1(i + 4) * 2.4 * pow * d - 2.4 * d * d), (11 + 20 * h1(i + 9)) * (1 - f * .5), ...(h1(i + 5) > .6 ? mul(A, 2.4) : mul(B, 2.2)), 1 - f); } });
+  const crown = (q, at, o, n = 420, pow = 1, col) => q.parts.push(t => { const d = t - at; if (d <= 0 || d > 1.5) return; const { A, B } = col ? { A: col, B: mul(col, 1.3) } : q.c; for (let i = 0; i < n; i++) { const L = .45 + h1(i) * .95, f = d / L; if (f > 1) continue; const an = i / n * 6.283 * 7, v = pow * (.3 + h1(i + 3) * 1.4) * (1 - Math.exp(-d * 4)); put(o[0] + Math.cos(an) * (.2 + v), o[1] + Math.sin(an) * (.25 + v * .75), Math.max(.02, h1(i + 4) * 2.4 * pow * d - 2.4 * d * d), (11 + 20 * h1(i + 9)) * (1 - f * .5), ...(h1(i + 5) > .6 ? mul(A, 2.4) : mul(B, 2.2)), 1 - f); } });
   const inhale = (q, a, b, o, n = 420, R0 = 1.2) => q.parts.push(t => { if (t < a || t > b + .05) return; const { A, B } = q.c; for (let i = 0; i < n; i++) { const s = a + h1(i) * (b - a - .5), f = (t - s) / .5; if (f < 0 || f > 1) continue; const an = h1(i + 5) * 6.28 + f * f * 4, r = (1 - f * f) * (R0 * .8 + h1(i + 8) * R0); put(o[0] + Math.cos(an) * r, o[1] + Math.sin(an) * r * .6, mix(h1(i + 4) * 1.7, o[2], f), 14 + 14 * h1(i + 6), ...(h1(i + 2) > .55 ? mul(B, 2) : mul(A, 2.2)), ss(0, .2, f) * .9); } });
   const aura = (q, at, o, n = 60, w = .55) => q.parts.push((t, c) => { if (t < at) return; for (let i = 0; i < n; i++) { const L = 1.1 + h1(i), f = (c / L + h1(i + 3)) % 1; put(o[0] + (h1(i + 5) - .5) * w, o[1] + (h1(i + 6) - .5) * w * 1.3, f * .9, 12 * (1 - f) + 4, ...mul(q.c.A, 1.5), (1 - f) * .55 * ss(at, at + .5, t)); } });
   // traînée derrière une carte : on relit la timeline un peu plus tôt
@@ -323,7 +329,10 @@ const CNT_ = .95, roll_ = (t, at) => 1 - (1 - cl((t - at) / CNT_)) ** 3; // déf
   // ---- briques de mise en scène
   const ringOn = (q, r, at, d = .8) => { const o = { st: 0, k: 0, a: 0, s: 0, ...r }; q.rings.push(o); q.tl.to(o, { k: 1, duration: d, ease: 'power2.out' }, at).to(o, { a: r.pow || 1, duration: d * .6 }, at); return o; };
   const shock = (q, at, r = {}) => { const o = { st: 0, k: 0, a: .001, s: 0, z: .03, ...r }; q.rings.push(o); q.tl.set(o, { a: .02 }, at).fromTo(o, { s: 0 }, { s: 1.6, duration: 1.6, ease: 'none', immediateRender: false }, at).set(o, { a: 0 }, at + 1.6); };
-  const slam = (q, k, at, to = S, d = .34) => { q.tl.to(k, { x: to.x, y: to.y, z: FLAT, th: 0, yaw: 0, roll: to.roll || 0, sc: 1, duration: d, ease: 'abat' }, at); const h = at + d; q.hits.push([h, q.hitPow || 1]); shock(q, h, { x: to.x, y: to.y }); crown(q, h, [to.x, to.y, 0]); q.tl.fromTo(k, { gl: 1.8 }, { gl: .22, duration: .9, ease: 'power2.out', immediateRender: false }, h); q.tl.set(k, { top: 0 }, h); return h; };
+  // la carte touche sa case : halo et éclat de la couleur de son cadre
+  const pose = (q, h, to, k, tint, r = 1.25) => { if (!tint) return; const o = { st: 6, k: 1, a: 0, s: 0, r: r * .7, x: to.x, y: to.y, z: .015, A: mul(tint, 1.5), B: mul(tint, 2) }; q.rings.push(o); k.gc = mul(tint, 2.6); k.gcAt = h - .03;
+    q.tl.to(o, { a: 1.5, r, duration: .16, ease: 'power3.out' }, h - .03).to(o, { a: 0, duration: .85, ease: 'power1.in' }, h + .2); };
+  const slam = (q, k, at, to = S, d = .34) => { q.tl.to(k, { x: to.x, y: to.y, z: FLAT, th: 0, yaw: 0, roll: to.roll || 0, sc: 1, duration: d, ease: 'abat' }, at); const h = at + d; q.hits.push([h, q.hitPow || 1]); shock(q, h, { x: to.x, y: to.y, ...(PC && { SH: mul(PC, 2.8), A: PC }) }); crown(q, h, [to.x, to.y, 0], 420, 1, PC); pose(q, h, to, k, PC); q.tl.fromTo(k, { gl: 1.8 }, { gl: .22, duration: .9, ease: 'power2.out', immediateRender: false }, h); q.tl.set(k, { top: 0 }, h); return h; };
   // révélation face caméra, puis la carte s'abat sur sa case
   function reveal(q, at, k, titre, nom, atk, def, col) {
     const { tl, g } = q; q.flashes.push([at, 1]); Object.assign(k, { on: 0, top: 1, own: 1, ...front(5.4), th: FACE, yaw: -4.7, sc: .5, lit: .95 });
@@ -332,7 +341,7 @@ const CNT_ = .95, roll_ = (t, at) => 1 - (1 - cl((t - at) / CNT_)) ** 3; // déf
     tl.to(g, { cut: 1, duration: .35 }, at + .08).to(g, { cut: 0, zoom: 0, duration: .25 }, at + 1.5); burst(q, at, C0, 800); shock(q, at);
     q.title = { s: titre, at: at + .02, d: .85, c: TC[col] }; q.label = { s: nom, at: at + .75, d: .85 };
     const h = slam(q, k, at + 1.48); tl.to(g, { scene: 0, me: .28, duration: .9 }, h + .2); for (const r of q.rings) if (r.pow) tl.to(r, { a: 0, duration: .7 }, h + .3);
-    tl.to(k, { lit: .5, duration: .6 }, h); aura(q, h, TG); q.stat = { at: h + .15, atk, def }; return h;
+    tl.to(k, { lit: .5, duration: .6 }, h); aura(q, h, [LX, TG[1], 0]); q.stat = { at: h + .15, atk, def }; return h;
   }
   // matériau i : part de sa vraie case (ou du bas de l'écran s'il vient de la main) ; les matériaux en plus suivent les deux premiers
   const material = (q, o, i) => { const m = o.mats[i], k = mkCard(m ? m.t : T.back, m ? { x: m.x - o.os[0], y: m.y - o.os[1], roll: m.roll || 0, al: 1 } : { al: 0 }); q.cards.push(k);
@@ -340,9 +349,9 @@ const CNT_ = .95, roll_ = (t, at) => 1 - (1 - cl((t - at) / CNT_)) ** 3; // déf
     return k; };
 
   // 1. Normale : la carte part de la main, tourne et s'abat (toute case, des deux côtés)
-  DEF.normale = ({ tex, x, y, foe, roll, atk, def }) => scene('normale', 'Invocation Normale', 2, 'or', q => {
-    const up = roll, to = { x, y, roll: up }, k = mkCard(tex, foe ? { x: .1, y: TAG ? 2.0 : 1.0, z: .8, th: .3, roll: up, sc: 1.2, lit: .62, own: 1, top: 1 } : { ...HAND, th: FACE, sc: 1.4, lit: .62, own: 1, top: 1 }); q.cards.push(k); q.skip = skip; q.hitPow = .75; q.foc = q.statPos = [x, y, 0]; q.foeSide = foe;
-    q.tl.from(k, { y: foe ? 2.9 : -2.8, duration: .32, ease: 'power3.out' }, 0).to(k, { x: x * .6, y: y - (foe ? .8 : .1), z: foe ? 1.2 : 1.7, duration: .5, ease: 'power2.out' }, .22).to(k, { yaw: Math.PI * 2, duration: .62, ease: 'power2.inOut' }, .2).set(k, { yaw: 0 }, .83);
+  DEF.normale = ({ tex, x, y, foe, roll, atk, def, hx }) => scene('normale', 'Invocation Normale', 2, 'or', q => {
+    const up = roll, to = { x, y, roll: up }, k = mkCard(tex, foe ? { x: hx ?? .1, y: TAG ? 2.0 : 1.0, z: .8, th: .3, roll: up, sc: 1.2, lit: .62, own: 1, top: 1 } : { ...HAND, th: FACE, sc: 1.4, lit: .62, own: 1, top: 1 }); q.cards.push(k); q.skip = skip; q.hitPow = .75; q.foc = q.statPos = [x, y, 0]; q.foeSide = foe;
+    q.tl.from(k, { y: foe ? 2.9 : -2.8, duration: .32, ease: 'power3.out' }, 0).to(k, { x: x * .6 + (hx ?? 0) * .4, y: y - (foe ? .8 : .1), z: foe ? 1.2 : 1.7, duration: .5, ease: 'power2.out' }, .22).to(k, { yaw: Math.PI * 2, duration: .62, ease: 'power2.inOut' }, .2).set(k, { yaw: 0 }, .83);
     q.tl.to(q.g, { scene: .45, duration: .4 }, .1); const r = ringOn(q, { st: 1, r: 1.5, pow: .8, x, y }, .3, .45), h = slam(q, k, .8, to, .3); trail(q, k, .22, h); q.tl.to(q.g, { scene: 0, duration: .5 }, h + .1).to(r, { a: 0, duration: .5 }, h + .25).to(k, { lit: .47, gl: 0, duration: .4 }, h + .3);
     q.stat = { at: h + .12, atk, def }; q.snd = [['card_move', 0, .7], ['sum_normal', h, 1, .11]];
   });
@@ -375,7 +384,7 @@ const CNT_ = .95, roll_ = (t, at) => 1 - (1 - cl((t - at) / CNT_)) ** 3; // déf
     q.parts.push(t => { if (t < .75 || t > 2.3) return; for (let i = 0; i < 2; i++) for (let j = 0; j < 90; j++) { const u = t - j * .006; if (u < .75) break; const p = pos(i, u), f = 1 - j / 90; put(...p, j ? 34 * f + 4 : 110, ...(i ? [3, 1.7, .4] : [.9, .7, 3.2]), (j ? f * f * .6 : 1) * ss(.75, .95, t)); } });
     tl.to(g, { core: 1, duration: .35, ease: 'power2.in' }, 2.02).to(g, { gap: 1, duration: .2 }, 2.15); q.corePos = [0, TG[1], .15];
     const F = 2.4, h = reveal(q, F, k, 'Invocation Xyz', o.name, o.atk, o.def, 'nuit');
-    q.parts.push((t, c) => { if (t < h) return; for (let i = 0; i < 2; i++) for (let j = 0; j < 34; j++) { const an = c * 2.6 + i * Math.PI - j * .045, f = 1 - j / 34; put(Math.cos(an) * .52, TG[1] + Math.sin(an) * .5, .32 + Math.sin(an * 2 + i) * .1, j ? 20 * f + 3 : 62, ...(i ? [3, 1.8, .5] : [1.4, 1.1, 3.4]), (j ? f * f * .7 : 1) * ss(h, h + .4, t)); } });
+    q.parts.push((t, c) => { if (t < h) return; for (let i = 0; i < 2; i++) for (let j = 0; j < 34; j++) { const an = c * 2.6 + i * Math.PI - j * .045, f = 1 - j / 34; put(LX + Math.cos(an) * .52, TG[1] + Math.sin(an) * .5, .32 + Math.sin(an * 2 + i) * .1, j ? 20 * f + 3 : 62, ...(i ? [3, 1.8, .5] : [1.4, 1.1, 3.4]), (j ? f * f * .7 : 1) * ss(h, h + .4, t)); } });
     q.snd = [['card_activate', .05, .6], ['sum_xyz', F, 1, 1.08], ['sum_big', h, .9, .88]];
   });
   // 5. Lien : le portail s'ouvre, ses flèches s'allument
@@ -398,22 +407,22 @@ const CNT_ = .95, roll_ = (t, at) => 1 - (1 - cl((t - at) / CNT_)) ** 3; // déf
     const F = 2.5, h = reveal(q, F, k, 'Invocation Rituelle', o.name, o.atk, o.def, 'sacre'); q.snd = [['card_activate', .05, .6], ['sum_ritual', F, 1, .65], ['sum_big', h, .9, .88]];
   });
   // 7. Poser : la carte glisse face cachée et un sceau la verrouille
-  DEF.poser = ({ x, y, roll, foe }) => scene('poser', 'Poser une carte', 1.7, 'or', q => {
-    const k = mkCard(T.back, foe ? { x: .1, y: TAG ? 2.2 : 1.6, z: .8, th: .3, roll, sc: 1.2 } : { ...HAND, x: .4, th: FACE, sc: 1.35 }); q.cards.push(k); q.hitPow = .28; q.foc = [x, y, 0]; const { tl, g } = q, h = .89;
+  DEF.poser = ({ x, y, roll, foe, hx, tint }) => scene('poser', 'Poser une carte', 1.7, 'or', q => { const pc = tint ? mul(tint, 1.6) : [.9, .7, .45];
+    const k = mkCard(T.back, foe ? { x: hx ?? .1, y: TAG ? 2.2 : 1.6, z: .8, th: .3, roll, sc: 1.2 } : { ...HAND, x: hx ?? .4, th: FACE, sc: 1.35 }); q.cards.push(k); q.hitPow = .28; q.foc = [x, y, 0]; const { tl, g } = q, h = .89;
     tl.from(k, { y: foe ? 3 : -2.8, duration: .28, ease: 'power3.out' }, 0).to(k, { x, y: y - .1, z: .75, th: .35, roll, sc: 1.12, duration: .45, ease: 'power2.inOut' }, .2).to(k, { y, z: FLAT, th: 0, sc: 1, duration: .24, ease: 'power3.in' }, .65);
     q.hits.push([h, .28]); const r = { st: 6, k: 0, a: 0, s: 0, r: .95, x, y }; q.rings.push(r); tl.to(g, { scene: .35, duration: .3 }, .2).to(r, { a: .9, k: 1, duration: .28, ease: 'power3.out' }, h - .02).to(r, { r: .5, a: 0, duration: .45, ease: 'power2.in' }, h + .3).to(g, { scene: 0, duration: .5 }, h + .25);
-    q.parts.push(t => { const d = t - h; if (d < 0 || d > .8) return; for (let i = 0; i < 150; i++) { const f = d / (.35 + h1(i) * .45); if (f > 1) continue; const an = h1(i + 2) * 6.283, v = .2 + (.15 + h1(i + 4) * .5) * (1 - (1 - f) ** 2); put(x + Math.cos(an) * v, y + Math.sin(an) * v * 1.1, .03 + f * .1 * h1(i + 5), 13, .9, .7, .45, (1 - f) * .5); } });
+    q.parts.push(t => { const d = t - h; if (d < 0 || d > .8) return; for (let i = 0; i < 150; i++) { const f = d / (.35 + h1(i) * .45); if (f > 1) continue; const an = h1(i + 2) * 6.283, v = .2 + (.15 + h1(i + 4) * .5) * (1 - (1 - f) ** 2); put(x + Math.cos(an) * v, y + Math.sin(an) * v * 1.1, .03 + f * .1 * h1(i + 5), 13, ...pc, (1 - f) * (tint ? .8 : .5)); } }); pose(q, h, { x, y }, k, tint);
     tl.fromTo(k, { gl: 0 }, { gl: 1, duration: .16, yoyo: true, repeat: 1, immediateRender: false }, h); trail(q, k, .2, h, 40, 16); q.snd = [['card_move', 0, .7], ['card_place', h, 1, .09]];
   });
   // 8 et 9. Magie et Piège : la carte se révèle, son cercle s'ouvre, l'effet balaie le terrain
-  DEF.activer = ({ tex, x: x0, y: y0, roll, trap: isTrap, flip, name: nom, foe }) => scene('activer', 'Activer', 2.95, isTrap ? 'maudit' : 'jade', q => {
+  DEF.activer = ({ tex, x: x0, y: y0, roll, trap: isTrap, flip, name: nom, foe, tint }) => scene('activer', 'Activer', 3.2, isTrap ? 'maudit' : 'jade', q => {
     const k = mkCard(tex, { x: x0, y: y0, roll, yaw: flip ? Math.PI : 0 }), { tl, g } = q, st = isTrap ? 7 : 6; k.top = 1; k.own = 1; k.lit = .5; q.cards.push(k); const P = { x: 0, y: -.62, z: 1.75 };
     if (flip) { tl.to(k, { z: .5, duration: .22, ease: 'power2.out' }, .1).to(k, { yaw: 0, duration: .42, ease: 'back.out(1.6)' }, .16).to(k, { ...P, th: FACE, roll: 0, sc: 1.75, lit: .66, duration: .5, ease: 'power3.out' }, .5); q.flashes.push([.42, .22]); }
     else tl.to(k, { z: .5, duration: .2, ease: 'power2.out' }, .08).to(k, { ...P, th: FACE, roll: 0, sc: 1.75, lit: .66, duration: .5, ease: 'power3.out' }, .26);
     tl.to(g, { scene: .85, me: .7, zoom: .06, duration: .5 }, .25); const r = ringOn(q, { st, r: 2.3, pow: 1.15, y: TG[1] - .1 }, .55, .55), at = 1.35;
     const fl = { a: 0 }; tl.to(fl, { a: 1, duration: .3 }, .75).to(fl, { a: 0, duration: .5 }, 2.2); q.over.push((t, c) => { if (fl.a > .01) raysFx({ A: q.c.ray, B: mul(q.c.B, 1.2), H: mul(q.c.A, .6), t: c, a: fl.a * .55 }); });
     tl.fromTo(k, { sh: -2.4 }, { sh: 2.4, duration: .5, ease: 'none', immediateRender: false }, .85); q.flashes.push([at, .4]); q.hits.push([at, .45]); shock(q, at, { r: 5.2 }); burst(q, at, [0, TG[1], .6], 620, 1.25, 40); tl.fromTo(k, { gl: .9 }, { gl: .2, duration: .8, immediateRender: false }, at).to(k, { sc: 1.95, duration: .12, ease: 'power2.out' }, at).to(k, { sc: 1.75, duration: .3 }, at + .12);
-    tl.to(k, { x: x0, y: y0, z: FLAT, th: 0, roll, sc: 1, lit: .5, gl: 0, duration: .42, ease: 'power3.inOut' }, 2.3);
+    tl.to(k, { x: x0, y: y0, z: FLAT, th: 0, roll, sc: 1, lit: .5, gl: 0, duration: .42, ease: 'power3.inOut' }, 2.3); if (tint) { pose(q, 2.68, { x: x0, y: y0 }, k, tint); crown(q, 2.68, [x0, y0, 0], 260, .7, tint); tl.set(k, { gl: 1.6 }, 2.68).to(k, { gl: 0, duration: .5 }, 2.7); }
     tl.to(r, { a: 0, duration: .5 }, 2.3).to(g, { scene: 0, me: 0, zoom: 0, duration: .6 }, 2.45); q.title = { s: isTrap ? 'Carte Piège' : 'Carte Magie', at: 1.36, d: .85, c: TC[isTrap ? 'maudit' : 'jade'] }; q.label = { s: nom, at: .8, d: 1.4 };
     q.snd = [flip ? ['card_flip_up', .12, .9] : ['card_move', 0, .7], [isTrap ? 'act_trap' : 'act_spell', .35, 1]];
   });
@@ -445,14 +454,14 @@ const CNT_ = .95, roll_ = (t, at) => 1 - (1 - cl((t - at) / CNT_)) ** 3; // déf
     inhale(q, .4, 1.75, [0, TG[1], .05], 420, 1.1); q.flashes.push([1.72, .45]); q.hits.push([1.72, .35]); shock(q, 1.72, { r: 2 }); tl.to(r, { r: .05, a: 0, duration: .28, ease: 'power3.in' }, 1.55).to(g, { scene: 0, me: 0, zoom: 0, duration: .6 }, 1.85); q.snd = [['card_banish', .1, 1]];
   });
   // 13. Pioche : le Deck glisse au centre du terrain, la carte se lève et se dévoile, puis le Deck retourne à sa place
-  DEF.pioche = ({ tex, dx, n: n0, ct }) => scene('pioche', 'Pioche', 2.4, 'or', q => {
-    const home = { x: 2.19 + dx, y: -1.72, z: .245, th: 0, roll: .40, sc: 1 }, d = { ...home, gl: 0 }, mid = { x: 0, y: -.72, z: 1.0, th: FACE * .75, roll: 0, sc: 1.55 }, k = mkCard(tex, { on: 0, own: 1, lit: .8, top: 1, yaw: Math.PI, ...mid }), { tl, g } = q; q.cards.push(k); q.noDeck = [ct, 0]; const n = Math.max(1, Math.min(60, n0));
+  DEF.pioche = ({ tex, dx, n: n0, ct, hx }) => scene('pioche', 'Pioche', 2.4, 'or', q => {
+    const home = { x: 2.19 + dx, y: -1.72, z: .245, th: 0, roll: .40, sc: 1 }, d = { ...home, gl: 0 }, mid = { x: dx, y: -.72, z: 1.0, th: FACE * .75, roll: 0, sc: 1.55 }, k = mkCard(tex, { on: 0, own: 1, lit: .8, top: 1, yaw: Math.PI, ...mid }), { tl, g } = q; q.cards.push(k); q.noDeck = [ct, 0]; const n = Math.max(1, Math.min(60, n0));
     q.under.push((t, c, lit) => stack([d.x, d.y, d.z], d.th, d.roll, d.sc, n, mix(lit, .6, cl(d.z)), d.gl));
-    tl.to(g, { scene: .6, me: .35, duration: .4 }, 0).to(d, { ...mid, duration: .55, ease: 'power3.inOut' }, .05); ringOn(q, { st: 1, r: 1.9, pow: .8, y: -.72 }, .35, .4); tl.to(d, { gl: .7, duration: .2, yoyo: true, repeat: 1 }, .55);
+    tl.to(g, { scene: .6, me: .35, duration: .4 }, 0).to(d, { ...mid, duration: .55, ease: 'power3.inOut' }, .05); ringOn(q, { st: 1, r: 1.9, pow: .8, x: dx, y: -.72 }, .35, .4); tl.to(d, { gl: .7, duration: .2, yoyo: true, repeat: 1 }, .55);
     const h = n * .0085 * 1.55, top = { y: mid.y - Math.sin(mid.th) * h, z: mid.z + Math.cos(mid.th) * h };
-    tl.set(k, { on: 1, ...top }, .72).to(k, { y: -.30, z: 1.75, th: FACE, sc: 1.7, duration: .42, ease: 'power3.out' }, .72).to(k, { yaw: 0, duration: .5, ease: 'power2.inOut' }, .82).to(k, { y: -1.0, z: 2.2, sc: 1.9, duration: .4, ease: 'power2.out' }, 1.0).fromTo(k, { sh: -2.4 }, { sh: 2.4, duration: .45, ease: 'none', immediateRender: false }, 1.2).to(k, { x: .5, y: -2.55, z: 1.15, sc: 1.2, duration: .42, ease: 'power2.in' }, 1.75);
+    tl.set(k, { on: 1, ...top }, .72).to(k, { y: -.30, z: 1.75, th: FACE, sc: 1.7, duration: .42, ease: 'power3.out' }, .72).to(k, { yaw: 0, duration: .5, ease: 'power2.inOut' }, .82).to(k, { y: -1.0, z: 2.2, sc: 1.9, duration: .4, ease: 'power2.out' }, 1.0).fromTo(k, { sh: -2.4 }, { sh: 2.4, duration: .45, ease: 'none', immediateRender: false }, 1.2).to(k, { x: hx ?? .5, y: -2.55, z: 1.15, sc: 1.2, duration: .42, ease: 'power2.in' }, 1.75);
     tl.to(d, { ...home, duration: .55, ease: 'power3.inOut' }, 1.5).to(q.rings[0], { a: 0, duration: .4 }, 1.6).to(g, { scene: 0, me: 0, duration: .5 }, 1.9);
-    q.flashes.push([.95, .22]); burst(q, .95, [0, .1, 1.6], 260, .5, 7); trail(q, k, 1.75, 2.17, 60, 20); trail(q, d, .08, .6, 60, 18); tl.to(k, { al: 0, duration: TAIL, ease: 'none' }, 2.4); q.snd = [['card_shuffle', .02, .35], ['card_draw', .72, 1], ['card_reveal', .95, .6], ['card_to_hand', 1.95, .8]];
+    q.flashes.push([.95, .22]); burst(q, .95, [dx, .1, 1.6], 260, .5, 7); trail(q, k, 1.75, 2.17, 60, 20); trail(q, d, .08, .6, 60, 18); tl.to(k, { al: 0, duration: TAIL, ease: 'none' }, 2.4); q.snd = [['card_shuffle', .02, .35], ['card_draw', .72, 1], ['card_reveal', .95, .6], ['card_to_hand', 1.95, .8]];
   });
   // 14. Mélange du Deck : il se lève, se coupe en deux et les cartes s'entrelacent une à une, deux fois
   DEF.melange = ({ foe, dx, ct }) => scene('melange', 'Mélange du Deck', 2.5, 'or', q => {
@@ -500,12 +509,18 @@ const setField = f => { FIELD = f; inUse.clear(); f.forEach(c => { inUse.add(c.t
 function run(kind, o) {
   if (dead || lost) return Promise.resolve(); endTail();
   const big = /fusion|synchro|xyz|link|rituel/.test(kind), k = big ? 1.1 : 1; // vitesse d'origine des scènes, la même à chaque fois
-  const centred = big || /speciale|destruction|bannir/.test(kind); o.os = centred ? [o.x, o.y + MID / 2] : [0, 0]; o.mats ||= []; const all = [o.tex, o.ttex, ...o.mats.map(m => m.t)].filter(Boolean); all.forEach(t => inUse.add(t));
-  let q; if (kind === 'fusion') { FM = o.mats.length ? o.mats : [{ t: T.back, x: o.x - PX, y: -3 }, { t: T.back, x: o.x + PX, y: -3 }]; M0 = FM.map(m => [m.x - o.os[0], m.y - o.os[1], .012]); FT = o; q = { end: END, draw: (t, c) => { statAt = TG; fusion(t, c); } }; sfx('card_activate', { delay: .05 / k, vol: .6 }); sfx('sum_fusion', { delay: Math.max(0, FLASH / k - .98) }); sfx('sum_big', { delay: Math.max(0, HIT / k - .88), vol: .9 }); }
-  else { S = { x: 0, y: TG[1], z: FLAT, roll: o.roll || 0 }; q = DEF[kind](o); for (const [id, at, v = .9, lead = 0] of q.snd) sfx(id, { delay: Math.max(0, at / k - lead), vol: v }); }
+  const centred = big || /speciale|destruction|bannir/.test(kind); o.mats ||= []; LX = 0; RX = .5;
+  o.os = centred ? [o.x, o.y + MID / 2] : [0, 0];
+  if (TAG) { // la scène se joue au milieu du terrain concerné, la carte finit sur sa vraie case
+    if (big) { LX = o.x - o.dx; o.os[0] = o.dx; } else if (kind === 'activer') o.os = [o.dx, 0];
+    if (o.os[0]) { const w = y => (y + D) * CS + H * SN, w0 = w(TG[1] + o.os[1]), rel = (x, y) => x + o.os[0] * (1 - w(y) / w0); o.mats = o.mats.map(m => ({ ...m, x: rel(m.x, m.y) })); if (o.gx != null) o.gx = rel(o.gx, o.gy); if (kind === 'activer') o = { ...o, x: rel(o.x, o.y) - o.dx }; }
+    RX = proj([o.dx, 0, 0], 0)[0]; for (const i of ['#b3kind', '#b3name']) $(i).style.left = RX * 100 + '%';
+  } const all = [o.tex, o.ttex, ...o.mats.map(m => m.t)].filter(Boolean); all.forEach(t => inUse.add(t));
+  let q; if (kind === 'fusion') { FM = o.mats.length ? o.mats : [{ t: T.back, x: o.x - PX, y: -3 }, { t: T.back, x: o.x + PX, y: -3 }]; M0 = FM.map(m => [m.x - o.os[0], m.y - o.os[1], .012]); FT = o; q = { end: END, draw: (t, c) => { statAt = null; fusion(t, c); } }; sfx('card_activate', { delay: .05 / k, vol: .6 }); sfx('sum_fusion', { delay: Math.max(0, FLASH / k - .98) }); sfx('sum_big', { delay: Math.max(0, HIT / k - .88), vol: .9 }); }
+  else { S = { x: LX, y: TG[1], z: FLAT, roll: o.roll || 0 }; HAND.x = o.hx ?? .25; PC = o.tint || null; q = DEF[kind](o); for (const [id, at, v = .9, lead = 0] of q.snd) sfx(id, { delay: Math.max(0, at / k - lead), vol: v }); }
   return new Promise(ok => { cur_ = { ...q, draw: q.draw, os: o.os, foe: !!o.foe, speed: k, ok, free: () => { all.forEach(t => inUse.delete(t)); q.tl?.kill(); } }; kick(); });
 }
-return { run, kick, cardT, sleeveT, within, setField, setCount: c => { CNT = c; }, setBacks: b => { BK = b; }, T, proj, playing: () => !!cur_, skip: () => { if (cur_) { cur_.t = cur_.end; } }, ok: () => !dead && !lost, step: (t, c) => show(t, c),
+return { run, kick, turnGlow: (foe, x) => { TGL.t = performance.now() / 1000; TGL.x = x; TGL.foe = foe; kick(); }, cardT, sleeveT, within, setField, setCount: c => { CNT = c; }, setBacks: b => { BK = b; }, T, proj, colX: (px, y, z) => { const r = cv.getBoundingClientRect(); return ((px - r.left) / r.width * IW - CX) / F * ((y + D) * CS - (z - H) * SN); }, playing: () => !!cur_, skip: () => { if (cur_) { cur_.t = cur_.end; } }, ok: () => !dead && !lost, step: (t, c) => show(t, c),
   close() { dead = true; cancelAnimationFrame(raf); if (cur_) { const f = cur_.ok; cur_ = null; f(); } document.removeEventListener('visibilitychange', kick); removeEventListener('resize', kick); gl.getExtension('WEBGL_lose_context')?.loseContext(); } };
 }
 
@@ -515,7 +530,7 @@ const wanted = () => quality() !== 'low' && !reduce() && matchMedia('(orientatio
 export const ready = () => !!E && E.ok() && !reduce();
 export const playing = () => !!E && E.playing();
 export const skip = () => E?.skip();
-function box(tag) { let b = document.getElementById('b3d'); if (!b) { b = document.createElement('div'); b.id = 'b3d'; b.setAttribute('aria-hidden', 'true'); document.getElementById('app').before(b); const t = document.createElement('div'); t.id = 'b3t'; t.setAttribute('aria-hidden', 'true'); t.innerHTML = '<div><div id="b3kind"></div><div id="b3name"></div><div id="b3atk"></div></div>'; document.body.appendChild(t); } b.className = tag ? 'p2' : 'p1'; return b; }
+function box(tag) { let b = document.getElementById('b3d'); if (!b) { b = document.createElement('div'); b.id = 'b3d'; b.setAttribute('aria-hidden', 'true'); document.getElementById('app').before(b); const t = document.createElement('div'); t.id = 'b3t'; t.setAttribute('aria-hidden', 'true'); t.innerHTML = '<div><div id="b3kind"></div><div id="b3name"></div><div id="b3atk"></div></div>'; document.body.appendChild(t); } b.className = tag ? 'p2' : 'p1'; document.getElementById('b3t').className = b.className; return b; }
 async function open(tag) {
   if (opening) return opening; close(); const b = box(tag); if (!wanted()) return;
   opening = (async () => { const n = tag ? 'p2' : 'p1', names = tag ? ['base', 'lignes'] : ['base', 'feu', 'lignes', 'moi', 'adv']; const [, dos, ...im] = await Promise.all([gsapReady(), pic('img/b3d/dos.webp'), ...names.map(k => pic(`img/b3d/${n}-${k}.webp`)), document.fonts.load('700 32px Cinzel')]);
@@ -539,14 +554,20 @@ function field(extra = []) {
   const out = []; root.querySelectorAll('[data-zone] > .scd').forEach(c => { if (c.style.visibility === 'hidden') return; const p = place(c); if (!p) return; const opp = c.parentElement.classList.contains('o'), down = c.classList.contains('down'), sv = c.dataset.sv && urlOf(c), b = sv ? E.sleeveT(sv).t : null, code = +c.dataset.code; const face = !down && code ? E.cardT(code).t : null; out.push({ x: p.x, y: p.y, roll: (opp ? Math.PI : 0) + (c.classList.contains('def') ? Math.PI / 2 : 0), t: face || b || E.T.back }); });
   for (const e of extra) { const p = place(e.zone); if (p) out.push({ x: p.x, y: p.y, roll: e.roll, t: (e.code && E.cardT(e.code).t) || E.T.back }); } return out;
 }
+// couleur du cadre de la carte (lumière), montrée au moment où elle touche sa case ; null si la carte m'est cachée (carte posée par l'adversaire)
+const TINT = { normal: [1, .7, .2], effect: [1, .36, .07], ritual: [.13, .32, 1], fusion: [.36, .12, 1], synchro: [.85, .92, 1], xyz: [.34, .27, .6], link: [.03, .42, 1], token: [.55, .55, .6], spell: [.03, .68, .85], trap: [.55, .07, .8] };
+export const tintOf = code => TINT[String(S.cards.get(+code)?.frameType || '').replace('_pendulum', '')] || null;
+// début de tour : la partie de terrain du joueur s'allume en jaune (faux si le plateau 3D n'est pas là)
+export const turnGlow = (foe, side) => { if (!ready()) return false; E.turnGlow(foe, tagE ? (side ? 1 : -1) * CAMS[2].OFF : 0); return true; };
 const st = code => { const c = S.cards.get(+code) || {}; return { name: c.name || '', atk: c.atk ?? null, def: /link/.test(c.frameType || '') ? null : c.def ?? null }; };
 // joue une scène sur le plateau. it : { zone, code, foe, def, mats: [{ zone, code, roll }], wait: [{ zone, code, roll }], to, direct, trap, flip, gy, deckN, big }
 export async function play(kind, it) {
   if (!ready()) return false; const p = it.zone ? place(it.zone) : { x: 0, y: 0, ct: it.ct || 0 }; if (!p) return false;
   const main = it.code ? E.cardT(it.code, it.big) : null, mats = (it.mats || []).map(m => ({ ...m, e: m.code ? E.cardT(m.code) : null })), tg = it.to ? place(it.to) : null, tz = it.to?.querySelector('.scd'), tc = tz && !tz.classList.contains('down') && +tz.dataset.code ? E.cardT(+tz.dataset.code) : null;
   await E.within(Promise.all([main, tc, ...mats.map(m => m.e)].filter(Boolean).map(e => e.p)), 1500); if (!ready() || !root?.isConnected) return false;
-  const roll = (it.foe ? Math.PI : 0) + (it.def ? Math.PI / 2 : 0), T0 = E.T.back, o = { ...st(it.code), x: p.x, y: p.y, ct: p.ct, foe: it.foe, roll, tex: main?.t || T0, trap: it.trap, flip: it.flip, direct: it.direct, n: it.deckN, dx: tagE ? (p.ct ? 1 : -1) * CAMS[2].OFF : 0 };
+  const roll = (it.foe ? Math.PI : 0) + (it.def ? Math.PI / 2 : 0), T0 = E.T.back, o = { ...st(it.code), x: p.x, y: p.y, ct: p.ct, foe: it.foe, roll, tex: main?.t || T0, trap: it.trap, flip: it.flip, tint: tintOf(it.tint || it.code), direct: it.direct, n: it.deckN, dx: tagE ? (p.ct ? 1 : -1) * CAMS[2].OFF : 0 };
   o.mats = mats.map((m, i) => { const q = m.zone && place(m.zone); return q ? { t: m.e?.t || T0, x: q.x, y: q.y, roll: m.roll } : { t: m.e?.t || T0, x: p.x + (i % 2 ? .5 : -.5) * (1 + (i >> 1) * .6), y: it.foe ? 2.6 : -2.8, roll: it.foe ? Math.PI : 0 }; });
+  if (tagE && it.main) o.hx = it.foe ? E.colX(it.main.x, 2, .8) : E.colX(it.main.x, -2.55, 1.1); // de quelle main elle part, ou dans laquelle elle arrive
   if (it.gy) { const g = place(it.gy); o.gx = g?.x ?? p.x; o.gy = g?.y ?? p.y; } if (kind === 'attaque') { const s = it.foe ? -1 : 1; o.tx = tg ? tg.x : p.x * .3; o.ty = tg ? tg.y : 2.0 * s; o.ttex = tc?.t || T0; o.troll = (it.foe ? 0 : Math.PI) + (tz?.classList.contains('def') ? Math.PI / 2 : 0); }
   const hide = [it.zone, it.to].filter(Boolean).map(z => z.querySelector(':scope > .scd')).filter(Boolean), was = hide.map(e => e.style.visibility); if (/attaque|activer|destruction|bannir/.test(kind)) hide.forEach(e => { e.style.visibility = 'hidden'; });
   E.setField(field(it.wait)); hide.forEach((e, i) => { e.style.visibility = was[i]; });

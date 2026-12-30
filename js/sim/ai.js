@@ -160,6 +160,8 @@ function endBattle(m, r, O) {
   return { type: r.SELECT_BATTLECMD, action: A.SELECT_CHAIN, index: 0 };
 }
 export function decide(level, m, duel, me) {
+  // jamais un contre (main ou carte posée) sur l'effet que mon camp vient d'activer : l'IA alliée n'annule plus la carte de son coéquipier
+  if (m.type === T().SELECT_CHAIN && !m.forced && duel.chainBy === me && m.selects.every(c => c.location === 2 || c.location === 8)) return { type: R().SELECT_CHAIN, index: null };
   const a = level === 'expert' ? expert(m, duel, me) : level === 'facile' ? easy(m, duel, me) : novice(m, duel, me);
   return a || safe(m);
 }

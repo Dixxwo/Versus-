@@ -9,7 +9,7 @@ import * as COS from './cosmetics.js';
 import * as BOO from './booster.js';
 import * as OGR from './ogors.js';
 import * as VIT from './vitrine.js';
-import { open as scene, can3d } from './scene.js';
+import { open as scene, can3d, retry3d } from './scene.js';
 import { ICON, cols, hdr, sec, nav, seg, avatar, medal, toneOf, PORTRAITS, EMBLEMS, emblemSvg, RINGS, curVer, deckCounts, allIds, needs, missing, deckIssues, diff, changesTxt, coverOf, vcard, mcard, deckCardHtml, mstats, streak, bestStreak, deckById, heat, zoneCount, banIssues, repaint } from './ui.js';
 
 export const R = {}; // route -> {html, mount}
@@ -208,8 +208,8 @@ R.match = {
 };
 
 /* ---------- 9. Mes decks ---------- */
-// boîtes en 3D (scenes/boites.html) ou liste : le choix est gardé
-let box3 = null, boxAt = 0; const boxes = () => can3d('boites') && S.data.settings?.decksView !== 'list' && S.data.decks.some(d => !d.archived);
+// toujours les boîtes en 3D (scenes/boites.html) ; la liste ne sert que de secours, quand la 3D est impossible sur l'appareil
+let box3 = null, boxRetry = false, boxAt = 0; const boxes = () => can3d('boites');
 function boxData(d) {
   const v = curVer(d), c = deckCounts(v), st = mstats(S.data.matches.filter(m => m.deckId === d.id)), x = dstate(d), cov = +(coverOf(d) || sampleOf(d)), main = Object.keys(v.main).map(Number), by = k => main.filter(i => i !== cov && kind(S.cards.get(i)) === k), ex = Object.keys(v.extra).map(Number).filter(i => i !== cov), M = [...ex.slice(0, 1), ...by('monster')];
   const four = [M[0], M[1], by('spell')[0] ?? M[2], by('trap')[0] ?? M[3]].filter(Boolean), k = [...four.slice(0, 2), cov, ...four.slice(2)];
@@ -222,19 +222,19 @@ R.decks = {
   mount: () => {
     if (!boxes()) { R.decks.leave(); return; } if (box3) return; const L = S.data.decks.filter(d => !d.archived), fav = favDeck(), D = fav ? [fav, ...L.filter(d => d !== fav)] : L; document.body.classList.add('page3d');
     ensure(D.flatMap(d => allIds(curVer(d)))).catch(() => {}).then(() => { if (box3 || !document.body.classList.contains('page3d') || !location.hash.startsWith('#/decks')) return;
-      box3 = scene('boites', { decks: D.map(boxData), at: Math.max(0, Math.min(boxAt, D.length)) }, { fail: () => { box3 = null; document.body.classList.remove('page3d'); render(); }, at: i => { boxAt = i; }, duel: id => duelChoice(id), edit: id => go('#/deck/' + id), plus: deckMore, neuf: () => newDeck(), fav: id => { P().favDeck = id; save(); }, teinte: (id, t) => { const d = deckById(id); if (d) { d.box = t; save(); } } }, { before: document.getElementById('app') }); });
+      box3 = scene('boites', { decks: D.map(boxData), at: Math.max(0, Math.min(boxAt, D.length)) }, { fail: () => { box3 = null; document.body.classList.remove('page3d'); if (!boxRetry) { boxRetry = true; retry3d('boites'); } render(); }, at: i => { boxAt = i; }, duel: id => duelChoice(id), edit: id => go('#/deck/' + id), plus: deckMore, neuf: () => newDeck(), fav: id => { P().favDeck = id; save(); }, teinte: (id, t) => { const d = deckById(id); if (d) { d.box = t; save(); } } }, { before: document.getElementById('app') }); });
   },
   html: () => {
-    if (boxes()) return `<div class="row pgh p3h"><div class="grow"><h1 class="gt h1">Mes decks</h1></div><button class="pg sm dark" data-act="vue">Vue liste</button><button class="ib plus" data-act="new" aria-label="Créer un deck">${ICON.plus}</button></div>`;
+    if (boxes()) return `<div class="row pgh p3h"><div class="grow"><h1 class="gt h1">Mes decks</h1></div>${S.data.decks.some(d => d.archived) ? '<button class="pg sm dark" data-act="arch">Archivés</button>' : ''}<button class="ib plus" data-act="new" aria-label="Créer un deck">${ICON.plus}</button></div>`;
     const D = S.data.decks.filter(d => !d.archived); const fav = favDeck();
     const others = D.filter(d => d !== fav); const arch = S.data.decks.filter(d => d.archived);
-    return `<div class="row pgh" style="margin-bottom:14px"><div class="grow"><div class="lab">COLLECTION · ${D.length} DECK${D.length > 1 ? 'S' : ''}</div><h1 class="gt h1" style="margin:4px 0 0">Mes decks</h1></div>${can3d('boites') && D.length ? '<button class="pg sm dark" data-act="vue" style="margin-right:8px">Boîtes 3D</button>' : ''}<button class="ib plus" data-act="new" aria-label="Créer un deck">${ICON.plus}</button></div>
+    return `<div class="row pgh" style="margin-bottom:14px"><div class="grow"><div class="lab">COLLECTION · ${D.length} DECK${D.length > 1 ? 'S' : ''}</div><h1 class="gt h1" style="margin:4px 0 0">Mes decks</h1></div><button class="ib plus" data-act="new" aria-label="Créer un deck">${ICON.plus}</button></div>
     ${cols('decks', `${fav ? `<div class="list">${deckCard(fav, true)}</div>` : `<div class="pn hero empty" style="padding:30px 20px"><b>Aucun deck</b>Crée ton premier deck et ajoute tes cartes.<div class="sp"></div><button class="pg md" data-act="new">Créer un deck</button></div>`}`, `${others.length ? sec('Autres decks') + `<div class="list">${others.map(d => deckCard(d)).join('')}</div>` : ''}
     ${arch.length ? sec('Archivés') + `<div class="list">${arch.map(d => deckCard(d)).join('')}</div>` : ''}`)}`;
   },
   act: {
     new: newDeck,
-    vue: () => { const st = S.data.settings ||= {}; st.decksView = boxes() ? 'list' : 'box'; save(); render(); },
+    arch: () => { const el = sheet(`<div class="gt h2 center" style="margin-bottom:10px">Decks archivés</div><div class="dmore-m list">${S.data.decks.filter(d => d.archived).map(d => `<a class="dc-more" href="#/deck/${d.id}">${esc(d.name)} ›</a>`).join('')}</div>`); el.addEventListener('click', e => { if (e.target.closest('a')) closeSheet(); }); },
     fav: (e, b) => { const id = b.dataset.v; if (P().favDeck === id && favDeck()?.id === id) return toast('C’est déjà ton deck favori'); P().favDeck = id; save(); sound('badge'); toast('★ Nouveau deck favori'); render(); scrollTo({ top: 0, behavior: 'smooth' }); },
     duel: (e, b) => duelChoice(b.dataset.v),
     share: (e, b) => import('./chat.js').then(c => c.shareDeck(b.dataset.v)),

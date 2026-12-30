@@ -168,6 +168,7 @@ const track = a => { running.push(a); if (hurried) a.playbackRate = 4; a.finishe
 const anim = (el, kf, o) => track(el.animate(kf, { fill: 'both', ...o }));
 const hide = (el, ms) => { if (!el) return; el.style.visibility = 'hidden'; setTimeout(() => { el.style.visibility = ''; }, ms); };
 const SUMC = { normal: '#f0cf7f', set: '#c9a35a', special: '#fff1c4', ritual: '#5aa9ff', fusion: '#b66bff', synchro: '#ffffff', xyz: '#8f8f9a', link: '#3d7bff', spell: '#3fd2a0' };
+const colOf = it => { const c = b3.tintOf(it.code); return c ? `rgb(${c.map(v => Math.round(255 * v ** .45))})` : SUMC[it.sum] || '#f0cf7f'; }; // couleur de la carte quand elle est visible pour moi
 
 function burst(at, color, big) {
   if (!at) return; const b = document.createElement('i'); b.className = 'burst' + (big ? ' big' : ''); b.style.left = at.x + 'px'; b.style.top = at.y + 'px'; b.style.setProperty('--c', color);
@@ -341,10 +342,10 @@ export function play(list, pre, root, me, speed = 1) {
       setTimeout(() => { moved(it, 'src', root, me); unstand(it); pulse(srcPile?.querySelector(':scope > .scd') || srcPile, 1.05, 220); fly(a, b, o); }, start * sp);
       if (isPile(tl)) setTimeout(() => moved(it, 'dst', root, me), (start + dur) * sp);
       if (!isField(tl) && !it.conv) setTimeout(() => pulse(dest, dest.classList.contains('tmini') ? 1.1 : 1.07, 280), (start + dur) * sp);
-      if (isField(tl) && !it.conv && !it.overlay) setTimeout(() => ring(b, SUMC[it.sum] || '#f0cf7f', ['ritual', 'fusion', 'synchro', 'xyz', 'link', 'special'].includes(it.sum)), (start + dur - 40) * sp);
+      if (isField(tl) && !it.conv && !it.overlay) setTimeout(() => ring(b, colOf(it), ['ritual', 'fusion', 'synchro', 'xyz', 'link', 'special'].includes(it.sum)), (start + dur - 40) * sp);
       // pilier de lumière : invocations de l'Extra Deck, Rituel, et gros monstres (niveau 7+ ou 2500 ATK+) ; joué en même temps, sans allonger la scène
       if (isSum && isField(tl) && !rm() && !hurried) { const cd = S.cards.get(+it.code), big = ['ritual', 'fusion', 'synchro', 'xyz', 'link'].includes(it.sum) || (cd && ((cd.level || 0) >= 7 || (cd.atk || 0) >= 2500)); if (big) setTimeout(() => summonFx(it.sum, box(real || dest), SUMC[it.sum]), (start + dur - 60) * sp); }
-      if (isSum) setTimeout(() => { burst(b, SUMC[it.sum] || '#f0cf7f', ['ritual', 'fusion', 'synchro', 'xyz', 'link'].includes(it.sum)); if (real) { const base = tl === LOC.MZONE && it.def ? 'rotate(90deg) scale(.86)' : ''; anim(real, [{ transform: `${base} translateZ(30px) scale(1.18)` }, { transform: `${base} translateZ(0) scale(.96)`, offset: .7 }, { transform: base || 'none' }], { duration: 380 * FK, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'none' }); } }, (start + dur) * sp);
+      if (isSum) setTimeout(() => { burst(b, colOf(it), ['ritual', 'fusion', 'synchro', 'xyz', 'link'].includes(it.sum)); if (real) { const base = tl === LOC.MZONE && it.def ? 'rotate(90deg) scale(.86)' : ''; anim(real, [{ transform: `${base} translateZ(30px) scale(1.18)` }, { transform: `${base} translateZ(0) scale(.96)`, offset: .7 }, { transform: base || 'none' }], { duration: 380 * FK, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'none' }); } }, (start + dur) * sp);
       if (it.conv) matEnd = Math.max(matEnd, start + dur);
       t = start + (it.conv ? 120 : GAP); end = Math.max(end, start + dur + (isSum ? 420 : 140));
     } else if (it.k === 'pos' || it.k === 'flip') {
@@ -414,12 +415,12 @@ async function segment(list, pre, root, me, speed) {
 }
 async function run3(kind, it, mats, a, root, me, speed) {
   [it, ...mats].forEach(x => pendingStand.delete(x)); const wait3 = standing(root); const tag = root.classList.contains('tagm');
-  if (kind === 'pioche') { const el = myDrawn(root, it)[0], tb = tag ? root.querySelector(`.tb[data-side="${it.own == null || it.own >> 1 === +(root.querySelector('.tb[data-side="0"]')?.dataset.tb || 0) ? 0 : 1}"]`) : root; if (el) el.style.visibility = 'hidden'; const d = spot(root, me, it.p, LOC.DECK, -1, it.own), n = +(d?.querySelector('.num')?.dataset.n ?? d?.querySelector('.num')?.textContent) || 1; await b3.play(kind, { code: it.codes[0], big: 1, zone: d, deckN: n, wait: wait3, tb }); moved(it, 'src', root, me); if (el) { el.style.visibility = ''; pulse(el, 1.06, 260); } return; }
+  if (kind === 'pioche') { const el = myDrawn(root, it)[0], tb = tag ? root.querySelector(`.tb[data-side="${it.own == null || it.own >> 1 === +(root.querySelector('.tb[data-side="0"]')?.dataset.tb || 0) ? 0 : 1}"]`) : root; if (el) el.style.visibility = 'hidden'; const d = spot(root, me, it.p, LOC.DECK, -1, it.own), n = +(d?.querySelector('.num')?.dataset.n ?? d?.querySelector('.num')?.textContent) || 1; await b3.play(kind, { code: it.codes[0], big: 1, zone: d, deckN: n, wait: wait3, tb, main: box(el) }); moved(it, 'src', root, me); if (el) { el.style.visibility = ''; pulse(el, 1.06, 260); } return; }
   if (kind === 'melange') { const d = spot(root, me, +it.pile.split(':')[0], LOC.DECK, -1, it.own); await b3.play(kind, { zone: d, foe: +it.pile.split(':')[0] !== me, wait: wait3 }); return; }
   if (kind === 'destruction' || kind === 'bannir') { const foe = it.from[0] !== me; unstand(it); moved(it, 'src', root, me); const gy = spot(root, me, ...it.to, it.own); await b3.play(kind, { zone: zoneOf(root, key(...it.from)), code: it.fcode, foe, def: it.fdef, gy, wait: wait3 }); moved(it, 'dst', root, me); const t = gy?.querySelector(':scope > .scd'); if (t) t.style.visibility = ''; pulse(gy, 1.07, 280); return; }
   const foe = it.to[0] !== me, zone = zoneOf(root, key(...it.to)); [it, ...mats].forEach(x => { unstand(x); moved(x, 'src', root, me); });
   const big = /fusion|synchro|xyz|link|rituel/.test(kind);
-  await b3.play(kind, { zone, code: it.down ? 0 : it.code, big: big || kind !== 'poser', foe, def: it.def, mats: mats.map(m => ({ code: m.fcode ?? m.code, zone: isField(m.from[1]) && m.from[2] >= 0 ? zoneOf(root, key(...m.from)) : null, roll: rollOf(m.from[0] !== me, m.fdef) })), wait: wait3 });
+  await b3.play(kind, { zone, main: it.from[1] === LOC.HAND ? a : null, code: it.down ? 0 : it.code, tint: it.code, big: big || kind !== 'poser', foe, def: it.def, mats: mats.map(m => ({ code: m.fcode ?? m.code, zone: isField(m.from[1]) && m.from[2] >= 0 ? zoneOf(root, key(...m.from)) : null, roll: rollOf(m.from[0] !== me, m.fdef) })), wait: wait3 });
   mats.forEach(m => moved(m, 'dst', root, me)); const r = zone?.querySelector('.scd'); if (r) r.style.visibility = '';
 }
 const DONE3 = new WeakSet(); // activations déjà montrées en 3D (la présentation vient avant l'événement du moteur)

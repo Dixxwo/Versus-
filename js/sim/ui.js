@@ -28,7 +28,7 @@ const nameOf = code => S.cards.get(+code)?.name || enName(code) || 'Carte ' + co
 const img = (code, big) => artImg(code, big); // illustration choisie dans le deck joué
 
 /* ---------- Préparation ---------- */
-const SET = { mode: '1v1', mine: null, aiDeck: 'gen', aiMine: null, mate: 'gen', mateMine: null, level: 'novice', first: 'rand', watch: 'me' };
+const SET = { mode: '1v1', mine: null, aiDeck: 'gen', aiMine: null, ai2: 'gen', ai2Mine: null, mate: 'gen', mateMine: null, level: 'novice', first: 'rand', watch: 'me' };
 R.sim = {
   nav: 'home',
   html: () => {
@@ -37,6 +37,8 @@ R.sim = {
     const cnt = d => Object.values(verOf(d).main).reduce((a, b) => a + b, 0);
     const opt = sel => D.map(d => `<option value="${d.id}" ${sel === d.id ? 'selected' : ''}>${esc(d.name)} · ${cnt(d)} cartes</option>`).join('');
     const tag = SET.mode === '2v2';
+    const foe = (n, k, sg, si, sf, lab) => `<div class="lab" style="margin:14px 0 6px">${lab}</div>${seg(sg, [['gen', '✦ Généré'], ['same', 'Le même'], ['pick', 'Mes decks'], ['friend', '👥 D’un ami']], SET[k])}
+    ${SET[k] === 'pick' && D.length ? `<label class="fld" style="margin-top:10px"><span>Deck de ${n}</span><select class="inp" id="${si}">${opt(SET[k === 'aiDeck' ? 'aiMine' : 'ai2Mine'] || D[0].id)}</select></label>` : SET[k] === 'friend' ? friendPick(sf, k === 'aiDeck' ? 'aiFd' : 'ai2Fd', 'Deck de ' + n) : `<p class="sb" style="margin:8px 0 0">${SET[k] === 'gen' ? 'Un deck d’un archétype au hasard est construit pour ' + n + '.' : 'Le même deck que toi.'}</p>`}`;
     return hdr('Duel contre l’IA', 'SIMULATEUR · EFFETS AUTOMATIQUES') + cols('foot-r', `
     <div class="pn sim-hero enter"><div class="sim-bot" aria-hidden="true">🤖</div><div><div class="gt" style="font-size:19px">${tag ? 'Ton équipe contre l’ordinateur' : 'Toi contre l’ordinateur'}</div><div class="sb">${tag ? '2 contre 2 européen : 16 000 PV par équipe, un terrain par duelliste, tours 1A, 2A, 1B, 2B. Ton coéquipier est une IA.' : 'Le moteur applique toutes les règles et les effets de plus de 13 000 cartes. Joue tes vrais decks.'}</div></div></div>
     <div class="lab" style="margin:0 0 6px">MODE</div>${seg('smo', [['1v1', '1 contre 1'], ['2v2', '2 contre 2']], SET.mode)}
@@ -44,8 +46,8 @@ R.sim = {
     ${D.length ? `<label class="fld" style="margin-top:12px"><span>Ton deck${tag ? ' (1A)' : ''}</span><select class="inp" id="sm">${opt(SET.mine)}</select></label>` : `<div class="pn empty">Crée d’abord un deck (ou génère-en un) pour jouer.</div>`}
     ${tag ? `<div class="lab" style="margin:14px 0 6px">DECK DE TON COÉQUIPIER IA (1B)</div>${seg('smt', [['gen', '✦ Généré'], ['same', 'Le même'], ['pick', 'Mes decks'], ['friend', '👥 D’un ami']], SET.mate)}
     ${SET.mate === 'pick' && D.length ? `<label class="fld" style="margin-top:10px"><span>Deck de 1B</span><select class="inp" id="st">${opt(SET.mateMine || D[0].id)}</select></label>` : ''}${SET.mate === 'friend' ? friendPick('sft', 'mateFd', 'Deck de 1B') : ''}` : ''}
-    <div class="lab" style="margin:14px 0 6px">${tag ? 'DECKS DES ADVERSAIRES (2A ET 2B)' : 'DECK DE L’IA'}</div>${seg('sad', [['gen', '✦ Généré'], ['same', 'Le même'], ['pick', 'Mes decks'], ['friend', '👥 D’un ami']], SET.aiDeck)}
-    ${SET.aiDeck === 'pick' && D.length ? `<label class="fld" style="margin-top:10px"><span>${tag ? 'Deck des adversaires' : 'Deck de l’IA'}</span><select class="inp" id="sa">${opt(SET.aiMine || D[0].id)}</select></label>` : SET.aiDeck === 'friend' ? friendPick('sfd', 'aiFd', tag ? 'Deck des adversaires' : 'Deck de l’IA') : `<p class="sb" style="margin:8px 0 0">${SET.aiDeck === 'gen' ? (tag ? 'Chaque adversaire reçoit un deck d’un archétype au hasard.' : 'Un deck d’un archétype au hasard est construit pour l’IA.') : 'Duel miroir : même deck des deux côtés.'}</p>`}`, `
+    ${tag ? foe('2A', 'aiDeck', 'sad', 'sa', 'sfd', 'DECK DE L’ADVERSAIRE 2A') + foe('2B', 'ai2', 'sbd', 'sb2', 'sfb', 'DECK DE L’ADVERSAIRE 2B') : `<div class="lab" style="margin:14px 0 6px">DECK DE L’IA</div>${seg('sad', [['gen', '✦ Généré'], ['same', 'Le même'], ['pick', 'Mes decks'], ['friend', '👥 D’un ami']], SET.aiDeck)}
+    ${SET.aiDeck === 'pick' && D.length ? `<label class="fld" style="margin-top:10px"><span>Deck de l’IA</span><select class="inp" id="sa">${opt(SET.aiMine || D[0].id)}</select></label>` : SET.aiDeck === 'friend' ? friendPick('sfd', 'aiFd', 'Deck de l’IA') : `<p class="sb" style="margin:8px 0 0">${SET.aiDeck === 'gen' ? 'Un deck d’un archétype au hasard est construit pour l’IA.' : 'Duel miroir : même deck des deux côtés.'}</p>`}`}`, `
     <div class="lab" style="margin:16px 0 6px">NIVEAU DE L’IA</div>${seg('slv', [['facile', '🟢 Facile'], ['novice', '🟡 Novice'], ['expert', '🔴 Expert']], SET.level)}
     <p class="sb" style="margin:8px 0 0">${{ facile: 'Joue simplement et fait des erreurs. Idéal pour découvrir.', novice: 'Joue proprement : invoque ses meilleurs monstres, attaque quand elle gagne, utilise ses Pièges.', expert: 'Joue comme un joueur expérimenté : garde ses contres pour tes meilleurs coups, cherche le K.O., protège ses monstres. Ne voit jamais tes cartes cachées.' }[SET.level]}</p>
     <div class="lab" style="margin:16px 0 6px">${tag ? 'QUELLE ÉQUIPE COMMENCE ?' : 'QUI COMMENCE ?'}</div>${seg('sfi', [['rand', '🪙 Au hasard'], ['me', tag ? 'La mienne' : 'Moi'], ['ai', tag ? 'L’adverse' : 'L’IA']], SET.first)}`, `
@@ -55,15 +57,17 @@ R.sim = {
   mount: () => {
     const el = document.getElementById('app');
     if (FD.list && Date.now() - (FD.t || 0) > 120000) FD.list = null;
-    ['smo', 'svw', 'smt', 'sad', 'slv', 'sfi'].forEach(k => el.querySelector(`[data-seg=${k}]`)?.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (!v) return; if (k === 'smo') SET.mode = v; if (k === 'svw') SET.watch = v; if (k === 'smt') SET.mate = v; if (k === 'sad') SET.aiDeck = v; if (k === 'slv') SET.level = v; if (k === 'sfi') SET.first = v; render(); }));
+    ['smo', 'svw', 'smt', 'sad', 'sbd', 'slv', 'sfi'].forEach(k => el.querySelector(`[data-seg=${k}]`)?.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (!v) return; if (k === 'smo') SET.mode = v; if (k === 'svw') SET.watch = v; if (k === 'smt') SET.mate = v; if (k === 'sad') SET.aiDeck = v; if (k === 'sbd') SET.ai2 = v; if (k === 'slv') SET.level = v; if (k === 'sfi') SET.first = v; render(); }));
     el.querySelector('#st')?.addEventListener('change', e => { SET.mateMine = e.target.value; });
     el.querySelector('#sm')?.addEventListener('change', e => { SET.mine = e.target.value; });
     el.querySelector('#sa')?.addEventListener('change', e => { SET.aiMine = e.target.value; });
+    el.querySelector('#sb2')?.addEventListener('change', e => { SET.ai2Mine = e.target.value; });
+    el.querySelector('#sfb')?.addEventListener('change', e => { SET.ai2Fd = e.target.value; });
     el.querySelector('#sgo')?.addEventListener('click', start);
     el.querySelector('#srp')?.addEventListener('click', replaysSheet);
     el.querySelector('#sfd')?.addEventListener('change', e => { SET.aiFd = e.target.value; });
     el.querySelector('#sft')?.addEventListener('change', e => { SET.mateFd = e.target.value; });
-    if ((SET.aiDeck === 'friend' || (SET.mode === '2v2' && SET.mate === 'friend')) && FD.list == null && !FD.busy) loadFriendDecks().then(() => { if (location.hash.startsWith('#/sim')) render(); });
+    if ((SET.aiDeck === 'friend' || (SET.mode === '2v2' && (SET.mate === 'friend' || SET.ai2 === 'friend'))) && FD.list == null && !FD.busy) loadFriendDecks().then(() => { if (location.hash.startsWith('#/sim')) render(); });
   }
 };
 // Decks de mes amis : seulement ceux qui sont valides (40 à 60 cartes, liste TCG respectée, cartes connues du simulateur)
@@ -135,13 +139,13 @@ async function startTag(mine, txt) {
   const { generate } = await import('../gen.js'); const mk = d => ({ main: expand(verOf(d).main), extra: expand(verOf(d).extra) });
   const build = async (kind, pickId, who) => {
     if (kind === 'same') return { deck: mk(mine), name: mine.name };
-    if (kind === 'friend') { const f = friendDeck(who === '1B' ? 'mateFd' : 'aiFd'); if (!f) throw new Error('Choisis le deck d’un ami'); return { deck: f.deck, name: f.name + ' (' + f.pseudo + ')' }; }
+    if (kind === 'friend') { const f = friendDeck({ '1B': 'mateFd', '2A': 'aiFd', '2B': 'ai2Fd' }[who]); if (!f) throw new Error('Choisis le deck d’un ami'); return { deck: f.deck, name: f.name + ' (' + f.pseudo + ')' }; }
     if (kind === 'pick') { const d = decks().find(x => x.id === (pickId || decks()[0].id)); return { deck: mk(d), name: d.name }; }
     txt('Construction du deck de ' + who + '…'); const g = await generate({ size: 40, onStep: t => txt(who + ' : ' + t) }); return { deck: { main: expand(g.main), extra: expand(g.extra) }, name: 'Deck ' + g.label };
   };
   const me = mk(mine); const miss = [...me.main, ...me.extra].filter(i => !hasCard(i));
   if (me.main.length - miss.length < 20) throw new Error('Ton deck doit contenir au moins 20 cartes reconnues par le simulateur');
-  const mate = await build(SET.mate, SET.mateMine, '1B'), oa = await build(SET.aiDeck, SET.aiMine, '2A'), ob = await build(SET.aiDeck, SET.aiMine, '2B');
+  const mate = await build(SET.mate, SET.mateMine, '1B'), oa = await build(SET.aiDeck, SET.aiMine, '2A'), ob = await build(SET.ai2, SET.ai2Mine, '2B');
   txt('Préparation des cartes…'); const all = [...new Set([me, mate.deck, oa.deck, ob.deck].flatMap(x => [...x.main, ...x.extra]))]; await ensure(all).catch(() => {}); await refreshEnglish(all);
   const toss = await localToss([PD.meP(mine.name, myTitle()), PD.aiP('IA alliée', mate.name, -1, topCard(mate.deck)), PD.aiP('IA 2A', oa.name, 1, topCard(oa.deck)), PD.aiP('IA 2B', ob.name, 1, topCard(ob.deck))]), humanFirst = toss.first, D0 = toss.du || 0, E0 = toss.odu || 0; // D0 : ma place dans l'équipe (1 = mon coéquipier joue avant moi)
   const ord = (a, b, k) => k ? [b, a] : [a, b], mine2 = ord(me, mate.deck, D0), opp2 = ord(oa.deck, ob.deck, E0);
@@ -226,13 +230,19 @@ async function present(it) {
   el.classList.add('out'); await wait(220); el.remove();
 }
 // grands bandeaux « À toi de jouer », « Draw Phase »…
+// la partie de terrain du joueur dont c'est le tour s'allume en jaune pendant 3 secondes
+function turnLight(root, b) {
+  const tb = G.tag ? root.querySelector(`.tb[data-${b.mine ? 'tb' : 'od'}="${b.du}"]`) : null; if (b3.turnGlow(!b.mine, +(tb?.dataset.side || 0))) return;
+  const R = [...(tb || root).querySelectorAll('[data-zone]')].filter(z => z.classList.contains('o') !== b.mine).map(z => z.getBoundingClientRect()).filter(r => r.width); if (!R.length) return; // sans 3D : même halo, en simple
+  const x = Math.min(...R.map(r => r.left)) - 6, y = Math.min(...R.map(r => r.top)) - 6, g = document.createElement('i'); g.className = 'tlight'; g.style.cssText = `left:${x}px;top:${y}px;width:${Math.max(...R.map(r => r.right)) + 6 - x}px;height:${Math.max(...R.map(r => r.bottom)) + 6 - y}px`; document.body.appendChild(g); setTimeout(() => g.remove(), 3000);
+}
 async function showBanner(b) {
   if (G?.done) return; // duel fini : plus de bandeau de phase par-dessus l'écran de fin
   const root = document.getElementById('sim'); if (!root) return;
   root.querySelector('.sban')?.remove();
   const el = document.createElement('div'); el.className = 'sban ' + (b.mine ? 'me' : 'op') + (b.turn ? ' turn' : ''); el.setAttribute('aria-live', 'polite');
   el.innerHTML = `<div class="sban-in"><b>${esc(b.big)}</b><small>${esc(b.small || '')}</small></div>`;
-  root.appendChild(el); if (b.turn) { sfx('transition'); buzz(15); } else if (/MAIN PHASE 2|END PHASE/.test(b.big) && G.wasBattle) { sfx('battle_end'); G.wasBattle = false; }
+  root.appendChild(el); if (b.turn) { turnLight(root, b); sfx('transition'); buzz(15); } else if (/MAIN PHASE 2|END PHASE/.test(b.big) && G.wasBattle) { sfx('battle_end'); G.wasBattle = false; }
   if (/BATTLE/.test(b.big)) G.wasBattle = true; duelMusic(b.big);
   await wait(b.turn ? 1500 : 1150); el.classList.add('out'); await wait(200); el.remove();
 }
@@ -264,7 +274,7 @@ function renderChain(fresh) {
     ${!cur && ch.at(-1)?.picked && ch.at(-1).st === 'wait' ? `<div class="ch-res"><span>EFFET CHOISI · MAILLON ${ch.length}</span><b>${esc(nameOf(ch.at(-1).code))}</b><small>${esc(cut(ch.at(-1).fx, 200))}</small></div>` : ''}${cur ? `<div class="ch-res"><span>RÉSOLUTION DU MAILLON ${ch.indexOf(cur) + 1}</span><b>${esc(nameOf(cur.code))}</b>${cur.fx ? `<small>${esc(cut(cur.fx, 160))}</small>` : ''}</div>` : ch.some(l => l.st === 'neg') && !ch.some(l => l.st === 'wait') ? '' : ch.at(-1)?.st === 'neg' ? '' : ''}${ch.filter(l => l.st === 'neg').length && !cur ? `<div class="ch-res neg"><span>EFFET ANNULÉ</span><b>${esc(nameOf(ch.filter(l => l.st === 'neg').at(-1).code))}</b></div>` : ''}`;
 }
 function lineOf(m, viewer, opp, vdu = MYD()) {
-  const t = T(); const vb = (p, tu, il) => { if (G.tag) { const du = tagWho(p, m.code); return p === viewer && du === vdu ? 'Tu ' + tu : tagName(p, du) + ' ' + il; } return p === viewer ? 'Tu ' + tu : opp + ' ' + il; };
+  const t = T(); const vb = (p, tu, il) => { if (G.tag) { const du = m._du ?? tagWho(p, m.code); return p === viewer && du === vdu ? 'Tu ' + tu : tagName(p, du) + ' ' + il; } return p === viewer ? 'Tu ' + tu : opp + ' ' + il; };
   if (m.type === t.NEW_TURN) return [`— Tour ${G.duel.turn} : ${G.tag ? 'à ' + (m.player === viewer && tagActive(m.player) === vdu ? 'toi' : tagName(m.player, tagActive(m.player))) : m.player === viewer ? 'à toi' : 'à ' + opp} —`, 1];
   if (m.type === t.SUMMONING) return [`${vb(m.controller, 'invoques', 'invoque')} ${nameOf(m.code)}`, 1, 'card'];
   if (m.type === t.SPSUMMONING) return [`✦ ${vb(m.controller, 'invoques spécialement', 'invoque spécialement')} ${nameOf(m.code)}`, 1, 'card'];
@@ -336,13 +346,14 @@ function logEv(events) {
   // qui regarde : moi, et en ligne l'ami (1 contre 1) ou chaque joueur humain de la salle (2 contre 2)
   const TH = G.tag && G.mode === 'host'; const viewers = G.mode === 'host' ? (TH ? ['me', ...G.seats.filter(x => x.kind === 'guest').map(x => x.key)] : ['me', 'r']) : ['me'];
   const VT = k => k === 'me' ? G.me : k === 'r' ? G.ai : G.seatBy[k].t, VD = k => k === 'me' ? MYD() : k === 'r' ? 0 : G.seatBy[k].du;
+  if (G.tag) for (const m of events) if (m.controller != null && [t.CHAINING, t.SUMMONING, t.SPSUMMONING, t.FLIPSUMMONING].includes(m.type)) m._du = m.type === t.CHAINING ? actDu(m) : whoDid(m); // qui joue, fixé une fois pour toutes
   const sc = {}; viewers.forEach(k => { sc[k] = collect(events, VT(k)); });
   if (G.tag && G.mode !== 'guest') { const ow = tagOwners(events); viewers.forEach(k => sc[k].forEach(it => { if (ow[it.i] != null && (it.k === 'move' || it.k === 'draw' || it.k === 'shuffle' || it.k === 'act')) it.own = ow[it.i]; })); }
   const add = (i, k, it) => { it.i = i; sc[k].push(it); }; const addAll = (i, it) => viewers.forEach(k => add(i, k, typeof it === 'function' ? it(VT(k), VD(k)) : { ...it }));
   const lo = G.duel.lastOpt; if (lo) { G.duel.lastOpt = null; const fx = optFx(lo); if (fx) { const oc = Number(BigInt(lo.opts[lo.i]) >> 20n); addAll(-1, { k: 'chain', s: 'fx', fx, code: oc }); if (G.ctx && (!oc || G.ctx.code === oc)) G.ctx.fx = fx; } } // l'effet choisi parmi « activez 1 de ces effets »
   const run = [...(G.lpRun || G.duel.lp)];
   events.forEach((m, i) => {
-    if (m.type === t.NEW_TURN && G.tag) addAll(i, (v, dv) => { const a = tagActive(m.player); return { k: 'ban', big: m.player === v ? (a !== dv ? 'TOUR DE ' + tagLab(m.player, a) : 'À TOI DE JOUER') : 'TOUR ADVERSE', small: 'Tour ' + G.duel.turn + ' · ' + tagLab(m.player, a) + ' · ' + tagName(m.player, a), mine: m.player === v, turn: 1 }; });
+    if (m.type === t.NEW_TURN && G.tag) addAll(i, (v, dv) => { const a = tagActive(m.player); return { k: 'ban', big: m.player === v ? (a !== dv ? 'TOUR DE ' + tagLab(m.player, a) : 'À TOI DE JOUER') : 'TOUR ADVERSE', small: 'Tour ' + G.duel.turn + ' · ' + tagLab(m.player, a) + ' · ' + tagName(m.player, a), mine: m.player === v, turn: 1, du: a }; });
     else if (m.type === t.NEW_TURN) addAll(i, v => ({ k: 'ban', big: m.player === v ? 'À TOI DE JOUER' : 'TOUR ADVERSE', small: m.player === v ? 'Tour ' + G.duel.turn : 'Tour de ' + (v === G.me ? G.oppName : G.myName || 'ton adversaire'), mine: m.player === v, turn: 1 }));
     if (m.type === t.HINT && m.hint_type === 3 && m.player === G.me) G.selHint = m.hint;
     if (m.type === t.NEW_PHASE) { const ph = PHN[m.phase]; if (ph) addAll(i, v => ({ k: 'ban', big: ph[0], small: ph[1], mine: G.duel.turnPlayer === v })); }
@@ -374,6 +385,7 @@ function logEv(events) {
     if (G.tag && [t.CHAINING, t.SUMMONING, t.SPSUMMONING, t.FLIPSUMMONING].includes(m.type) && m.controller != null) G.fxBy = { t: m.controller, du: m.type === t.CHAINING ? actDu(m) : whoDid(m), at: Date.now() };
     if (m.type === t.CHAINING) { G.lastChain = m.code; G.flash = m.code; if (m.controller === G.ai) G.slow = true; }
     if (m.type === t.CHAINING && [L().MZONE, L().SZONE].includes(m.location)) G.glow = key(m.controller, m.location, m.sequence);
+    if (m.type === t.CHAINING) G.duel.chainBy = m.controller; else if (m.type === t.CHAIN_END) G.duel.chainBy = null; // lu par ai.js
     if (m.type === t.CHAIN_END) G.glow = null;
     if (m.type === t.CHAIN_END || m.type === t.NEW_PHASE) G.tgt = null;
     if (m.type === t.BECOME_TARGET) { const tg = (m.cards || []).map(c => ({ code: G.duel.side(c.controller)?.[c.location === L().MZONE ? 'm' : 's']?.[c.sequence]?.code, ctrl: c.controller })).filter(x => x.code);
@@ -399,9 +411,12 @@ async function pump() {
   if (!G || G.busy) return; G.busy = true;
   try {
     for (let guard = 0; guard < 5000 && G && !G.done; guard++) {
+      if (G.tag && G.mode !== 'guest') G.handWas = [0, 1].map(p => [...(G.duel.side(p)?.hand || [])]);
       let { events, ask } = G.duel.step(); track(events);
       if (G.puzzle && G.duel.turn > 2 && !G.duel.ended) { const ok = goalMet(G.puzzle, G.duel); draw(); await G.animP; if (G) puzzleEnd(ok); return; } // ton tour est fini : objectif atteint ?
-      const visible = logEv(events); const retry = events.some(e => e.type === T().RETRY);
+      // les matériaux quittent le terrain, puis le moteur demande la case : on attend l'invocation pour tout montrer ensemble
+      const seq_ = [...(G.held || []), ...events]; G.held = null; const wait_ = [T().SELECT_PLACE, T().SELECT_POSITION].includes(ask?.type) && seq_.findLastIndex(e => e.type === T().MOVE && e.reason & 8) > seq_.findLastIndex(e => e.type === T().SPSUMMONING || e.type === T().SUMMONING);
+      const visible = wait_ ? (G.held = seq_, false) : logEv(seq_); const retry = events.some(e => e.type === T().RETRY);
       if (G.duel.ended) { draw(); await G.animP; if (!G) return; finish(); break; }
       if (!ask) { draw(); break; }
       if (G.tag && G.mode === 'host') { // 2 contre 2 en ligne : la question part au bon duelliste (ou aux deux coéquipiers)
@@ -814,9 +829,12 @@ function tagWho(team, code) {
   return team === G.duel.turnPlayer ? tagActive(team) : 1 - tagActive(G.duel.turnPlayer);
 }
 // duelliste qui active / invoque : la carte à sa place (son propriétaire, ou à qui est la zone), sinon d'après les decks
-const actDu = m => G.lastPick && G.lastPick.t === m.controller ? G.lastPick.du : whoDid(m); // activation : celui qui vient de choisir, sinon d'après la carte
+const actDu = m => m._du != null ? m._du : G.lastPick && G.lastPick.t === m.controller ? G.lastPick.du : whoDid(m); // activation : celui qui vient de choisir, sinon d'après la carte
 function whoDid(m) {
+  if (m._du != null) return m._du;
   const l = L(), c = m.controller, loc = m.location, seq = m.sequence;
+  // carte de la main : on regarde la main d'avant l'action, où elle est encore à sa place (deux coéquipiers peuvent avoir le même deck)
+  if (loc === l.HAND) { const w = G.handWas?.[c] || [], x = w[seq]?.code === m.code ? w[seq] : w.find(y => y?.code === m.code); if (x && x.owner % 2 === c) return x.owner >> 1; }
   const s = G.duel.side(c); const arr = loc === l.HAND ? s.hand : loc === l.MZONE ? s.m : loc === l.SZONE ? s.s : loc === l.GRAVE ? s.grave : loc === l.REMOVED ? s.banished : null;
   const card = arr?.[seq]; if (card && (!m.code || !card.code || card.code === m.code)) {
     if (card.owner % 2 === c && loc !== l.MZONE && loc !== l.SZONE) return card.owner >> 1;
@@ -942,7 +960,7 @@ function drawTag(el) {
     const sm = tside(bm, me, md, f), so = tside(bo, ai, 1 - md, f), cur = land1() || md === G.tv, od = 1 - md; // en paysage : les deux terrains en même temps
     const emzCell = (a, b) => sm.m[a] || !so.m[b] ? z(sm, me, 'm', a, { mine: 1 }).replace('class="sz ', 'class="sz emzz ') : z(so, ai, 'm', b, { opp: 1 }).replace('class="sz ', 'class="sz emzz ');
     const mate = md !== MYD() ? `<div class="mhand" aria-label="Main de ${esc(tagName(me, md))}">${sm.hand.map(c => handCard(c, 1)).join('') || '<span class="sb">Main vide</span>'}</div>` : '';
-    return `<section class="tb ${cur ? 'cur' : ''} ${turnOn(md) ? 'turn' : ''}" data-tb="${md}" data-side="${md === MYD() ? 0 : 1}" style="order:${md}" aria-label="${esc(tagName(me, md))} face à ${esc(tagName(ai, od))}">
+    return `<section class="tb ${cur ? 'cur' : ''} ${turnOn(md) ? 'turn' : ''}" data-tb="${md}" data-od="${od}" data-side="${md === MYD() ? 0 : 1}" style="order:${md}" aria-label="${esc(tagName(me, md))} face à ${esc(tagName(ai, od))}">
       <div class="tb-h o ${aur(ai, od)}"><b class="chip">${tagLab(ai, od)}</b><span class="ell tb-n">${esc(tagName(ai, od))}</span><i class="tb-st"></i><em>Main ${so.hand.length}</em></div>
       <div class="ohand" data-hown="${so.own}">${so.hand.map((c, i) => `<i data-oh="${ai}:${c._i}" data-hx="${ai}:${c._i}" data-own="${c.owner}" style="--r:${(i - (so.hand.length - 1) / 2) * 6}"></i>`).join('')}</div>
       <div class="sfield"><div class="sboard ${cur ? aura() : ''}"><i class="sslab" aria-hidden="true">${SLAB}<i class="aura op"></i><i class="aura me"></i></i>

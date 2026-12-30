@@ -46,15 +46,15 @@ export const SOUNDS = {
   victory: ['victory-defeat/victory', 'endings', 3000], defeat: ['victory-defeat/defeat', 'endings', 3000], draw_game: ['victory-defeat/draw_game', 'endings', 3000]
 };
 
-// Bande-son « Le Sceau des Pharaons » (partition : labo/audio2). d = durée exacte de la boucle (s) ; chaque fichier porte 0,5 s de musique en plus de chaque côté.
+// Bande-son « Le Trône d'Ombre » (partition et effets : labo/audio3/abysse.py). d = durée exacte de la boucle (s) ; chaque fichier porte 0,5 s de musique en plus de chaque côté.
 // Les trois musiques de duel ont la même durée : on passe de l'une à l'autre sans perdre la mesure.
 export const MUSIC = {
-  menu: { f: 'music/sceau/menu', d: 2940000 / 44100 }, arene: { f: 'music/sceau/arene', d: 2442462 / 44100 },
-  calm: { f: 'music/sceau/duel_calme', d: 60 }, intense: { f: 'music/sceau/duel_combat', d: 60 }, danger: { f: 'music/sceau/duel_danger', d: 60 }
+  menu: { f: 'music/ombre/menu', d: 2919724 / 44100 }, arene: { f: 'music/ombre/arene', d: 2646000 / 44100 },
+  calm: { f: 'music/ombre/duel_calme', d: 2646000 / 44100 }, intense: { f: 'music/ombre/duel_combat', d: 2646000 / 44100 }, danger: { f: 'music/ombre/duel_danger', d: 2646000 / 44100 }
 };
-// sons joués par l'orchestre du Sceau (assets/audio/sceau/), à la place de ceux de SOUNDS sauf si « Ancienne bande-son » est choisie ; mêmes instants d'impact (IMPACT dans sim/anim.js)
+// effets du Trône d'Ombre (assets/audio/ombre/), à la place de ceux de SOUNDS sauf si « Ancienne bande-son » est choisie ; mêmes instants d'impact (IMPACT dans sim/anim.js)
 // tous les sons, sauf l'identité (logo, chargement, transition), qui garde ses fichiers
-export const SCEAU = Object.keys(SOUNDS).filter(id => !['logo', 'logo_whoosh', 'loading', 'transition'].includes(id));
+export const OMBRE = Object.keys(SOUNDS).filter(id => !['logo', 'logo_whoosh', 'loading', 'transition'].includes(id));
 // l'ancienne bande-son (duels seulement), au choix dans Paramètres audio
 export const MUSIC_OLD = { calm: { f: 'music/duel_calm' }, intense: { f: 'music/duel_intense' }, danger: { f: 'music/duel_danger' } };
 // musique de chaque écran ; menu par défaut, null = silence (compteur de PV d'un vrai duel, spectateur) ; le duel simulé gère la sienne

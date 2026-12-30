@@ -1,10 +1,10 @@
 // Gestionnaire audio central de Versus : un seul endroit décide si un son joue, à quel volume, et sans saturer.
 // Web Audio : sons décodés une fois, pistes de volume (interface, effets, musique), musique en boucle avec fondus enchaînés.
 import { S, save } from './core.js';
-import { SOUNDS, MUSIC, MUSIC_OLD, PAGE_MUSIC, SCEAU, CATS, LEGACY, DEFAULTS } from './audio-map.js';
+import { SOUNDS, MUSIC, MUSIC_OLD, PAGE_MUSIC, OMBRE, CATS, LEGACY, DEFAULTS } from './audio-map.js';
 
 const BASE = '/assets/audio/';
-const VER = '1';
+const VER = '1', BASE_VOL = .55; // volume de base moyen, quel que soit le réglage gardé sur le téléphone
 let ac = null, buses = null, duck = null; const buf = new Map(), loading = new Map(), last = new Map(); let voices = [];
 const MAX_VOICES = 12;
 const DEV = /^(127\.0\.0\.1|localhost)$/.test(location.hostname); const devLog = [];
@@ -41,7 +41,7 @@ function ctx() {
 }
 function applyVolumes() {
   if (!buses) return; const v = prefs().vol, t = ac.currentTime;
-  buses.master.gain.setTargetAtTime(v.master, t, .03); buses.ui.gain.setTargetAtTime(v.ui, t, .03); buses.sfx.gain.setTargetAtTime(v.sfx, t, .03); buses.music.gain.setTargetAtTime(v.music, t, .05);
+  buses.master.gain.setTargetAtTime(v.master * BASE_VOL, t, .03); buses.ui.gain.setTargetAtTime(v.ui, t, .03); buses.sfx.gain.setTargetAtTime(v.sfx, t, .03); buses.music.gain.setTargetAtTime(v.music, t, .05);
 }
 // déblocage au premier toucher (obligatoire sur iPhone)
 let warmed = false;
@@ -56,7 +56,7 @@ async function load(path) {
 }
 // précharger une catégorie (ex. au début d'un duel) pour que les sons partent sans attente
 export function preload(cats) { if (!prefs().on.master) return; Object.keys(SOUNDS).filter(id => cats.includes(SOUNDS[id][1])).forEach(id => load(file(id))); }
-const file = id => SCEAU.includes(id) && !prefs().on.musicOld ? 'sceau/' + id : SOUNDS[id][0];
+const file = id => OMBRE.includes(id) && !prefs().on.musicOld ? 'ombre/' + id : SOUNDS[id][0];
 
 // jouer un événement sonore
 export async function play(id, opt = {}) {
@@ -72,7 +72,7 @@ export async function play(id, opt = {}) {
     const src = ac.createBufferSource(); src.buffer = b; src.playbackRate.value = 1 + (vary ? (Math.random() * 2 - 1) * vary : 0) + (opt.rate || 0);
     const g = ac.createGain(); g.gain.value = opt.vol ?? 1; src.connect(g).connect(buses[CATS[cat].bus]);
     voices = voices.filter(v => v.end > ac.currentTime); if (voices.length >= MAX_VOICES) { const o = voices.shift(); try { o.g.gain.setTargetAtTime(0, ac.currentTime, .02); o.src.stop(ac.currentTime + .1); } catch (e) {} }
-    if (path.startsWith('sceau/') && b.duration > 4) { const t = ac.currentTime + (opt.delay || 0), g = duck.gain; g.cancelScheduledValues(t); g.setTargetAtTime(.4, t, .12); g.setTargetAtTime(1, t + b.duration * .55, .7); } // la musique s'efface un instant derrière les grands moments
+    if (path.startsWith('ombre/') && b.duration > 4) { const t = ac.currentTime + (opt.delay || 0), g = duck.gain; g.cancelScheduledValues(t); g.setTargetAtTime(.4, t, .12); g.setTargetAtTime(1, t + b.duration * .55, .7); } // la musique s'efface un instant derrière les grands moments
     src.start(ac.currentTime + (opt.delay || 0)); voices.push({ src, g, end: ac.currentTime + b.duration / src.playbackRate.value });
   } catch (e) {}
 }

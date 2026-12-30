@@ -395,7 +395,7 @@ const CNT_ = .95, roll_ = (t, at) => 1 - (1 - cl((t - at) / CNT_)) ** 3; // déf
     q.over.unshift(); q.parts.push((t, c) => { if (fl.a < .01) return; for (let s = 0; s < 6; s++) { const an = s * Math.PI / 3 + .35, x = Math.cos(an) * 1.37, y = TG[1] + Math.sin(an) * 1.37; for (let i = 0; i < 46; i++) { const n = s * 60 + i, L = .5 + h1(n) * .6, f = (c / L + h1(n + 3)) % 1; put(x + (h1(n + 5) - .5) * .22 * (1 - f) + Math.sin(c * 6 + n) * .03 * f, y + (h1(n + 8) - .5) * .12, .05 + f * .85 * ss(.7 + s * .08, 1.1 + s * .08, t), 60 * (1 - f) ** 1.4 + 5, ...(f < .3 ? [1.3, 2, 3.6] : [.25, .55, 2.4]), .34 * (1 - f) * fl.a * ss(.7 + s * .08, .9 + s * .08, t)); } } });
     tl.to(a, { x: 0, y: TG[1] + .1, z: 1.15, th: FACE, sc: 1.4, duration: .8, ease: 'power2.inOut' }, .3).to(a, { yaw: Math.PI * 2, duration: 1.4, ease: 'power1.inOut' }, .5).to(a, { dis: 1, gl: 1.4, duration: 1, ease: 'power1.in' }, 1.35).set(a, { on: 0 }, 2.36);
     inhale(q, 1.3, 2.5, C0, 420, 1.4); tl.to(g, { core: 1, duration: .4 }, 2.05).to(g, { gap: 1, duration: .2 }, 2.28);
-    const F = 2.5, h = reveal(q, F, k, 'Invocation Rituelle', o.name, o.atk, o.def, 'sacre'); q.snd = [['act_spell', .05, .6], ['sum_ritual', F, 1, .65], ['sum_big', h, .9, .88]];
+    const F = 2.5, h = reveal(q, F, k, 'Invocation Rituelle', o.name, o.atk, o.def, 'sacre'); q.snd = [['card_activate', .05, .6], ['sum_ritual', F, 1, .65], ['sum_big', h, .9, .88]];
   });
   // 7. Poser : la carte glisse face cachée et un sceau la verrouille
   DEF.poser = ({ x, y, roll, foe }) => scene('poser', 'Poser une carte', 1.7, 'or', q => {
@@ -501,7 +501,7 @@ function run(kind, o) {
   if (dead || lost) return Promise.resolve(); endTail();
   const big = /fusion|synchro|xyz|link|rituel/.test(kind), k = big ? 1.1 : 1; // vitesse d'origine des scènes, la même à chaque fois
   const centred = big || /speciale|destruction|bannir/.test(kind); o.os = centred ? [o.x, o.y + MID / 2] : [0, 0]; o.mats ||= []; const all = [o.tex, o.ttex, ...o.mats.map(m => m.t)].filter(Boolean); all.forEach(t => inUse.add(t));
-  let q; if (kind === 'fusion') { FM = o.mats.length ? o.mats : [{ t: T.back, x: o.x - PX, y: -3 }, { t: T.back, x: o.x + PX, y: -3 }]; M0 = FM.map(m => [m.x - o.os[0], m.y - o.os[1], .012]); FT = o; q = { end: END, draw: (t, c) => { statAt = TG; fusion(t, c); } }; sfx('act_spell', { delay: .05 / k, vol: .6 }); sfx('sum_fusion', { delay: Math.max(0, FLASH / k - .98) }); sfx('sum_big', { delay: Math.max(0, HIT / k - .88), vol: .9 }); }
+  let q; if (kind === 'fusion') { FM = o.mats.length ? o.mats : [{ t: T.back, x: o.x - PX, y: -3 }, { t: T.back, x: o.x + PX, y: -3 }]; M0 = FM.map(m => [m.x - o.os[0], m.y - o.os[1], .012]); FT = o; q = { end: END, draw: (t, c) => { statAt = TG; fusion(t, c); } }; sfx('card_activate', { delay: .05 / k, vol: .6 }); sfx('sum_fusion', { delay: Math.max(0, FLASH / k - .98) }); sfx('sum_big', { delay: Math.max(0, HIT / k - .88), vol: .9 }); }
   else { S = { x: 0, y: TG[1], z: FLAT, roll: o.roll || 0 }; q = DEF[kind](o); for (const [id, at, v = .9, lead = 0] of q.snd) sfx(id, { delay: Math.max(0, at / k - lead), vol: v }); }
   return new Promise(ok => { cur_ = { ...q, draw: q.draw, os: o.os, foe: !!o.foe, speed: k, ok, free: () => { all.forEach(t => inUse.delete(t)); q.tl?.kill(); } }; kick(); });
 }

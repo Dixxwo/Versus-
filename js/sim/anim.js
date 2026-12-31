@@ -11,7 +11,7 @@ import * as b3 from './b3d.js';
 const LOC = { DECK: 1, HAND: 2, MZONE: 4, SZONE: 8, GRAVE: 16, REMOVED: 32, EXTRA: 64 };
 const FACEDOWN = 10, DEFENSE = 12;
 const R = { BATTLE_: 0x20, DESTROY: 0x1, RELEASE: 0x2, MATERIAL: 0x8, SUMMON: 0x10, BATTLE: 0x20, SPSUMMON: 0x800, FUSION: 0x40000, SYNCHRO: 0x80000, RITUAL: 0x100000, XYZ: 0x200000, LINK: 0x10000000 };
-const T = { MOVE: 50, POS_CHANGE: 53, SET: 54, SUMMONING: 60, SPSUMMONING: 62, FLIPSUMMONING: 64, CHAINING: 70, DRAW: 90, ATTACK: 110, CONFIRM_CARDS: 31, SHUFFLE_DECK: 32, SHUFFLE_HAND: 33, SHUFFLE_EXTRA: 39 };
+const T = { MOVE: 50, POS_CHANGE: 53, SET: 54, SUMMONING: 60, SPSUMMONING: 62, FLIPSUMMONING: 64, CHAINING: 70, DRAW: 90, ATTACK: 110, CONFIRM_CARDS: 31, SHUFFLE_DECK: 32, SHUFFLE_HAND: 33, SHUFFLE_EXTRA: 39, BECOME_TARGET: 83 };
 const key = (c, l, s) => c + ':' + l + ':' + s;
 const rm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const isField = l => l === LOC.MZONE || l === LOC.SZONE;
@@ -43,7 +43,7 @@ export function collect(events, v) {
       const f = m.from, t = m.to; if (!f.location && !t.location) return;
       const ov = t.overlay_sequence != null; const fromOv = f.overlay_sequence != null;
       const code = seen(m, v) ? m.card : 0;
-      const it = { k: 'move', code, from: [f.controller, f.location, fromOv ? -1 : f.sequence], to: [t.controller, t.location, t.sequence], down: !!(t.position & FACEDOWN), def: t.location === LOC.MZONE && !!(t.position & DEFENSE), fdown: isField(f.location) && !!(f.position & FACEDOWN), fdef: f.location === LOC.MZONE && !!(f.position & DEFENSE) };
+      const it = { k: 'move', code, from: [f.controller, f.location, fromOv ? -1 : f.sequence], to: [t.controller, t.location, t.sequence], down: !!(t.position & FACEDOWN), def: t.location === LOC.MZONE && !!(t.position & DEFENSE), fdown: isField(f.location) && !!(f.position & FACEDOWN), fdef: f.location === LOC.MZONE && !!(f.position & DEFENSE) }; if (fromOv) it.host = key(f.controller, LOC.MZONE, f.sequence);
       if (it.fdown && !seenFrom(m, v)) it.fcode = 0; else it.fcode = m.card;
       if (m.reason & R.DESTROY) it.destroy = 1; if (m.reason & R.BATTLE_) it.battle = 1;
       if (ov) it.to = [t.controller, LOC.MZONE, t.sequence], it.overlay = 1;
@@ -65,7 +65,8 @@ export function collect(events, v) {
       else if (m.location === LOC.MZONE && !!(m.prev_position & DEFENSE) !== !!(m.position & DEFENSE)) out.push({ k: 'pos', at: k, def: !!(m.position & DEFENSE) });
     }
     else if (m.type === T.FLIPSUMMONING && isField(m.location)) out.push({ k: 'flip', at: key(m.controller, m.location, m.sequence) });
-    else if (m.type === T.CHAINING) out.push({ k: 'act', at: key(m.controller, m.location, m.sequence), hand: m.location === LOC.HAND, code: m.code, p: m.controller });
+    else if (m.type === T.CHAINING) out.push({ k: 'act', at: key(m.controller, m.location, m.sequence), loc: m.location, hand: m.location === LOC.HAND, code: m.code, p: m.controller, n: m.chain_size || 1 });
+    else if (m.type === T.BECOME_TARGET) out.push({ k: 'tgt', keys: (m.cards || []).map(c => key(c.controller, c.location, c.sequence)) });
     else if (m.type === T.ATTACK) { const a = m.card, d = m.target; out.push({ k: 'atk', from: key(a.controller, LOC.MZONE, a.sequence), to: d ? key(d.controller, LOC.MZONE, d.sequence) : null, side: a.controller }); }
     else if (m.type === T.CONFIRM_CARDS && m.cards?.length) { // carte cherchée : on la montre d'abord, puis elle vient se ranger dans la main (et la main est mélangée)
       let i = out.length; while (i && out[i - 1].k === 'move' && out[i - 1].to[1] === LOC.HAND && m.cards.some(c => c.code === out[i - 1].code)) i--;
@@ -347,8 +348,8 @@ export function play(list, pre, root, me, speed = 1) {
       if (!isField(tl) && tl !== LOC.HAND && b.w && b.h / b.w < 1.3) { const cw = Math.min(b.w * .78, b.h / 1.45 * 1.25); b.h = cw * 1.45; b.w = cw; }
       const isSum = !!it.sum && !it.conv;
       const start = isSum && conv.has(key(tc, tl, ts)) ? Math.max(t, matEnd) : t;
-      const dur = it.conv ? 600 : toGy || toBan ? 760 : isSum ? 640 : 720;
-      const o = { code: it.code, back: it.down || !it.code, dur, rot: toGy ? 14 : toBan ? -10 : (b.rot || 0), destroy: !!it.destroy, banish: toBan, fade: !!it.conv || toBan, shrink: it.conv ? .35 : toBan ? .7 : 1, lift: isSum ? 1.45 : 1.2, delay: 0 };
+      const dur = it.conv ? 600 : toGy || toBan ? 860 : isSum ? 640 : 720;
+      const o = { code: it.code, back: it.down || !it.code, dur, rot: it.destroy ? 14 : toGy ? 150 : toBan ? -150 : (b.rot || 0), destroy: !!it.destroy, banish: toBan, fade: !!it.conv || toBan, shrink: it.conv ? .35 : (toGy || toBan) && !it.destroy ? .08 : 1, lift: isSum ? 1.45 : 1.2, delay: 0 };
       if (real) hide(real, (start + dur + (it.destroy ? 260 : 0)) * sp + 30);
       const pileTop = (toGy || toBan) ? dest.querySelector(':scope > .scd') : null; if (pileTop) hide(pileTop, (start + dur) * sp + 30);
       if (tl === LOC.MZONE && it.def && !it.conv && !it.overlay) { o.rot = 90; o.shrink = .86; }
@@ -413,7 +414,6 @@ const SUM3 = { normal: 'normale', set: 'poser', special: 'speciale', fusion: 'fu
 function scene3(it, list, me) {
   if (it.k === 'move' && it.sum && !it.conv && !it.overlay && isField(it.to[1])) return it.sum === 'spell' ? null : it.to[1] === LOC.SZONE && it.sum !== 'set' ? null : SUM3[it.sum];
   const alone = f => list.filter(f).length === 1;
-  if (it.k === 'move' && it.from[1] === LOC.MZONE && it.from[2] >= 0 && !it.conv && !it.overlay && it.fcode) { if (it.destroy && it.to[1] === LOC.GRAVE && alone(x => x.k === 'move' && x.destroy)) return 'destruction'; if (it.to[1] === LOC.REMOVED && alone(x => x.k === 'move' && x.to[1] === LOC.REMOVED)) return 'bannir'; }
   if (it.k === 'draw' && it.p === me && it.codes.length === 1 && it.codes[0] && alone(x => x.k === 'draw')) return 'pioche';
   if (it.k === 'shuffle' && it.pile.endsWith(':' + LOC.DECK) && !list.some(x => x.k === 'draw' && x.codes.length > 1)) return 'melange';
   return null;
@@ -423,18 +423,54 @@ async function segment(list, pre, root, me, speed) {
   meNow = me; let buf = [], bp = []; const flush = async keep => { const a = [], b = []; buf.forEach((x, i) => { if (!keep || !keep.includes(x)) { a.push(x); b.push(bp[i]); } }); a.forEach(x => pendingStand.delete(x)); buf = []; bp = []; await play(a, b, root, me, speed); };
   pendingStand = new Set(list.filter(x => STAND.has(x))); const used = new Set();
   for (let i = 0; i < list.length; i++) {
-    const it = list[i]; if (used.has(it)) continue; const kind = can3(speed) ? scene3(it, list, me) : null; if (!kind) { buf.push(it); bp.push(pre[i]); continue; }
+    const it = list[i]; if (used.has(it)) continue; const how = can3(speed) ? leaves(it) : '';
+    if (how) { // toutes les cartes qui partent ensemble pour la même raison jouent dans la même scène
+      const g = []; for (let j = i; j < list.length && g.length < 24; j++) if (!used.has(list[j]) && leaves(list[j]) === how) g.push(list[j]); else if (!used.has(list[j])) break; g.forEach(x => used.add(x)); await flush(); if (!root.isConnected) return;
+      const ps = g.map(x => pre[list.indexOf(x)]); let ok = false; try { ok = can3(speed) && await runGone(how, g, ps, root, me); } catch (e) { console.warn('scène 3D', e); } if (!ok) await play(g, ps, root, me, speed); continue;
+    }
+    const kind = can3(speed) ? scene3(it, list, me) : null; if (!kind) { buf.push(it); bp.push(pre[i]); continue; }
     const k = it.k === 'move' ? key(...it.to) : ''; const mats = it.k === 'move' && it.sum ? [...buf.filter(x => x.conv === k), ...list.slice(i + 1).filter(x => x.conv === k || (x.overlay && key(...x.to) === k))] : []; mats.forEach(x => used.add(x)); // Xyz : les matériaux s'attachent juste après
     await flush(mats); if (!root.isConnected) return; if (!can3(speed)) { await play([...mats, it], [...mats, it].map(x => pre[list.indexOf(x)]), root, me, speed); continue; }
     try { await run3(kind, it, mats, pre[i], root, me, speed); } catch (e) { console.warn('scène 3D', e); await play([it], [pre[i]], root, me, speed); }
   }
   await flush();
 }
+// pourquoi cette carte s'en va, d'après la raison donnée par le moteur : détruite, bannie, ou simplement envoyée au Cimetière
+function leaves(it) {
+  if (it.k !== 'move' || it.conv || it.overlay || it.sum) return ''; const l = it.to[1];
+  if (it.destroy && isField(it.from[1]) && (l === LOC.GRAVE || l === LOC.REMOVED || l === LOC.EXTRA)) return 'destruction';
+  return l === LOC.GRAVE ? 'aspire' : l === LOC.REMOVED ? 'bannir' : '';
+}
+// ampleur d'une destruction : 1 carte, plusieurs, massive (tout un camp ou un terrain d'au moins 3 cartes, ou 5 cartes et plus), totale (les deux camps vidés)
+export function destroyLevel(g, left) {
+  const n = g.length; if (n < 2) return 1; const by = {}; g.forEach(it => { by[it.from[0]] = (by[it.from[0]] || 0) + 1; });
+  const empty = p => by[p] && !left(p); if (n >= 6 && by[0] && by[1] && left(0) + left(1) < 2) return 4;
+  return n >= 5 || [0, 1].some(p => by[p] >= 3 && empty(p)) ? 3 : 2;
+}
+async function runGone(how, g, ps, root, me) {
+  await b3.warm(g.map(x => x.code || x.fcode)); if (!root.isConnected) return false; // images prêtes avant d'enlever la doublure : la carte ne disparaît jamais un instant
+  g.forEach(x => { pendingStand.delete(x); unstand(x); moved(x, 'src', root, me); }); const chain = new Set([...root.querySelectorAll('.chn-on')]);
+  const L = g.map((x, i) => { const [c, l] = x.from, hand = l === LOC.HAND; return { el: x.host ? zoneOf(root, x.host) : isField(l) ? zoneOf(root, key(...x.from)) : hand ? null : spot(root, me, ...x.from, x.own), x: hand ? ps[i]?.x : null, code: x.code || x.fcode, foe: c !== me, def: x.fdef, down: x.fdown || l === LOC.DECK || (hand && c !== me), to: spot(root, me, ...x.to, x.own) }; });
+  const left = p => [...root.querySelectorAll(`[data-zone^="${p}:"] > .scd`)].filter(e => !chain.has(e)).length;
+  const ok = await b3.playList(how === 'bannir' ? 'aspire' : how, L, { ban: how === 'bannir', level: how === 'destruction' ? destroyLevel(g, left) : 0, wait: standing(root) }); if (!ok) return false;
+  g.forEach(x => { moved(x, 'dst', root, me); const p = spot(root, me, ...x.to, x.own), t = p?.querySelector(':scope > .scd'); if (t) t.style.visibility = ''; }); [...new Set(L.map(c => c.to))].forEach(p => pulse(p, 1.07, 280)); return true;
+}
+// signal sur des cartes (activation, cible, annulation) : keys = places du moteur, codes = cartes si elles ont déjà quitté leur place
+export async function signal(kind, keys, o = {}) {
+  const root = document.getElementById('sim'); if (!root) return false; const me = cur?.me ?? o.me ?? 0;
+  const at = k => { const [c, l, s] = String(k).split(':').map(Number); return { c, l, s, el: isField(l) ? zoneOf(root, k) : l === LOC.HAND ? null : spot(root, me, c, l, s, o.own) }; };
+  const L = keys.map((k, i) => { const p = at(k), e = isField(p.l) ? p.el?.querySelector(':scope > .scd') : null, h = p.l === LOC.HAND ? box(spot(root, me, p.c, p.l, p.s, o.own)) : null; return { el: p.el, x: h?.x, code: +(e?.dataset.code || 0) || (e ? 0 : o.codes?.[i]) || 0, foe: p.c !== me, def: !!e?.classList.contains('def'), down: p.l === LOC.HAND && p.c !== me, loc: p.l }; });
+  if (can3(SPEED) && cur) {
+    pendingStand = new Set(cur.list.filter(x => STAND.has(x))); const skip = new Set(keys);
+    try { if (await b3.playList(kind, L, { ...o, from: L[0].loc === LOC.HAND ? 'hand' : isField(L[0].loc) ? '' : 'gy', src: o.src ? at(o.src).el : null, wait: standing(root).filter(w => !skip.has(w.zone?.dataset.zone)) })) return true; } catch (e) { console.warn('scène 3D', e); }
+  }
+  // sans 3D : même code couleur, en simple
+  const cls = 'sg-' + (kind === 'eveil' ? (o.tone === 'piege' ? 'resp' : 'act') : kind === 'cible' ? 'tgt' : 'neg'), els = L.map(c => c.loc != null && c.el?.querySelector?.(':scope > .scd') || c.el).filter(Boolean); els.forEach(e => e.classList.add('sig', cls)); if (kind === 'annule') sfx('negate'); await wait(kind === 'cible' ? 1100 : 1500); els.forEach(e => e.classList.remove('sig', cls)); return true;
+}
 async function run3(kind, it, mats, a, root, me, speed) {
   [it, ...mats].forEach(x => pendingStand.delete(x)); const wait3 = standing(root); const tag = root.classList.contains('tagm');
   if (kind === 'pioche') { const el = myDrawn(root, it)[0], tb = tag ? root.querySelector(`.tb[data-side="${it.own == null || it.own >> 1 === +(root.querySelector('.tb[data-side="0"]')?.dataset.tb || 0) ? 0 : 1}"]`) : root; if (el) el.style.visibility = 'hidden'; const d = spot(root, me, it.p, LOC.DECK, -1, it.own), n = +(d?.querySelector('.num')?.dataset.n ?? d?.querySelector('.num')?.textContent) || 1; await b3.play(kind, { code: it.codes[0], big: 1, zone: d, deckN: n, wait: wait3, tb, main: box(el) }); moved(it, 'src', root, me); if (el) { el.style.visibility = ''; pulse(el, 1.06, 260); } return; }
   if (kind === 'melange') { const d = spot(root, me, +it.pile.split(':')[0], LOC.DECK, -1, it.own); await b3.play(kind, { zone: d, foe: +it.pile.split(':')[0] !== me, wait: wait3 }); return; }
-  if (kind === 'destruction' || kind === 'bannir') { const foe = it.from[0] !== me; unstand(it); moved(it, 'src', root, me); const gy = spot(root, me, ...it.to, it.own); await b3.play(kind, { zone: zoneOf(root, key(...it.from)), code: it.fcode, foe, def: it.fdef, gy, wait: wait3 }); moved(it, 'dst', root, me); const t = gy?.querySelector(':scope > .scd'); if (t) t.style.visibility = ''; pulse(gy, 1.07, 280); return; }
   const foe = it.to[0] !== me, zone = zoneOf(root, key(...it.to)); [it, ...mats].forEach(x => { unstand(x); moved(x, 'src', root, me); });
   const big = /fusion|synchro|xyz|link|rituel/.test(kind);
   await b3.play(kind, { zone, main: it.from[1] === LOC.HAND ? a : null, code: it.down ? 0 : it.code, tint: it.code, big: big || kind !== 'poser', foe, def: it.def, mats: mats.map(m => ({ code: m.fcode ?? m.code, zone: isField(m.from[1]) && m.from[2] >= 0 ? zoneOf(root, key(...m.from)) : null, roll: rollOf(m.from[0] !== me, m.fdef) })), wait: wait3 });
@@ -474,7 +510,7 @@ async function handShuffle(root, it, me, speed) {
 const settle = root => root.querySelectorAll('.shand .hcd, .mhand .hcd').forEach(e => { e.style.translate = ''; });
 
 // ---------- le metteur en scène : joue toutes les scènes dans l'ordre exact du moteur ----------
-let cur = null;
+let cur = null, lastAct = null; // lastAct : place de la dernière carte activée (départ du trait vers ses cibles)
 const GROUP = new Set(['move', 'draw', 'pos', 'flip', 'shuffle']);
 export async function direct(list, pre, root, me, speed, hooks) {
   SPEED = speed; hurried = false; cur = { list, idx: 0, root, me, lp: hooks.lp0 ? [...hooks.lp0] : null };
@@ -489,14 +525,19 @@ export async function direct(list, pre, root, me, speed, hooks) {
       mine.idx = i + 1;
       if (it.k === 'ban') await hooks.ban(it);
       else if (it.k === 'chain') await hooks.chain(it);
-      else if (it.k === 'present') { if (!await b3Act(list, pre, i, me, speed)) await hooks.present(it); }
+      else if (it.k === 'present') { if (!it.shown && !await b3Act(list, pre, i, me, speed)) await hooks.present(it); }
+      else if (it.k === 'tgt') await signal('cible', it.keys, { src: lastAct });
+      else if (it.k === 'neg') await signal('annule', [it.at], { mode: it.mode, codes: [it.code] });
       else if (it.k === 'hshuf') { if (toMyHand(list[i - 1], me)) await wait(30 * speed); await handShuffle(root, it, me, speed); }
       else if (it.k === 'sfx') { sfx(it.id); await wait(250); }
       else if (it.k === 'lp') {
         const el = root.querySelector(it.p === me ? '.slp:not(.o)' : '.slp.o'); const from = mine.lp ? mine.lp[it.p] : it.to;
         if (el && from !== it.to) { el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); lpRoll(el, from, it.to); const dlt = it.to - from; if (dlt < 0 && mdLand(root)) dmgPop(-dlt, from, it.to, it.p === me); if (dlt < 0) { sfx(-dlt >= 2000 ? 'dmg_big' : 'dmg_small'); sfx('lp_down', { delay: .15 }); } else sfx('lp_up'); await wait(720); }
         if (mine.lp) mine.lp[it.p] = it.to;
-      } else if (it.k === 'act' && await b3Act(list, pre, i, me, speed)) { /* carte révélée en 3D */ }
+      } else if (it.k === 'act') { // la carte qui agit se signale sur sa place, pendant qu'un petit texte dit quel effet est activé
+        lastAct = it.at; const p = list.slice(i + 1).find(x => x.k === 'present' && +x.code === +it.code && !x.shown), txt = p && can3(speed) ? hooks.present(p, true) : null; if (txt) p.shown = 1;
+        if (!await b3Act(list, pre, i, me, speed)) await signal('eveil', [it.at], { tone: it.n > 1 ? 'piege' : 'magie', codes: [it.code], own: it.own }); await txt;
+      }
       else if (it.k === 'atk' && await b3Atk(it, me, speed)) { /* attaque jouée en 3D */ }
       else await play([it], [pre[i]], root, me, speed);
       i++;

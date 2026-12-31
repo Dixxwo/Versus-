@@ -42,7 +42,7 @@ function place(el) {
 
 // ---------- moteur ----------
 function engine(cv, A, I) {
-const DEF = {};
+const DEF = {}; let near = false; // near : le reflet de la lampe reste près de la carte (sinon une autre case semble allumée)
 const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const [F, H, D, PIT, CX, SY, MID] = A.cam, TAG = A.tag, CTS = TAG ? [-A.OFF, A.OFF] : [0], IW = A.W, IH = A.H, PX = A.PX, AR = (IW / IH).toFixed(4), SN = Math.sin(PIT), CS = Math.cos(PIT);
 const TG = [0, -MID / 2, 0]; // case où arrive le monstre Fusion
@@ -73,13 +73,13 @@ const FULL = 'out vec2 v;void main(){v=vec2(gl_VertexID&1,gl_VertexID>>1);gl_Pos
 // quad 3D : centre + deux demi-axes
 const QUAD = PROJ + 'uniform vec3 O,X,Y;out vec2 v;void main(){v=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;gl_Position=pj(O+X*v.x+Y*v.y);}';
 const P = {
-  bg: prog(FULL, NOISE + `in vec2 v;out vec4 o;uniform sampler2D b,f,l,u,w,rl;uniform vec3 k,T1,T2,vw,tz,Lp,Lc,sp;uniform float t,ta;vec2 v2;vec3 d(sampler2D s){return pow(textureLod(s,vec2(v2.x,1.-v2.y),0.).rgb,vec3(2.4))*4.;}
+  bg: prog(FULL, NOISE + `in vec2 v;out vec4 o;uniform sampler2D b,f,l,u,w,rl;uniform vec3 k,T1,T2,vw,tz,Lp,Lc,sp;uniform float t,ta,nr;vec2 v2;vec3 d(sampler2D s){return pow(textureLod(s,vec2(v2.x,1.-v2.y),0.).rgb,vec3(2.4))*4.;}
     float f3(vec2 p){float s=0.,a=.54;for(int i=0;i<3;i++){s+=a*ns(p);p=mat2(1.6,1.2,-1.2,1.6)*p+7.3;a*=.5;}return s;} // fumée : 3 couches suffisent à cette échelle
     // relief réel du décor (normales et métal rendus dans Blender) : p = point du plateau, L = lumière ; x = diffus, y = reflet du métal, plus serré que celui de la pierre
     vec2 li(vec3 N,vec3 p,vec3 V,vec3 L,float m){vec3 q=L-p;float d2=dot(q,q);q*=inversesqrt(d2);float h=max(dot(N,normalize(q+V)),0.),a=1./(1.+d2*.9);return vec2(max(dot(N,q),0.)*a,mix(pow(h,14.)*.10,pow(h,38.),m)*a);}
     void main(){vec2 V=v;v2=vw.xy+(V-.5)/vw.z;vec3 A=d(b);bool on=T1.r+T1.g+T1.b+T2.r+T2.g+T2.b>.001;o=vec4(A*k.x+d(l)*k.z,1.);${TAG ? '' : 'o.rgb+=d(f)*k.y;if(on)o.rgb+=d(u)/vec3(.55,.25,1.)*T1+d(w)/vec3(.55,.25,1.)*T2;'}vec2 q=v2*vec2(${AR},1.);float n=f3(q*2.1+vec2(t*.035,-t*.02)+ns(q*3.-t*.03)*.9);float e=smoothstep(.24,.5,abs(v.x-.5))+smoothstep(.36,.5,abs(v.y-.5))*.5;o.rgb+=vec3(.085,.056,.022)*smoothstep(.42,.86,n)*(.18+e)*k.x;
       vec3 R=texture(rl,vec2(v2.x,1.-v2.y)).rgb,N=vec3(R.xy*2.-1.,0.);N.z=sqrt(max(.02,1.-dot(N.xy,N.xy)));N=normalize(N);float s=(v2.y-.5)*${(IH / F).toFixed(6)},Y=${H.toFixed(5)}*(${CS.toFixed(6)}+s*${SN.toFixed(6)})/(${SN.toFixed(6)}-s*${CS.toFixed(6)}),w_=Y*${CS.toFixed(6)}+${(H * SN).toFixed(6)};vec3 p=vec3((v2.x*${IW.toFixed(1)}-${CX.toFixed(4)})/${F.toFixed(4)}*w_,Y-${D.toFixed(5)},0.),E=normalize(vec3(0.,-${D.toFixed(5)},${H.toFixed(5)})-p),G=mix(vec3(.5,.48,.46),vec3(1.,.72,.38),R.z);
-      vec2 e2=li(N,p,E,sp,R.z);if(on){vec2 e1=li(N,p,E,Lp,R.z);o.rgb+=Lc*(A*e1.x*${TAG ? '3.4' : '.9'}+G*e1.y*.8);}o.rgb+=vec3(1.,.86,.66)*G*e2.y*R.z*.8*k.x;
+      vec2 e2=li(N,p,E,sp,R.z);if(on){vec2 e1=li(N,p,E,Lp,R.z);vec2 nq=p.xy-Lp.xy;e1.y*=mix(1.,exp(-dot(nq,nq)*1.6),nr);o.rgb+=Lc*(A*e1.x*${TAG ? '3.4' : '.9'}+G*e1.y*.8);}o.rgb+=vec3(1.,.86,.66)*G*e2.y*R.z*.8*k.x;
       ${A.bowls.map(([x, y]) => `o.rgb+=vec3(1.6,.62,.2)*G*li(N,p,E,vec3(${x.toFixed(2)},${y.toFixed(2)},.95),R.z).y*k.y;`).join('')}
       if(ta>.001){vec2 g=vec2(p.x-tz.x,p.y*tz.y);
         float m=smoothstep(2.62,2.3,abs(g.x))*smoothstep(-.04,.1,g.y)*smoothstep(2.35,1.95,g.y),r=length(g*vec2(.8,1.)),wv=exp(-pow((r-tz.z)*2.6,2.));float L=dot(A,vec3(.3,.6,.1))*(.7+.5*dot(N,vec3(-.3,.45,.84)));
@@ -118,9 +118,9 @@ const P = {
     float s=pow(na(an*4.933803+t*.5,t*.25,31.)*.5+na(an*13.050705-t*.8,3.,82.)*.6,2.6);s+=.12*pow(abs(sin(an*8.+t*.35)),14.);
     vec3 z=mix(B,A,smoothstep(.1,.75,r))*s*exp(-r*1.7)*2.2+H*exp(-r*r*7.)*.7;o=vec4(z*a,0.);}`),
   dark: prog(FULL, 'in vec2 v;out vec4 o;uniform float a;void main(){o=vec4(0.,0.,0.,a);}'),
-  card: prog(QUAD, NOISE + `in vec2 v;out vec4 o;uniform sampler2D m;uniform float lit,gl,dis,sh,al,flip;uniform vec3 gc;uniform vec4 uv;void main(){vec2 u=mix(uv.xy,uv.zw,v*.5+.5);if(flip>.5)u.x=1.-u.x;
+  card: prog(QUAD, NOISE + `in vec2 v;out vec4 o;uniform sampler2D m;uniform float lit,gl,dis,sh,al,flip,gr;uniform vec3 gc;uniform vec4 uv;void main(){vec2 u=mix(uv.xy,uv.zw,v*.5+.5);if(flip>.5)u.x=1.-u.x;
     vec2 q=abs(v)*vec2(.69,1.)-vec2(.69,1.)+.045;float ed=uv.z-uv.x>.99?length(max(q,0.))-.045:-1.;float aa=fwidth(ed);float in_=1.-smoothstep(-aa,aa,ed);
-    vec3 c=pow(texture(m,vec2(u.x,1.-u.y)).rgb,vec3(2.2))*lit;
+    vec3 c=pow(texture(m,vec2(u.x,1.-u.y)).rgb,vec3(2.2))*lit;c=mix(c,vec3(dot(c,vec3(.3,.59,.11)))*vec3(.62,.66,.74),gr);
     float sw=(v.x*.55+v.y*.8-sh);c+=c*1.6*exp(-sw*sw*18.)+vec3(.5,.4,.7)*exp(-sw*sw*60.)*.35;
     c+=gc*gl*.42*(.014+.5*smoothstep(-.10,0.,ed)*smoothstep(-.10,0.,ed));
     float n=fb(v*4.+3.)*.75+length(v)*.18;float e=dis*1.25-n;float keep=1.-smoothstep(-.01,.01,e);c+=(vec3(5.,2.2,.6)*smoothstep(-.06,0.,e)+gc*1.3*smoothstep(-.18,-.02,e))*step(.001,dis);
@@ -171,7 +171,7 @@ function card(t, back, o, th, yaw, roll, sc, k = {}) {
   if (k.shadow) { use(P.shadow); gl.uniform1f(cur.a, k.shadow); const g = 1.28 + o[2] * .5; quad([o[0] + o[2] * .06, o[1] - .015, .004], X.map(a => a * g), Y.map(a => a * g)); q4(); }
   // face visible : signe de la normale projetée
   const a = proj(o), b = proj(o.map((v, i) => v + X[i] * .1)), d = proj(o.map((v, i) => v + Y[i] * .1)), fr = (b[0] - a[0]) * (d[1] - a[1]) - (b[1] - a[1]) * (d[0] - a[0]) > 0;
-  use(P.card); bindT([['m', fr ? t : back]]); gl.uniform1f(cur.flip, fr ? 0 : 1); gl.uniform1f(cur.lit, k.lit ?? .5); gl.uniform1f(cur.gl, k.gl || 0); gl.uniform3fv(cur.gc, k.gc || [1.4, .5, 2.8]); gl.uniform1f(cur.dis, k.dis || 0); gl.uniform1f(cur.sh, k.sh ?? 9); gl.uniform1f(cur.al, k.al ?? 1); gl.uniform4fv(cur.uv, k.uv || [0, 0, 1, 1]);
+  use(P.card); bindT([['m', fr ? t : back]]); gl.uniform1f(cur.flip, fr ? 0 : 1); gl.uniform1f(cur.lit, k.lit ?? .5); gl.uniform1f(cur.gl, k.gl || 0); gl.uniform3fv(cur.gc, k.gc || [1.4, .5, 2.8]); gl.uniform1f(cur.dis, k.dis || 0); gl.uniform1f(cur.sh, k.sh ?? 9); gl.uniform1f(cur.al, k.al ?? 1); gl.uniform1f(cur.gr, k.gr || 0); gl.uniform4fv(cur.uv, k.uv || [0, 0, 1, 1]);
   over(!k.deck); quad(o, X, Y); q4(); over();
 }
 // ---- trajectoires
@@ -216,7 +216,7 @@ function frame(e, c, under, over_, parts) {
   const ko = OS; OS = [0, 0]; ambient(c); OS = ko; if (parts) { PM = PA; parts(); PM = 1; }
   to(R.s); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
   const dim = (1 - e.scene * .62) * (1 - e.gap * .55);
-  use(P.bg); bindT([['b', T.base], ['f', T.fire], ['l', T.line], ['u', T.fus], ['w', T.opp], ['rl', T.rel]]); gl.uniform3f(cur.Lp, e.foc[0] + ko[0], e.foc[1] + ko[1], .9); gl.uniform3fv(cur.Lc, e.me.map((v, i) => v + e.foe[i])); gl.uniform3f(cur.sp, still ? -1.2 : Math.sin(c * .21) * (TAG ? 4.6 : 2.6), still ? .8 : Math.cos(c * .16) * 1.5, 1.35); gl.uniform3f(cur.k, dim, fk * (1 - e.scene * .4) * (1 - e.gap * .5), (.85 + .18 * Math.sin(c * 1.6)) * (1 - e.scene * .3)); gl.uniform3fv(cur.T1, FOE_ ? e.foe : e.me); gl.uniform3fv(cur.T2, FOE_ ? e.me : e.foe); gl.uniform1f(cur.t, still ? 1 : c); { const u = c - TGL.t, on = u >= 0 && u < TGL_D; gl.uniform1f(cur.ta, on ? ss(0, .35, u) * (1 - ss(TGL_D - .8, TGL_D, u)) * (still ? .8 : .85 + .15 * Math.sin(u * 5)) : 0); gl.uniform3f(cur.tz, TGL.x, TGL.foe ? 1 : -1, still ? 9 : u * 2.4); } q4();
+  use(P.bg); bindT([['b', T.base], ['f', T.fire], ['l', T.line], ['u', T.fus], ['w', T.opp], ['rl', T.rel]]); gl.uniform1f(cur.nr, near ? 1 : 0); gl.uniform3f(cur.Lp, e.foc[0] + ko[0], e.foc[1] + ko[1], .9); gl.uniform3fv(cur.Lc, e.me.map((v, i) => v + e.foe[i])); gl.uniform3f(cur.sp, still ? -1.2 : Math.sin(c * .21) * (TAG ? 4.6 : 2.6), still ? .8 : Math.cos(c * .16) * 1.5, 1.35); gl.uniform3f(cur.k, dim, fk * (1 - e.scene * .4) * (1 - e.gap * .5), (.85 + .18 * Math.sin(c * 1.6)) * (1 - e.scene * .3)); const nk = near ? .12 : 1; gl.uniform3fv(cur.T1, (FOE_ ? e.foe : e.me).map(v => v * nk)); gl.uniform3fv(cur.T2, (FOE_ ? e.me : e.foe).map(v => v * nk)); gl.uniform1f(cur.t, still ? 1 : c); { const u = c - TGL.t, on = u >= 0 && u < TGL_D; gl.uniform1f(cur.ta, on ? ss(0, .35, u) * (1 - ss(TGL_D - .8, TGL_D, u)) * (still ? .8 : .85 + .15 * Math.sin(u * 5)) : 0); gl.uniform3f(cur.tz, TGL.x, TGL.foe ? 1 : -1, still ? 9 : u * 2.4); } q4();
   if (!cmp) { const l = .42 * dim + .05; OS = [0, 0]; table(e, l, c); OS = ko; under(l); }
   // feu : cinq langues plantées dans les braises (ouverture du pot : rayon .20, hauteur .42), de l'arrière vers l'avant
   OS = [0, 0]; BR.forEach(([x, y], i) => { put(x, y, .44, 95, .9, .30, .05, (.30 + .10 * fk) * (1 - e.scene * .35)); for (const [dx, dy, w, h, n] of FIRE) { use(P.flame); gl.uniform1f(cur.t, still ? 1 : c * (.95 + n * .05) + i * 5 + n * 3); gl.uniform1f(cur.s, i * 1.7 + n * .9); gl.uniform1f(cur.a, (.62 + .12 * fk) * (1 - e.scene * .35)); quad([x + dx, y + dy + h * .30, .40 + h * .92], [w, 0, 0], [0, h * .30, h * .92]); q4(); } }); OS = ko;
@@ -238,7 +238,7 @@ let BK = [];
 function stack(o, th, roll, sc, n, lit, gl_ = 0, bk) {
   const h = n * .0085 * sc, up = [0, Math.cos(th), Math.sin(th)], nn = [0, -Math.sin(th), Math.cos(th)], c = Math.cos(roll), s = Math.sin(roll), X = [c, up[1] * s, up[2] * s].map(v => v * CW * sc), Y = [-s, up[1] * c, up[2] * c].map(v => v * CH * sc), m = nn.map(v => v * h / 2), at = (a, k) => o.map((v, i) => v + m[i] + a[i] * k);
   use(P.shadow); gl.uniform1f(cur.a, .8); const g = 1.24 + (o[2] - .2) * .3; quad([o[0] + .03 + (o[2] - .2) * .1, o[1] - .03, Math.min(o[2], .24)], [c * CW * sc * g, s * CW * sc * g, 0], [-s * CH * sc * g, c * CH * sc * g, 0]); q4();
-  use(P.card); bindT([['m', T.edge]]); for (const [k, v] of [['flip', 0], ['gl', 0], ['dis', 0], ['sh', 9], ['al', 1]]) gl.uniform1f(cur[k], v); gl.uniform4f(cur.uv, 0, 0, .98, n / 40); gl.uniform3f(cur.gc, 1, 1, 1);
+  use(P.card); bindT([['m', T.edge]]); for (const [k, v] of [['flip', 0], ['gl', 0], ['dis', 0], ['sh', 9], ['al', 1], ['gr', 0]]) gl.uniform1f(cur[k], v); gl.uniform4f(cur.uv, 0, 0, .98, n / 40); gl.uniform3f(cur.gc, 1, 1, 1);
   for (const [a, k, b, l] of [[Y, 1, X, .5], [X, -1, Y, .75], [X, 1, Y, .45], [Y, -1, X, 1]]) { gl.uniform1f(cur.lit, lit * l * 1.5); quad(at(a, k), b, m); q4(); }
   card(bk || T.back, T.back, o.map((v, i) => v + m[i] * 2), th, 0, roll, sc, { lit: lit * 1.25, gl: gl_, gc: [2.4, 1.3, .4], deck: 1 });
 }
@@ -292,13 +292,15 @@ const CNT_ = .95, roll_ = (t, at) => 1 - (1 - cl((t - at) / CNT_)) ** 3; // déf
     magie: { A: [.03, .62, .92], B: [.6, 1.35, 1.55], SH: [.7, 2.3, 2.9], H: [3, 4.7, 5.2], ray: [.05, .72, 1], light: [.1, .7, .92], gc: [.35, 1.95, 2.3] },
     piege: { A: [.66, .06, .92], B: [1.3, .55, 1.6], SH: [2, .6, 2.9], H: [4.6, 3, 5.3], ray: [.74, .1, 1.05], light: [.68, .18, .95], gc: [1.9, .5, 2.7] },
     maudit: { A: [1.15, .06, .5], B: [1.6, .5, .9], SH: [2.9, .6, 1.5], H: [5.2, 3, 4], ray: [1.4, .1, .6], light: [1, .16, .5], gc: [2.8, .5, 1.4] },
+    gris: { A: [.34, .42, .6], B: [.9, 1, 1.2], SH: [1.1, 1.3, 1.7], H: [3, 3.3, 4], ray: [.4, .5, .7], light: [.4, .47, .62], gc: [.9, 1.05, 1.4] },
+    cimetiere: { A: [.34, .16, 1.2], B: [.8, .7, 1.9], SH: [.9, .6, 2.4], H: [3.4, 3, 5], ray: [.3, .2, 1.2], light: [.36, .24, .9], gc: [1, .6, 2.6] },
     feu: { A: [1.5, .3, .04], B: [1.8, 1, .25], SH: [3.2, 1.2, .3], H: [5.2, 3.6, 1.8], ray: [1.6, .4, .06], light: [1, .4, .12], gc: [3, 1, .25] }
   };
   const mul = (v, k) => v.map(x => x * k), front = (d_, dy = .06, d = d_ * FK) => ({ x: 0, y: -D + CS * d, z: H - SN * d + dy });
   const HAND = { x: .25, y: TAG ? -2.55 : -1.95, z: 1.1 }; let S = { x: 0, y: TG[1], z: FLAT }, PC = null; // PC : couleur de la carte jouée
   const kind = $('#b3kind'); let split = null, shown = '';
   // état animable d'une carte
-  const mkCard = (tex, p) => ({ tex, back: null, x: 0, y: 0, z: FLAT, th: 0, yaw: 0, roll: 0, sc: 1, lit: .5, own: 0, gl: 0, dis: 0, al: 1, sh: 9, kx: 1, ky: 1, on: 1, ...p });
+  const mkCard = (tex, p) => ({ tex, back: null, x: 0, y: 0, z: FLAT, th: 0, yaw: 0, roll: 0, sc: 1, lit: .5, own: 0, gl: 0, dis: 0, al: 1, sh: 9, gr: 0, kx: 1, ky: 1, on: 1, ...p });
   // atelier : crée une scène à partir d'une fonction qui remplit la timeline
   function scene(id, name, end, col, build) {
     const c = K[col], g = { scene: 0, gap: 0, cut: 0, core: 0, zoom: 0, me: 0, foe: 0 }, tl = gsap.timeline({ paused: true, defaults: { duration: .5, ease: 'power2.inOut' } });
@@ -307,7 +309,7 @@ const CNT_ = .95, roll_ = (t, at) => 1 - (1 - cl((t - at) / CNT_)) ** 3; // déf
     q.draw = (t, clk) => {
       tl.time(t, true); statAt = q.statPos || null; const dec = (L, k) => L.reduce((m, [a, p = 1]) => t > a ? Math.max(m, p * Math.exp(-(t - a) * k)) : m, 0), fl = dec(q.flashes, 6), hit = dec(q.hits, 5), fk = .9 + .1 * Math.sin(clk * 29), lc = q.light || c.light;
       const me = (g.me + (q.foeSide ? 0 : fl * 3 + hit * 2.6)) * fk * mix(.5, 1, FX), foe = (g.foe + (q.foeSide ? fl * 3 + hit * 2.6 : 0)) * fk * mix(.5, 1, FX);
-      const drawCard_ = (k, lit) => { if (!k.on || k.al <= .001) return; card(k.tex, k.back || T.back, [k.x, k.y, k.z], k.th, k.yaw, k.roll, k.sc, { shadow: .75 * cl(1 - k.z * .8), lit: k.own ? k.lit : mix(lit, .62, cl(k.z * 2)), gl: k.gl * PA, gc: k.gcAt != null && t < k.gcAt ? c.gc : k.gc || c.gc, dis: k.dis, al: k.al, sh: k.sh, kx: k.kx, ky: k.ky }); };
+      const drawCard_ = (k, lit) => { if (!k.on || k.al <= .001) return; card(k.tex, k.back || T.back, [k.x, k.y, k.z], k.th, k.yaw, k.roll, k.sc, { shadow: .75 * cl(1 - k.z * .8), lit: k.own ? k.lit : mix(lit, .62, cl(k.z * 2)), gl: k.gl * PA, gc: k.gcAt != null && t < k.gcAt ? c.gc : k.gc || c.gc, dis: k.dis, al: k.al, sh: k.sh, gr: k.gr, kx: k.kx, ky: k.ky }); };
       frame({ scene: g.scene, gap: g.gap, fl, hit, cut: g.cut, core: g.core, zoom: g.zoom + hit * .04, me: mul(lc, me * PA), foe: mul(lc, foe * PA), foc: q.foc, noDeck: q.noDeck }, clk, lit => {
         rest(lit); for (const r of q.rings) if (r.a > .003) ringFx({ A: c.A, B: c.B, SH: c.SH, t: clk, ...r, shock: r.s ? .95 * (1 - Math.exp(-r.s * 3.2)) : 0, sa: r.s ? Math.exp(-r.s * 3.4) * .75 * FX : 0, a: r.a * PA });
         q.under.forEach(f => f(t, clk, lit)); q.cards.filter(k => !k.top).forEach(k => drawCard_(k, lit));
@@ -333,7 +335,7 @@ const CNT_ = .95, roll_ = (t, at) => 1 - (1 - cl((t - at) / CNT_)) ** 3; // déf
     const n = q.label; txt('#b3name', n ? ss(n.at, n.at + .25, t) * (1 - ss(n.at + n.d - .2, n.at + n.d, t)) : 0, n ? `translateY(${(1 - ss(n.at, n.at + .3, t)) * 40}%)` : '', n?.s);
     const s = q.stat; s ? stats(ss(s.at, s.at + .2, t), roll_(t, s.at), s.atk, s.def) : txt('#b3atk', 0);
   }
-  const TC = { or: '#c98412', blanc: '#8fa6d8', vert: '#12b46a', nuit: '#c48a1e', bleu: '#1a7dff', sacre: '#2f55ff', magie: '#0a9cc0', piege: '#a326dc', maudit: '#e0156e', feu: '#ff5a12' };
+  const TC = { or: '#c98412', blanc: '#8fa6d8', vert: '#12b46a', nuit: '#c48a1e', bleu: '#1a7dff', sacre: '#2f55ff', magie: '#0a9cc0', piege: '#a326dc', maudit: '#e0156e', feu: '#ff5a12', gris: '#7f93b8' };
   // ---- particules (toutes calculées à partir de t : on peut avancer, reculer, ralentir)
   const burst = (q, at, o, n = 700, pow = 1, seed = 0) => q.parts.push((t, c) => { const b = t - at; if (b <= 0 || b > 2.2) return; const { A, B } = q.c; for (let i = 0; i < n; i++) { const L = .6 + h1(i + seed) * 1.4, f = b / L; if (f > 1) continue; const an = h1(i + 1 + seed) * 6.283, el = h1(i + 2) * 1.5 - .35, v = pow * (1.1 + h1(i + 3) * 3.4) * (1 - Math.exp(-b * 2.6)) / 1.6, k = h1(i + 4) > .45 ? mul(B, 2.2) : mul(A, 2.4); const X = o[0] + Math.cos(an) * Math.cos(el) * v, Y = o[1] + Math.sin(an) * Math.cos(el) * v * .8, Z_ = o[2] + Math.sin(el) * v - b * b * .35, w = curl(X, Y, Z_, b, 1.05 * f * (.5 + h1(i + 8))); put(X + w[0], Y + w[1], Math.max(.02, Z_ + w[2]), (13 + 28 * h1(i + 6) ** 3) * (1 - f * .6), ...k, (1 - f) * (.7 + .5 * Math.sin(c * 20 + i))); } });
   const crown = (q, at, o, n = 420, pow = 1, col) => q.parts.push(t => { const d = t - at; if (d <= 0 || d > 1.5) return; const { A, B } = col ? { A: col, B: mul(col, 1.3) } : q.c; for (let i = 0; i < n; i++) { const L = .45 + h1(i) * .95, f = d / L; if (f > 1) continue; const an = i / n * 6.283 * 7, v = pow * (.3 + h1(i + 3) * 1.4) * (1 - Math.exp(-d * 4)); const X = o[0] + Math.cos(an) * (.2 + v), Y = o[1] + Math.sin(an) * (.25 + v * .75), w = curl(X, Y, 0, d, .85 * f * (.5 + h1(i + 8))); put(X + w[0], Y + w[1], Math.max(.02, h1(i + 4) * 2.4 * pow * d - 2.4 * d * d + Math.abs(w[2]) * .8), (11 + 20 * h1(i + 9)) * (1 - f * .5), ...(h1(i + 5) > .6 ? mul(A, 2.4) : mul(B, 2.2)), 1 - f); } });
@@ -457,18 +459,76 @@ const CNT_ = .95, roll_ = (t, at) => 1 - (1 - cl((t - at) / CNT_)) ** 3; // déf
     tl.to(k, { x, y, z: .8, th: .2 * s, duration: .4, ease: 'power2.inOut' }, h + .2).to(k, { z: FLAT, th: 0, sc: 1, gl: 0, duration: .26, ease: 'power2.in' }, h + .6).to(g, { scene: 0, me: 0, foe: 0, zoom: 0, duration: .6 }, h + .4);
     q.snd = [['atk_declare', .05, .8], ['atk_launch', .85, .9], [direct ? 'atk_direct' : 'atk_clash', h, 1, .05]];
   });
-  // 11. Destruction : la carte craque, éclate, et ses cendres rejoignent le Cimetière
-  DEF.destruction = o => scene('destruction', 'Destruction', 2.6, 'feu', q => {
-    const e = mkCard(o.tex, { x: 0, y: TG[1], roll: o.roll }), { tl, g } = q; q.cards.push(e); q.skip = ''; const h = .62; tl.to(g, { scene: .6, me: .5, duration: .4 }, 0).to(e, { gl: 2.2, z: .3, sc: 1.08, duration: h, ease: 'power2.in' }, 0).to(e, { x: .02, duration: .04, repeat: 13, yoyo: true, ease: 'none' }, .1).set(e, { on: 0 }, h);
-    q.flashes.push([h, .55]); q.hits.push([h, .8]); shock(q, h, { r: 2.4 }); burst(q, h, [0, TG[1], .3], 520, .8, 12); shatter(q, o.tex, [0, TG[1], .3], h, o.roll); const GY = [o.gx - o.os[0], o.gy - o.os[1], .12];
-    q.parts.push((t, c) => { for (let i = 0; i < 240; i++) { const s = h + .35 + h1(i) * .5, f = (t - s) / .65; if (f < 0 || f > 1) continue; const a = h1(i + 3) * 6.283, R = h1(i + 4) * .8, w = f * f; put(mix(Math.cos(a) * R, GY[0], w), mix(TG[1] + Math.sin(a) * R, GY[1], w), .1 + Math.sin(f * 3.14) * .7, 15 * (1 - f * .4), ...(i % 3 ? [2.6, .7, .12] : [.9, .4, 2.4]), .85 * ss(0, .12, f) * (1 - ss(.85, 1, f))); } if (t > 1.6) for (let i = 0; i < 40; i++) { const f = (c * .8 + h1(i)) % 1; put(GY[0] + (h1(i + 2) - .5) * .4, GY[1] + (h1(i + 3) - .5) * .35, f * .5, 16 * (1 - f) + 3, .9, .3, 2.4, (1 - f) * .7 * ss(1.6, 1.8, t) * (1 - ss(2.2, 2.6, t))); } });
-    tl.to(g, { scene: 0, me: 0, duration: .7 }, 1.5); q.snd = [['card_destroy', h - .05, 1], ['card_gy', 1.75, .7, .25]];
+  // 11. Destruction : 1 = une carte, 2 = plusieurs, 3 = massive (un terrain, ou 5 cartes et plus), 4 = totale (les deux camps).
+  // o.list : { tex, x, y, roll, gx, gy } ; chaque carte se désintègre sur sa case et ses cendres rejoignent la pile de son propriétaire
+  DEF.destruction = ({ list, level: lv }) => scene('destruction', 'Destruction', [0, 2.15, 2.5, 3.5, 4.7][lv], 'feu', q => {
+    const { tl, g } = q, n = list.length, T0 = [0, .5, .65, 1.1, 1.9][lv], cx = lv === 4 ? 0 : list.reduce((a, c) => a + c.x, 0) / n, cy = lv === 4 ? 0 : list.reduce((a, c) => a + c.y, 0) / n, V = [0, 9, 7, 6, 6.5][lv], cut = n > 12 ? [2, 3] : n > 5 ? [3, 4] : n > 1 ? [4, 5] : [5, 7], M = Math.min(260, Math.floor((lv === 4 ? 1500 : 1900) / n));
+    q.foc = [cx, cy, 0]; tl.to(g, { scene: [0, .45, .55, .8, .95][lv], me: .4, foe: .4, duration: Math.min(.5, T0) }, 0);
+    list.forEach((c, i) => {
+      const at = c.at = T0 + Math.hypot(c.x - cx, c.y - cy) / V, k = mkCard(c.tex, { x: c.x, y: c.y, roll: c.roll }); q.cards.push(k);
+      const r = { st: 6, k: 1, a: 0, s: 0, r: .8, x: c.x, y: c.y, z: .015 }; q.rings.push(r); // la case touchée reste marquée un instant
+      tl.to(k, { gl: 1.5, z: .16, sc: 1.05, duration: at * .8, ease: 'power2.in' }, 0).to(r, { a: .7, duration: .3 }, Math.max(0, T0 - .45)).to(k, { x: c.x + .018, duration: .04, repeat: 7, yoyo: true, ease: 'none' }, Math.max(.05, at - .36))
+        .to(k, { dis: 1, gl: 2.4, duration: .5, ease: 'power1.in' }, at).to(k, { z: .42, y: fitY(c.x, c.y, .42, 0, 1.05), duration: .5, ease: 'power2.out' }, at).set(k, { on: 0 }, at + .5).to(r, { a: 1.2, r: 1.15, duration: .12 }, at).to(r, { a: 0, duration: .7 }, at + .15);
+      shatter(q, c.tex, [c.x, c.y, .2], at + .06, c.roll, ...cut);
+    });
+    q.parts.push(t => { for (const [m, c] of list.entries()) { if (t < c.at || t > c.at + 1.5) continue; const cs = Math.cos(c.roll), sn = Math.sin(c.roll); for (let i = 0; i < M; i++) { // cendres : elles se détachent de la carte, tourbillonnent, puis filent vers la pile
+      const e = i + m * 37, s = c.at + h1(e) * .5, f = (t - s) / (.75 + h1(e + 9) * .25); if (f < 0 || f > 1) continue; const u = (h1(e + 1) - .5) * CW * 2, v = (h1(e + 2) - .5) * CH * 2, w = ss(.3, 1, f) ** 1.6, a = curl(u * 2, v * 2, m, t, .28 * Math.sin(f * Math.PI)), z = .1 + Math.sin(f * Math.PI) * (.35 + h1(e + 4) * .6);
+      put(mix(c.x + u * cs - v * sn, c.gx, w) + a[0], mix(c.y + u * sn + v * cs, c.gy, w) + a[1], z, (9 + 11 * h1(e + 5)) * (1 - f * .45), ...(i % 4 ? mul([2.7, .85, .16], 1 - f * .35) : [1, .5, 2.4]), ss(0, .08, f) * (1 - ss(.9, 1, f)) * .95); } } });
+    const big = Math.max(...list.map(c => c.at)); q.hits.push([T0, [0, .35, .7, 1.2, 1.7][lv]]); q.flashes.push([T0, [0, .25, .4, .65, .7][lv]]);
+    shock(q, T0, { x: cx, y: cy, r: [0, 1.7, 3.2, 6.5, 9][lv] });
+    if (lv >= 3) { // onde d'énergie : elle se charge au centre, puis balaie les cases une à une
+      const b = { a: 0, w: .12, x: cx, y: cy }; q.beams.push(b); tl.to(b, { a: .8, w: .3, duration: .35 }, T0 - .35).to(b, { a: 1.1, w: lv === 4 ? 1.1 : .7, duration: .1 }, T0).to(b, { a: 0, w: .2, duration: .8 }, T0 + .12);
+      const s0 = ringOn(q, { st: lv === 4 ? 2 : 0, r: lv === 4 ? 4.4 : 2.6, pow: 1.2, x: cx, y: cy }, .15, T0 - .35); tl.to(s0, { a: 0, r: lv === 4 ? 9 : 5.5, duration: .55, ease: 'power2.out' }, T0); inhale(q, .1, T0, [cx, cy, .5], lv === 4 ? 620 : 380, lv === 4 ? 2.6 : 1.7); burst(q, T0, [cx, cy, .35], lv === 4 ? 520 : 360, lv === 4 ? 2 : 1.4, 33);
+      q.title = { s: lv === 4 ? 'Destruction totale' : 'Destruction massive', at: T0 + .12, d: lv === 4 ? 1.5 : 1.15, c: TC.feu };
+    }
+    if (lv === 4) { q.corePos = [0, 0, .6]; tl.to(g, { core: 1, zoom: .1, duration: 1.1, ease: 'power2.in' }, .6).to(g, { gap: 1, duration: .22 }, T0 - .24).to(g, { gap: 0, core: 0, zoom: 0, duration: .12 }, T0); shock(q, T0 + .28, { r: 12 }); q.hits.push([T0 + .28, .9]); q.hold = [T0 + .03, HOLD]; }
+    tl.to(g, { scene: 0, me: 0, foe: 0, duration: .7 }, big + .75);
+    q.snd = [[lv >= 3 ? 'mass_destroy' : 'card_destroy', Math.max(0, T0 - .05), 1], ...(lv === 4 ? [['destroy_epic', T0 + .1, .9]] : []), ['card_gy', big + 1, .6, .25]];
   });
-  // 12. Bannir : une faille s'ouvre et avale la carte
-  DEF.bannir = o => scene('bannir', 'Bannir', 2.7, 'maudit', q => {
-    const e = mkCard(o.tex, { x: 0, y: TG[1], roll: o.roll }), { tl, g } = q; q.cards.push(e); q.skip = ''; const r = { st: 3, k: 1, a: 0, s: 0, r: .3, A: [1, .05, .5], B: [1.4, .3, 1.2] }; q.rings.push(r);
-    tl.to(g, { scene: .8, me: .45, zoom: .1, duration: .5 }, 0).to(r, { a: 1.6, r: 1.9, duration: .7, ease: 'power3.out' }, .1).to(e, { z: .75, sc: 1.2, th: .4, gl: .8, duration: .55, ease: 'power2.out' }, .1).to(e, { roll: 11, duration: 1.05, ease: 'power3.in' }, .65).to(e, { sc: .04, z: .03, th: 0, duration: 1.05, ease: 'power3.in' }, .65).to(e, { dis: .8, duration: .6 }, 1.1).set(e, { on: 0 }, 1.7);
-    inhale(q, .4, 1.75, [0, TG[1], .05], 420, 1.1); q.flashes.push([1.72, .45]); q.hits.push([1.72, .35]); shock(q, 1.72, { r: 2 }); tl.to(r, { r: .05, a: 0, duration: .28, ease: 'power3.in' }, 1.55).to(g, { scene: 0, me: 0, zoom: 0, duration: .6 }, 1.85); q.snd = [['card_banish', .1, 1]];
+  // 12. Envoi au Cimetière ou bannissement SANS destruction : la carte reste intacte, plane jusqu'à l'entrée de la zone, puis est aspirée
+  // o.list : { tex, x, y, z, th, roll, back (part face verso), gx, gy }
+  DEF.aspire = ({ list, ban }) => { const G_ = list.length > 6 ? .08 : .16, L = 1.2; return scene('aspire', ban ? 'Bannir' : 'Envoyer au Cimetière', L + .35 + (list.length - 1) * G_, ban ? 'maudit' : 'cimetiere', q => {
+    const { tl, g } = q; q.foc = [list[0].gx, list[0].gy, 0]; tl.to(g, { scene: .32, duration: .3 }, 0).to(g, { scene: 0, duration: .4 }, q.end - .45); const wells = new Map();
+    list.forEach((c, i) => {
+      const a = i * G_, k = mkCard(c.tex, { x: c.x, y: c.y, z: c.z ?? FLAT, th: c.th || 0, roll: c.roll, yaw: c.back ? Math.PI : 0 }), side = Math.sign(c.x - c.gx) || -1, E1 = { x: c.gx + side * .5, y: c.gy + .12, z: .62, th: .3 }; k.top = 1; k.lit = .5; q.cards.push(k);
+      tl.to(k, { z: Math.max(.5, (c.z || 0) * .8), sc: 1.1, gl: .35, duration: .26, ease: 'power2.out' }, a).to(k, { yaw: 0, duration: .34, ease: 'power2.inOut' }, a + .08).to(k, { ...E1, sc: .92, duration: .52, ease: 'power2.inOut' }, a + .22)
+        .to(k, { x: c.gx, y: c.gy, z: .05, th: 0, sc: .05, roll: c.roll + side * (ban ? -3.4 : 2.6), duration: .46, ease: 'power3.in' }, a + .74).to(k, { gl: 1.6, duration: .4 }, a + .76).set(k, { on: 0 }, a + L); trail(q, k, a + .3, a + L, 60, 18);
+      const id = c.gx + '/' + c.gy; if (!wells.has(id)) wells.set(id, [a, a]); wells.get(id)[1] = a;
+    });
+    for (const [id, [a, b]] of wells) { const [x, y] = id.split('/').map(Number), r = { st: 3, k: 1, a: 0, s: 0, r: .34, x, y, z: .1, ...(ban && { A: [1, .05, .42], B: [1.5, .4, .9] }) }; q.rings.push(r); // la zone s'ouvre, puis se referme
+      tl.to(r, { a: 1.7, r: .72, duration: .35, ease: 'power2.out' }, a + .45).to(r, { a: 0, r: .2, duration: .3, ease: 'power2.in' }, b + L - .02); inhale(q, a + .5, b + L + .1, [x, y, .06], 150, .5); q.flashes.push([b + L, .1]); burst(q, b + L - .04, [x, y, .1], 110, .32, 9); }
+    q.snd = [['card_move', 0, .6], [ban ? 'card_banish' : 'card_gy', .55, 1, ban ? 0 : .1]];
+  }); };
+  // Signaux : la carte se soulève, une lueur l'entoure et une lumière éclaire sa case. tone = famille de couleurs (magie : activation, piege : réponse dans une chaîne, or : cible)
+  // la carte soulevée reste entière à l'écran : près du bord du haut, elle avance un peu vers le joueur
+  const fitY = (x, y, z, th, sc) => { for (let i = 0; i < 30 && proj([x, y + CH * sc * Math.cos(th), z + CH * sc * Math.sin(th)])[1] > .965; i++) y -= .04; return y; };
+  const underLight = (q, c, a, b, pow = 1) => { const r = { st: 6, k: 0, a: 0, s: 0, r: 1.15, x: c.x, y: c.y, z: .012 }; q.rings.push(r); q.tl.to(r, { k: 1, a: 1.5 * pow, duration: .35, ease: 'power2.out' }, a).to(r, { a: 0, duration: .4 }, b);
+    q.parts.push((t, clk) => { const e = ss(a, a + .3, t) * (1 - ss(b, b + .4, t)); if (e <= 0) return; put(c.x, c.y, .04, 215, ...mul(q.c.A, 1.5), e * .2 * pow); for (let i = 0; i < 46; i++) { const f = (clk / (1 + h1(i)) + h1(i + 3)) % 1, an = h1(i + 5) * 6.283; put(c.x + Math.cos(an) * CW * 1.25, c.y + Math.sin(an) * CH * 1.1, f * 1.05, 11 * (1 - f) + 3, ...mul(q.c.B, 1.9), (1 - f) * e * .8); } }); };
+  DEF.eveil = ({ list: [c], tone, from }) => scene('eveil', 'Effet activé', 2.35, tone, q => {
+    const { tl, g } = q, k = mkCard(c.tex, { x: c.x, y: c.y, z: c.z ?? FLAT, th: c.th || 0, roll: c.roll, yaw: c.back ? Math.PI : 0, sc: from === 'gy' ? .1 : 1 }), up = from ? { x: c.x * .72, y: from === 'hand' ? c.y * .42 : c.y * .7, z: 1.15, th: FACE * .85, sc: 1.35, roll: from === 'gy' ? 0 : c.foe ? 0 : c.roll } : { z: .62, th: .34, sc: 1.26, y: fitY(c.x, c.y, .62, .34, 1.26) }; q.cards.push(k); k.top = 1; q.foc = [c.x, c.y, 0];
+    tl.to(g, { scene: .42, [c.foe ? 'foe' : 'me']: .45, duration: .3 }, 0).to(k, { ...up, yaw: 0, duration: .45, ease: 'back.out(1.5)' }, .05).to(k, { gl: 1.25, lit: .62, duration: .3 }, .08).fromTo(k, { sh: -2.4 }, { sh: 2.4, duration: .6, ease: 'none', immediateRender: false }, .5).set(k, { sh: 9 }, 1.1)
+      .to(k, { gl: .75, duration: .35, yoyo: true, repeat: 3, ease: 'sine.inOut' }, .5).to(k, { x: c.x, y: c.y, z: c.z ?? FLAT, th: c.th || 0, roll: c.roll, sc: from === 'gy' ? .1 : 1, gl: 0, duration: .38, ease: 'power2.inOut' }, 1.92).to(g, { scene: 0, me: 0, foe: 0, duration: .4 }, 1.95);
+    underLight(q, from === 'hand' ? { x: up.x, y: up.y + .5 } : c, .05, 1.9); if (from === 'gy') { const r = { st: 3, k: 1, a: 0, s: 0, r: .6, x: c.x, y: c.y, z: .1 }; q.rings.push(r); tl.to(r, { a: 1.5, duration: .3 }, 0).to(r, { a: 0, duration: .3 }, 2.05); } shock(q, .35, { x: c.x, y: c.y, r: 1.7 });
+    q.snd = [['act_effect', .05, .9]];
+  });
+  // Cible : un trait de lumière part de la carte qui agit et se verrouille sur chaque carte visée
+  DEF.cible = ({ list, src }) => scene('cible', 'Cible', 1.75, 'or', q => {
+    const { tl, g } = q; q.foc = [list[0].x, list[0].y, 0]; tl.to(g, { scene: .42, me: .3, foe: .3, duration: .25 }, 0).to(g, { scene: 0, me: 0, foe: 0, duration: .35 }, 1.4);
+    list.forEach((c, i) => { const h = .48, k = mkCard(c.tex, { x: c.x, y: c.y, roll: c.roll }); k.top = 1; q.cards.push(k); const r = { st: 1, k: 1, a: 0, s: 0, r: 2.1, x: c.x, y: c.y, z: .02 }; q.rings.push(r);
+      tl.to(r, { a: 1.2, r: .92, duration: .26, ease: 'power3.in' }, h - .24).to(r, { a: 0, duration: .35 }, 1.35).to(k, { y: fitY(c.x, c.y, .34, .2, 1.12), z: .34, sc: 1.12, th: .2, gl: 1.5, duration: .2, ease: 'back.out(2)' }, h).to(k, { gl: .7, duration: .22, yoyo: true, repeat: 2 }, h + .22).to(k, { y: c.y, z: FLAT, sc: 1, th: 0, gl: 0, duration: .28, ease: 'power2.in' }, 1.38); q.flashes.push([h, .12]); crown(q, h, [c.x, c.y, 0], Math.floor(200 / list.length), .5); underLight(q, c, h, 1.35, .8);
+      if (src) q.parts.push(t => { const u = cl((t - .06) / (h - .1)); if (t > h + .3) return; for (let j = 0; j < 90; j++) { const f = u - j * .006; if (f < 0) break; const e = 1 - j / 90; put(mix(src.x, c.x, f) + (h1(j) - .5) * .05, mix(src.y, c.y, f) + (h1(j + 40) - .5) * .05, .12 + Math.sin(f * Math.PI) * .75, 40 * e + 6, ...(j < 4 ? [5, 4.2, 2.6] : [2.6, 1.5, .4]), e * e * (1 - ss(h, h + .3, t))); } }); });
+    q.snd = [['card_reveal', .05, .5], ['card_place', .48, .9, .09]];
+  });
+  // Annulation, trois cas différents. effet : l'effet s'éteint, la carte reste ; activation : son sceau est brisé ; invocation : le monstre n'arrive jamais vraiment
+  DEF.annule = ({ list: [c], mode }) => scene('annule', 'Annulation', 2.15, 'gris', q => {
+    const { tl, g } = q, k = mkCard(c.tex, { x: c.x, y: c.y, roll: c.roll }), h = .62; k.top = 1; q.cards.push(k); q.foc = [c.x, c.y, 0]; tl.to(g, { scene: .6, me: .25, foe: .25, duration: .3 }, 0).to(g, { scene: 0, me: 0, foe: 0, duration: .4 }, 1.75);
+    const ath = mode === 'invocation' ? FACE * .7 : .3; tl.to(k, { y: fitY(c.x, c.y, .6, ath, 1.24), z: .6, th: ath, sc: 1.24, gl: .6, duration: .35, ease: 'back.out(1.4)' }, .03).to(k, { gr: 1, gl: .15, duration: .16 }, h).to(k, { roll: c.roll + .07, duration: .05, yoyo: true, repeat: 5, ease: 'none' }, h); q.hits.push([h, .45]); q.flashes.push([h, .3]);
+    if (mode === 'effet') { for (const [i, st] of [5, 1].entries()) { const r = { st, k: 1, a: 0, s: 0, r: 2.3, x: c.x, y: c.y, z: .62 + i * .05 }; q.rings.push(r); tl.to(r, { a: 1.3, duration: .15 }, .25 + i * .08).to(r, { r: .8 - i * .15, duration: h - .28, ease: 'power3.in' }, .25).to(r, { a: 0, duration: .5 }, 1.45); } crown(q, h, [c.x, c.y, .5], 160, .4); }
+    else { const s1 = { a: 0, w: .09, o: [c.x, c.y, .7], X: [.42, -.27, 0], Y: [.95, .6, .1] }, s2 = { ...s1, X: [-.42, -.27, 0], Y: [-.95, .6, .1] }; for (const x of [s1, s2]) Object.assign(x, { A: [1.2, .08, .12], B: [1.8, .5, .45], H: [5, 2.6, 2.4] }); q.beams.push(s1, s2); tl.set([s1, s2], { a: 1.15 }, h).to([s1, s2], { a: 0, w: .02, duration: .45, ease: 'power2.in' }, h + .06);
+      const r = { st: 6, k: 1, a: 0, s: 0, r: 1.35, x: c.x, y: c.y, z: .02, A: [.05, .7, 1], B: [.6, 1.4, 1.6] }; q.rings.push(r); tl.to(r, { a: 1.2, duration: .3 }, .05).to(r, { a: 0, r: 2.4, duration: .22 }, h); burst(q, h, [c.x, c.y, .5], 300, .6, 21); }
+    if (mode === 'invocation') { const b = { a: 0, w: .3, x: c.x, y: c.y }; q.beams.push(b); tl.to(b, { a: .8, w: .5, duration: .3 }, .05).to(b, { a: 0, w: .02, duration: .22, ease: 'power3.in' }, h); tl.to(k, { al: .5, duration: .5 }, h + .1).to(k, { al: 1, duration: .3 }, 1.7); }
+    tl.to(k, { y: c.y, z: FLAT, th: 0, sc: 1, duration: .3, ease: mode === 'effet' ? 'power2.inOut' : 'power3.in' }, 1.5); if (mode !== 'invocation') tl.to(k, { gr: 0, duration: .35 }, 1.75);
+    q.title = { s: { effet: 'Effet annulé', activation: 'Activation annulée', invocation: 'Invocation annulée' }[mode], at: h, d: 1.15, c: TC[mode === 'effet' ? 'gris' : 'maudit'] }; q.snd = [['negate', h - .05, 1]];
   });
   // 13. Pioche : le Deck glisse au centre du terrain, la carte se lève et se dévoile, puis le Deck retourne à sa place
   DEF.pioche = ({ tex, dx, n: n0, ct, hx }) => scene('pioche', 'Pioche', 2.4, 'or', q => {
@@ -527,7 +587,7 @@ const setField = f => { FIELD = f; inUse.clear(); f.forEach(c => { inUse.add(c.t
 function run(kind, o) {
   if (dead || lost) return Promise.resolve(); endTail();
   const big = /fusion|synchro|xyz|link|rituel/.test(kind), k = big ? 1.1 : 1; // vitesse d'origine des scènes, la même à chaque fois
-  const centred = big || /speciale|destruction|bannir/.test(kind); o.mats ||= []; LX = 0; RX = .5;
+  const centred = big || /speciale/.test(kind); o.mats ||= []; LX = 0; RX = .5;
   o.os = centred ? [o.x, o.y + MID / 2] : [0, 0];
   if (TAG) { // la scène se joue au milieu du terrain concerné, la carte finit sur sa vraie case
     if (big) { LX = o.x - o.dx; o.os[0] = o.dx; } else if (kind === 'activer') o.os = [o.dx, 0];
@@ -535,8 +595,8 @@ function run(kind, o) {
     RX = proj([o.dx, 0, 0], 0)[0]; for (const i of ['#b3kind', '#b3name']) $(i).style.left = RX * 100 + '%';
   } const all = [o.tex, o.ttex, ...o.mats.map(m => m.t)].filter(Boolean); all.forEach(t => inUse.add(t));
   let q; if (kind === 'fusion') { FM = o.mats.length ? o.mats : [{ t: T.back, x: o.x - PX, y: -3 }, { t: T.back, x: o.x + PX, y: -3 }]; M0 = FM.map(m => [m.x - o.os[0], m.y - o.os[1], .012]); FT = o; q = { end: END, hold: [HIT + .025, .11], draw: (t, c) => { statAt = null; fusion(t, c); } }; sfx('card_activate', { delay: .05 / k, vol: .6 }); sfx('sum_fusion', { delay: Math.max(0, FLASH / k - .98) }); sfx('sum_big', { delay: Math.max(0, HIT / k - .88), vol: .9 }); }
-  else { S = { x: LX, y: TG[1], z: FLAT, roll: o.roll || 0 }; HAND.x = o.hx ?? .25; PC = o.tint || null; q = DEF[kind](o); for (const [id, at, v = .9, lead = 0] of q.snd) sfx(id, { delay: Math.max(0, at / k - lead), vol: v }); }
-  return new Promise(ok => { cur_ = { ...q, draw: q.draw, os: o.os, foe: !!o.foe, speed: k, ok, free: () => { all.forEach(t => inUse.delete(t)); q.tl?.kill(); } }; kick(); });
+  else { (o.list || []).forEach(c => inUse.add(c.tex)); S = { x: LX, y: TG[1], z: FLAT, roll: o.roll || 0 }; HAND.x = o.hx ?? .25; PC = o.tint || null; near = /destruction|aspire|eveil|cible|annule/.test(kind); q = DEF[kind](o); for (const [id, at, v = .9, lead = 0] of q.snd) sfx(id, { delay: Math.max(0, at / k - lead), vol: v }); }
+  return new Promise(ok => { cur_ = { ...q, draw: q.draw, os: o.os, foe: !!o.foe, speed: k, ok, free: () => { all.forEach(t => inUse.delete(t)); (o.list || []).forEach(c => inUse.delete(c.tex)); q.tl?.kill(); } }; kick(); });
 }
 return { run, kick, turnGlow: (foe, x) => { TGL.t = performance.now() / 1000; TGL.x = x; TGL.foe = foe; kick(); }, cardT, sleeveT, within, setField, setCount: c => { CNT = c; }, setBacks: b => { BK = b; }, T, proj, colX: (px, y, z) => { const r = cv.getBoundingClientRect(); return ((px - r.left) / r.width * IW - CX) / F * ((y + D) * CS - (z - H) * SN); }, playing: () => !!cur_, skip: () => { if (cur_) { cur_.t = cur_.end; } }, ok: () => !dead && !lost, step: (t, c) => show(t, c),
   close() { dead = true; cancelAnimationFrame(raf); if (cur_) { const f = cur_.ok; cur_ = null; f(); } document.removeEventListener('visibilitychange', kick); removeEventListener('resize', kick); gl.getExtension('WEBGL_lose_context')?.loseContext(); } };
@@ -567,6 +627,8 @@ export function sync(el, tag) {
   E.setBacks(bs.map(b => { const r = [...b.querySelectorAll('.srow')], s = (i, c) => { const e = r[i]?.children[c]?.querySelector('[data-sv]'), u = e && e.dataset.sv && urlOf(e); return u ? E.sleeveT(u).t : null; }; return [s(4, 6), s(4, 0), s(0, 0), s(0, 6)]; }));
   el.querySelectorAll('[data-zone] .scd[data-code], .hcd[data-code]').forEach(c => { if (+c.dataset.code) E.cardT(+c.dataset.code); }); E.kick();
 }
+// images des cartes visibles : une scène les attend, sinon une carte face recto s'y verrait de dos
+const seen = () => [...root.querySelectorAll('[data-zone] > .scd:not(.down)')].map(c => +c.dataset.code && E.cardT(+c.dataset.code));
 // cartes posées, telles que la page les montre (celles qui arrivent encore sont cachées)
 function field(extra = []) {
   const out = []; root.querySelectorAll('[data-zone] > .scd').forEach(c => { if (c.style.visibility === 'hidden') return; const p = place(c); if (!p) return; const opp = c.parentElement.classList.contains('o'), down = c.classList.contains('down'), sv = c.dataset.sv && urlOf(c), b = sv ? E.sleeveT(sv).t : null, code = +c.dataset.code; const face = !down && code ? E.cardT(code).t : null; out.push({ x: p.x, y: p.y, roll: (opp ? Math.PI : 0) + (c.classList.contains('def') ? Math.PI / 2 : 0), t: face || b || E.T.back }); });
@@ -582,12 +644,21 @@ const st = code => { const c = S.cards.get(+code) || {}; return { name: c.name |
 export async function play(kind, it) {
   if (!ready()) return false; const p = it.zone ? place(it.zone) : { x: 0, y: 0, ct: it.ct || 0 }; if (!p) return false;
   const main = it.code ? E.cardT(it.code, it.big) : null, mats = (it.mats || []).map(m => ({ ...m, e: m.code ? E.cardT(m.code) : null })), tg = it.to ? place(it.to) : null, tz = it.to?.querySelector('.scd'), tc = tz && !tz.classList.contains('down') && +tz.dataset.code ? E.cardT(+tz.dataset.code) : null;
-  await E.within(Promise.all([main, tc, ...mats.map(m => m.e)].filter(Boolean).map(e => e.p)), 1500); if (!ready() || !root?.isConnected) return false;
-  const roll = (it.foe ? Math.PI : 0) + (it.def ? Math.PI / 2 : 0), T0 = E.T.back, o = { ...st(it.code), x: p.x, y: p.y, ct: p.ct, foe: it.foe, roll, tex: main?.t || T0, trap: it.trap, flip: it.flip, tint: tintOf(it.tint || it.code), direct: it.direct, n: it.deckN, dx: tagE ? (p.ct ? 1 : -1) * CAMS[2].OFF : 0 };
+  await E.within(Promise.all([main, it.code && E.cardT(it.code), tc, ...mats.map(m => m.e), ...seen()].filter(Boolean).map(e => e.p)), 2500); if (!ready() || !root?.isConnected) return false;
+  const roll = (it.foe ? Math.PI : 0) + (it.def ? Math.PI / 2 : 0), T0 = E.T.back, o = { ...st(it.code), x: p.x, y: p.y, ct: p.ct, foe: it.foe, roll, tex: main?.t || (it.code && E.cardT(it.code).t) || T0, trap: it.trap, flip: it.flip, tint: tintOf(it.tint || it.code), direct: it.direct, n: it.deckN, dx: tagE ? (p.ct ? 1 : -1) * CAMS[2].OFF : 0 };
   o.mats = mats.map((m, i) => { const q = m.zone && place(m.zone); return q ? { t: m.e?.t || T0, x: q.x, y: q.y, roll: m.roll } : { t: m.e?.t || T0, x: p.x + (i % 2 ? .5 : -.5) * (1 + (i >> 1) * .6), y: it.foe ? 2.6 : -2.8, roll: it.foe ? Math.PI : 0 }; });
   if (tagE && it.main) o.hx = it.foe ? E.colX(it.main.x, 2, .8) : E.colX(it.main.x, -2.55, 1.1); // de quelle main elle part, ou dans laquelle elle arrive
   if (it.gy) { const g = place(it.gy); o.gx = g?.x ?? p.x; o.gy = g?.y ?? p.y; } if (kind === 'attaque') { const s = it.foe ? -1 : 1; o.tx = tg ? tg.x : p.x * .3; o.ty = tg ? tg.y : 2.0 * s; o.ttex = tc?.t || T0; o.troll = (it.foe ? 0 : Math.PI) + (tz?.classList.contains('def') ? Math.PI / 2 : 0); }
   const hide = [it.zone, it.to].filter(Boolean).map(z => z.querySelector(':scope > .scd')).filter(Boolean), was = hide.map(e => e.style.visibility); if (/attaque|activer|destruction|bannir/.test(kind)) hide.forEach(e => { e.style.visibility = 'hidden'; });
   E.setField(field(it.wait)); hide.forEach((e, i) => { e.style.visibility = was[i]; });
   document.body.classList.add('b3play'); try { await E.run(kind, o); } finally { document.body.classList.remove('b3play'); } return true;
+}
+// scènes à plusieurs cartes (destructions, envois, signaux). list : { el (case, pile ou carte en main), code, foe, def, down, to (pile d'arrivée) } ; o : réglages de la scène
+export const warm = codes => ready() ? E.within(Promise.all(codes.filter(Boolean).map(c => E.cardT(c).p)), 1500) : null;
+export async function playList(kind, list, o = {}) {
+  if (!ready()) return false; const es = list.map(c => c.code ? E.cardT(c.code) : null); await E.within(Promise.all([...es, ...seen()].filter(Boolean).map(e => e.p)), 2500); if (!ready() || !root?.isConnected) return false;
+  const L = list.map((c, i) => { let p = place(c.el); const hand = !p && c.x != null; if (hand) p = { x: c.foe ? E.colX(c.x, 2, .8) : E.colX(c.x, tagE ? -2.55 : -1.95, 1.1), y: c.foe ? (tagE ? 2 : 1.6) : tagE ? -2.55 : -1.95, z: c.foe ? .8 : 1.1, th: c.foe ? .3 : 1.2 }; if (!p) return null;
+    const t = c.to && place(c.to), roll = (c.foe && !hand ? Math.PI : 0) + (c.def ? Math.PI / 2 : 0); return { ...p, foe: c.foe, roll, tex: es[i]?.t || E.T.back, back: !!c.down && !!es[i]?.t, gx: t?.x ?? p.x, gy: t?.y ?? p.y }; }).filter(Boolean);
+  if (!L.length) return false; const src = o.src && place(o.src), hide = list.map(c => c.el?.matches?.('[data-zone]') && c.el.querySelector(':scope > .scd')).filter(Boolean), was = hide.map(e => e.style.visibility); hide.forEach(e => { e.style.visibility = 'hidden'; }); E.setField(field(o.wait)); hide.forEach((e, i) => { e.style.visibility = was[i]; });
+  document.body.classList.add('b3play'); try { await E.run(kind, { ...o, src, list: L, x: L[0].x, y: L[0].y, dx: 0, foe: false }); } finally { document.body.classList.remove('b3play'); } return true;
 }

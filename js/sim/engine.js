@@ -125,7 +125,8 @@ export class Duel {
     this.pending = this.ended ? null : ask; this.lastEvents = events;
     return { events, ask: this.pending };
   }
-  respond(r) { if (this.pending && this.pending.type === O.OcgMessageType.SELECT_OPTION && r && r.index != null) this.lastOpt = { opts: this.pending.options, i: r.index, player: this.pending.player }; lib.duelSetResponse(this.h, this.pending?.flip && r?.places ? { ...r, places: r.places.map(z => ({ ...z, sequence: backZone(z.location, z.sequence) })) } : r); this.history.push(r); this.pending = null; }
+  respond(r) { { const m = this.pending, B = O.OcgMessageType; if (m?.type === B.SELECT_BATTLECMD) { const c = r?.action === O.SelectBattleCMDAction.SELECT_BATTLE ? m.attacks[r.index] : null; this.aim = c ? c.controller + ':' + c.location + ':' + c.sequence : null; } else if (m?.type === B.SELECT_IDLECMD) { this.aim = null; const c = r?.action === O.SelectIdleCMDAction.SELECT_SPECIAL_SUMMON ? m.special_summons[r.index] : null; this.sumFor = c && c.location === O.OcgLocation.EXTRA ? c.code : 0; } } // attaque ou invocation de l'Extra Deck en cours : lu par l'affichage
+    if (this.pending && this.pending.type === O.OcgMessageType.SELECT_OPTION && r && r.index != null) this.lastOpt = { opts: this.pending.options, i: r.index, player: this.pending.player }; lib.duelSetResponse(this.h, this.pending?.flip && r?.places ? { ...r, places: r.places.map(z => ({ ...z, sequence: backZone(z.location, z.sequence) })) } : r); this.history.push(r); this.pending = null; }
   destroy() { try { lib.destroyDuel(this.h); } catch (e) {} this.h = null; }
   qloc(flags, loc, p = 0) { return lib.duelQueryLocation(this.h, { flags, controller: p, location: loc }); }
   // 2 contre 2 : duelliste (0 ou 1) dont le terrain est dans les zones normales du moteur à cet instant
@@ -134,7 +135,7 @@ export class Duel {
   // État du terrain d'un joueur
   side(p) {
     const L = O.OcgLocation, Q = O.OcgQueryFlags;
-    const flags = Q.CODE | Q.POSITION | Q.ATTACK | Q.DEFENSE | Q.LEVEL | Q.RANK | Q.LINK | Q.OVERLAY_CARD | Q.COUNTERS | Q.IS_PUBLIC | Q.ALIAS | (this.tag ? Q.OWNER : 0);
+    const flags = Q.CODE | Q.POSITION | Q.ATTACK | Q.DEFENSE | Q.LEVEL | Q.RANK | Q.LINK | Q.OVERLAY_CARD | Q.COUNTERS | Q.IS_PUBLIC | Q.ALIAS | Q.STATUS | (this.tag ? Q.OWNER : 0);
     const q = loc => lib.duelQueryLocation(this.h, { flags, controller: p, location: loc });
     const turned = this.steady && this.turn > 0 && lib.duelQueryCount(this.h, 10, L.DECK) !== this.shown, z = loc => { const a = q(loc); return turned ? a.map((_, i) => a[backZone(loc, i)]) : a; };
     return { m: z(L.MZONE), s: z(L.SZONE), hand: q(L.HAND), grave: q(L.GRAVE), banished: q(L.REMOVED), extra: q(L.EXTRA), deck: this.count(p, L.DECK) };

@@ -12,7 +12,7 @@ import * as b3 from './b3d.js';
 import * as PD from '../predual.js';
 import { open as scene, can3d } from '../scene.js';
 import { PUZZLES, ORDER, LEVELS, puzzleOpts, cardsOf, goalText, puzzleAnswer, goalMet, dailyPuzzle, dayKey } from './puzzles.js';
-import { collect, capture, hurry, lpRoll, conceal, direct, afterRender, release, wait, busy, animHooks } from './anim.js';
+import { collect, capture, hurry, lpRoll, conceal, direct, afterRender, release, wait, busy, animHooks, signal } from './anim.js';
 import { play as sfx, playMusic, stopMusic, preload } from '../audio.js';
 import { api, whoami, pav } from '../online.js';
 import { rewardInto, rewardSlot, ogi, fmt } from '../ogors.js';
@@ -190,7 +190,7 @@ function landUnlock() { try { screen.orientation?.unlock?.(); if (document.fulls
 R.simplay = {
   full: true,
   html: () => G ? `<div class="sim" id="sim"></div>` : `<div class="sim"><div class="onl-load" style="margin:auto">Aucune partie en cours</div></div>`,
-  leave: () => { document.getElementById('emopop')?.remove(); document.querySelectorAll('.emo-b').forEach(x => x.remove()); document.body.classList.remove('in-duel'); document.getElementById('chainov')?.remove(); document.getElementById('mdask')?.remove(); document.getElementById('rotwait')?.remove(); landUnlock(); b3.close(); stopMusic(1.2, true); },
+  leave: () => { endPick(); endMate(); mateIn?.el?.remove(); document.getElementById('emopop')?.remove(); document.querySelectorAll('.emo-b').forEach(x => x.remove()); document.body.classList.remove('in-duel'); document.getElementById('chainov')?.remove(); document.getElementById('mdask')?.remove(); document.getElementById('rotwait')?.remove(); landUnlock(); b3.close(); stopMusic(1.2, true); },
   mount: () => { if (!G) { setTimeout(() => go('#/sim'), 300); return; } document.body.classList.add('in-duel'); landLock(); preload(['cards', 'combat', 'effects', 'summons']); if (!G.started && matchMedia('(orientation:portrait)').matches) return rotWait(R.simplay.mount); if (!G.started) { G.started = true; G.startLp = Math.max(...[0, 1].map(p => G.duel.lp[p] < 999999 ? G.duel.lp[p] : 0)) || 8000; if (G.mode === 'ai' || G.mode === 'train') sfx('duel_start'); } setTimeout(() => duelMusic(), 400); const el = document.getElementById('sim') || document.getElementById('app').appendChild(Object.assign(document.createElement('div'), { className: 'sim', id: 'sim' })); el.innerHTML = ''; draw(); if (G.mode !== 'guest') pump(); }
 };
 
@@ -210,24 +210,24 @@ const animSpeed = () => G?.catchUp ? .3 : 1.5; // vitesse unique et constante (c
 // une étape de la chaîne (ajout d'un maillon, résolution, annulation, fin)
 async function chainStep(st) {
   if (!G) return; G.chain ||= [];
-  if (st.s === 'add') { const pf = G.pendFx && G.pendFx.code === st.code ? G.pendFx : null; G.pendFx = null; G.chain.push({ code: st.code, ctrl: st.ctrl, fx: pf ? pf.fx : st.fx, picked: !!pf, st: 'wait' }); renderChain(true); if (G.chain.length > 1) sfx('chain_link'); buzz(12); await wait(G.chain.length > 1 ? 700 : 350); }
+  if (st.s === 'add') { const pf = G.pendFx && G.pendFx.code === st.code ? G.pendFx : null; G.pendFx = null; G.chain.push({ code: st.code, ctrl: st.ctrl, at: st.at, fx: pf ? pf.fx : st.fx, picked: !!pf, st: 'wait' }); renderChain(true); if (G.chain.length > 1) sfx('chain_link'); buzz(12); await wait(G.chain.length > 1 ? 700 : 350); }
   else if (st.s === 'solve') { const l = G.chain[st.n - 1]; if (!l) return; l.st = 'solving'; renderChain(); sfx('chain_resolve'); await wait(1000); }
-  else if (st.s === 'neg') { const l = G.chain[st.n - 1]; if (!l) return; l.st = 'neg'; renderChain(); sfx('negate'); buzz(20); await wait(1000); }
+  else if (st.s === 'neg') { const l = G.chain[st.n - 1]; if (!l) return; l.st = 'neg'; renderChain(); buzz(20); await signal('annule', [l.at], { mode: st.mode || 'effet', codes: [l.code] }); }
   else if (st.s === 'done') { const l = G.chain[st.n - 1]; if (l && l.st !== 'neg') l.st = 'done'; renderChain(); await wait(350); }
   else if (st.s === 'fx') { const l = G.chain.find(x => x.st === 'solving') || G.chain.filter(x => x.st === 'wait').at(-1); if (!l) { G.pendFx = { code: st.code, fx: st.fx }; return; } l.fx = st.fx; l.picked = true; renderChain(); await wait(1400); }
   else if (st.s === 'end') { renderChain(); await wait(300); G.chain = []; G.chainQuiet = false; G.pendFx = null; renderChain(); }
 }
 // présentation d'une activation : grande carte, effet activé, numéro du maillon — le temps de comprendre
-async function present(it) {
+async function present(it, mini) { // mini : la carte se signale déjà sur le plateau, on ajoute seulement le texte de l'effet
   if (!G || !document.getElementById('sim')) return;
   document.getElementById('presov')?.remove();
   const mine = it.ctrl === G.me; const du = G.tag ? (it.du ?? tagWho(it.ctrl, it.code)) : 0; // 2 contre 2 : toi, ton coéquipier ou un adversaire
   const who = G.tag ? (mine && du === MYD() ? 'TU ACTIVES' : esc(tagName(it.ctrl, du).toUpperCase()) + (mine ? ' (TON COÉQUIPIER)' : '') + ' ACTIVE') : mine ? 'TU ACTIVES' : esc((G.oppName || 'L’adversaire').toUpperCase()) + ' ACTIVE';
-  const tg = (it.tg || []).map(x => (x.ctrl === G.me ? 'ton ' : 'son ') + '« ' + nameOf(x.code) + ' »');
-  const el = document.createElement('div'); el.id = 'presov'; el.className = 'pres ' + (mine ? 'me' : 'op'); el.setAttribute('aria-live', 'assertive');
+  const tg = (it.tg || []).map(x => x.code ? (x.ctrl === G.me ? 'ton ' : 'son ') + tgName(x) : 'une ' + tgName(x));
+  const el = document.createElement('div'); el.id = 'presov'; el.className = 'pres ' + (mine ? 'me' : 'op') + (mini ? ' mini' : '') + ((it.n || 1) > 1 ? ' rep' : ''); el.setAttribute('aria-live', 'assertive');
   el.innerHTML = `<div class="pres-in"><div class="pres-card"><img src="${img(it.code, true)}" data-yc="${it.code}" alt=""></div><div class="pres-t"><span class="lab">${who} · MAILLON ${it.n || 1}</span><b>${esc(nameOf(it.code))}</b>${it.fx ? `<em>⚡ ${esc(cut(it.fx, 220))}</em>` : ''}${tg.length ? `<i>🎯 Sur ${esc(tg.join(', '))}</i>` : ''}</div></div>`;
   document.body.appendChild(el); buzz(mine ? 8 : 18);
-  await wait(mine ? 1200 : 1900);
+  await wait(mini ? 1500 : mine ? 1200 : 1900);
   el.classList.add('out'); await wait(220); el.remove();
 }
 // grands bandeaux « À toi de jouer », « Draw Phase »…
@@ -341,6 +341,9 @@ function ctxOf(m, viewer) {
   if (m.type === t.NEW_PHASE) return { code: 0, who: 'phase', text: 'Début de la phase : ' + ({ 1: 'Pioche', 2: 'Standby', 4: 'Main 1', 8: 'Combat', 256: 'Main 2', 512: 'Fin' }[m.phase] || 'Combat') + (G.duel.turnPlayer === viewer ? ' (ton tour)' : ' (tour adverse)') };
   return null;
 }
+// carte visée, telle que le joueur p la voit : une carte posée en face n'est jamais nommée
+const seenTg = (c, p) => { const s = G.duel.side(c.controller)?.[c.location === L().MZONE ? 'm' : 's']?.[c.sequence]; return s?.code ? { code: c.controller !== p && (s.position & P().FACEDOWN) ? 0 : s.code, ctrl: c.controller } : null; };
+const tgName = x => x.code ? '« ' + nameOf(x.code) + ' »' : 'carte posée';
 function logEv(events) {
   const t = T(); let visible = false;
   // scènes pour chaque joueur qui regarde (moi, et l'ami en ligne) : animations + bandeaux + chaîne + PV, dans l'ordre du moteur
@@ -356,16 +359,18 @@ function logEv(events) {
   events.forEach((m, i) => {
     if (m.type === t.NEW_TURN && G.tag) addAll(i, (v, dv) => { const a = tagActive(m.player); return { k: 'ban', big: m.player === v ? (a !== dv ? 'TOUR DE ' + tagLab(m.player, a) : 'À TOI DE JOUER') : 'TOUR ADVERSE', small: 'Tour ' + G.duel.turn + ' · ' + tagLab(m.player, a) + ' · ' + tagName(m.player, a), mine: m.player === v, turn: 1, du: a }; });
     else if (m.type === t.NEW_TURN) addAll(i, v => ({ k: 'ban', big: m.player === v ? 'À TOI DE JOUER' : 'TOUR ADVERSE', small: m.player === v ? 'Tour ' + G.duel.turn : 'Tour de ' + (v === G.me ? G.oppName : G.myName || 'ton adversaire'), mine: m.player === v, turn: 1 }));
-    if (m.type === t.HINT && m.hint_type === 3 && m.player === G.me) G.selHint = m.hint;
+    if (m.type === t.HINT && m.hint_type === 3) { (G.hints ||= {})[m.player] = m.hint; if (m.player === G.me) G.selHint = m.hint; }
     if (m.type === t.NEW_PHASE) { const ph = PHN[m.phase]; if (ph) addAll(i, v => ({ k: 'ban', big: ph[0], small: ph[1], mine: G.duel.turnPlayer === v })); }
     if (m.type === t.CHAINING) {
-      let tg = []; for (let j = i + 1; j < events.length && events[j].type !== t.CHAINING; j++) if (events[j].type === t.BECOME_TARGET) tg = (events[j].cards || []).map(c => ({ code: G.duel.side(c.controller)?.[c.location === L().MZONE ? 'm' : 's']?.[c.sequence]?.code, ctrl: c.controller })).filter(x => x.code);
+      let tg = []; for (let j = i + 1; j < events.length && events[j].type !== t.CHAINING; j++) if (events[j].type === t.BECOME_TARGET) tg = events[j].cards || [];
       const fx = fxText(m.description, m.code);
       if (G.duel.phase >= 8 && G.duel.phase <= 128) addAll(i, { k: 'sfx', id: 'atk_effect' }); // effet activé pendant le combat
-      addAll(i, { k: 'present', code: m.code, ctrl: m.controller, fx, n: m.chain_size, tg, du: G.tag ? actDu(m) : 0 }); addAll(i, { k: 'chain', s: 'add', code: m.code, ctrl: m.controller, fx });
+      addAll(i, v => ({ k: 'present', code: m.code, ctrl: m.controller, fx, n: m.chain_size, tg: tg.map(c => seenTg(c, v)).filter(Boolean), du: G.tag ? actDu(m) : 0 })); addAll(i, { k: 'chain', s: 'add', code: m.code, ctrl: m.controller, fx, at: key(m.controller, m.location, m.sequence) });
     }
     if (m.type === t.CHAIN_SOLVING) addAll(i, { k: 'chain', s: 'solve', n: m.chain_size });
-    if (m.type === t.CHAIN_NEGATED || m.type === t.CHAIN_DISABLED) addAll(i, { k: 'chain', s: 'neg', n: m.chain_size });
+    if (m.type === t.CHAIN_NEGATED || m.type === t.CHAIN_DISABLED) addAll(i, { k: 'chain', s: 'neg', n: m.chain_size, mode: m.type === t.CHAIN_NEGATED ? 'activation' : 'effet' });
+    if (m.type === t.SUMMONING || m.type === t.SPSUMMONING || m.type === t.FLIPSUMMONING) G.sumP = { at: key(m.controller, m.location, m.sequence), code: m.code }; else if ([t.SUMMONED, t.SPSUMMONED, t.FLIPSUMMONED].includes(m.type)) G.sumP = null;
+    if (m.type === t.MOVE && G.sumP && m.card === G.sumP.code && m.from.location && key(m.from.controller, m.from.location, m.from.sequence) === G.sumP.at) { const s = G.sumP; G.sumP = null; addAll(i - .5, { k: 'neg', ...s, mode: 'invocation' }); } // le monstre quitte sa case avant que l'Invocation soit réussie : elle a été annulée
     if (m.type === t.CHAIN_SOLVED) addAll(i, { k: 'chain', s: 'done', n: m.chain_size });
     if (m.type === t.CHAIN_END) addAll(i, { k: 'chain', s: 'end' });
     if (m.type === t.DAMAGE || m.type === t.PAY_LPCOST) { run[m.player] = Math.max(0, run[m.player] - m.amount); addAll(i, { k: 'lp', p: m.player, to: run[m.player] }); }
@@ -389,9 +394,9 @@ function logEv(events) {
     if (m.type === t.CHAINING) { G.duel.chainBy = m.controller; G.duel.lastCode = m.code; } else if (m.type === t.CHAIN_END) G.duel.chainBy = null; // lu par ai.js
     if (m.type === t.CHAIN_END) G.glow = null;
     if (m.type === t.CHAIN_END || m.type === t.NEW_PHASE) G.tgt = null;
-    if (m.type === t.BECOME_TARGET) { const tg = (m.cards || []).map(c => ({ code: G.duel.side(c.controller)?.[c.location === L().MZONE ? 'm' : 's']?.[c.sequence]?.code, ctrl: c.controller })).filter(x => x.code);
-      if (G.ctx) G.ctx.tg = tg.map(x => ({ name: nameOf(x.code), mine: x.ctrl === G.me }));
-      if (G.mode === 'host' && G.rctx) G.rctx.tg = tg.map(x => ({ name: nameOf(x.code), mine: x.ctrl === G.ai })); G.tgt = (m.cards || []).map(c => key(c.controller, c.location, c.sequence)); const n = (m.cards || []).map(c => G.duel.side(c.controller)?.[c.location === L().MZONE ? 'm' : 's']?.[c.sequence]?.code).filter(Boolean); if (n.length) G.log.push('🎯 Cible : ' + n.map(nameOf).join(', ')); visible = true; G.slow = true; }
+    if (m.type === t.BECOME_TARGET) { const tgs = p => (m.cards || []).map(c => seenTg(c, p)).filter(Boolean), nm = p => tgs(p).map(x => ({ name: x.code ? nameOf(x.code) : 'une carte posée', mine: x.ctrl === p }));
+      if (G.ctx) G.ctx.tg = nm(G.me); if (G.mode === 'host' && G.rctx) G.rctx.tg = nm(G.ai);
+      G.tgt = (m.cards || []).map(c => key(c.controller, c.location, c.sequence)); const n = nm(G.me); if (n.length) G.log.push('🎯 Cible : ' + n.map(x => x.name).join(', ')); visible = true; G.slow = true; }
     if (m.type === t.DAMAGE) buzz(m.player === G.me ? 30 : 10);
     const shown = [t.SUMMONING, t.SPSUMMONING, t.FLIPSUMMONING, t.CHAINING].includes(m.type) && m.code;
     if (shown && m.type !== t.CHAINING && m.controller === G.ai) popIt(m.code);
@@ -453,6 +458,7 @@ async function pump() {
         else if (G.puzzle && ask.player === G.ai) a = puzzleAnswer(G.puzzle, ask, T(), RT(), safe);
         else try { a = retry || G.mode === 'train' ? safe(ask) : decide(G.level, ask, G.duel, ask.player); } catch (e) { a = safe(ask); }
         // l'IA « réfléchit » un court instant seulement quand elle va vraiment agir (pas quand elle passe)
+        if (ask.player === G.ai && aimAsk(ask) && !retry && G.mode !== 'train') { G.aim = { from: G.duel.aim, to: ask.selects.map(c => key(c.controller, c.location, c.sequence)) }; draw(); await wait(850); if (!G) return; G.aim = null; } // l'adversaire vise : on voit l'attaquant et les cibles possibles
         if (G.mode !== 'train' && !retry && aiActs(ask, a)) { G.thinking = true; G.thinkT = ask.type; draw(); await wait((G.slow ? 900 : 550) + Math.random() * 300); if (!G) return; G.slow = false; }
         if (mateTurn && aiActs(ask, a)) { (G.actor ||= {})[G.me] = 1 - MYD(); G.lastPick = { t: G.me, du: 1 - MYD() }; } else if (ask.player === G.ai && aiActs(ask, a)) G.lastPick = null;
         if (ask._mine && a && a.index != null) a = { ...a, index: ask._mine[a.index] };
@@ -598,13 +604,96 @@ function tagAnswer(du, team, seq, resp) {
   G.duel.respond(resp); pump();
 }
 function answer(resp) {
-  if (!G || !G.ask) return; const mineMap = G.ask._mine;
+  if (!G || !G.ask) return; if (!resp._ok) { const mc = mateCards(G.ask, resp); if (mc.length) return askMate(resp, mc); } else { resp = { ...resp }; delete resp._ok; } endPick(); G.aim = null; const mineMap = G.ask._mine;
   if (G.tag && G.mode === 'ai') { const tt = T(); if (G.ask.type === tt.SELECT_CHAIN && resp.index != null) { const c = G.ask.selects[resp.index]; const o = c ? ownerAt(c.controller, c.location, c.sequence) : null; (G.actor ||= {})[G.me] = o != null && o % 2 === G.me ? o >> 1 : MYD(); G.lastPick = { t: G.me, du: G.actor[G.me] }; } else if ([tt.SELECT_IDLECMD, tt.SELECT_BATTLECMD].includes(G.ask.type) || (G.ask.type === tt.SELECT_EFFECTYN && resp.yes)) (G.actor ||= {})[G.me] = MYD(); }
   if (G.tag && G.ask.type === T().SELECT_CHAIN && resp.index != null) { const c = G.ask.selects[resp.index]; if (G.mode === 'ai' && c && ownerAt(c.controller, c.location, c.sequence) === G.me + 2 * (1 - MYD())) toast('✓ ' + tagName(G.me, 1 - MYD()) + ' est d’accord : sa carte est utilisée'); } closeSheet(); document.getElementById('mdask')?.remove(); if (G.askSel) { G.askSel = null; G.det = null; } G.ask = null; G.menu = null; buzz(6);
   if (G.mode === 'guest') { G.sent = G.askSeq; const msg = pack({ t: 'resp', seq: G.askSeq, resp, from: G.uid }); G.lastResp = { seq: G.askSeq, msg }; G.net.send('m', msg); draw(); return; }
   if (G.tag && G.mode === 'host') return tagAnswer(MYD(), G.me, G.P?.seq, resp);
   if (mineMap && resp.index != null) resp = { ...resp, index: mineMap[resp.index] }; // seules tes cartes étaient montrées : on revient à la liste du moteur
   G.duel.respond(resp); pump();
+}
+
+/* ---------- Choix directement sur le plateau (cibles, attaques, matériaux) ---------- */
+// G.pick = { m, kind, keys: { place: [numéros] }, sel: [places], min, max } : seules les cartes que le moteur propose sont touchables
+const dirAsk = m => m.type === T().SELECT_YESNO && Number(m.description) === 31 && G.duel?.aim; // « attaquer directement ? »
+const askAim = m => !m ? null : aimAsk(m) ? { from: G.duel.aim, to: m.selects.map(cardAt) } : dirAsk(m) ? { from: G.duel.aim, to: [] } : null;
+const pkCls = k => { const P = G.pick, A = G.aim || (G.mode === 'host' ? askAim(G.P?.ask || G.rask?.ask) : null); let c = ''; if (A && A.from === k) c += ' atkr'; if (P?.keys[k]) c += ' pk pk-' + P.kind + (P.sel.includes(k) ? ' pks' : ''); else if (!P && A?.to?.includes(k)) c += ' pk pk-attaque voir'; return c; };
+const MATHINT = [511, 512, 513, 533]; // le moteur demande des matériaux : Fusion, Synchro, Xyz, Lien
+const aimAsk = m => G.duel?.aim && m.type === T().SELECT_CARD && m.min === 1 && m.max === 1 && m.selects.every(c => c.location === L().MZONE); // choix de la cible d'une attaque
+function boardPick(m) {
+  const t = T(), un = m.type === t.SELECT_UNSELECT_CARD; if (!land1() || ![t.SELECT_CARD, t.SELECT_TRIBUTE, t.SELECT_UNSELECT_CARD].includes(m.type)) return false;
+  const root = document.getElementById('sim'), l = L(), all = un ? [...m.select_cards, ...m.unselect_cards] : m.selects, keys = {};
+  for (const [i, c] of all.entries()) { const k = key(c.controller, c.location, c.sequence); if (c.overlay_sequence != null || ![l.MZONE, l.SZONE, l.HAND].includes(c.location) || !root || ![...root.querySelectorAll(`[data-k="${k}"]`)].some(e => e.getBoundingClientRect().width)) return false; (keys[k] ||= []).push(i); }
+  const aim = aimAsk(m); G.det = G.pop = null; G.menu = null;
+  G.pick = { m, un, aim, kind: aim ? 'attaque' : un || m.type === t.SELECT_TRIBUTE ? 'materiel' : 'cible', keys, sel: un ? m.unselect_cards.map(c => key(c.controller, c.location, c.sequence)) : [], min: un ? 0 : m.min, max: m.max };
+  if (!un && m.min > 0 && all.length === m.min && !aim) G.pick.sel = Object.keys(keys); // pas de vrai choix : déjà choisie, il reste à valider
+  if (aim) G.aim = { from: G.duel.aim, to: Object.keys(keys) }; draw(); pickBar(); return true;
+}
+const HINTS = { 500: 'Choisis les monstres à Sacrifier', 501: 'Choisis les cartes à défausser', 502: 'Touche la carte à détruire', 503: 'Touche la carte à bannir', 504: 'Touche la carte à envoyer au Cimetière', 505: 'Touche la carte à renvoyer à la main', 507: 'Touche la carte à remettre dans le Deck', 511: 'Choisis les matériaux de Fusion', 512: 'Choisis les matériaux de Synchro', 513: 'Choisis les matériaux Xyz', 514: 'Touche une carte face recto', 515: 'Touche une carte face verso', 518: 'Touche la carte à équiper', 520: 'Touche le monstre à contrôler', 533: 'Choisis les matériaux de Lien', 551: 'Touche la cible' };
+function pickText(P) {
+  const h = Number(G.selHint), n = P.sel.length, o = G.duel?.sumFor;
+  if (P.aim) return 'Touche le monstre à attaquer';
+  if (P.un) return (o ? 'Matériaux pour ' + nameOf(o) : 'Choisis les cartes') + ' · ' + n + (n > 1 ? ' choisis' : ' choisi');
+  const q = HINTS[h] || (P.m.type === T().SELECT_TRIBUTE ? 'Choisis les monstres à Sacrifier' : 'Touche ' + (P.max > 1 ? 'les cartes visées' : 'la carte visée')); return q + ' · ' + n + ' / ' + P.max;
+}
+function pickBar() {
+  document.getElementById('pickbar')?.remove(); const P = G?.pick; if (!P) return; const el = document.createElement('div'); el.id = 'pickbar'; el.className = 'pkb pkb-' + P.kind; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Choix sur le terrain');
+  const ok = P.un ? P.m.can_finish : P.sel.length >= P.min && P.sel.length > 0, back = P.un ? P.m.can_cancel || P.m.unselect_cards.length : P.m.can_cancel;
+  el.innerHTML = `<b>${esc(pickText(P))}</b>${P.aim && P.direct ? '<button data-pk="direct" class="pkd">⚔ Attaque directe</button>' : ''}${back ? '<button data-pk="back">↩ Retour</button>' : ''}${P.aim ? '' : `<button data-pk="ok" class="pko" ${ok ? '' : 'disabled'}>Valider</button>`}<button data-pk="list" class="pkl" aria-label="Voir les cartes en liste">☰</button>`; document.body.appendChild(el);
+  // la barre se met là où elle ne cache aucune carte à toucher : en haut, en bas, sinon sur le côté
+  const Z = [...document.querySelectorAll('#sim .pk')].map(e => e.getBoundingClientRect()), hit = () => { const b = el.getBoundingClientRect(); return Z.some(r => r.width && r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top); }; if (hit()) { el.classList.add('bas'); if (hit()) el.classList.replace('bas', 'cote'); }
+  el.addEventListener('click', e => { const b = e.target.closest('[data-pk]')?.dataset.pk; const Q = G?.pick; if (!b || !Q) return; if (b === 'ok') pickOk(); else if (b === 'back') pickBack(); else if (b === 'list') { const m = Q.m; endPick(); draw(); askNow(m, true); } });
+}
+const endPick = () => { if (G) G.pick = null; document.getElementById('pickbar')?.remove(); };
+function pickTap(k) {
+  const P = G.pick, t = T(), r = RT(); if (!P.keys[k]) return false; sfx('ui_select'); buzz(6);
+  if (P.un) { const i = P.keys[k][0]; return answer({ type: r.SELECT_UNSELECT_CARD, index: i }), true; }
+  if (P.aim) { P.sel = [k]; draw(); lockPick(k, () => answer({ type: r.SELECT_CARD, indicies: [P.keys[k][0]] })); return true; }
+  if (P.sel.includes(k)) { if (P.max === 1) return pickOk(), true; P.sel = P.sel.filter(x => x !== k); } else if (P.max === 1) P.sel = [k]; else if (P.sel.length < P.max) P.sel.push(k); else return toast('Tu as déjà choisi ' + P.max + ' cartes'), true;
+  draw(); pickBar(); return true;
+}
+// confirmation : la carte choisie s'allume en blanc un court instant, puis la réponse part au moteur
+function lockPick(k, go) { const m = G.ask; document.querySelectorAll(`#sim [data-k="${k}"]`).forEach(e => e.classList.add('pk-lock')); setTimeout(() => { if (G?.ask === m) go(); }, 420); }
+function pickOk() {
+  const P = G.pick, t = T(), r = RT(); if (P.un) return P.m.can_finish && answer({ type: r.SELECT_UNSELECT_CARD, index: null }); if (P.sel.length < P.min || !P.sel.length) return;
+  const ix = P.sel.flatMap(k => P.keys[k].slice(0, 1)); P.sel.forEach(k => lockPick(k, () => {})); const m = G.ask; setTimeout(() => { if (G?.ask === m) answer({ type: P.m.type === t.SELECT_TRIBUTE ? r.SELECT_TRIBUTE : r.SELECT_CARD, indicies: ix }); }, 420);
+}
+// retour en arrière : on retire une à une les cartes déjà données au moteur, puis on annule l'Invocation
+function pickBack() { const P = G.pick, r = RT(); if (P.un) { G.backing = true; return stepBack(P.m); } answer({ type: P.m.type === T().SELECT_TRIBUTE ? r.SELECT_TRIBUTE : r.SELECT_CARD, indicies: null }); }
+function stepBack(m) { const r = RT(); if (m.unselect_cards.length) return answer({ type: r.SELECT_UNSELECT_CARD, index: m.select_cards.length }), true; G.backing = false; if (m.can_cancel) return answer({ type: r.SELECT_UNSELECT_CARD, index: null }), true; return false; }
+// ——— 2 contre 2 : un monstre du coéquipier ne part jamais comme matériel sans son accord ———
+const isMates = c => c && c.controller === G.me && [L().MZONE, L().SZONE].includes(c.location) && ownerAt(c.controller, c.location, c.sequence) === G.me + 2 * (1 - MYD());
+const cardAt = c => key(c.controller, c.location, c.sequence);
+function mateCards(m, resp) { // cartes du coéquipier dans ce choix ; un monstre déjà accepté pour cette Invocation n'est pas redemandé
+  const t = T(); if (m.type !== t.SELECT_UNSELECT_CARD && m.type !== t.SELECT_PLACE) G.mateOk = null; if (!G.tag || !(G.duel.sumFor || MATHINT.includes(Number(G.selHint)))) return [];
+  if (m.type === t.SELECT_UNSELECT_CARD) { const add = resp.index != null && m.select_cards[resp.index]; return add && isMates(add) && !G.mateOk?.has(cardAt(add)) ? [add] : []; }
+  return [t.SELECT_CARD, t.SELECT_TRIBUTE, t.SELECT_SUM].includes(m.type) && resp.indicies ? resp.indicies.map(i => m.selects[i]).filter(isMates) : [];
+}
+// carte de demande : side 'moi' (j'attends la réponse) ou 'lui' (on me demande)
+export function mateCard({ side, who, sum, cards, yes, no }) {
+  document.getElementById('matereq')?.remove(); const el = document.createElement('div'); el.id = 'matereq'; el.className = 'mreq ' + side; el.setAttribute('role', 'alertdialog'); const n = cards.length > 1 ? 'tes monstres' : 'ton monstre';
+  el.innerHTML = `<div class="mreq-in"><div class="mreq-h">${side === 'moi' ? '🤝 Demande envoyée à ' + esc(who) : '🤝 ' + esc(who) + ' a besoin de toi'}</div><div class="mreq-c">${cards.map(c => `<span><img src="${img(c.code, true)}" alt=""><small>${esc(nameOf(c.code))}</small></span>`).join('<i>+</i>')}<i class="to">➜</i>${sum ? `<span class="sum"><img src="${img(sum, true)}" alt=""><small>${esc(nameOf(sum))}</small></span>` : ''}</div><p>${side === 'moi' ? (cards.length > 1 ? 'Ces monstres sont' : 'Ce monstre est') + ' à ton coéquipier. Tu peux encore changer d’avis.' : 'Il veut utiliser ' + n + ' comme matériel' + (sum ? ' pour invoquer « ' + esc(nameOf(sum)) + ' »' : '') + '.'}</p><div class="mreq-b">${side === 'moi' ? '<span class="mreq-w"><i></i>En attente de sa réponse…</span><button data-n>↩ Modifier mon choix</button>' : '<button data-n>Refuser</button><button data-y class="y">Accepter</button>'}</div></div>`;
+  document.body.appendChild(el); buzz(15); sfx('card_reveal'); el.addEventListener('click', e => { if (e.target.closest('[data-y]')) { el.remove(); yes?.(); } else if (e.target.closest('[data-n]')) { el.remove(); no?.(); } }); return el;
+}
+// l'IA coéquipière accepte ; en ligne, la demande part au téléphone du coéquipier et est renvoyée tant qu'il n'a pas répondu
+let mateQ = null; const mateNo = () => G.me + 2 * (1 - MYD()), mateIsAi = () => G.mode === 'ai' || (G.mode === 'host' ? G.seatAt[G.me][1 - MYD()].kind === 'ai' : !!G.aiSeats?.includes(mateNo()));
+function endMate() { if (!mateQ) return; clearInterval(mateQ.tm); mateQ.el.remove(); if (mateQ.net) mateQ.net.send('m', pack({ t: 'mc', to: mateQ.to, id: mateQ.id })); mateQ = null; }
+function askMate(resp, cards) {
+  endMate(); const m = G.ask, who = tagName(G.me, 1 - MYD()), sum = G.duel.sumFor, id = uid(), el = mateCard({ side: 'moi', who, sum, cards, no: () => { endMate(); toast('Demande annulée : choisis d’autres monstres'); if (G?.ask) openAsk(G.ask); } }); endPick();
+  const q = mateQ = { id, el, to: mateNo(), done: ok => { if (mateQ !== q || G?.ask !== m) return; endMate(); if (ok) { toast('✓ ' + who + ' accepte'); G.mateOk ||= new Set(); cards.forEach(c => G.mateOk.add(cardAt(c))); answer({ ...resp, _ok: 1 }); } else { toast('✕ ' + who + ' refuse : choisis d’autres monstres'); openAsk(m); } } };
+  if (mateIsAi()) setTimeout(() => q.done(true), 1500);
+  else { q.net = G.net; const msg = pack({ t: 'mq', to: q.to, from: G.me + 2 * MYD(), id, sum, cards: cards.map(c => ({ code: c.code })) }), s = () => q.net.send('m', msg); s(); q.tm = setInterval(s, 2500); }
+}
+// reçu du coéquipier : mq = demande, mr = réponse, mc = demande annulée. Vrai si le message était pour cela
+let mateIn = null;
+function mateMsg(x) {
+  if (x.t !== 'mq' && x.t !== 'mr' && x.t !== 'mc') return false; if (!G?.tag || G.done || x.to !== G.me + 2 * MYD()) return true;
+  if (x.t === 'mr') { if (mateQ?.id === x.id) mateQ.done(!!x.ok); return true; }
+  if (x.t === 'mc') { if (mateIn?.id === x.id) { mateIn.el?.remove(); mateIn = null; } return true; }
+  if (x.from !== mateNo() || !Array.isArray(x.cards)) return true;
+  const rep = ok => { mateIn.ok = ok; G.net.send('m', pack({ t: 'mr', to: x.from, id: x.id, ok })); };
+  if (mateIn?.id === x.id) { if (mateIn.ok != null) rep(mateIn.ok); return true; } // déjà répondu : la réponse s'est perdue
+  mateIn?.el?.remove(); mateIn = { id: x.id }; mateIn.el = mateCard({ side: 'lui', who: tagName(G.me, 1 - MYD()), sum: x.sum, cards: x.cards, yes: () => rep(true), no: () => rep(false) }); return true;
 }
 
 /* ---------- Dessin du plateau ---------- */
@@ -674,9 +763,9 @@ function cardEl(c, k, acts, opts = {}) {
   if (!c) return '';
   const pos = c.position || 0; const down = pos & P().FACEDOWN; const def = pos & P().DEFENSE; const mon = opts.mon;
   const hide = down && (opts.opp || G.spect || !c.code); const code = c.code;
-  const changed = G.prev[k] !== (code + ':' + pos); const cls = `scd ${G.glow === k ? 'actg' : ''} ${G.tgt?.includes(k) ? 'tgt' : ''} ${down ? 'down' : ''} ${def && mon ? 'def' : ''} ${acts ? 'can' : ''} ${changed ? 'pop' : ''} ${G.flash === code ? 'flash' : ''}${fxCls(k)}`;
+  const changed = G.prev[k] !== (code + ':' + pos); const cls = `scd ${G.glow === k ? 'actg' : ''} ${G.tgt?.includes(k) ? 'tgt' : ''} ${down ? 'down' : ''} ${def && mon ? 'def' : ''} ${acts ? 'can' : ''} ${changed ? 'pop' : ''} ${G.flash === code ? 'flash' : ''}${fxCls(k)}${pkCls(k)}`;
   const cs = cosSide(c, opts);
-  return `<button class="${cls}${cs === 'm' && !(down && opts.opp) ? finOf(code) : ''}" data-k="${k}"${cs ? ` data-sv="${cs}"` : ''} data-code="${hide ? '' : code}" style="--d:${(code % 37) / 10}" aria-label="${hide ? 'Carte face cachée' : esc(nameOf(code))}">${hide || down && !opts.mine ? '' : `<img src="${img(code)}" alt="" loading="lazy">`}${down && opts.mine ? '<i class="peek">👁</i>' : ''}${mon && !down ? `<span class="sat num">${def ? `<b>${c.attack ?? ''}</b><i> / </i><b>${c.defense ?? ''}</b>` : c.attack ?? ''}</span>` : ''}${mon && !down ? mdStats(c, code) : ''}${(c.overlayCards || []).length ? `<span class="xyz">${c.overlayCards.length}</span>` : ''}${fxBdg(G.fxk?.[k])}</button>`;
+  return `<button class="${cls}${cs === 'm' && !(down && opts.opp) ? finOf(code) : ''}" data-k="${k}"${cs ? ` data-sv="${cs}"` : ''} data-code="${hide ? '' : code}" style="--d:${(code % 37) / 10}" aria-label="${hide ? 'Carte face cachée' : esc(nameOf(code))}">${hide || down && !opts.mine ? '' : `<img src="${img(code)}" alt="" loading="lazy">`}${down && opts.mine ? '<i class="peek">👁</i>' : ''}${mon && !down ? `<span class="sat num">${def ? `<b>${c.attack ?? ''}</b><i> / </i><b>${c.defense ?? ''}</b>` : c.attack ?? ''}</span>` : ''}${mon && !down ? mdStats(c, code) : ''}${!down && (c.status & 1) ? '<em class="nega" title="Effets annulés tant que cela dure">⊘</em>' : ''}${(c.overlayCards || []).length ? `<span class="xyz">${c.overlayCards.length}</span>` : ''}${fxBdg(G.fxk?.[k])}</button>`;
 }
 // statistiques de deck : la vraie main de départ et les cartes réellement vues pendant le duel (lues dans le moteur, rien d'inventé)
 function seeCards() {
@@ -736,7 +825,7 @@ function draw() {
   const el = document.getElementById('sim'); if (!el || !G) return;
   if (G.done && el.querySelector(':scope > .sim-end')) return; // écran de fin affiché : un redessin tardif l'effaçait (victoire et Ogors invisibles)
   try { seeCards(); } catch (e) {}
-  G.fxk = fxKeys();
+  G.fxk = fxKeys(); el.classList.toggle('resp', !!G.ask && (G.ask.type === T().SELECT_CHAIN || (G.ask.type === T().SELECT_EFFECTYN && !!G.chain?.length)));
   if (G.tag) return drawTag(el);
   el.classList.remove('tagm', 'noh'); cosRoot(el);
   const d = G.duel, me = G.me, ai = G.ai; const sm = d.side(me), so = d.side(ai); const acts = actionsFor(G.ask && G.ask.player === me ? G.ask : null);
@@ -744,7 +833,7 @@ function draw() {
   const pile = (label, arr, p, loc, opts = {}) => { const top = Array.isArray(arr) ? arr.filter(Boolean).slice(-1)[0] : null; const n = typeof arr === 'number' ? arr : arr.filter(Boolean).length; const can = Object.keys(acts).some(k => k.startsWith(p + ':' + loc + ':')); const th = Math.min(9, Math.ceil(n / 5)), fn = fxPile(p, loc); return `<button class="sz pile pk${loc} ${opts.opp ? 'o' : ''} ${can ? 'can' : ''} ${fn ? 'fxa' : ''}" style="--th:${th}" data-pile="${p}:${loc}" aria-label="${label} : ${n}">${opts.back ? (n ? `<span class="scd down" data-sv="${opts.opp ? (G.tag ? '' : 'o') : (G.tag && side?.own !== G.me + 2 * MYD() ? '' : 'm')}"></span>` : '') : top ? `<span class="scd"><img src="${img(top.code)}" alt=""></span>` : ''}<b>${label}</b><em class="num">${n}</em>${fxBdg(fn)}</button>`; };
   const rowO = arr => [4, 3, 2, 1, 0].map(i => arr(i)).join(''); const rowM = arr => [0, 1, 2, 3, 4].map(i => arr(i)).join('');
   const handActs = k => acts[k];
-  const myHand = sm.hand.map((c, i) => { const k = key(me, L().HAND, i); if (G.spect && !c?.code) { const n = sm.hand.length, r = (i - (n - 1) / 2) * Math.min(7, 40 / n); return `<button class="hcd hback" data-k="${k}" data-hi="${i}" style="--r:${r};--y:${Math.abs(r) * .9}" aria-label="Carte cachée" tabindex="-1"></button>`; } const a = handActs(k); const n = sm.hand.length; const r = (i - (n - 1) / 2) * Math.min(7, 40 / n); return `<button class="hcd ${a ? 'can' : ''} ${G.menu === k ? 'up' : ''}${fxCls(k)}${finOf(c?.code)}" data-k="${k}" data-hi="${i}" data-code="${c?.code}" style="--r:${r};--y:${Math.abs(r) * .9}"><img src="${img(c?.code)}" alt="${esc(nameOf(c?.code))}">${fxBdg(G.fxk[k])}</button>`; }).join('');
+  const myHand = sm.hand.map((c, i) => { const k = key(me, L().HAND, i); if (G.spect && !c?.code) { const n = sm.hand.length, r = (i - (n - 1) / 2) * Math.min(7, 40 / n); return `<button class="hcd hback" data-k="${k}" data-hi="${i}" style="--r:${r};--y:${Math.abs(r) * .9}" aria-label="Carte cachée" tabindex="-1"></button>`; } const a = handActs(k); const n = sm.hand.length; const r = (i - (n - 1) / 2) * Math.min(7, 40 / n); return `<button class="hcd ${a ? 'can' : ''} ${G.menu === k ? 'up' : ''}${fxCls(k)}${pkCls(k)}${finOf(c?.code)}" data-k="${k}" data-hi="${i}" data-code="${c?.code}" style="--r:${r};--y:${Math.abs(r) * .9}"><img src="${img(c?.code)}" alt="${esc(nameOf(c?.code))}">${fxBdg(G.fxk[k])}</button>`; }).join('');
   const ph = PH[d.phase] || ''; const myTurn = d.turnPlayer === me;
   const ask = G.ask; const global = [];
   if (ask?.type === T().SELECT_IDLECMD) { if (ask.to_bp) global.push(['bp', '⚔ Combat']); if (ask.to_ep) global.push(['ep', 'Fin du tour']); }
@@ -965,7 +1054,7 @@ function drawTag(el) {
   const waits = G.mode === 'guest' ? (G.thinkDu || []) : G.P ? G.P.wait.map(du => [G.P.ask.player, du]) : G.ask ? [[me, MYD()]] : G.aiDeciding && G.thinker ? [[G.duel.turnPlayer === me && tagActive(me) !== MYD() ? me : ai, G.duel.turnPlayer === ai ? tagActive(ai) : 1 - tagActive(d.turnPlayer)]] : [];
   if (G.mode !== 'guest' && G.ask && !waits.some(([t2, d2]) => t2 === me && d2 === MYD())) waits.push([me, MYD()]);
   const aur = (t2, d2) => { const c = []; if (t2 === d.turnPlayer && tagActive(t2) === d2) c.push('turn'); if (G.fxBy && G.fxBy.t === t2 && G.fxBy.du === d2 && Date.now() - G.fxBy.at < 3500) c.push('fx'); if (waits.some(([a, b]) => a === t2 && b === d2)) c.push('wait'); return c.join(' '); };
-  const handCard = (c, small) => { const k = key(me, L().HAND, c._i); const a = acts[k]; return `<button class="hcd ${a ? 'can' : ''} ${G.menu === k ? 'up' : ''}${fxCls(k)}${c.owner === G.me + 2 * MYD() ? finOf(c.code) : ''}" data-k="${k}" data-hi="${c._i}" data-hx="${me}:${c._i}" data-own="${c.owner}" data-code="${c.code}"${small ? '' : ` style="--r:0;--y:0"`}><img src="${img(c.code)}" alt="${esc(nameOf(c.code))}">${fxBdg(G.fxk[k])}</button>`; };
+  const handCard = (c, small) => { const k = key(me, L().HAND, c._i); const a = acts[k]; return `<button class="hcd ${a ? 'can' : ''} ${G.menu === k ? 'up' : ''}${fxCls(k)}${pkCls(k)}${c.owner === G.me + 2 * MYD() ? finOf(c.code) : ''}" data-k="${k}" data-hi="${c._i}" data-hx="${me}:${c._i}" data-own="${c.owner}" data-code="${c.code}"${small ? '' : ` style="--r:0;--y:0"`}><img src="${img(c.code)}" alt="${esc(nameOf(c.code))}">${fxBdg(G.fxk[k])}</button>`; };
   const fan = (list) => list.map((c, i) => { const n = list.length; const r = (i - (n - 1) / 2) * Math.min(7, 40 / n); return handCard(c).replace('style="--r:0;--y:0"', `style="--r:${r};--y:${Math.abs(r) * .9}"`); }).join('');
   const board = md => {
     const sm = tside(bm, me, md, f), so = tside(bo, ai, 1 - md, f), cur = land1() || md === G.tv, od = 1 - md; // en paysage : les deux terrains en même temps
@@ -1073,6 +1162,7 @@ document.addEventListener('click', async e => {
   const pv = e.target.closest('[data-popv]'); if (pv) { viewCard(+pv.dataset.popv); return; }
   const nav = e.target.closest('[data-g]')?.dataset.g; // changer de terrain reste possible pendant un choix de zone (la zone peut être sur l'autre terrain)
   if (G.tag && /^(tv[01pn]|follow|hands)$/.test(nav || '')) { if (nav === 'follow') { G.follow = !G.follow; toast(G.follow ? '👁 Le terrain suit l’action' : 'Le terrain ne change plus tout seul'); if (G.follow) G.viewTurn = null; } else if (nav === 'hands') G.noHands = !G.noHands; else G.tv = nav === 'tv0' ? 0 : nav === 'tv1' ? 1 : 1 - (G.tv || 0); buzz(5); draw(); return; }
+  if (G.pick) { const c = e.target.closest('[data-k]') || e.target.closest('[data-zone]')?.querySelector('.scd'); if (c && pickTap(c.dataset.k)) return; if (!e.target.closest('[data-g]')) { toast('Touche une des cartes qui brillent'); return; } }
   if (G.place) { const zc = e.target.closest('.sz.pickz'); if (zc) { const [pl, lo, se] = zc.dataset.zone.split(':').map(Number); document.querySelectorAll('.toast').forEach(x => x.remove()); const k0 = zc.dataset.zone, m = G.placeAsk;
       if (m.count > 1) { const had = G.placeSel.includes(k0); G.placeSel = had ? G.placeSel.filter(x => x !== k0) : [...G.placeSel, k0]; buzz(5); if (G.placeSel.length < m.count) { draw(); toast(placeText(m)); return; } }
       const ks = m.count > 1 ? G.placeSel : [k0]; G.place = G.placeAsk = null; G.placeSel = [];
@@ -1172,9 +1262,12 @@ function openAsk(m, tries = 0) {
   if (busy() && tries < 80) { const g = G; setTimeout(() => { if (G === g && G.ask === m) openAsk(m, tries + 1); }, 80); return; }
   askNow(m);
 }
-function askNow(m) {
+function askNow(m, list) {
+  if (G.backing) { if (m.type === T().SELECT_UNSELECT_CARD && stepBack(m)) return; G.backing = false; }
+  if (!list && boardPick(m)) return;
   const t = T(), r = RT(); const lastHint = G.duel.lastHint;
   if (m.type === t.SELECT_IDLECMD || m.type === t.SELECT_BATTLECMD) return; // le plateau suffit
+  if (land1() && dirAsk(m)) return directAsk(m);
   if (land1() && (m.type === t.SELECT_CHAIN || m.type === t.SELECT_EFFECTYN || m.type === t.SELECT_YESNO)) return mdAsk(m);
   if (m.type === t.SELECT_CHAIN) {
     const solo = G.tag && G.mode !== 'ai';
@@ -1225,6 +1318,11 @@ function askNow(m) {
   }
   if (m.type === t.ROCK_PAPER_SCISSORS) return askSheet(`<div class="gt h2 center" style="margin-bottom:12px">Pierre, feuille, ciseaux</div><div class="row" style="gap:8px">${[[1, '✂️ Ciseaux'], [2, '✊ Pierre'], [3, '✋ Feuille']].map(([v, l]) => `<button class="pg md grow dark" data-r="${v}">${l}</button>`).join('')}</div>`, el => el.addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (b) answer({ type: r.ROCK_PAPER_SCISSORS, value: +b.dataset.r }); }));
   answer(safe(m)); // question inconnue : réponse par défaut
+}
+// le moteur propose l'attaque directe OU un monstre : le choix se fait sur le plateau (points de vie adverses, ou « Choisir un monstre »)
+function directAsk(m) {
+  G.aim = { from: G.duel.aim, to: [] }; draw(); document.getElementById('pickbar')?.remove(); const el = document.createElement('div'); el.id = 'pickbar'; el.className = 'pkb pkb-attaque'; const go = yes => { el.remove(); document.querySelector('#sim .slp.o')?.classList.remove('pk-lp'); answer({ type: RT().SELECT_YESNO, yes }); };
+  el.innerHTML = '<b>Tu peux attaquer directement</b><button data-d class="pko">⚔ Attaque directe</button><button data-m>Choisir un monstre</button>'; document.body.appendChild(el); el.onclick = e => { if (e.target.closest('[data-d]')) go(true); else if (e.target.closest('[data-m]')) go(false); }; const lp = document.querySelector('#sim .slp.o'); if (lp) { lp.classList.add('pk-lp'); lp.onclick = () => go(true); }
 }
 // Master Duel : « L'effet de X est activé. Voulez-vous chaîner… ? » en bas de l'écran, le plateau reste visible
 function mdAsk(m) {
@@ -1602,12 +1700,13 @@ function viewForTag(team) {
     return { m: s.m.map(hide), s: s.s.map(hide), hand: s.hand.map(c => c && c.isPublic ? c : c ? { owner: c.owner, code: 0 } : null), grave: s.grave, banished: s.banished, extra: s.extra.map(c => c && (c.position & P().FACEUP) && !(c.position & F) ? c : c ? { owner: c.owner, code: 0, position: c.position } : null), deck: s.deck }; });
   return { sides, lp: d.lp, turn: d.turn, phase: d.phase, turnPlayer: d.turnPlayer, ended: d.ended, winner: d.winner, frames: tagFrames() };
 }
+const askMore = m => ({ aimK: G.duel.aim, sumFor: G.duel.sumFor, hint: G.hints?.[m.player] }); // ce que l'invité doit savoir pour choisir sur le plateau
 function pushTag(force) {
   const P2 = G.P; G.lastSentK ||= {}; tagCounts();
   for (const st of G.seats.filter(x => x.kind === 'guest')) {
     const k = st.key; const mine = P2 && P2.ask.player === st.t && P2.wait.includes(st.du);
     const others = P2 ? P2.wait.filter(du => !(P2.ask.player === st.t && du === st.du)).map(du => tagName(P2.ask.player, du)) : [];
-    const body = { t: 'st', to: k, v: viewForTag(st.t), log: G.rlogs?.[k] || [], ask: mine ? { seq: P2.seq, ask: maskAsk(P2.ask, st.t), retry: P2.retry, acted: true } : null, flash: G.rflash || null, pop: G.rpops?.[k] || null, tgt: G.tgt || null, ctx: G.rctxs?.[k] || null, an: G.ranims?.[k] || null, glow: G.glow || null,
+    const body = { t: 'st', to: k, v: viewForTag(st.t), log: G.rlogs?.[k] || [], ask: mine ? { seq: P2.seq, ask: maskAsk(P2.ask, st.t), retry: P2.retry, acted: true, ...askMore(P2.ask) } : null, aim: askAim(P2?.ask), aiSeats: G.seats.filter(x => x.kind === 'ai').map(x => x.t + 2 * x.du), flash: G.rflash || null, pop: G.rpops?.[k] || null, tgt: G.tgt || null, ctx: G.rctxs?.[k] || null, an: G.ranims?.[k] || null, glow: G.glow || null,
       thinkDu: P2 ? P2.wait.map(du => [P2.ask.player, du]) : [], mineIdx: st.t, myDu: st.du, names: G.names, labs: G.labs, dk: G.dk, xn: Object.fromEntries(Object.entries(G.xk || {}).map(([o, l]) => [o, l.length])), think: G.thinking ? G.thinker : others.join(' et '), many: others.length > 1, waitTeam: G.waitTeam || null, tag: 1 };
     const msg = pack(body); if (!force && msg.d === G.lastSentK[k]) continue; G.lastSentK[k] = msg.d; if (G.ranims) G.ranims[k] = null; if (G.rpops) G.rpops[k] = null; body.n = G.sn = (G.sn || 0) + 1; G.net.send('m', pack(body)); // n : numéro du message, pour ne jamais rejouer deux fois le même
   }
@@ -1616,18 +1715,20 @@ function pushTag(force) {
 function pushView(force) {
   if (!G || G.mode !== 'host' || !G.net) return;
   if (G.tag) return pushTag(force);
-  const body = { t: 'st', spect: G.watchers?.size || 0, v: viewFor(G.ai), log: G.rlog.slice(-40), ask: G.rask ? { seq: G.rask.seq, ask: maskAsk(G.rask.ask, G.ai), acted: G.rask.acted, retry: G.rask.retry } : null, flash: G.rflash || null, pop: G.rpop || null, tgt: G.tgt || null, hit: G.rhit ?? null, ctx: G.rctx || null, an: G.ranim || null, glow: G.glow || null, myName: G.myName, mineIdx: G.ai, stats: G.duel.ended && G.st ? G.st : null };
+  const body = { t: 'st', spect: G.watchers?.size || 0, v: viewFor(G.ai), log: G.rlog.slice(-40), ask: G.rask ? { seq: G.rask.seq, ask: maskAsk(G.rask.ask, G.ai), acted: G.rask.acted, retry: G.rask.retry, ...askMore(G.rask.ask) } : null, aim: askAim(G.rask?.ask || G.ask), flash: G.rflash || null, pop: G.rpop || null, tgt: G.tgt || null, hit: G.rhit ?? null, ctx: G.rctx || null, an: G.ranim || null, glow: G.glow || null, myName: G.myName, mineIdx: G.ai, stats: G.duel.ended && G.st ? G.st : null };
   const msg = pack(body); if (!force && msg.d === G.lastSent) return; G.lastSent = msg.d;
   if (G.watchers?.size) { // spectateurs (G.spect n'est vrai QUE sur le téléphone du spectateur) : les deux mains et les cartes posées restent cachées, vu du côté de l'invité ; jamais de question
     const tu = l => l.replace(/(^|[^\p{L}])Tu (as|es|\p{L}+)/gu, (m, a, v) => a + G.oppName + ' ' + (v === 'as' ? 'a' : v === 'es' ? 'est' : v.replace(/is$/, 'it').replace(/s$/, ''))).replace(/(^|[^\p{L}])à toi(?![\p{L}])/gu, '$1à ' + G.oppName);
     const an = (G.ranim || []).map(it => it.k === 'draw' && it.codes ? { ...it, codes: it.codes.map(() => 0) } : it);
-    G.net.send('m', pack({ t: 'sv', v: viewFor(-1), log: G.rlog.slice(-40).map(tu), flash: G.rflash || null, tgt: G.tgt || null, hit: G.rhit ?? null, an, glow: G.glow || null, mineIdx: G.ai, bName: G.oppName, tName: G.myName, bAv: G.oppAvatar || null, tAv: G.hostAvatar || null, cos: { m: G.oppCos || {}, o: G.hostCos || {} }, art: { ...(G.oppArt || {}), ...(G.hostArt || {}) }, n: (G.svn = (G.svn || 0) + 1) }));
+    G.net.send('m', pack({ t: 'sv', v: viewFor(-1), log: G.rlog.slice(-40).map(tu), flash: G.rflash || null, tgt: G.tgt || null, hit: G.rhit ?? null, an, glow: G.glow || null, aim: askAim(G.rask?.ask || G.ask), mineIdx: G.ai, bName: G.oppName, tName: G.myName, bAv: G.oppAvatar || null, tAv: G.hostAvatar || null, cos: { m: G.oppCos || {}, o: G.hostCos || {} }, art: { ...(G.oppArt || {}), ...(G.hostArt || {}) }, n: (G.svn = (G.svn || 0) + 1) }));
   }
   G.rflash = null; G.rhit = null; G.rpop = null; G.ranim = null; body.n = G.sn = (G.sn || 0) + 1; G.net.send('m', pack(body));
 }
+// un état renvoyé garde la même question (un choix commencé sur le plateau n'est pas perdu) ; une question disparue ferme la barre et la demande
+function guestMore(x) { if (x.ask) { G.more = x.ask; if (x.ask.hint !== undefined) G.selHint = x.ask.hint; } G.aim = x.aim || null; if (!G.ask) { endPick(); endMate(); } }
 // vue locale pour l'invité, avec la même forme que le vrai moteur
 function viewDuel() {
-  return { get lp() { return G.view.lp; }, get turn() { return G.view.turn; }, get phase() { return G.view.phase; }, get turnPlayer() { return G.view.turnPlayer; }, get ended() { return G.view.ended; }, set ended(v) {}, get winner() { return G.view.winner; }, set winner(v) {}, side: p => G.view.sides[p], frame: p => G.view.frames?.[p], respond() {}, destroy() {} };
+  return { get aim() { return G.more?.aimK; }, get sumFor() { return G.more?.sumFor; }, get lp() { return G.view.lp; }, get turn() { return G.view.turn; }, get phase() { return G.view.phase; }, get turnPlayer() { return G.view.turnPlayer; }, get ended() { return G.view.ended; }, set ended(v) {}, get winner() { return G.view.winner; }, set winner(v) {}, side: p => G.view.sides[p], frame: p => G.view.frames?.[p], respond() {}, destroy() {} };
 }
 let starting = null;
 // ——— regarder le duel d'un ami (1 contre 1 sur le plateau) : on écoute la vue « spectateur » envoyée par le téléphone de l'hôte, sans jamais jouer ———
@@ -1654,7 +1755,7 @@ async function watchStart(id) {
     G.myAv = x.bAv ? pav({ pseudo: x.bName, avatar: x.bAv }, 34) : ''; G.oppAv = x.tAv ? pav({ pseudo: x.tName, avatar: x.tAv }, 34) : G.oppAv;
     G._cos = { m: x.cos?.m || {}, o: x.cos?.o || {} }; G.oppArt = artsIn(x.art);
     const turnBan = it => it.k === 'ban' && /^(À TOI DE JOUER|TOUR ADVERSE)$/.test(it.big) ? { ...it, big: 'TOUR DE ' + String(it.big === 'TOUR ADVERSE' ? x.tName : x.bName).toUpperCase(), small: 'Tour ' + x.v.turn } : it; // bandeau de tour neutre pour le spectateur
-    G.flash = x.flash; G.hit = x.hit; G.tgt = x.tgt; G.glow = x.glow; if (x.an?.length) G.anim = [...(G.anim || []), ...x.an.map(turnBan)];
+    G.flash = x.flash; G.hit = x.hit; G.tgt = x.tgt; G.glow = x.glow; G.aim = x.aim || null; if (x.an?.length) G.anim = [...(G.anim || []), ...x.an.map(turnBan)];
     G.ask = null; G.waitHost = false;
     if (!G.mounted) { G.mounted = true; R.simplay.mount(); }
     draw(); await G.animP;
@@ -1721,7 +1822,7 @@ async function onlineStart() {
       G.ai = 1 - G.me; G.flash = x.flash; G.hit = x.hit; if (x.pop) popIt(x.pop); G.tgt = x.tgt; G.ctx = x.ctx; if (x.an?.length) G.anim = [...(G.anim || []), ...x.an]; G.glow = x.glow;
       if (G.lastResp && (!x.ask || x.ask.seq !== G.lastResp.seq)) G.lastResp = null; // l'hôte a bien reçu la réponse
       const fresh = x.ask && x.ask.seq !== G.askSeq;
-      if (x.ask) { G.askSeq = x.ask.seq; if (G.sent === x.ask.seq) G.ask = null; else G.ask = x.ask.ask; } else G.ask = null;
+      if (x.ask) { G.askSeq = x.ask.seq; if (G.sent === x.ask.seq) G.ask = null; else G.ask = (!fresh && G.ask) || x.ask.ask; } else G.ask = null; guestMore(x);
       G.waitHost = !G.ask;
       if (!G.mounted) { G.mounted = true; R.simplay.mount(); }
       if (G.view.ended) { draw(); await G.animP; if (G) finish(); return; }
@@ -1779,7 +1880,7 @@ async function onlineTag(rm, me, id) {
   const got = { [me.id]: myDeck }; let started = false, timer = null, gq = Promise.resolve(), gPend = 0, lastN = 0;
   wt('Tourne ton téléphone en paysage…'); landLock(); if (!(await landReady())) return; // les 4 joueurs passent en paysage avant le début
   const net = await api.channel('sim:' + id, { broadcast: { m: async p => {
-    const x = unpack(p);
+    const x = unpack(p); if (mateMsg(x)) return;
     if (host) {
       if ((x.t === 'pk' || x.t === 'pv') && x.from && preAct) preAct(x);
       else if (x.t === 'deck' && x.from && !got[x.from]) { got[x.from] = x.deck; if (typeof tryBegin === 'function') tryBegin(); }
@@ -1805,7 +1906,7 @@ async function onlineTag(rm, me, id) {
       if (x.pop) popIt(x.pop); if (x.an?.length) G.anim = [...(G.anim || []), ...x.an]; G.catchUp = gPend > 12; // des états attendent derrière : animations accélérées
       if (G.lastResp && (!x.ask || x.ask.seq !== G.lastResp.seq)) G.lastResp = null; // l'hôte a bien reçu la réponse
       const fresh = x.ask && x.ask.seq !== G.askSeq;
-      if (x.ask) { G.askSeq = x.ask.seq; G.ask = G.sent === x.ask.seq ? null : x.ask.ask; } else G.ask = null;
+      if (x.ask) { G.askSeq = x.ask.seq; G.ask = G.sent === x.ask.seq ? null : (!fresh && G.ask) || x.ask.ask; } else G.ask = null; G.aiSeats = x.aiSeats || []; guestMore(x);
       if (had && !G.ask) closeSheet(); // ton coéquipier a répondu avant toi
       if (!G.mounted) { G.mounted = true; R.simplay.mount(); }
       if (G.view.ended) { draw(); await G.animP; if (G) finish(); return; }

@@ -65,7 +65,7 @@ export const progress = id => { const [a, b] = QUEST[id]?.() || [0, 1]; return [
 export function checkQuests() {
   const c = C(), got = [];
   for (const it of CATALOG) { if (!it.rare || c.earned.includes(it.id)) continue; const [a, b] = progress(it.id); if (a >= b) { c.earned.push(it.id); got.push(it.name); } }
-  if (got.length) { save(); setTimeout(() => toast('✨ Cosmétique débloqué : ' + got.join(', ')), 1600); }
+  if (got.length) { save(); setTimeout(() => toast('\ue010 Cosmétique débloqué : ' + got.join(', ')), 1600); }
   return got;
 }
 // exploits faits pendant un duel du simulateur (pas contre soi-même en IA contre IA ni en revoyant une partie)
@@ -122,7 +122,7 @@ export function pageHtml(hdr, av) {
   checkQuests();
   const head = `<div class="cos-top" id="cosadm"></div><div class="pn row-p cos-opt"><div class="grow"><div class="nm" style="font-size:14px">Voir les cosmétiques des autres joueurs</div><div class="sb">Anneaux, sleeves, titres et badges de tes amis</div></div>${tg('oth', '', !C().hideOthers, 'Voir les cosmétiques des autres')}</div>`;
   return hdr('Mes cosmétiques', summary().toUpperCase(), 'back', '<a href="#/quetes" class="pg sm">Quêtes</a>') + `<div class="cospage">${head}${KINDS.map(([k, lab]) => `<div class="lab cos-h">${lab.toUpperCase()}</div><div class="cos-grid">${CATALOG.filter(x => x.kind === k).map(x => { const o = owned(x.id), on = C().equipped[k] === x.id && o, [p, q] = progress(x.id);
-    return `<div class="pn cos-c ${o ? '' : 'lock'} ${on ? 'on' : ''}"><div class="cos-pv">${preview(x, av)}${o ? '' : '<span class="cos-lk" aria-hidden="true">🔒</span>'}</div><div class="cos-b"><span class="r r${x.rare}">${RARE[x.rare]}</span><span class="nm">${esc(x.name)}</span><span class="sb">${o ? (on ? 'Équipé' : 'Débloqué') : esc(x.how) + (q > 1 ? ` · ${p}/${q}` : '')}</span></div>${o ? `<button class="pg sm ${on ? 'dark' : ''}" data-cos="eq" data-v="${x.id}">${on ? 'Désactiver' : 'Activer'}</button>` : price(x) ? `<button class="pg sm dark cos-buy" data-cos="buy" data-v="${x.id}"><img class="ogi" src="img/ogor.webp" alt="">${price(x).toLocaleString('fr-FR')}</button>` : ''}</div>`; }).join('')}</div>`).join('')}</div>`;
+    return `<div class="pn cos-c ${o ? '' : 'lock'} ${on ? 'on' : ''}"><div class="cos-pv">${preview(x, av)}${o ? '' : '<span class="cos-lk" aria-hidden="true">\ue022</span>'}</div><div class="cos-b"><span class="r r${x.rare}">${RARE[x.rare]}</span><span class="nm">${esc(x.name)}</span><span class="sb">${o ? (on ? 'Équipé' : 'Débloqué') : esc(x.how) + (q > 1 ? ` · ${p}/${q}` : '')}</span></div>${o ? `<button class="pg sm ${on ? 'dark' : ''}" data-cos="eq" data-v="${x.id}">${on ? 'Désactiver' : 'Activer'}</button>` : price(x) ? `<button class="pg sm dark cos-buy" data-cos="buy" data-v="${x.id}"><img class="ogi" src="img/ogor.webp" alt="">${price(x).toLocaleString('fr-FR')}</button>` : ''}</div>`; }).join('')}</div>`).join('')}</div>`;
 }
 // ---- Page des quêtes : chaque quête, sa progression et sa récompense (même en mode créateur) ----
 const KIND1 = { ring: 'Anneau', sleeve: 'Sleeve', title: 'Titre', badge: 'Badge', frame: 'Cadre', banner: 'Bannière', victory: 'Écran de victoire' };
@@ -134,7 +134,7 @@ export function questsHtml(hdr, av) {
   return hdr('Quêtes', `${n} SUR ${Q.length} RÉUSSIES`) + `<div class="cospage"><div id="wkq" class="wkq-l"><p class="sb">Chargement des quêtes de la semaine…</p></div><div class="cos-grid qgrid">${Q.map(({ x, p, q, done }) => `<div class="pn qc ${done ? 'done' : ''}">
     <div class="qc-pv">${preview(x, av)}</div>
     <div class="qc-b"><span class="r r${x.rare}">${RARE[x.rare]}</span><span class="nm">${esc(x.how)}</span><span class="sb">Récompense : ${KIND1[x.kind]} ${esc(x.name)}</span>
-    <span class="qbar" role="progressbar" aria-valuemin="0" aria-valuemax="${q}" aria-valuenow="${p}"><i style="width:${Math.round(p / q * 100)}%"></i></span><span class="sb qn">${done ? '✓ Réussie' : q > 1 ? `${p} / ${q}` : 'À faire'}</span></div></div>`).join('')}</div></div>`;
+    <span class="qbar" role="progressbar" aria-valuemin="0" aria-valuemax="${q}" aria-valuenow="${p}"><i style="width:${Math.round(p / q * 100)}%"></i></span><span class="sb qn">${done ? '\ue007 Réussie' : q > 1 ? `${p} / ${q}` : 'À faire'}</span></div></div>`).join('')}</div></div>`;
 }
 async function fillAdmin() {
   const box = document.getElementById('cosadm'); if (!box) return; const a = await refreshAccess(); let friends = [];
@@ -152,7 +152,7 @@ export function pageMount(rerender) {
     if (cos === 'buy') { const it = CATALOG.find(x => x.id === v); if (!it || owned(v) || !price(it)) return;
       const o = await api(); if (!o) return toast('Connecte-toi à ton compte en ligne pour utiliser tes Ogors');
       const { confirmBox } = await import('./core.js'); if (!await confirmBox(`Acheter « ${it.name} » pour ${price(it).toLocaleString('fr-FR')} Ogors ?`, 'Acheter', false, 'Annuler')) return;
-      b.disabled = true; try { await o.ogorsCosmetic(v); if (!C().earned.includes(v)) C().earned.push(v); save(); toast('✨ ' + it.name + ' est à toi'); import('./ogors.js').then(m => m.refreshBal()); return rerender(); } catch (er) { toast(er.message); b.disabled = false; } return; }
+      b.disabled = true; try { await o.ogorsCosmetic(v); if (!C().earned.includes(v)) C().earned.push(v); save(); toast('\ue010 ' + it.name + ' est à toi'); import('./ogors.js').then(m => m.refreshBal()); return rerender(); } catch (er) { toast(er.message); b.disabled = false; } return; }
     if (cos === 'oth') { C().hideOthers = !C().hideOthers; save(); return rerender(); }
     const on = !b.classList.contains('on'); b.disabled = true;
     try { const o = await api(); if (!o) return toast('Connecte-toi d’abord à ton compte en ligne');

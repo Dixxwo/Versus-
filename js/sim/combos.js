@@ -172,7 +172,7 @@ export async function openCombos(v) {
     await ensure([...new Set(r.list.flatMap(c => [...c.hand, ...c.end.mons, ...c.end.sts, ...c.end.hand]))]).catch(() => {});
     if (!document.getElementById('cbt')) return; // fenêtre fermée pendant l'analyse
     const best = r.list[0]?.score;
-    const tags = c => [c.hand.length === 1 ? '1 carte de départ' : '2 cartes de départ', c.steps.length <= 4 ? 'Facile' : null, c.score === best ? '★ Le plus fort' : null, (c.end.negs.length + c.end.others.length) >= 2 ? `${c.end.negs.length + c.end.others.length} interruptions` : null].filter(Boolean);
+    const tags = c => [c.hand.length === 1 ? '1 carte de départ' : '2 cartes de départ', c.steps.length <= 4 ? 'Facile' : null, c.score === best ? '\ue00a Le plus fort' : null, (c.end.negs.length + c.end.others.length) >= 2 ? `${c.end.negs.length + c.end.others.length} interruptions` : null].filter(Boolean);
     const names = a => a.map(x => esc(nm(x))).join(', ');
     sheet(`<div class="gt h2 center">Combos du deck</div>
       <p class="sb center" style="margin:6px 0 12px">${r.list.length ? `${r.list.length} suite(s) réellement jouée(s) par le moteur, en jouant en premier, sans réponse de l'adversaire.` : 'Le moteur n’a trouvé aucun enchaînement notable avec une ou deux cartes de départ.'}</p>

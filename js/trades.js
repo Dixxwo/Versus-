@@ -53,7 +53,7 @@ export function proposeSheet(friend, preset, wantPreset) {
       if (have(want) >= MAXC) return toast(`Tu as déjà ${MAXC} exemplaires de cette carte`);
       if (!await confirmBox(`Proposer ${cname(give[0])}${give[1] ? ' (' + (RFR[give[1]] || give[1]) + ')' : ''} contre ${cname(want)} à ${friend.pseudo} ? Ta carte est mise de côté jusqu’à sa réponse.`, 'Proposer', false, 'Annuler')) return;
       removeCopy(give[0], give[1]); save(); // mise de côté
-      try { await api.tradePropose(friend.id, give[0], give[1], want); toast('🔄 Échange proposé à ' + friend.pseudo); render(); }
+      try { await api.tradePropose(friend.id, give[0], give[1], want); toast('\ue012 Échange proposé à ' + friend.pseudo); render(); }
       catch (er) { addCopy(give[0], give[1]); save(); toast(er.message); } };
   if (preset) { give = preset; step2(); } else step1();
 }
@@ -64,7 +64,7 @@ async function answer(x, ok) {
   if (!have(x.want_card)) return toast('Tu n’as plus cette carte dans ta collection');
   if (have(x.give_card) >= MAXC && !await confirmBox(`Tu as déjà ${MAXC} ${cname(x.give_card)} : tu ne gagnerais qu’une version plus rare, s’il y a lieu. Accepter quand même ?`, 'Accepter', false, 'Annuler')) return;
   const r = lowest(x.want_card); removeCopy(x.want_card, r); addCopy(x.give_card, x.give_r); t.ans[x.id] = r; save(); // appliqué ici d'abord, puis annoncé au serveur
-  try { await api.tradeAnswer(x.id, true, r); toast('✓ Échange fait'); } catch (e) { toast('Échange fait ici, envoi au serveur dès que possible'); }
+  try { await api.tradeAnswer(x.id, true, r); toast('\ue007 Échange fait'); } catch (e) { toast('Échange fait ici, envoi au serveur dès que possible'); }
 }
 
 R.echanges = {
@@ -79,10 +79,10 @@ R.echanges = {
       const who = id => fr.find(f => f.who.id === id)?.who || { pseudo: '?' };
       const row = (x, acts) => { const other = who(x.from_user === me.id ? x.to_user : x.from_user), mineOut = x.from_user === me.id;
         return `<div class="pn tr-c"><div class="tr-h">${pav(other, 30)}<span class="nm">${mineOut ? 'À ' : 'De '}${esc(other.pseudo)}</span><span class="sb">${new Date(x.created_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}</span></div>
-          <div class="tr-sw"><div class="tr-s">${pic(x.give_card)}<span class="sb">${mineOut ? 'tu donnes' : 'tu reçois'}</span><b>${esc(cname(x.give_card))}</b><span class="sb">${x.give_r ? esc(RFR[x.give_r] || x.give_r) : 'Normale'}</span></div><span class="tr-ar" aria-hidden="true">⇄</span>
+          <div class="tr-sw"><div class="tr-s">${pic(x.give_card)}<span class="sb">${mineOut ? 'tu donnes' : 'tu reçois'}</span><b>${esc(cname(x.give_card))}</b><span class="sb">${x.give_r ? esc(RFR[x.give_r] || x.give_r) : 'Normale'}</span></div><span class="tr-ar" aria-hidden="true">\ue012</span>
           <div class="tr-s">${pic(x.want_card)}<span class="sb">${mineOut ? 'tu reçois' : 'tu donnes'}</span><b>${esc(cname(x.want_card))}</b>${!mineOut && x.status === 'pending' ? `<span class="sb">${have(x.want_card) ? `tu en as ${have(x.want_card)}` : 'tu ne l’as pas'}</span>` : ''}</div></div>${acts}</div>`; };
       const inc = L.filter(x => x.to_user === me.id && x.status === 'pending' && T().ans[x.id] == null), out = L.filter(x => x.from_user === me.id && x.status === 'pending'), old = L.filter(x => !inc.includes(x) && !out.includes(x)).slice(0, 20);
-      const ST = { accepted: '✓ Échange fait', refused: '✕ Refusé', cancelled: 'Annulé', pending: 'En attente' };
+      const ST = { accepted: '\ue007 Échange fait', refused: '\ue006 Refusé', cancelled: 'Annulé', pending: 'En attente' };
       el.innerHTML = cols('mid', `${sec('Reçus', inc.length ? `<span class="lab" style="order:3">${inc.length}</span>` : '')}${inc.length ? inc.map(x => row(x, `<div class="row tr-a"><button class="pg md dark" data-no="${x.id}">Refuser</button><button class="pg md" data-ok="${x.id}" ${have(x.want_card) ? '' : 'disabled'}>Accepter</button></div>`)).join('') : '<p class="sb">Aucune proposition reçue.</p>'}
         ${sec('Envoyés')}${out.length ? out.map(x => row(x, `<div class="row tr-a"><span class="sb grow">Ta carte est mise de côté</span><button class="lnk danger" data-cancel="${x.id}">Annuler</button></div>`)).join('') : '<p class="sb">Propose un échange depuis la page d’un ami.</p>'}`,
         `${sec('Terminés')}${old.length ? old.map(x => row(x, `<div class="sb tr-st">${ST[x.status]}</div>`)).join('') : '<p class="sb">Rien pour l’instant.</p>'}`);
@@ -114,8 +114,8 @@ R.souhaits = {
       const mine = W.filter(w => w.user_id === me.id), theirs = W.filter(w => w.user_id !== me.id && who(w.user_id)), canGive = theirs.filter(w => have(w.card_id)), other = theirs.filter(w => !have(w.card_id));
       const hits = H.filter(h => who(h.finder));
       const row = (w, right) => `<div class="pn row-p tr-o">${pic(w.card_id)}<span class="grow nm">${esc(cname(w.card_id))}<span class="sb">${w.user_id === me.id ? esc(wishLabel(w.rarity)) : 'cherchée par ' + esc(who(w.user_id).pseudo) + (w.rarity ? ' · ' + esc(wishLabel(w.rarity)) : '')}${have(w.card_id) ? ` · tu en as ${have(w.card_id)}` : ''}</span></span>${right}</div>`;
-      const hitRow = h => `<div class="pn row-p tr-o wsh-hit">${pic(h.card_id)}<span class="grow nm">${esc(cname(h.card_id))}<span class="sb">✨ ${esc(who(h.finder).pseudo)} l’a obtenue${h.rarity ? ' en ' + esc(RFR[h.rarity] || h.rarity) : ''}</span></span><button class="pg sm" data-ask="${h.card_id}" data-from="${h.finder}">Lui proposer un échange</button><button class="lnk" data-hd="${h.id}" aria-label="Masquer">✕</button></div>`;
-      el.innerHTML = cols('mid', `${hits.length ? sec('Trouvées par tes amis', `<span class="lab" style="order:3">${hits.length}</span>`) + hits.map(hitRow).join('') : ''}${sec('Mes souhaits', mine.length ? `<span class="lab" style="order:3">${mine.length}</span>` : '')}${mine.length ? mine.map(w => row(w, `<button class="lnk danger" data-del="${w.card_id}" aria-label="Retirer">✕</button>`)).join('') : '<p class="sb">Ouvre la fiche d’une carte et touche « ⭐ Je la cherche ». Tes amis la verront ici.</p>'}`,
+      const hitRow = h => `<div class="pn row-p tr-o wsh-hit">${pic(h.card_id)}<span class="grow nm">${esc(cname(h.card_id))}<span class="sb">\ue010 ${esc(who(h.finder).pseudo)} l’a obtenue${h.rarity ? ' en ' + esc(RFR[h.rarity] || h.rarity) : ''}</span></span><button class="pg sm" data-ask="${h.card_id}" data-from="${h.finder}">Lui proposer un échange</button><button class="lnk" data-hd="${h.id}" aria-label="Masquer">\ue006</button></div>`;
+      el.innerHTML = cols('mid', `${hits.length ? sec('Trouvées par tes amis', `<span class="lab" style="order:3">${hits.length}</span>`) + hits.map(hitRow).join('') : ''}${sec('Mes souhaits', mine.length ? `<span class="lab" style="order:3">${mine.length}</span>` : '')}${mine.length ? mine.map(w => row(w, `<button class="lnk danger" data-del="${w.card_id}" aria-label="Retirer">\ue006</button>`)).join('') : '<p class="sb">Ouvre la fiche d’une carte et touche « \ue00a Je la cherche ». Tes amis la verront ici.</p>'}`,
         `${sec('Tes amis cherchent, tu l’as', canGive.length ? `<span class="lab" style="order:3">${canGive.length}</span>` : '')}${canGive.length ? canGive.map(w => row(w, `<button class="pg sm" data-give="${w.card_id}" data-to="${w.user_id}">Proposer</button>`)).join('') : '<p class="sb">Aucune carte cherchée par tes amis dans ta collection.</p>'}
         ${other.length ? sec('Tes amis cherchent aussi') + other.slice(0, 30).map(w => row(w, '')).join('') : ''}`);
       el.onclick = async e => { const b = e.target.closest('button'); if (!b) return;

@@ -57,7 +57,7 @@ function render(keepScroll) {
   if (!changed) { for (const [id, t] of Object.entries(keep)) { const el = document.getElementById(id); if (el) el.scrollTop = t; } if (window.scrollY !== y) window.scrollTo(0, y); const m = app.querySelector('main.scr'); if (m && mainY) m.scrollTop = mainY; }
   prevName = name;
   r.mount && r.mount(arg);
-  const t = app.querySelector('h1,.hdr .gt'); document.title = 'Versus' + (t ? ' · ' + t.textContent.trim() : '');
+  const t = app.querySelector('h1,.hdr .gt'); document.title = 'Versus' + (t ? ' · ' + t.textContent.replace(/[\ue000-\ue0ff]\s*/g, '').trim() : '');
 }
 setRender(render);
 

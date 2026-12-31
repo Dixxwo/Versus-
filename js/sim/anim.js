@@ -289,7 +289,7 @@ const hiddenZ = (root, k) => root.querySelector(`.tb:not(.cur) [data-zone="${k}"
 const mirrorKey = k => { const [c, l, q] = k.split(':').map(Number); return [c, l, q < 7 ? q + 7 : q - 7].join(':'); };
 function swapBoards(root, toEl) {
   const cur = root.querySelector('.tb.cur'), oth = toEl?.closest('.tb'); if (!cur || !oth || cur === oth) return () => {};
-  cur.classList.remove('cur'); oth.classList.add('cur', 'xview'); root.classList.add('xswap'); const lab = document.createElement('div'); lab.className = 'xlab'; lab.textContent = '⚔ Attaque sur l’autre terrain'; const tc = root.querySelector('.tcur')?.getBoundingClientRect(); if (tc?.width) lab.style.top = (tc.top + tc.height / 2) + 'px'; document.body.appendChild(lab);
+  cur.classList.remove('cur'); oth.classList.add('cur', 'xview'); root.classList.add('xswap'); const lab = document.createElement('div'); lab.className = 'xlab'; lab.textContent = '\ue000 Attaque sur l’autre terrain'; const tc = root.querySelector('.tcur')?.getBoundingClientRect(); if (tc?.width) lab.style.top = (tc.top + tc.height / 2) + 'px'; document.body.appendChild(lab);
   return () => { oth.classList.remove('cur', 'xview'); cur.classList.add('cur'); root.classList.remove('xswap'); lab.remove(); };
 }
 function attack(root, it, me) {

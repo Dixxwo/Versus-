@@ -107,7 +107,7 @@ export const musicLevel = () => musicWanted;
 document.addEventListener('visibilitychange', () => { if (!ac) return; if (document.hidden) ac.suspend().catch(() => {}); else ac.resume().catch(() => {}); });
 
 // ---------- sons de l'interface : une seule règle pour tous les boutons ----------
-const BACK = /^(retour|annuler|fermer|non|quitter|plus tard|‹|×|✕)$/i;
+const BACK = /^(retour|annuler|fermer|non|quitter|plus tard|‹|×|\ue006)$/i;
 function uiFamily(el) {
   if (el.dataset.sfx) return el.dataset.sfx;
   if (el.closest('#sim .hcd, #sim .scd, #sim .sz, #sim .pile')) return 'card_select';

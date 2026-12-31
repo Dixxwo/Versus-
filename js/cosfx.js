@@ -153,7 +153,7 @@ export const SPECS = {
   'ring-emeraude': { gl: [3, 0, [.25, 1, .55]] }, 'cd-saphir': { gl: [3, 1, [.3, .55, 1]] }, 'ar-rubis': { gl: [3, 2, [1, .18, .3]] },
   'ar-flamme': { gl: [0, 2] }, 'ar-torrent': { gl: [1, 2] }, 'ar-eclair': { gl: [2, 2] }, 'ar-or': { gl: [3, 2, [1, .72, .3]] }
 };
-const RUNES = '<svg class="cfx-runes" viewBox="0 0 98 98" aria-hidden="true"><defs><path id="cfxc" d="M49 49m-41 0a41 41 0 1 1 82 0a41 41 0 1 1-82 0"/></defs><text><textPath href="#cfxc">✦ ᚠ ᚢ ᚦ ᚨ ᚱ ✦ ᚲ ᚷ ᚹ ᚺ ᚾ ✦ ᛁ ᛃ ᛇ ᛈ ᛉ ✦ ᛊ ᛏ ᛒ ᛖ</textPath></text></svg>';
+const RUNES = '<svg class="cfx-runes" viewBox="0 0 98 98" aria-hidden="true"><defs><path id="cfxc" d="M49 49m-41 0a41 41 0 1 1 82 0a41 41 0 1 1-82 0"/></defs><text><textPath href="#cfxc">\ue010 ᚠ ᚢ ᚦ ᚨ ᚱ \ue010 ᚲ ᚷ ᚹ ᚺ ᚾ \ue010 ᛁ ᛃ ᛇ ᛈ ᛉ \ue010 ᛊ ᛏ ᛒ ᛖ</textPath></text></svg>';
 // pose l'effet d'un élément marqué data-cfx="id" (anneau : autour, à 175 % de sa taille)
 function mount(el) {
   if (el._cfx) return; el._cfx = 1; const s = SPECS[el.dataset.cfx]; if (!s) return;

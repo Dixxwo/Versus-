@@ -35,7 +35,7 @@ R.new = {
       ${oppField(0)}${two ? oppField(1) : ''}
       <label class="fld"><span>Points de vie de départ</span><select class="inp" id="lp0">${[8000, 4000].map(v => `<option ${v === P.start ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
       <datalist id="dl-names">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist><datalist id="dl-arch"></datalist>
-    </div>`, `<div class="sp"></div><button class="pg" data-act="start">⚔ Lancer le duel</button>
+    </div>`, `<div class="sp"></div><button class="pg" data-act="start">\ue000 Lancer le duel</button>
     <button class="pg dark md" style="margin-top:10px" data-act="quick">Enregistrer un match déjà joué</button>`);
   },
   mount: () => {
@@ -82,8 +82,8 @@ function duelHtml() {
       <button class="pg dark sm pq mini" data-half="${p}" style="margin-top:8px">÷2 Moitié</button></section>`; };
   return `<div class="duel" id="duel">
     ${half(0, 'opp')}
-    <div class="band"><button data-x="coin">PILE OU FACE</button><div class="mid">${L.free ? 'DUEL LIBRE' : `MANCHE ${g} · ${L.bo === 3 ? 'BO3' : 'BO1'}${L.games.length ? ` · ${L.games.filter(x => x.win).length}–${L.games.filter(x => !x.win).length}` : ''}`}<small><button class="turn clkb${ckOn() ? ' on' : ''}" data-x="clk" aria-label="${ckOn() ? 'Mettre le chrono en pause' : 'Lancer le chrono'}"><i class="ck-ic">${ckOn() ? '❚❚' : '▶'}</i><span class="num" id="clk">${clock()}</span></button><button class="turn" data-x="turn" aria-label="Tour et chrono">TOUR <b id="trn">${L.turn || 1}</b></button></small></div><button data-x="dice">LANCER LE DÉ</button></div>
-    <div class="dtop"><button data-x="undo" aria-label="Annuler la dernière action">↶ Annuler</button><button data-x="tokens">Jetons${(L.tokens || []).length ? ' · ' + L.tokens.length : ''}</button><button data-x="log">Historique</button><button data-x="menu">${L.free ? 'Fin du duel' : 'Fin de manche'}</button></div>
+    <div class="band"><button data-x="coin">PILE OU FACE</button><div class="mid">${L.free ? 'DUEL LIBRE' : `MANCHE ${g} · ${L.bo === 3 ? 'BO3' : 'BO1'}${L.games.length ? ` · ${L.games.filter(x => x.win).length}–${L.games.filter(x => !x.win).length}` : ''}`}<small><button class="turn clkb${ckOn() ? ' on' : ''}" data-x="clk" aria-label="${ckOn() ? 'Mettre le chrono en pause' : 'Lancer le chrono'}"><i class="ck-ic">${ckOn() ? '\ue00d' : '\ue00e'}</i><span class="num" id="clk">${clock()}</span></button><button class="turn" data-x="turn" aria-label="Tour et chrono">TOUR <b id="trn">${L.turn || 1}</b></button></small></div><button data-x="dice">LANCER LE DÉ</button></div>
+    <div class="dtop"><button data-x="undo" aria-label="Annuler la dernière action">\ue02b Annuler</button><button data-x="tokens">Jetons${(L.tokens || []).length ? ' · ' + L.tokens.length : ''}</button><button data-x="log">Historique</button><button data-x="menu">${L.free ? 'Fin du duel' : 'Fin de manche'}</button></div>
     ${half(1, 'me')}
   </div>`;
 }
@@ -92,14 +92,14 @@ function ckOn() { return ck().on; }
 function ckMs() { const c = ck(); return c.acc + (c.on ? Date.now() - c.at : 0); }
 function ckSet(on) { const c = ck(); if (on === c.on) return; if (on) { c.at = Date.now(); } else { c.acc += Date.now() - c.at; } c.on = on; saveLive(); paintClk(); }
 function ckReset() { L.ck = { on: false, acc: 0, at: 0 }; saveLive(); paintClk(); }
-function paintClk() { const b = document.querySelector('.clkb'); if (!b) return; const on = ckOn(); b.classList.toggle('on', on); b.querySelector('.ck-ic').textContent = on ? '❚❚' : '▶'; b.setAttribute('aria-label', on ? 'Mettre le chrono en pause' : 'Lancer le chrono'); document.getElementById('clk').textContent = clock(); }
+function paintClk() { const b = document.querySelector('.clkb'); if (!b) return; const on = ckOn(); b.classList.toggle('on', on); b.querySelector('.ck-ic').textContent = on ? '\ue00d' : '\ue00e'; b.setAttribute('aria-label', on ? 'Mettre le chrono en pause' : 'Lancer le chrono'); document.getElementById('clk').textContent = clock(); }
 function setTurn(n) { L.turn = Math.max(1, n); saveLive(); const t = document.getElementById('trn'); if (t) t.textContent = L.turn; const s = document.getElementById('trs'); if (s) s.textContent = L.turn; }
 function clock() { const s = Math.max(0, Math.floor(ckMs() / 1000)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }
 let tick;
 function tokensSheet() {
   L.tokens ||= [];
   const who = i => i ? esc(oppName()) : 'Toi';
-  const row = (t, i) => `<div class="cs-row"><div class="grow"><b class="cz" style="color:var(--cream)">${esc(t.name)}</b><div class="sb">${who(t.p)}</div></div><div class="stepper"><button data-tk="${i}" data-d="-1" aria-label="Moins">−</button><b class="num">${t.v}</b><button data-tk="${i}" data-d="1" aria-label="Plus">+</button></div><button class="lnk" data-del="${i}" aria-label="Retirer ce jeton">✕</button></div>`;
+  const row = (t, i) => `<div class="cs-row"><div class="grow"><b class="cz" style="color:var(--cream)">${esc(t.name)}</b><div class="sb">${who(t.p)}</div></div><div class="stepper"><button data-tk="${i}" data-d="-1" aria-label="Moins">−</button><b class="num">${t.v}</b><button data-tk="${i}" data-d="1" aria-label="Plus">+</button></div><button class="lnk" data-del="${i}" aria-label="Retirer ce jeton">\ue006</button></div>`;
   const el = sheet(`<div class="gt h2 center" style="margin-bottom:10px">Jetons et compteurs</div>
     <div class="two"><div><div id="tkl">${L.tokens.map(row).join('') || '<div class="empty">Aucun jeton pour ce duel</div>'}</div></div><div>
     <div class="lab" style="margin:14px 0 6px">AJOUTER</div>
@@ -120,16 +120,16 @@ function tokensSheet() {
 function turnSheet() {
   const el = sheet(`<div class="gt h2 center" style="margin-bottom:6px">Tour et chrono</div>
     <div class="trbig"><button class="ib2" data-t="-1" aria-label="Tour précédent">−</button><div class="center"><div class="lab">TOUR</div><b class="gt num" id="trs">${L.turn || 1}</b></div><button class="ib2" data-t="1" aria-label="Tour suivant">+</button></div>
-    <button class="pg md dark" data-t="r">↺ Revenir au tour 1</button>
+    <button class="pg md dark" data-t="r">\ue01e Revenir au tour 1</button>
     <div class="lab center" style="margin:18px 0 6px">CHRONO · <span class="num" id="clk2">${clock()}</span></div>
-    <div class="row" style="gap:10px"><button class="pg md grow" data-t="ck">${ckOn() ? '❚❚ Pause' : '▶ Lancer'}</button><button class="pg md dark grow" data-t="cr">↺ Mettre à 0</button></div>`);
+    <div class="row" style="gap:10px"><button class="pg md grow" data-t="ck">${ckOn() ? '\ue00d Pause' : '\ue00e Lancer'}</button><button class="pg md dark grow" data-t="cr">\ue01e Mettre à 0</button></div>`);
   const t2 = setInterval(() => { const c = el.querySelector('#clk2'); if (!c || !document.body.contains(c)) return clearInterval(t2); c.textContent = clock(); }, 1000);
   el.addEventListener('click', e => {
     const b = e.target.closest('[data-t]'); if (!b) return; const k = b.dataset.t;
     if (k === '1' || k === '-1') setTurn((L.turn || 1) + +k);
     if (k === 'r') setTurn(1);
-    if (k === 'ck') { ckSet(!ckOn()); b.textContent = ckOn() ? '❚❚ Pause' : '▶ Lancer'; }
-    if (k === 'cr') { ckReset(); el.querySelector('[data-t=ck]').textContent = '▶ Lancer'; }
+    if (k === 'ck') { ckSet(!ckOn()); b.textContent = ckOn() ? '\ue00d Pause' : '\ue00e Lancer'; }
+    if (k === 'cr') { ckReset(); el.querySelector('[data-t=ck]').textContent = '\ue00e Lancer'; }
     el.querySelector('#clk2').textContent = clock(); sound('tap');
   });
 }
@@ -158,7 +158,7 @@ function mountDuel() {
     else if (b.dataset.half != null) { const p = +b.dataset.half; setLP(p, Math.ceil(L.lp[p] / 2), '÷2'); }
     else if (b.dataset.x === 'undo') { const l = L.log.pop(); if (!l) return toast('Rien à annuler'); L.lp[l.p] = l.old; saveLive(); document.getElementById('lp' + l.p).textContent = l.old; toast('Action annulée'); }
     else if (b.dataset.x === 'coin') { if (PD.toss()) return; const r = Math.random() < .5; sound('coin'); flash(r ? 'PILE' : 'FACE'); }
-    else if (b.dataset.x === 'dice') PD.die() || (sound('card'), flash('🎲 ' + (1 + Math.floor(Math.random() * 6))));
+    else if (b.dataset.x === 'dice') PD.die() || (sound('card'), flash('\ue019 ' + (1 + Math.floor(Math.random() * 6))));
     else if (b.dataset.x === 'log') logSheet();
     else if (b.dataset.x === 'tokens') tokensSheet();
     else if (b.dataset.x === 'turn') turnSheet();
@@ -212,15 +212,15 @@ function endGameSheet(iWon) {
   const el = sheet(`<div class="gt h2 center">Fin de la manche ${g}</div><p class="center sb" style="margin:4px 0 14px">${L.quick ? 'Saisis le résultat de chaque manche.' : `Toi ${L.lp[0]} · ${esc(oppName())} ${L.lp[1]}`}</p>
     <div class="two"><div><div class="lab" style="margin-bottom:6px">QUI A GAGNÉ ?</div><div class="row" style="gap:8px"><button class="pg md ${win === true ? '' : 'dark'}" data-w="1" style="flex:1">Moi</button><button class="pg md ${win === false ? 'red' : 'dark'}" data-w="0" style="flex:1">${esc(L.opps.length > 1 ? 'Eux' : oppName())}</button></div>
     <div class="lab" style="margin:14px 0 6px">J’AI JOUÉ</div><div id="sg1">${seg('first', [['1', 'Premier'], ['0', 'Second']], first ? '1' : '0')}</div>
-    <div class="row" style="justify-content:space-between;margin-top:14px"><span class="cz" style="font-size:13px">Side deck utilisé</span><button class="chk ${side ? 'on' : ''}" id="sd" aria-pressed="${side}">${side ? '✓' : ''}</button></div>
+    <div class="row" style="justify-content:space-between;margin-top:14px"><span class="cz" style="font-size:13px">Side deck utilisé</span><button class="chk ${side ? 'on' : ''}" id="sd" aria-pressed="${side}">${side ? '\ue007' : ''}</button></div>
     </div><div><div class="sp"></div><button class="pg" id="vg" ${win == null ? 'disabled' : ''}>Valider la manche</button>
     ${L.games.length ? '<button class="lnk" id="cancelg" style="display:block;margin:8px auto 0">Annuler la dernière manche</button>' : ''}
-    <button class="lnk danger" id="canceld" style="display:block;margin:10px auto 0">✕ Annuler le duel (ni victoire ni défaite)</button></div></div>`);
+    <button class="lnk danger" id="canceld" style="display:block;margin:10px auto 0">\ue006 Annuler le duel (ni victoire ni défaite)</button></div></div>`);
   el.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.w) { win = b.dataset.w === '1'; el.querySelectorAll('[data-w]').forEach(x => { x.className = 'pg md ' + ((x.dataset.w === '1') === win ? (win ? '' : 'red') : 'dark'); }); el.querySelector('#vg').disabled = false; }
     if (b.closest('[data-seg=first]')) { first = b.dataset.v === '1'; el.querySelector('#sg1').innerHTML = seg('first', [['1', 'Premier'], ['0', 'Second']], first ? '1' : '0'); }
-    if (b.id === 'sd') { side = !side; b.classList.toggle('on', side); b.textContent = side ? '✓' : ''; b.setAttribute('aria-pressed', side); }
+    if (b.id === 'sd') { side = !side; b.classList.toggle('on', side); b.textContent = side ? '\ue007' : ''; b.setAttribute('aria-pressed', side); }
     if (b.id === 'canceld') { askCancel(); return; }
     if (b.id === 'cancelg') { L.games.pop(); saveLive(); closeSheet(); render(); }
     if (b.id === 'vg' && win != null) {

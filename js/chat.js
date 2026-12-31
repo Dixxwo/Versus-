@@ -21,9 +21,9 @@ function chatTitle(c, me) {
   const others = (c.members || []).filter(m => m.id !== me.id);
   if (c.kind === 'dm') return { name: others[0]?.pseudo || 'Discussion', pic: pav(others[0], 46) };
   const pic = `<span class="ch-duo">${others.slice(0, 2).map(m => pav(m, 30)).join('')}</span>`;
-  return { name: (c.kind === 'team' ? '🛡 ' : '') + (c.name || others.map(m => m.pseudo).join(', ') || 'Groupe'), pic };
+  return { name: (c.kind === 'team' ? '\ue029 ' : '') + (c.name || others.map(m => m.pseudo).join(', ') || 'Groupe'), pic };
 }
-const preview = (c, me) => { if (!c.last_kind) return 'Aucun message'; const who = c.last_sender === me.id ? 'Toi : ' : ''; return who + (c.last_kind === 'deck' ? '🃏 Deck partagé' : c.last_kind === 'deck_request' ? '🔑 Demande d’accès à un deck' : (c.last_body || '')); };
+const preview = (c, me) => { if (!c.last_kind) return 'Aucun message'; const who = c.last_sender === me.id ? 'Toi : ' : ''; return who + (c.last_kind === 'deck' ? '\ue01b Deck partagé' : c.last_kind === 'deck_request' ? '\ue01c Demande d’accès à un deck' : (c.last_body || '')); };
 export const chatRow = (c, me) => { const t = chatTitle(c, me); return `<a class="pn row-p chat-row ${c.unread ? 'unread' : ''}" href="#/chat/${c.id}">${t.pic}<div class="grow" style="min-width:0"><div class="row" style="gap:6px"><div class="nm ell grow">${esc(t.name)}</div><span class="sb num">${hm(c.last_at)}</span></div><div class="sb ell">${esc(preview(c, me))}</div></div>${c.unread ? `<b class="ch-unread">${c.unread > 9 ? '9+' : c.unread}</b>` : ''}</a>`; };
 
 /* ---------- Liste des discussions ---------- */
@@ -65,7 +65,7 @@ R.chat = {
   full: true,
   html: () => `<div class="chat-scr"><div class="chat-hd"><button class="ib" data-back aria-label="Retour">‹</button><div class="grow chat-ttl" id="cht"><span class="sb">Chargement…</span></div><button class="ib" id="chm" aria-label="Options de la discussion" hidden>⋯</button></div>
     <div class="chat-list" id="chl" aria-live="polite"><div class="onl-load"><span class="spin"></span></div></div>
-    <form class="chat-in" id="chf"><input class="inp" id="chx" maxlength="1000" placeholder="Écris un message…" autocomplete="off" enterkeyhint="send"><button class="pg sm" type="submit" aria-label="Envoyer">➤</button></form></div>`,
+    <form class="chat-in" id="chf"><input class="inp" id="chx" maxlength="1000" placeholder="Écris un message…" autocomplete="off" enterkeyhint="send"><button class="pg sm" type="submit" aria-label="Envoyer">\ue034</button></form></div>`,
   leave: () => { CH = null; },
   mount: id => run(async () => {
     const me = await needMe(); if (!me) return;
@@ -86,24 +86,24 @@ addEventListener('versus-msg', async e => {
   const m = e.detail; if (!m) return;
   if (CH && m.chat_id === CH.id) { if (m.kind === 'deck_request' || m.kind === 'deck') CH.reqs = Object.fromEntries((await api.deckReqs().catch(() => [])).map(r => [r.id, r])); addMsg(m); api.markRead(CH.id).then(refreshNotif).catch(() => {}); if (m.sender !== CH.me.id) buzz(8); return; }
   if (ON.me && m.sender !== ON.me.id && !location.hash.startsWith('#/chat/')) { const who = (await api.chats().catch(() => [])).find(c => c.id === m.chat_id)?.members?.find(x => x.id === m.sender)?.pseudo || 'Un ami';
-    sound('badge'); toast('💬 ' + who + ' : ' + (m.kind === 'deck' ? 't’a envoyé un deck' : m.kind === 'deck_request' ? 'demande l’accès à un de tes decks' : (m.body || '').slice(0, 60))); }
+    sound('badge'); toast('\ue016 ' + who + ' : ' + (m.kind === 'deck' ? 't’a envoyé un deck' : m.kind === 'deck_request' ? 'demande l’accès à un de tes decks' : (m.body || '').slice(0, 60))); }
 });
 function bubble(m) {
   const mine = m.sender === CH.me.id; const who = CH.mem[m.sender]; const group = CH.info.kind !== 'dm';
   if (m.kind === 'info') return `<div class="msg-info">${esc(who?.pseudo || '?')} ${esc(m.body || '')}</div>`;
   let inner;
   if (m.kind === 'deck') { const d = m.data || {}; const added = S.data.addedDecks?.[m.id];
-    inner = `<div class="msg-deck">${d.cover ? `<img src="${img(d.cover)}" alt="">` : '<span class="md-ph">🃏</span>'}<div class="grow" style="min-width:0"><div class="nm ell">${esc(d.name || 'Deck')}</div><div class="sb">${count(d.main)} cartes${count(d.extra) ? ' · Extra ' + count(d.extra) : ''}${count(d.side) ? ' · Side ' + count(d.side) : ''}</div></div></div>
-      <div class="md-a"><button class="pg sm dark" data-see="${m.id}">Voir</button>${mine ? '' : added ? `<a class="pg sm" href="#/deck/${added}">✓ Dans mes decks</a>` : `<button class="pg sm" data-add="${m.id}">＋ Ajouter le deck</button>`}</div>`; }
+    inner = `<div class="msg-deck">${d.cover ? `<img src="${img(d.cover)}" alt="">` : '<span class="md-ph">\ue01b</span>'}<div class="grow" style="min-width:0"><div class="nm ell">${esc(d.name || 'Deck')}</div><div class="sb">${count(d.main)} cartes${count(d.extra) ? ' · Extra ' + count(d.extra) : ''}${count(d.side) ? ' · Side ' + count(d.side) : ''}</div></div></div>
+      <div class="md-a"><button class="pg sm dark" data-see="${m.id}">Voir</button>${mine ? '' : added ? `<a class="pg sm" href="#/deck/${added}">\ue007 Dans mes decks</a>` : `<button class="pg sm" data-add="${m.id}">＋ Ajouter le deck</button>`}</div>`; }
   else if (m.kind === 'deck_request') { const d = m.data || {}; const r = CH.reqs[d.req]; const st = r?.status || 'pending'; const owner = r ? r.owner === CH.me.id : !mine;
-    inner = `<div class="msg-req"><b>🔑 Demande d’accès</b><span>${mine ? 'Tu demandes' : esc(who?.pseudo || '?') + ' demande'} une copie du deck « ${esc(d.name || '?')} »</span></div>
-      ${st === 'pending' ? (owner ? `<div class="md-a"><button class="pg sm" data-ok="${d.req}">Accepter</button><button class="pg sm dark" data-no="${d.req}">Refuser</button></div>` : '<div class="md-st">En attente de réponse…</div>') : `<div class="md-st ${st}">${st === 'accepted' ? '✓ Accès accepté' : '✕ Accès refusé'}</div>`}`; }
+    inner = `<div class="msg-req"><b>\ue01c Demande d’accès</b><span>${mine ? 'Tu demandes' : esc(who?.pseudo || '?') + ' demande'} une copie du deck « ${esc(d.name || '?')} »</span></div>
+      ${st === 'pending' ? (owner ? `<div class="md-a"><button class="pg sm" data-ok="${d.req}">Accepter</button><button class="pg sm dark" data-no="${d.req}">Refuser</button></div>` : '<div class="md-st">En attente de réponse…</div>') : `<div class="md-st ${st}">${st === 'accepted' ? '\ue007 Accès accepté' : '\ue006 Accès refusé'}</div>`}`; }
   else inner = `<p>${esc(m.body || '')}</p>`;
   return `<div class="msg ${mine ? 'me' : ''}">${!mine && group ? `<span class="msg-av">${pav(who, 28)}</span>` : ''}<div class="msg-b">${!mine && group ? `<b class="msg-n">${esc(who?.pseudo || '?')}</b>` : ''}${inner}<time>${hm(m.created_at)}</time></div></div>`;
 }
 function paintMsgs(bottom) {
   const l = document.getElementById('chl'); if (!l || !CH) return;
-  l.innerHTML = (CH.msgs.length >= 40 && !CH.allOld ? '<button class="lnk" data-older style="display:block;margin:4px auto 10px">Messages plus anciens</button>' : '') + (CH.msgs.length ? CH.msgs.map(bubble).join('') : '<div class="pn empty" style="margin:auto 0"><b>Aucun message</b>Dis bonjour 👋</div>');
+  l.innerHTML = (CH.msgs.length >= 40 && !CH.allOld ? '<button class="lnk" data-older style="display:block;margin:4px auto 10px">Messages plus anciens</button>' : '') + (CH.msgs.length ? CH.msgs.map(bubble).join('') : '<div class="pn empty" style="margin:auto 0"><b>Aucun message</b>Dis bonjour \ue03e</div>');
   if (bottom) l.scrollTop = l.scrollHeight;
 }
 async function onMsgClick(e) {
@@ -111,7 +111,7 @@ async function onMsgClick(e) {
   try {
     if (b.dataset.older != null) { const old = await api.messages(CH.id, CH.msgs[0]?.created_at); if (old.length < 40) CH.allOld = true; CH.msgs = [...old, ...CH.msgs]; paintMsgs(false); return; }
     if (b.dataset.see) return deckView(msg(b.dataset.see)?.data);
-    if (b.dataset.add) { const m = msg(b.dataset.add); const id = addDeckCopy(m.data, CH.mem[m.sender]?.pseudo); (S.data.addedDecks ||= {})[m.id] = id; save(); paintMsgs(false); sound('badge'); toast('✓ « ' + (m.data?.name || 'Deck') + ' » ajouté à tes decks'); return; }
+    if (b.dataset.add) { const m = msg(b.dataset.add); const id = addDeckCopy(m.data, CH.mem[m.sender]?.pseudo); (S.data.addedDecks ||= {})[m.id] = id; save(); paintMsgs(false); sound('badge'); toast('\ue007 « ' + (m.data?.name || 'Deck') + ' » ajouté à tes decks'); return; }
     if (b.dataset.ok || b.dataset.no) { const ok = !!b.dataset.ok; const r = CH.reqs[+(b.dataset.ok || b.dataset.no)]; if (!r) return;
       if (ok) { const d = S.data.decks.find(x => String(x.id) === r.deck_id); if (!d) return toast('Ce deck n’existe plus sur ton téléphone');
         await api.answerDeck(r.id, true); await api.send(CH.id, 'deck', null, deckSnap(d, r.id)); }
@@ -156,7 +156,7 @@ export async function shareDeck(deckId) {
   el.addEventListener('click', async e => {
     const b = e.target.closest('[data-u]'); if (b) { const u = b.dataset.u; pick.has(u) ? pick.delete(u) : pick.add(u); b.classList.toggle('on', pick.has(u)); b.setAttribute('aria-pressed', pick.has(u)); const ok = el.querySelector('#sok'); ok.disabled = !pick.size; ok.textContent = pick.size ? `Envoyer à ${pick.size} ami${pick.size > 1 ? 's' : ''}` : 'Envoyer'; buzz(5); return; }
     if (e.target.id === 'sok') { e.target.disabled = true; e.target.textContent = 'Envoi…';
-      try { for (const u of pick) { const ch = await api.openDm(u); await api.send(ch, 'deck', null, deckSnap(d)); } closeSheet(); sound('badge'); toast(`📤 Deck envoyé à ${pick.size} ami${pick.size > 1 ? 's' : ''}`); }
+      try { for (const u of pick) { const ch = await api.openDm(u); await api.send(ch, 'deck', null, deckSnap(d)); } closeSheet(); sound('badge'); toast(`\ue020 Deck envoyé à ${pick.size} ami${pick.size > 1 ? 's' : ''}`); }
       catch (er) { toast(er.message); e.target.disabled = false; e.target.textContent = 'Envoyer'; } }
   });
 }
@@ -172,10 +172,10 @@ R.ami = {
     const myReq = Object.fromEntries(reqs.filter(r => r.owner === id && r.requester === me.id).map(r => [r.deck_id, r]));
     await Promise.all([ensure(decks.map(d => d.cover).filter(Boolean)).catch(() => {}), refreshBal()]);
     el.innerHTML = cols('mid ami', `<div class="center">${pav(f.who, 92)}<div class="gt" style="font-size:24px;margin-top:8px">${esc(f.who.pseudo)}</div><div class="sb">Ami</div></div>${VIT.html(f.who.avatar?.show) ? sec('Sa vitrine') + VIT.html(f.who.avatar?.show) : ''}
-      <button class="pg big" data-dm style="margin-top:14px">💬 Message</button><button class="pg md dark" data-trade style="margin-top:10px;width:100%">🔄 Proposer un échange</button>${giveBtn()}`, `${sec('Ses decks', decks.length ? `<span class="lab" style="order:3">${decks.length}</span>` : '')}
+      <button class="pg big" data-dm style="margin-top:14px">\ue016 Message</button><button class="pg md dark" data-trade style="margin-top:10px;width:100%">\ue012 Proposer un échange</button>${giveBtn()}`, `${sec('Ses decks', decks.length ? `<span class="lab" style="order:3">${decks.length}</span>` : '')}
       ${decks.length ? `<div class="list">${decks.map(d => { const r = myReq[d.id]; const st = r?.status;
-        return `<div class="pn row-p fdeck">${d.cover ? `<img class="fd-img" src="${img(d.cover)}" alt="">` : '<span class="fd-img ph">🃏</span>'}<div class="grow" style="min-width:0"><div class="nm ell">${esc(d.name)}</div><div class="sb">${d.cards} cartes${d.hidden ? ' · 🔒 contenu masqué' : d.valid ? ' · ✓ valide' : ''}</div>
-          <div class="fd-a">${d.hidden ? '' : `<button class="pg sm dark" data-view="${esc(d.id)}">Voir</button>`}${st === 'pending' ? '<span class="md-st">Demande envoyée…</span>' : st === 'refused' ? '<span class="md-st refused">✕ Accès refusé</span>' : st === 'accepted' ? '<span class="md-st accepted">✓ Accès accepté · voir vos messages</span>' : `<button class="pg sm" data-req="${esc(d.id)}">🔑 Demander une copie</button>`}</div></div></div>`; }).join('')}</div>`
+        return `<div class="pn row-p fdeck">${d.cover ? `<img class="fd-img" src="${img(d.cover)}" alt="">` : '<span class="fd-img ph">\ue01b</span>'}<div class="grow" style="min-width:0"><div class="nm ell">${esc(d.name)}</div><div class="sb">${d.cards} cartes${d.hidden ? ' · \ue022 contenu masqué' : d.valid ? ' · \ue007 valide' : ''}</div>
+          <div class="fd-a">${d.hidden ? '' : `<button class="pg sm dark" data-view="${esc(d.id)}">Voir</button>`}${st === 'pending' ? '<span class="md-st">Demande envoyée…</span>' : st === 'refused' ? '<span class="md-st refused">\ue006 Accès refusé</span>' : st === 'accepted' ? '<span class="md-st accepted">\ue007 Accès accepté · voir vos messages</span>' : `<button class="pg sm" data-req="${esc(d.id)}">\ue01c Demander une copie</button>`}</div></div></div>`; }).join('')}</div>`
         : '<div class="pn empty">Aucun deck partagé pour l’instant. Ses decks apparaissent quand il ouvre Versus avec la nouvelle version.</div>'}`);
     VIT.mount(el);
     el.onclick = async e => {
@@ -187,7 +187,7 @@ R.ami = {
         if (b.dataset.view) { const d = decks.find(x => x.id === b.dataset.view); deckView(d, d.name + ' · ' + f.who.pseudo); }
         if (b.dataset.req) { const d = decks.find(x => x.id === b.dataset.req); b.disabled = true;
           const rid = await api.requestDeck(id, d.id, d.name); const ch = await api.openDm(id); await api.send(ch, 'deck_request', null, { req: rid, deck_id: d.id, name: d.name });
-          sound('badge'); toast('🔑 Demande envoyée à ' + f.who.pseudo); render(); }
+          sound('badge'); toast('\ue01c Demande envoyée à ' + f.who.pseudo); render(); }
       } catch (er) { toast(er.message); b.disabled = false; }
     };
   })()

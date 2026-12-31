@@ -5,7 +5,7 @@ const sfx = (id, vol = .5, rate) => VX?.sfx(id, { vol }), audio = async () => {}
 window.ASSETS={"base":"../img/scenes/base-35c6.webp","fire":"../img/scenes/fire-2aaa.webp","glow":"../img/scenes/glow-dbfd.webp","map":"../img/scenes/map-a43e.webp","cuir":"../img/scenes/cuir-c9e6.webp"};
 {
 const A = window.ASSETS, $ = s => document.querySelector(s), stage = $('#stage'), cv = $('#c'), TEST = location.hash === '#test';
-for (const [n, u] of [['VCinzel', '../fonts/cinzel-latin-700-normal.woff2'], ['VInter', '../fonts/inter-latin-600-normal.woff2']]) document.fonts.add(new FontFace(n, `url(${u})`));
+for (const [n, u] of [['VCinzel', '../fonts/cinzel-latin-700-normal.woff2'], ['VInter', '../fonts/inter-latin-600-normal.woff2']]) document.fonts.add(new FontFace(n, `url(${u})`)), document.fonts.add(new FontFace(n, 'url(../fonts/versus-icones-1.woff2)', { unicodeRange: 'U+E000-E0FF' }));
 const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), ss = (a, b, x) => { x = cl((x - a) / (b - a)); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k, h1 = n => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); }, pick = a => a[Math.random() * a.length | 0];
 const AR = 2172 / 1000, F = 34 / 36, ZP = -5.4; // caméra : à l'origine, x droite, y haut, -z devant

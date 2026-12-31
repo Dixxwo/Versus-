@@ -22,7 +22,7 @@ R.tournois = {
     try {
       const me = await whoami(); if (!me) { el.innerHTML = '<div class="pn empty">Connecte-toi à ton compte en ligne pour jouer des tournois avec tes amis. <a href="#/compte">Mon compte ›</a></div>'; return; }
       const L = await api.tournaments(); if (!document.body.contains(el)) return;
-      const row = t => `<a class="pn row-p tn-r" href="#/tournoi/${esc(t.id)}"><span class="tn-ic" aria-hidden="true">${t.status === 'done' ? '🏆' : '⚔'}</span><div class="grow" style="min-width:0"><div class="nm ell">${esc(t.name)}</div>
+      const row = t => `<a class="pn row-p tn-r" href="#/tournoi/${esc(t.id)}"><span class="tn-ic" aria-hidden="true">${t.status === 'done' ? '\ue008' : '\ue000'}</span><div class="grow" style="min-width:0"><div class="nm ell">${esc(t.name)}</div>
         <div class="sb ell">${t.status === 'done' && t.winner ? 'Vainqueur : ' + esc(t.winner) : ST[t.status]} · ${t.n}/${t.size} joueurs · par ${esc(t.host_pseudo)}</div></div>${t.todo ? '<b class="tr-n">À toi</b>' : ''}${!t.mine && t.status === 'open' ? '<span class="pg sm">Rejoindre</span>' : '<span class="chev2">›</span>'}</a>`;
       const mine = L.filter(t => t.mine), open = L.filter(t => !t.mine);
       el.innerHTML = `<div class="tn">${'<button class="pg big" id="tnew">＋ Créer un tournoi</button>'}
@@ -67,7 +67,7 @@ R.tournoi = {
       try {
         if (b.id === 'tjoin') { b.disabled = true; await api.tJoin(id); last = ''; await load(); toast('Inscrit !'); }
         if (b.id === 'tleave') { if (!await confirmBox(t.host === me.id ? 'Supprimer ce tournoi pour tout le monde ?' : 'Quitter ce tournoi ?', t.host === me.id ? 'Supprimer' : 'Quitter', true)) return; await api.tLeave(id); go('#/tournois'); }
-        if (b.id === 'tstart') { b.disabled = true; await api.tStart(id); last = ''; await load(); toast('🏆 Le tournoi commence !'); }
+        if (b.id === 'tstart') { b.disabled = true; await api.tStart(id); last = ''; await load(); toast('\ue008 Le tournoi commence !'); }
         if (b.id === 'tshare') { const txt = `Inscris-toi à mon tournoi Versus « ${t.name} » : Social › Tournois`; if (navigator.share) navigator.share({ text: txt, url: location.origin + '/#/tournoi/' + id }).catch(() => {}); else { await navigator.clipboard?.writeText(txt); toast('Invitation copiée'); } }
         if (b.dataset.play) { b.disabled = true; await playMatch(t, +b.dataset.play, me); b.disabled = false; }
       } catch (er) { toast(er.message || 'Action impossible'); b.disabled = false; }
@@ -78,21 +78,21 @@ R.tournoi = {
 function draw(t, me, el) {
   const P = Object.fromEntries(t.players.map(p => [p.id, p])); const nR = Math.log2(t.size);
   const who = (id, m) => { const p = P[id]; const won = m.winner && m.winner === id, lost = m.winner && id && m.winner !== id;
-    return `<div class="tm-p ${won ? 'won' : ''} ${lost ? 'lost' : ''} ${id === me.id ? 'me' : ''}">${p ? pav(p, 24) : '<span class="tm-q" aria-hidden="true">?</span>'}<span class="ell">${p ? esc(p.pseudo) : 'À déterminer'}</span>${won ? '<i aria-label="gagnant">✓</i>' : ''}</div>`; };
+    return `<div class="tm-p ${won ? 'won' : ''} ${lost ? 'lost' : ''} ${id === me.id ? 'me' : ''}">${p ? pav(p, 24) : '<span class="tm-q" aria-hidden="true">?</span>'}<span class="ell">${p ? esc(p.pseudo) : 'À déterminer'}</span>${won ? '<i aria-label="gagnant">\ue007</i>' : ''}</div>`; };
   const card = m => { const mine = m.status === 'ready' && [m.p1, m.p2].includes(me.id);
-    return `<div class="pn tm ${m.status} ${mine ? 'mine' : ''}">${who(m.p1, m)}${who(m.p2, m)}${mine ? `<button class="pg sm" data-play="${m.id}">⚔ Jouer mon match</button>` : m.status === 'ready' ? '<span class="sb tm-s">À jouer</span>' : ''}</div>`; };
+    return `<div class="pn tm ${m.status} ${mine ? 'mine' : ''}">${who(m.p1, m)}${who(m.p2, m)}${mine ? `<button class="pg sm" data-play="${m.id}">\ue000 Jouer mon match</button>` : m.status === 'ready' ? '<span class="sb tm-s">À jouer</span>' : ''}</div>`; };
   const champ = t.winner && P[t.winner];
   const head = `<div class="pn tn-h"><div class="grow" style="min-width:0"><div class="gt tn-n ell">${esc(t.name)}</div><div class="sb">${ST[t.status]} · ${t.players.length}/${t.size} joueurs · organisé par ${esc(P[t.host]?.pseudo || '?')}</div></div>${t.status === 'open' ? '<button class="pg sm dark" id="tshare">Inviter</button>' : ''}</div>`;
   if (t.status === 'open') {
     const inn = t.players.some(p => p.id === me.id), host = t.host === me.id, full = t.players.length >= t.size;
     el.innerHTML = `<div class="tn">${head}${sec('Inscrits', `<span class="lab" style="order:3">${t.players.length}/${t.size}</span>`)}
       <div class="tn-pl">${t.players.map(p => `<div class="tn-pp">${pav(p, 44)}<span class="ell">${esc(p.pseudo)}</span></div>`).join('')}${Array.from({ length: t.size - t.players.length }, () => '<div class="tn-pp off"><span class="tn-e" aria-hidden="true">+</span><span>Place libre</span></div>').join('')}</div>
-      ${!inn ? `<button class="pg big" id="tjoin" ${full ? 'disabled' : ''}>${full ? 'Complet' : 'M’inscrire'}</button>` : host ? `<button class="pg big" id="tstart" ${full ? '' : 'disabled'}>${full ? '🏆 Lancer le tournoi' : `En attente de ${t.size - t.players.length} joueur${t.size - t.players.length > 1 ? 's' : ''}`}</button>` : '<p class="sb center">Tu es inscrit. Le tournoi commence quand l’organisateur le lance.</p>'}
+      ${!inn ? `<button class="pg big" id="tjoin" ${full ? 'disabled' : ''}>${full ? 'Complet' : 'M’inscrire'}</button>` : host ? `<button class="pg big" id="tstart" ${full ? '' : 'disabled'}>${full ? '\ue008 Lancer le tournoi' : `En attente de ${t.size - t.players.length} joueur${t.size - t.players.length > 1 ? 's' : ''}`}</button>` : '<p class="sb center">Tu es inscrit. Le tournoi commence quand l’organisateur le lance.</p>'}
       ${inn ? `<button class="lnk danger" id="tleave" style="display:block;margin:12px auto 0">${host ? 'Supprimer le tournoi' : 'Quitter le tournoi'}</button>` : ''}</div>`;
     return;
   }
   const rounds = Array.from({ length: nR }, (_, i) => i + 1);
-  el.innerHTML = `<div class="tn">${head}${champ ? `<div class="pn tn-w"><span class="tn-cup" aria-hidden="true">🏆</span>${pav(champ, 56)}<div><div class="lab">VAINQUEUR</div><div class="gt tn-wn">${esc(champ.pseudo)}</div></div></div>` : ''}
+  el.innerHTML = `<div class="tn">${head}${champ ? `<div class="pn tn-w"><span class="tn-cup" aria-hidden="true">\ue008</span>${pav(champ, 56)}<div><div class="lab">VAINQUEUR</div><div class="gt tn-wn">${esc(champ.pseudo)}</div></div></div>` : ''}
     <div class="tb" style="--n:${nR}">${rounds.map(r => `<div class="tb-c"><div class="lab tb-l">${RNAME(r, nR)}</div><div class="tb-m">${t.matches.filter(m => m.round === r).map(card).join('')}</div></div>`).join('')}</div>
     <p class="sb center" style="margin-top:10px">Chaque match se joue en 1 contre 1 sur le plateau. Le gagnant avance tout seul dans le tableau.</p></div>`;
 }

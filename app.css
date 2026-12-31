@@ -2676,3 +2676,11 @@ body.mkon #nav .ng a.on{background:none}body.mkon #nav .ng a.on::before{opacity:
 .tip{align-items:center}.tip .grow{min-width:0;font-size:13.5px}.tip b{display:block}.tip small{display:block;color:var(--cream);opacity:.75;font-size:12px;line-height:1.35}.tip i{font-style:normal;color:var(--gold2,#f0cf7f);display:block;font-size:12px}
 /* fonds des pages : bords un peu plus sombres, le contenu ressort mieux ; sous l'interface, donc sans effet sur sa netteté */
 #bg::before{content:'';position:absolute;inset:0;background:radial-gradient(75% 85% at 52% 46%,transparent 45%,rgba(4,2,3,.5))}
+/* v107 : fin de duel. Le contenu défile dans .sim-end-s (les rayons tournants, eux, ne créent plus de fausse longueur) ; en paysage les boutons tiennent sur une ligne, toujours visibles en bas */
+#sim#sim#sim .sim-end{overflow:hidden}
+.sim-end-s{position:absolute;inset:0;z-index:1;display:flex;align-items:safe center;justify-content:center;overflow:hidden auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+@media (orientation:landscape) and (max-height:560px){
+  #sim#sim .sim-end-c:has(.sim-sum){margin:8px 0;padding-top:10px;padding-bottom:8px}
+  #sim#sim .sim-end-c:has(.sim-sum)>.col:last-child{position:sticky;bottom:0;z-index:2;flex-flow:row nowrap;gap:8px;margin:6px -18px -8px!important;padding:8px 18px 10px;border-radius:0 0 10px 10px;background:linear-gradient(180deg,rgba(15,11,6,0),#0f0b06 30%)}
+  #sim#sim .sim-end-c:has(.sim-sum)>.col:last-child .pg{flex:1 1 0;width:auto;min-width:0;height:46px;min-height:46px;margin:0;padding:0 8px;font-size:12px;letter-spacing:.04em;line-height:1.1;white-space:normal}
+}

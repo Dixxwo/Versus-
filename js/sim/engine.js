@@ -20,7 +20,7 @@ export function loadAll(onProgress = () => {}) {
     if (typeof DecompressionStream === 'undefined') throw new Error('Ton navigateur est trop ancien pour le simulateur');
     const V = '?v=1';
     const [mod, cards, texts, scripts] = await Promise.all([
-      import(globalThis.__SIM_DIST || '/sim/dist2/engine-t50.js'), gzJson('/sim/cards.json.gz' + V, tick), gzJson('/sim/texts.json.gz' + V, tick), gzJson('/sim/scripts.json.gz' + V, tick)]);
+      import(globalThis.__SIM_DIST || '/sim/dist2/engine-t51.js'), gzJson('/sim/cards.json.gz' + V, tick), gzJson('/sim/texts.json.gz' + V, tick), gzJson('/sim/scripts.json.gz' + V, tick)]);
     O = mod; lib = await O.default({ sync: true });
     const CARDS = new Map(); for (const c of cards) CARDS.set(c[0], c);
     DATA = { CARDS, TEXTS: new Map(texts), SCRIPTS: scripts };
@@ -62,7 +62,7 @@ export class Duel {
     this.opts = opts; this.history = []; const lp = Array.isArray(opts.lp) ? opts.lp : [opts.lp || 8000, opts.lp || 8000]; this.lp = [lp[0] || 8000, lp[1] || 8000]; this.turn = 0; this.turnPlayer = 0; this.phase = 0; this.winner = null; this.ended = false; this.pending = null;
     const S = BigInt(opts.seed);
     this.tag = !!opts.tag;
-    this.h = lib.createDuel({ flags: this.tag ? (BigInt(O.OcgDuelMode.MODE_MR5) | 0x2000000000n) : O.OcgDuelMode.MODE_MR5, seed: [S, S ^ 0x9e3779b97f4a7c15n & 0xffffffffffffffffn, 7n, 11n],
+    this.h = lib.createDuel({ flags: this.tag ? (BigInt(O.OcgDuelMode.MODE_MR5) | 0x2000000000n | (opts.tv >= 2 ? 0x4000000000n : 0n)) : O.OcgDuelMode.MODE_MR5, seed: [S, S ^ 0x9e3779b97f4a7c15n & 0xffffffffffffffffn, 7n, 11n],
       team1: { drawCountPerTurn: 1, startingDrawCount: opts.hand && !opts.handTeam ? 0 : 5, startingLP: this.lp[0] }, team2: { drawCountPerTurn: 1, startingDrawCount: opts.hand && opts.handTeam === 1 ? 0 : 5, startingLP: this.lp[1] },
       cardReader: c => cardData(c), scriptReader: s => DATA.SCRIPTS[s] ?? null, errorHandler: () => {} });
     for (const f of ['constant.lua', 'utility.lua']) lib.loadScript(this.h, f, DATA.SCRIPTS[f]);
@@ -107,6 +107,8 @@ export class Duel {
   respond(r) { if (this.pending && this.pending.type === O.OcgMessageType.SELECT_OPTION && r && r.index != null) this.lastOpt = { opts: this.pending.options, i: r.index, player: this.pending.player }; lib.duelSetResponse(this.h, r); this.history.push(r); this.pending = null; }
   destroy() { try { lib.destroyDuel(this.h); } catch (e) {} this.h = null; }
   qloc(flags, loc, p = 0) { return lib.duelQueryLocation(this.h, { flags, controller: p, location: loc }); }
+  // 2 contre 2 : duelliste (0 ou 1) dont le terrain est dans les zones normales du moteur à cet instant
+  frame(team) { return lib.duelQueryCount(this.h, 10 + team, O.OcgLocation.DECK); }
   count(p, loc) { return lib.duelQueryCount(this.h, p, loc); }
   // État du terrain d'un joueur
   side(p) {

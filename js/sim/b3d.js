@@ -297,7 +297,7 @@ const CNT_ = .95, roll_ = (t, at) => 1 - (1 - cl((t - at) / CNT_)) ** 3; // déf
     feu: { A: [1.5, .3, .04], B: [1.8, 1, .25], SH: [3.2, 1.2, .3], H: [5.2, 3.6, 1.8], ray: [1.6, .4, .06], light: [1, .4, .12], gc: [3, 1, .25] }
   };
   const mul = (v, k) => v.map(x => x * k), front = (d_, dy = .06, d = d_ * FK) => ({ x: 0, y: -D + CS * d, z: H - SN * d + dy });
-  const HAND = { x: .25, y: TAG ? -2.55 : -1.95, z: 1.1 }; let S = { x: 0, y: TG[1], z: FLAT }, PC = null; // PC : couleur de la carte jouée
+  const HAND = { x: .25, y: TAG ? -2.55 : -1.95, z: 1.1 }; let S = { x: 0, y: TG[1], z: FLAT }, PC = null; // PC : lueur de la carte qui touche sa case
   const kind = $('#b3kind'); let split = null, shown = '';
   // état animable d'une carte
   const mkCard = (tex, p) => ({ tex, back: null, x: 0, y: 0, z: FLAT, th: 0, yaw: 0, roll: 0, sc: 1, lit: .5, own: 0, gl: 0, dis: 0, al: 1, sh: 9, gr: 0, kx: 1, ky: 1, on: 1, ...p });
@@ -346,7 +346,7 @@ const CNT_ = .95, roll_ = (t, at) => 1 - (1 - cl((t - at) / CNT_)) ** 3; // déf
   // ---- briques de mise en scène
   const ringOn = (q, r, at, d = .8) => { const o = { st: 0, k: 0, a: 0, s: 0, ...r }; q.rings.push(o); q.tl.to(o, { k: 1, duration: d, ease: 'power2.out' }, at).to(o, { a: r.pow || 1, duration: d * .6 }, at); return o; };
   const shock = (q, at, r = {}) => { const o = { st: 0, k: 0, a: .001, s: 0, z: .03, ...r }; q.rings.push(o); q.tl.set(o, { a: .02 }, at).fromTo(o, { s: 0 }, { s: 1.6, duration: 1.6, ease: 'none', immediateRender: false }, at).set(o, { a: 0 }, at + 1.6); };
-  // la carte touche sa case : halo et éclat de la couleur de son cadre
+  // la carte touche sa case : halo et éclat dorés, les mêmes pour toutes
   const pose = (q, h, to, k, tint, r = 1.25) => { if (!tint) return; const o = { st: 6, k: 1, a: 0, s: 0, r: r * .7, x: to.x, y: to.y, z: .015, A: mul(tint, 1.5), B: mul(tint, 2) }; q.rings.push(o); k.gc = mul(tint, 2.6); k.gcAt = h - .03;
     q.tl.to(o, { a: 1.5, r, duration: .16, ease: 'power3.out' }, h - .03).to(o, { a: 0, duration: .85, ease: 'power1.in' }, h + .2); };
   const HOLD = .11, heavy = a => a >= 2500; // une carte lourde marque un arrêt, une légère rebondit à peine
@@ -434,7 +434,7 @@ const CNT_ = .95, roll_ = (t, at) => 1 - (1 - cl((t - at) / CNT_)) ** 3; // déf
     tl.fromTo(k, { gl: 0 }, { gl: 1, duration: .16, yoyo: true, repeat: 1, immediateRender: false }, h); trail(q, k, .2, h, 40, 16); q.snd = [['card_move', 0, .7], ['card_place', h, 1, .09]];
   });
   // 8 et 9. Magie et Piège : la carte se révèle, son cercle s'ouvre, l'effet balaie le terrain
-  DEF.activer = ({ tex, x: x0, y: y0, roll, trap: isTrap, flip, name: nom, foe, tint }) => scene('activer', 'Activer', 3.2, isTrap ? 'piege' : 'magie', q => {
+  DEF.activer = ({ tex, x: x0, y: y0, roll, trap: isTrap, flip, name: nom, foe, tint }) => scene('activer', 'Activer', 3.2, 'or', q => {
     const k = mkCard(tex, { x: x0, y: y0, roll, yaw: flip ? Math.PI : 0 }), { tl, g } = q, st = isTrap ? 7 : 6; k.top = 1; k.own = 1; k.lit = .5; q.cards.push(k); const P = { x: 0, y: -.62, z: 1.75 };
     if (flip) { tl.to(k, { z: .5, duration: .22, ease: 'power2.out' }, .1).to(k, { yaw: 0, duration: .42, ease: 'back.out(1.6)' }, .16).to(k, { ...P, th: FACE, roll: 0, sc: 1.75, lit: .66, duration: .5, ease: 'power3.out' }, .5); q.flashes.push([.42, .22]); }
     else tl.to(k, { z: .5, duration: .2, ease: 'power2.out' }, .08).to(k, { ...P, th: FACE, roll: 0, sc: 1.75, lit: .66, duration: .5, ease: 'power3.out' }, .26);
@@ -442,7 +442,7 @@ const CNT_ = .95, roll_ = (t, at) => 1 - (1 - cl((t - at) / CNT_)) ** 3; // déf
     const fl = { a: 0 }; tl.to(fl, { a: 1, duration: .3 }, .75).to(fl, { a: 0, duration: .5 }, 2.2); q.over.push((t, c) => { if (fl.a > .01) raysFx({ A: q.c.ray, B: mul(q.c.B, 1.2), H: mul(q.c.A, .6), t: c, a: fl.a * .55 }); });
     tl.fromTo(k, { sh: -2.4 }, { sh: 2.4, duration: .5, ease: 'none', immediateRender: false }, .85); q.flashes.push([at, .4]); q.hits.push([at, .45]); shock(q, at, { r: 5.2 }); burst(q, at, [0, TG[1], .6], 620, 1.25, 40); tl.fromTo(k, { gl: .9 }, { gl: .2, duration: .8, immediateRender: false }, at).to(k, { sc: 1.95, duration: .12, ease: 'power2.out' }, at).to(k, { sc: 1.75, duration: .3 }, at + .12);
     tl.to(k, { x: x0, y: y0, z: FLAT, th: 0, roll, sc: 1, lit: .5, gl: 0, duration: .42, ease: 'power3.inOut' }, 2.3); if (tint) { pose(q, 2.68, { x: x0, y: y0 }, k, tint); crown(q, 2.68, [x0, y0, 0], 260, .7, tint); tl.set(k, { gl: 1.6 }, 2.68).to(k, { gl: 0, duration: .5 }, 2.7); }
-    tl.to(r, { a: 0, duration: .5 }, 2.3).to(g, { scene: 0, me: 0, zoom: 0, duration: .6 }, 2.45); q.title = { s: isTrap ? 'Carte Piège' : 'Carte Magie', at: 1.36, d: .85, c: TC[isTrap ? 'piege' : 'magie'] }; q.label = { s: nom, at: .8, d: 1.4 };
+    tl.to(r, { a: 0, duration: .5 }, 2.3).to(g, { scene: 0, me: 0, zoom: 0, duration: .6 }, 2.45); q.title = { s: isTrap ? 'Carte Piège' : 'Carte Magie', at: 1.36, d: .85, c: TC.or }; q.label = { s: nom, at: .8, d: 1.4 };
     q.snd = [flip ? ['card_flip_up', .12, .9] : ['card_move', 0, .7], [isTrap ? 'act_trap' : 'act_spell', .35, 1]];
   });
   // ---- carte brisée en éclats
@@ -649,8 +649,7 @@ function field(extra = []) {
   for (const e of extra) { const p = place(e.zone); if (p) out.push({ x: p.x, y: p.y, roll: e.roll, t: (e.code && E.cardT(e.code).t) || E.T.back }); } return out;
 }
 // couleur du cadre de la carte (lumière), montrée au moment où elle touche sa case ; null si la carte m'est cachée (carte posée par l'adversaire)
-const TINT = { normal: [1, .7, .2], effect: [1, .36, .07], ritual: [.13, .32, 1], fusion: [.36, .12, 1], synchro: [.85, .92, 1], xyz: [.34, .27, .6], link: [.03, .42, 1], token: [.55, .55, .6], spell: [.03, .68, .85], trap: [.55, .07, .8] };
-export const tintOf = code => TINT[String(S.cards.get(+code)?.frameType || '').replace('_pendulum', '')] || null;
+const OR = [1, .45, .11]; // la même lueur dorée pour toute carte posée, invoquée ou activée, quel que soit son type
 // début de tour : la partie de terrain du joueur s'allume en jaune (faux si le plateau 3D n'est pas là)
 export const turnGlow = (foe, side) => { if (!ready()) return false; E.turnGlow(foe, tagE ? (side ? 1 : -1) * CAMS[2].OFF : 0); return true; };
 const st = code => { const c = S.cards.get(+code) || {}; return { name: c.name || '', atk: c.atk ?? null, def: /link/.test(c.frameType || '') ? null : c.def ?? null }; };
@@ -659,7 +658,7 @@ export async function play(kind, it) {
   if (!ready()) return false; const p = it.zone ? place(it.zone) : { x: 0, y: 0, ct: it.ct || 0 }; if (!p) return false;
   const main = it.code ? E.cardT(it.code, it.big) : null, mats = (it.mats || []).map(m => ({ ...m, e: m.code ? E.cardT(m.code) : null })), tg = it.to ? place(it.to) : null, tz = it.to?.querySelector('.scd'), tc = tz && !tz.classList.contains('down') && +tz.dataset.code ? E.cardT(+tz.dataset.code) : null;
   await E.within(Promise.all([main, it.code && E.cardT(it.code), tc, ...mats.map(m => m.e), ...seen()].filter(Boolean).map(e => e.p)), 2500); if (!ready() || !root?.isConnected) return false;
-  const roll = (it.foe ? Math.PI : 0) + (it.def ? Math.PI / 2 : 0), T0 = E.T.back, o = { ...st(it.code), x: p.x, y: p.y, ct: p.ct, foe: it.foe, roll, tex: main?.t || (it.code && E.cardT(it.code).t) || T0, trap: it.trap, flip: it.flip, tint: tintOf(it.tint || it.code), direct: it.direct, n: it.deckN, dx: tagE ? (p.ct ? 1 : -1) * CAMS[2].OFF : 0 };
+  const roll = (it.foe ? Math.PI : 0) + (it.def ? Math.PI / 2 : 0), T0 = E.T.back, o = { ...st(it.code), x: p.x, y: p.y, ct: p.ct, foe: it.foe, roll, tex: main?.t || (it.code && E.cardT(it.code).t) || T0, trap: it.trap, flip: it.flip, tint: OR, direct: it.direct, n: it.deckN, dx: tagE ? (p.ct ? 1 : -1) * CAMS[2].OFF : 0 };
   o.mats = mats.map((m, i) => { const q = m.zone && place(m.zone); return q ? { t: m.e?.t || T0, x: q.x, y: q.y, roll: m.roll } : { t: m.e?.t || T0, x: p.x + (i % 2 ? .5 : -.5) * (1 + (i >> 1) * .6), y: it.foe ? 2.6 : -2.8, roll: it.foe ? Math.PI : 0 }; });
   if (tagE && it.main) o.hx = it.foe ? E.colX(it.main.x, 2, .8) : E.colX(it.main.x, -2.55, 1.1); // de quelle main elle part, ou dans laquelle elle arrive
   if (it.gy) { const g = place(it.gy); o.gx = g?.x ?? p.x; o.gy = g?.y ?? p.y; } if (kind === 'attaque') { const s = it.foe ? -1 : 1; o.tx = tg ? tg.x : p.x * .3; o.ty = tg ? tg.y : 2.0 * s; o.ttex = tc?.t || T0; o.troll = (it.foe ? 0 : Math.PI) + (tz?.classList.contains('def') ? Math.PI / 2 : 0); }

@@ -2609,7 +2609,7 @@ body:has(#sim .mdopp) .chain-ov.md:not(.quiet)::after{content:"\e01d  L’advers
 /* ===== v103 : plateau 3D (js/sim/b3d.js). Les cases sont posées par la caméra du décor (style calculé par layout()) ; ici, seulement l'habillage ===== */
 #b3d{position:fixed;inset:0;z-index:1;background:#050302;overflow:hidden;pointer-events:none;--bw:min(100vw,240dvh)}
 #b3d::before,#b3d canvas{content:"";position:absolute;left:50%;top:50%;width:var(--bw);height:calc(var(--bw) * 1186 / 2576);transform:translate(-50%,-50%);display:block}
-#b3d::before{background:url(img/b3d/p1-fixe2.webp) 0 0/100% 100%}#b3d.p2::before{background-image:url(img/b3d/p2-fixe2.webp)}
+#b3d::before{background:url(img/b3d/p1-fixe2.webp) 0 0/100% 100%}#b3d.p2::before{background-image:url(img/b3d/p2-fixe2.webp)}#b3d.volcan::before{background-image:url(img/b3d/p1-lave-fixe-4.webp)}#b3d.p2.volcan::before{background-image:url(img/b3d/p2-lave-fixe-4.webp)}#b3d.nature::before{background-image:url(img/b3d/p1-nature-fixe-3.webp)}#b3d.p2.nature::before{background-image:url(img/b3d/p2-nature-fixe-3.webp)}
 #b3t{position:fixed;inset:0;z-index:36;pointer-events:none;overflow:hidden;--bw:min(100vw,240dvh)}#b3t>div{position:absolute;left:50%;top:50%;width:var(--bw);height:calc(var(--bw) * 1186 / 2576);transform:translate(-50%,-50%);container-type:size}
 #b3kind,#b3name,#b3atk{position:absolute;left:50%;white-space:nowrap;opacity:0;font-family:Cinzel,serif;font-weight:700;text-align:center}
 #b3kind{top:41cqh;font-size:5.4cqw;color:#fff;text-shadow:0 0 .25em #a45cff,0 0 .9em #6a21e8,0 .05em .1em #000}#b3kind>div{display:inline-block;white-space:pre}

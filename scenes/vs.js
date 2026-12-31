@@ -3,6 +3,7 @@ const D = window.frameElement?.__data || {}, ON = new Proxy(window.frameElement?
 addEventListener('error', e => ON.fail(e.message)); addEventListener('unhandledrejection', e => ON.fail(e.reason?.message || String(e.reason)));
 const sfx = (id, vol = .8) => VX?.sfx(id, { vol }); let nodes = [], ac = null; try { if (VX?.enabled('effects')) { ac = new (window.AudioContext || window.webkitAudioContext)(); ac.resume().catch(() => {}); addEventListener('pointerdown', () => ac.resume().catch(() => {})); } } catch {}
 window.ASSETS={"base":"../img/scenes/base-35c6.webp","fire":"../img/scenes/fire-2aaa.webp","glow":"../img/scenes/glow-dbfd.webp","map":"../img/scenes/map-a43e.webp","board":"../img/scenes/board-9a92.webp","coin":"../img/scenes/coin-41cc.webp","board2":"../img/scenes/board2-5183.webp"};
+{ const f = { volcan: 'lave-fixe-4', nature: 'nature-fixe-3' }[VX?.S?.data.settings?.plateau]; if (f) Object.assign(window.ASSETS, { board: `../img/b3d/p1-${f}.webp`, board2: `../img/b3d/p2-${f}.webp` }); } // même plateau que le duel
 {
 const A = window.ASSETS, $ = s => document.querySelector(s), stage = $('#stage'), cv = $('#c'), TEST = location.hash === '#test';
 for (const [n, u] of [['VCinzel', '../fonts/cinzel-latin-700-normal.woff2'], ['VInter', '../fonts/inter-latin-600-normal.woff2']]) document.fonts.add(new FontFace(n, `url(${u})`)), document.fonts.add(new FontFace(n, 'url(../fonts/versus-icones-1.woff2)', { unicodeRange: 'U+E000-E0FF' }));

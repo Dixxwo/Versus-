@@ -52,13 +52,15 @@ R.sim = {
     ${SET.aiDeck === 'pick' && D.length ? `<label class="fld" style="margin-top:10px"><span>Deck de l’IA</span><select class="inp" id="sa">${opt(SET.aiMine || D[0].id)}</select></label>` : SET.aiDeck === 'friend' ? friendPick('sfd', 'aiFd', 'Deck de l’IA') : `<p class="sb" style="margin:8px 0 0">${SET.aiDeck === 'gen' ? 'Un deck d’un archétype au hasard est construit pour l’IA.' : 'Duel miroir : même deck des deux côtés.'}</p>`}`}`, `
     <div class="lab" style="margin:16px 0 6px">NIVEAU DE L’IA</div>${seg('slv', [['facile', '\ue043 Facile'], ['novice', '\ue044 Novice'], ['expert', '\ue045 Expert']], SET.level)}
     <p class="sb" style="margin:8px 0 0">${{ facile: 'Joue simplement et fait des erreurs. Idéal pour découvrir.', novice: 'Joue proprement : invoque ses meilleurs monstres, attaque quand elle gagne, utilise ses Pièges.', expert: 'Joue comme un joueur expérimenté : garde ses contres pour tes meilleurs coups, cherche le K.O., protège ses monstres. Ne voit jamais tes cartes cachées.' }[SET.level]}</p>
-    <div class="lab" style="margin:16px 0 6px">${tag ? 'QUELLE ÉQUIPE COMMENCE ?' : 'QUI COMMENCE ?'}</div>${seg('sfi', [['rand', '\ue02a Au hasard'], ['me', tag ? 'La mienne' : 'Moi'], ['ai', tag ? 'L’adverse' : 'L’IA']], SET.first)}`, `
+    <div class="lab" style="margin:16px 0 6px">${tag ? 'QUELLE ÉQUIPE COMMENCE ?' : 'QUI COMMENCE ?'}</div>${seg('sfi', [['rand', '\ue02a Au hasard'], ['me', tag ? 'La mienne' : 'Moi'], ['ai', tag ? 'L’adverse' : 'L’IA']], SET.first)}
+    <div class="lab" style="margin:16px 0 6px">PLATEAU</div>${seg('spl', PLATEAUX, S.data.settings?.plateau || 'classique')}`, `
     <button class="pg big" id="sgo" style="margin-top:18px" ${D.length ? '' : 'disabled'}>\ue000 Lancer le duel</button><button class="pg md dark" id="srp" style="margin-top:10px;width:100%">\ue023 Revoir une partie</button><p class="sb center land-hint" style="margin:8px 0 0">\ue00c Le duel se joue en paysage : prépare-toi à tourner ton téléphone.</p>
     <div id="sld" class="sim-load" hidden><div class="sb center" id="sldt">Chargement du moteur…</div><div class="sim-bar"><i id="sldb"></i></div><div class="sb center" style="font-size:11px">Environ 6 Mo la première fois, ensuite instantané.</div></div>`);
   },
   mount: () => {
     const el = document.getElementById('app');
     if (FD.list && Date.now() - (FD.t || 0) > 120000) FD.list = null;
+    el.querySelector('[data-seg=spl]')?.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) { setPlateau(v); render(); } });
     ['smo', 'svw', 'smt', 'sad', 'sbd', 'slv', 'sfi'].forEach(k => el.querySelector(`[data-seg=${k}]`)?.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (!v) return; if (k === 'smo') SET.mode = v; if (k === 'svw') SET.watch = v; if (k === 'smt') SET.mate = v; if (k === 'sad') SET.aiDeck = v; if (k === 'sbd') SET.ai2 = v; if (k === 'slv') SET.level = v; if (k === 'sfi') SET.first = v; render(); }));
     el.querySelector('#st')?.addEventListener('change', e => { SET.mateMine = e.target.value; });
     el.querySelector('#sm')?.addEventListener('change', e => { SET.mine = e.target.value; });
@@ -1479,17 +1481,20 @@ async function exportGame() {
   } catch (e) { if (e?.name !== 'AbortError') toast('Impossible d’enregistrer la partie'); }
 }
 function showLog() { sheet(`<div class="gt h2 center" style="margin-bottom:10px">Journal du duel</div><div class="hist">${[...G.log].reverse().map(l => `<div style="padding:6px 0;border-bottom:1px solid rgba(212,166,81,.12)">${esc(l)}</div>`).join('')}</div>`); }
+const PLATEAUX = [['classique', 'Classique'], ['volcan', 'Volcan'], ['nature', 'Nature']], setPlateau = v => { (S.data.settings ||= {}).plateau = v; save(); }; // gardé sur le compte : chacun voit son plateau, même en ligne
 function duelMenu() {
   const ask = S.data.settings?.simAsk || 'all';
   const title = G.replay ? 'Revoir la partie' : G.watch ? 'IA contre IA ' + LV[G.level] : G.mode === 'ai' ? 'Duel contre l’IA ' + LV[G.level] : G.mode === 'train' ? 'Entraînement' : 'Duel contre ' + G.oppName;
   const el = sheet(`<div class="gt h2 center" style="margin-bottom:12px">${esc(title)}</div>
     <div class="lab" style="margin-bottom:6px">ME PROPOSER DE RÉPONDRE</div>${seg('sak', [['all', 'Dès que possible'], ['opp', 'Quand l’adversaire agit']], ask)}
     <div class="lab" style="margin:14px 0 6px">QUALITÉ 3D</div>${seg('gfx', [['high', 'Élevée'], ['normal', 'Normale'], ['low', 'Légère']], S.data.settings?.gfx || 'normal')}
+    <div class="lab" style="margin:14px 0 6px">PLATEAU</div>${seg('spl', PLATEAUX, S.data.settings?.plateau || 'classique')}
     ${G.watch ? `<button class="pg md" data-pause style="margin-top:14px">${G.paused ? '\ue00e Reprendre' : '\ue00d Mettre en pause'}</button>` : ''}${G.replay ? '<button class="pg md dark" data-restart style="margin-top:8px">\ue03b Recommencer depuis le début</button>' : ''}
     ${G.mode === 'train' ? '<button class="pg md" data-reset style="margin-top:14px">\ue012 Nouvelle main (rebattre le deck)</button>' : ''}
     <button class="pg md dark" data-log style="margin-top:14px">\ue00f Journal du duel</button>${G.duel?.opts && G.mode !== 'guest' ? '<button class="pg md dark" data-rec style="margin-top:8px">\ue03c Enregistrer la partie (pour un bug)</button>' : ''}
     <button class="lnk danger" data-ff style="display:block;margin:16px auto 0">${G.mode === 'train' ? 'Quitter l’entraînement' : G.replay ? 'Quitter la relecture' : G.watch || G.spect ? 'Arrêter de regarder' : 'Abandonner le duel'}</button>`);
   el.querySelector('[data-seg=sak]').addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) { S.data.settings ||= {}; S.data.settings.simAsk = v; save(); el.querySelectorAll('[data-seg=sak] button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); } });
+  el.querySelector('[data-seg=spl]').addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) { setPlateau(v); el.querySelectorAll('[data-seg=spl] button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); b3.close(); draw(); } });
   el.querySelector('[data-seg=gfx]').addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) { S.data.settings ||= {}; S.data.settings.gfx = v; save(); el.querySelectorAll('[data-seg=gfx] button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); b3.close(); draw(); } });
   el.querySelector('[data-reset]')?.addEventListener('click', () => { closeSheet(); resetTraining(); });
   el.querySelector('[data-log]').onclick = showLog;

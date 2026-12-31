@@ -29,6 +29,8 @@ function seen(m, v) {
 
 // la carte était-elle visible pour ce joueur à son départ ?
 function seenFrom(m, v) { const f = m.from; if (f.location === LOC.HAND || f.location === LOC.DECK) return f.controller === v; if (isField(f.location) || f.location === LOC.REMOVED || f.location === LOC.EXTRA) return !(f.position & FACEDOWN) || f.controller === v; return true; }
+// carte visible qui revient du Cimetière ou des bannis dans une main
+const back = it => it.k === 'move' && !!it.code && it.to[1] === LOC.HAND && (it.from[1] === LOC.GRAVE || it.from[1] === LOC.REMOVED);
 // messages du moteur -> événements d'animation pour le joueur v
 export function collect(events, v) {
   const out = [];
@@ -66,10 +68,11 @@ export function collect(events, v) {
     }
     else if (m.type === T.FLIPSUMMONING && isField(m.location)) out.push({ k: 'flip', at: key(m.controller, m.location, m.sequence) });
     else if (m.type === T.CHAINING) out.push({ k: 'act', at: key(m.controller, m.location, m.sequence), loc: m.location, hand: m.location === LOC.HAND, code: m.code, p: m.controller, n: m.chain_size || 1 });
-    else if (m.type === T.BECOME_TARGET) out.push({ k: 'tgt', keys: (m.cards || []).map(c => key(c.controller, c.location, c.sequence)) });
+    else if (m.type === T.BECOME_TARGET) out.push({ k: 'tgt', keys: (m.cards || []).map(c => key(c.controller, c.location, c.sequence)), codes: (m.cards || []).map(c => c._down && c.controller !== v ? 0 : c._code || 0), owns: (m.cards || []).map(c => c._own) });
     else if (m.type === T.ATTACK) { const a = m.card, d = m.target; out.push({ k: 'atk', from: key(a.controller, LOC.MZONE, a.sequence), to: d ? key(d.controller, LOC.MZONE, d.sequence) : null, side: a.controller }); }
     else if (m.type === T.CONFIRM_CARDS && m.cards?.length) { // carte cherchée : on la montre d'abord, puis elle vient se ranger dans la main (et la main est mélangée)
       let i = out.length; while (i && out[i - 1].k === 'move' && out[i - 1].to[1] === LOC.HAND && m.cards.some(c => c.code === out[i - 1].code)) i--;
+      if (i < out.length && out.slice(i).every(back)) return; // elle sort du Cimetière ou des bannis : sa propre scène la montre déjà
       out.splice(i, 0, { k: 'reveal', codes: m.cards.map(c => c.code).slice(0, 5) }); }
     else if (m.type === T.SHUFFLE_HAND) { if (!out.some(x => x.k === 'hshuf' && x.p === m.player)) out.push({ k: 'hshuf', p: m.player }); }
     else if (m.type === T.SHUFFLE_DECK) out.push({ k: 'shuffle', pile: m.player + ':' + LOC.DECK });
@@ -92,7 +95,7 @@ const myDrawn = (root, it) => (animHooks.drawn && animHooks.drawn(root, it)) || 
 // élément qui représente un emplacement à l'écran
 export const animHooks = {};
 function spot(root, me, c, l, s, own) {
-  if (isField(l)) return root.querySelector(`[data-zone="${key(c, l, s)}"]`);
+  if (isField(l)) return zoneOf(root, key(c, l, s));
   if (l !== LOC.HAND && animHooks.pile) { const e = animHooks.pile(root, c, l, s, own); if (e) return e; }
   if (l === LOC.HAND && animHooks.hand) { const e = animHooks.hand(root, c, s, own); if (e) return e; }
   if (l === LOC.HAND) return c === me ? (s >= 0 && (root.querySelector(`[data-hi="${s}"]`) || root.querySelectorAll('.shand .hcd')[s])) || root.querySelector('.shand') : (s >= 0 && root.querySelectorAll('.ohand i')[s]) || root.querySelector('.ohand');
@@ -165,20 +168,21 @@ export function conceal(list, root, me, pre) {
       if (a && (isField(fl) || fl === LOC.HAND) && !STAND.has(it)) {
         // toujours une vraie forme de carte : une carte en défense mesurée couchée est redressée puis tournée, sinon on retrouve sa largeur
         let w = a.w, h = a.h, rot = it.fdef; if (h / w < 1.3) { if (w / h > 1.2 && fl === LOC.MZONE) { [w, h] = [h, w]; rot = true; } else w = h / 1.45; }
-        const g = ghost(it.fcode ?? it.code, w, h, it.fdown || !(it.fcode ?? it.code)); g.classList.add('stand');
+        const g = ghost(it.fcode ?? it.code, w, h, it.fdown || !(it.fcode ?? it.code), getLayer(1)); g.classList.add('stand');
         g.style.transform = `translate(${a.x - w / 2}px,${a.y - h / 2}px)${rot ? ' rotate(90deg)' + (w === a.w ? ' scale(.86)' : '') : ''}`; STAND.set(it, g);
       }
     }
   });
 }
 const unstand = it => { const g = STAND.get(it); if (g) { g.remove(); STAND.delete(it); } };
-let layer = null; const running = []; const pending = new Set(); let hurried = false;
-function getLayer() { if (!layer || !layer.isConnected) { layer = document.createElement('div'); layer.className = 'flyl'; layer.setAttribute('aria-hidden', 'true'); document.body.appendChild(layer); } return layer; }
+let layer = null, under = null; const running = []; const pending = new Set(); let hurried = false;
+// low : les cartes qui attendent leur tour restent sous le panneau de chaîne, comme de vraies cartes posées
+function getLayer(low) { if (low) { if (!under?.isConnected) { under = document.createElement('div'); under.className = 'flyl low'; under.setAttribute('aria-hidden', 'true'); document.body.appendChild(under); } return under; } if (!layer || !layer.isConnected) { layer = document.createElement('div'); layer.className = 'flyl'; layer.setAttribute('aria-hidden', 'true'); document.body.appendChild(layer); } return layer; }
 const img = (code, big) => artImg(code, big);
-function ghost(code, w, h, back) {
+function ghost(code, w, h, back, lay = getLayer()) {
   const g = document.createElement('div'); g.className = 'fly'; g.style.width = w + 'px'; g.style.height = h + 'px';
   g.innerHTML = `<i class="ff">${code ? `<img src="${img(code)}" alt="" decoding="sync">` : ''}</i><i class="fb"></i>`;
-  if (back || !code) g.classList.add('back'); getLayer().appendChild(g); return g;
+  if (back || !code) g.classList.add('back'); lay.appendChild(g); return g;
 }
 const track = a => { running.push(a); if (hurried) a.playbackRate = 4; a.finished.catch(() => {}).then(() => { const i = running.indexOf(a); if (i >= 0) running.splice(i, 1); }); return a; };
 const anim = (el, kf, o) => track(el.animate(kf, { fill: 'both', ...o }));
@@ -349,7 +353,7 @@ export function play(list, pre, root, me, speed = 1) {
       const isSum = !!it.sum && !it.conv;
       const start = isSum && conv.has(key(tc, tl, ts)) ? Math.max(t, matEnd) : t;
       const dur = it.conv ? 600 : toGy || toBan ? 860 : isSum ? 640 : 720;
-      const o = { code: it.code, back: it.down || !it.code, dur, rot: it.destroy ? 14 : toGy ? 150 : toBan ? -150 : (b.rot || 0), destroy: !!it.destroy, banish: toBan, fade: !!it.conv || toBan, shrink: it.conv ? .35 : (toGy || toBan) && !it.destroy ? .08 : 1, lift: isSum ? 1.45 : 1.2, delay: 0 };
+      const o = { code: it.code, back: !it.code || (it.down && isField(tl)), dur, rot: it.destroy ? 14 : toGy ? 150 : toBan ? -150 : (b.rot || 0), destroy: !!it.destroy, banish: toBan, fade: !!it.conv || toBan, shrink: it.conv ? .35 : (toGy || toBan) && !it.destroy ? .08 : 1, lift: isSum ? 1.45 : 1.2, delay: 0 };
       if (real) hide(real, (start + dur + (it.destroy ? 260 : 0)) * sp + 30);
       const pileTop = (toGy || toBan) ? dest.querySelector(':scope > .scd') : null; if (pileTop) hide(pileTop, (start + dur) * sp + 30);
       if (tl === LOC.MZONE && it.def && !it.conv && !it.overlay) { o.rot = 90; o.shrink = .86; }
@@ -406,7 +410,9 @@ export const busy = () => pending.size > 0 || !!cur;
 
 // ---------- grandes scènes en 3D (b3d.js) : une à la fois, le reste garde les animations de cartes ----------
 const can3 = speed => b3.ready() && !rm() && !hurried && speed >= .5;
-const zoneOf = (root, k) => root.querySelector(`[data-zone="${k}"]`), rollOf = (foe, def) => (foe ? Math.PI : 0) + (def ? Math.PI / 2 : 0);
+// case du plateau. Zone Monstre Extra : une seule case pour les deux camps, qui reprend le nom de l'autre camp dès que la carte est partie
+const zoneOf = (root, k) => { const e = root.querySelector(`[data-zone="${k}"]`); if (e) return e; const [c, l, s] = k.split(':').map(Number); return l === LOC.MZONE && s % 7 > 4 ? root.querySelector(`[data-zone="${key(1 - c, l, s % 7 === 5 ? s + 1 : s - 1)}"]`) : null; };
+const rollOf = (foe, def) => (foe ? Math.PI : 0) + (def ? Math.PI / 2 : 0);
 // cartes qui n'ont pas encore bougé : leur doublure est cachée pendant la scène, le plateau 3D les dessine
 const standing = root => [...pendingStand].filter(it => isField(it.from[1])).map(it => ({ zone: zoneOf(root, key(...it.from)), code: it.fdown ? 0 : it.fcode ?? it.code, roll: rollOf(it.from[0] !== meNow, it.fdef) }));
 let pendingStand = new Set(), meNow = 0;
@@ -437,7 +443,7 @@ async function segment(list, pre, root, me, speed) {
 }
 // pourquoi cette carte s'en va, d'après la raison donnée par le moteur : détruite, bannie, ou simplement envoyée au Cimetière
 function leaves(it) {
-  if (it.k !== 'move' || it.conv || it.overlay || it.sum) return ''; const l = it.to[1];
+  if (it.k !== 'move' || it.conv || it.overlay || it.sum) return ''; if (back(it)) return 'rappel'; const l = it.to[1];
   if (it.destroy && isField(it.from[1]) && (l === LOC.GRAVE || l === LOC.REMOVED || l === LOC.EXTRA)) return 'destruction';
   return l === LOC.GRAVE ? 'aspire' : l === LOC.REMOVED ? 'bannir' : '';
 }
@@ -449,20 +455,21 @@ export function destroyLevel(g, left) {
 }
 async function runGone(how, g, ps, root, me) {
   await b3.warm(g.map(x => x.code || x.fcode)); if (!root.isConnected) return false; // images prêtes avant d'enlever la doublure : la carte ne disparaît jamais un instant
-  g.forEach(x => { pendingStand.delete(x); unstand(x); moved(x, 'src', root, me); }); const chain = new Set([...root.querySelectorAll('.chn-on')]);
-  const L = g.map((x, i) => { const [c, l] = x.from, hand = l === LOC.HAND; return { el: x.host ? zoneOf(root, x.host) : isField(l) ? zoneOf(root, key(...x.from)) : hand ? null : spot(root, me, ...x.from, x.own), x: hand ? ps[i]?.x : null, code: x.code || x.fcode, foe: c !== me, def: x.fdef, down: x.fdown || l === LOC.DECK || (hand && c !== me), to: spot(root, me, ...x.to, x.own) }; });
+  g.forEach(x => { pendingStand.delete(x); unstand(x); moved(x, 'src', root, me); }); const chain = new Set([...root.querySelectorAll('.chn-on')]), handEl = x => SEAT.get(x)?.isConnected ? SEAT.get(x) : spot(root, me, ...x.to, x.own);
+  const L = g.map((x, i) => { const [c, l] = x.from, hand = l === LOC.HAND; return { el: x.host ? zoneOf(root, x.host) : isField(l) ? zoneOf(root, key(...x.from)) : hand ? null : spot(root, me, ...x.from, x.own), x: hand ? ps[i]?.x : null, code: x.code || x.fcode, foe: c !== me, def: x.fdef, down: x.fdown || l === LOC.DECK || (hand && c !== me), to: spot(root, me, ...x.to, x.own), hx: how === 'rappel' ? box(handEl(x))?.x : null }; });
   const left = p => [...root.querySelectorAll(`[data-zone^="${p}:"] > .scd`)].filter(e => !chain.has(e)).length;
-  const ok = await b3.playList(how === 'bannir' ? 'aspire' : how, L, { ban: how === 'bannir', level: how === 'destruction' ? destroyLevel(g, left) : 0, wait: standing(root) }); if (!ok) return false;
+  const ok = await b3.playList(how === 'bannir' ? 'aspire' : how, L, { ban: how === 'bannir' || how === 'rappel' && g[0].from[1] === LOC.REMOVED, level: how === 'destruction' ? destroyLevel(g, left) : 0, wait: standing(root) }); if (!ok) return false;
+  if (how === 'rappel') { g.forEach(x => { const e = handEl(x); if (e) { e.style.visibility = ''; pulse(e, 1.06, 260); } }); return true; }
   g.forEach(x => { moved(x, 'dst', root, me); const p = spot(root, me, ...x.to, x.own), t = p?.querySelector(':scope > .scd'); if (t) t.style.visibility = ''; }); [...new Set(L.map(c => c.to))].forEach(p => pulse(p, 1.07, 280)); return true;
 }
 // signal sur des cartes (activation, cible, annulation) : keys = places du moteur, codes = cartes si elles ont déjà quitté leur place
 export async function signal(kind, keys, o = {}) {
   const root = document.getElementById('sim'); if (!root) return false; const me = cur?.me ?? o.me ?? 0;
-  const at = k => { const [c, l, s] = String(k).split(':').map(Number); return { c, l, s, el: isField(l) ? zoneOf(root, k) : l === LOC.HAND ? null : spot(root, me, c, l, s, o.own) }; };
-  const L = keys.map((k, i) => { const p = at(k), e = isField(p.l) ? p.el?.querySelector(':scope > .scd') : null, h = p.l === LOC.HAND ? box(spot(root, me, p.c, p.l, p.s, o.own)) : null; return { el: p.el, x: h?.x, code: +(e?.dataset.code || 0) || (e ? 0 : o.codes?.[i]) || 0, foe: p.c !== me, def: !!e?.classList.contains('def'), down: p.l === LOC.HAND && p.c !== me, loc: p.l }; });
+  const at = (k, own = o.own) => { const [c, l, s] = String(k).split(':').map(Number); return { c, l, s, el: isField(l) ? zoneOf(root, k) : l === LOC.HAND ? null : spot(root, me, c, l, s, own) }; };
+  const L = keys.map((k, i) => { const p = at(k, o.owns?.[i] ?? o.own), e = isField(p.l) && p.el?.dataset.zone === k ? p.el?.querySelector(':scope > .scd') : null, h = p.l === LOC.HAND ? box(spot(root, me, p.c, p.l, p.s, o.own)) : null; return { el: p.el, x: h?.x, code: +(e?.dataset.code || 0) || (e ? 0 : o.codes?.[i]) || 0, foe: p.c !== me, def: !!e?.classList.contains('def'), down: p.l === LOC.HAND && p.c !== me, loc: p.l }; });
   if (can3(SPEED) && cur) {
     pendingStand = new Set(cur.list.filter(x => STAND.has(x))); const skip = new Set(keys);
-    try { if (await b3.playList(kind, L, { ...o, from: L[0].loc === LOC.HAND ? 'hand' : isField(L[0].loc) ? '' : 'gy', src: o.src ? at(o.src).el : null, wait: standing(root).filter(w => !skip.has(w.zone?.dataset.zone)) })) return true; } catch (e) { console.warn('scène 3D', e); }
+    try { if (await b3.playList(kind, L, { ...o, from: L[0].loc === LOC.HAND ? 'hand' : isField(L[0].loc) ? '' : 'gy', src: o.src ? at(o.src.at, o.src.own).el : null, wait: standing(root).filter(w => !skip.has(w.zone?.dataset.zone)) })) return true; } catch (e) { console.warn('scène 3D', e); }
   }
   // sans 3D : même code couleur, en simple
   const cls = 'sg-' + (kind === 'eveil' ? (o.tone === 'piege' ? 'resp' : 'act') : kind === 'cible' ? 'tgt' : 'neg'), els = L.map(c => c.loc != null && c.el?.querySelector?.(':scope > .scd') || c.el).filter(Boolean); els.forEach(e => e.classList.add('sig', cls)); if (kind === 'annule') sfx('negate'); await wait(kind === 'cible' ? 1100 : 1500); els.forEach(e => e.classList.remove('sig', cls)); return true;
@@ -510,7 +517,7 @@ async function handShuffle(root, it, me, speed) {
 const settle = root => root.querySelectorAll('.shand .hcd, .mhand .hcd').forEach(e => { e.style.translate = ''; });
 
 // ---------- le metteur en scène : joue toutes les scènes dans l'ordre exact du moteur ----------
-let cur = null, lastAct = null; // lastAct : place de la dernière carte activée (départ du trait vers ses cibles)
+let cur = null, lastAct = null; // lastAct : place (et duelliste) de la dernière carte activée (départ du trait vers ses cibles)
 const GROUP = new Set(['move', 'draw', 'pos', 'flip', 'shuffle']);
 export async function direct(list, pre, root, me, speed, hooks) {
   SPEED = speed; hurried = false; cur = { list, idx: 0, root, me, lp: hooks.lp0 ? [...hooks.lp0] : null };
@@ -526,7 +533,7 @@ export async function direct(list, pre, root, me, speed, hooks) {
       if (it.k === 'ban') await hooks.ban(it);
       else if (it.k === 'chain') await hooks.chain(it);
       else if (it.k === 'present') { if (!it.shown && !await b3Act(list, pre, i, me, speed)) await hooks.present(it); }
-      else if (it.k === 'tgt') await signal('cible', it.keys, { src: lastAct });
+      else if (it.k === 'tgt') await signal('cible', it.keys, { src: lastAct, codes: it.codes, owns: it.owns });
       else if (it.k === 'neg') await signal('annule', [it.at], { mode: it.mode, codes: [it.code] });
       else if (it.k === 'hshuf') { if (toMyHand(list[i - 1], me)) await wait(30 * speed); await handShuffle(root, it, me, speed); }
       else if (it.k === 'sfx') { sfx(it.id); await wait(250); }
@@ -535,7 +542,7 @@ export async function direct(list, pre, root, me, speed, hooks) {
         if (el && from !== it.to) { el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); lpRoll(el, from, it.to); const dlt = it.to - from; if (dlt < 0 && mdLand(root)) dmgPop(-dlt, from, it.to, it.p === me); if (dlt < 0) { sfx(-dlt >= 2000 ? 'dmg_big' : 'dmg_small'); sfx('lp_down', { delay: .15 }); } else sfx('lp_up'); await wait(720); }
         if (mine.lp) mine.lp[it.p] = it.to;
       } else if (it.k === 'act') { // la carte qui agit se signale sur sa place, pendant qu'un petit texte dit quel effet est activé
-        lastAct = it.at; const p = list.slice(i + 1).find(x => x.k === 'present' && +x.code === +it.code && !x.shown), txt = p && can3(speed) ? hooks.present(p, true) : null; if (txt) p.shown = 1;
+        lastAct = { at: it.at, own: it.own }; const p = list.slice(i + 1).find(x => x.k === 'present' && +x.code === +it.code && !x.shown), txt = p && can3(speed) ? hooks.present(p, true) : null; if (txt) p.shown = 1;
         if (!await b3Act(list, pre, i, me, speed)) await signal('eveil', [it.at], { tone: it.n > 1 ? 'piege' : 'magie', codes: [it.code], own: it.own }); await txt;
       }
       else if (it.k === 'atk' && await b3Atk(it, me, speed)) { /* attaque jouée en 3D */ }

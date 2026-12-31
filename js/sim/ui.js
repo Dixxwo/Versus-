@@ -211,9 +211,9 @@ const animSpeed = () => G?.catchUp ? .3 : 1.5; // vitesse unique et constante (c
 // une étape de la chaîne (ajout d'un maillon, résolution, annulation, fin)
 async function chainStep(st) {
   if (!G) return; G.chain ||= [];
-  if (st.s === 'add') { const pf = G.pendFx && G.pendFx.code === st.code ? G.pendFx : null; G.pendFx = null; G.chain.push({ code: st.code, ctrl: st.ctrl, at: st.at, fx: pf ? pf.fx : st.fx, picked: !!pf, st: 'wait' }); renderChain(true); if (G.chain.length > 1) sfx('chain_link'); buzz(12); await wait(G.chain.length > 1 ? 700 : 350); }
+  if (st.s === 'add') { const pf = G.pendFx && G.pendFx.code === st.code ? G.pendFx : null; G.pendFx = null; G.chain.push({ code: st.code, ctrl: st.ctrl, at: st.at, own: st.own, fx: pf ? pf.fx : st.fx, picked: !!pf, st: 'wait' }); renderChain(true); if (G.chain.length > 1) sfx('chain_link'); buzz(12); await wait(G.chain.length > 1 ? 700 : 350); }
   else if (st.s === 'solve') { const l = G.chain[st.n - 1]; if (!l) return; l.st = 'solving'; renderChain(); sfx('chain_resolve'); await wait(1000); }
-  else if (st.s === 'neg') { const l = G.chain[st.n - 1]; if (!l) return; l.st = 'neg'; renderChain(); buzz(20); await signal('annule', [l.at], { mode: st.mode || 'effet', codes: [l.code] }); }
+  else if (st.s === 'neg') { const l = G.chain[st.n - 1]; if (!l) return; l.st = 'neg'; renderChain(); buzz(20); await signal('annule', [l.at], { mode: st.mode || 'effet', codes: [l.code], own: l.own }); }
   else if (st.s === 'done') { const l = G.chain[st.n - 1]; if (l && l.st !== 'neg') l.st = 'done'; renderChain(); await wait(350); }
   else if (st.s === 'fx') { const l = G.chain.find(x => x.st === 'solving') || G.chain.filter(x => x.st === 'wait').at(-1); if (!l) { G.pendFx = { code: st.code, fx: st.fx }; return; } l.fx = st.fx; l.picked = true; renderChain(); await wait(1400); }
   else if (st.s === 'end') { renderChain(); await wait(300); G.chain = []; G.chainQuiet = false; G.pendFx = null; renderChain(); }
@@ -262,7 +262,7 @@ function chainMarks() {
   root.querySelectorAll('.cmk').forEach(x => x.remove()); root.querySelectorAll('.chn-on').forEach(x => x.classList.remove('chn-on', 'chn-b', 'chn-r'));
   if (!land1()) return; const used = new Set();
   (G.chain || []).forEach((l, i) => { if (l.st === 'done' || l.st === 'neg') return;
-    const c = [...root.querySelectorAll(`.sboard .scd[data-code="${l.code}"]`)].find(x => !used.has(x) && x.offsetParent && x.closest('.sz')?.classList.contains('o') === (l.ctrl !== G.me)); if (!c) return;
+    const c = [...root.querySelectorAll(`.sboard [data-zone="${l.at}"] > .scd[data-code="${l.code}"]`)].find(x => !used.has(x) && x.offsetParent && x.closest('.sz')?.classList.contains('o') === (l.ctrl !== G.me)); if (!c) return;
     used.add(c); c.classList.add('chn-on', l.ctrl === G.me ? 'chn-b' : 'chn-r'); c.insertAdjacentHTML('beforeend', `<span class="cmk ${l.ctrl === G.me ? 'b' : 'r'}" aria-hidden="true">${i + 1}</span>`); });
 }
 function renderChain(fresh) {
@@ -366,7 +366,7 @@ function logEv(events) {
       let tg = []; for (let j = i + 1; j < events.length && events[j].type !== t.CHAINING; j++) if (events[j].type === t.BECOME_TARGET) tg = events[j].cards || [];
       const fx = fxText(m.description, m.code);
       if (G.duel.phase >= 8 && G.duel.phase <= 128) addAll(i, { k: 'sfx', id: 'atk_effect' }); // effet activé pendant le combat
-      addAll(i, v => ({ k: 'present', code: m.code, ctrl: m.controller, fx, n: m.chain_size, tg: tg.map(c => seenTg(c, v)).filter(Boolean), du: G.tag ? actDu(m) : 0 })); addAll(i, { k: 'chain', s: 'add', code: m.code, ctrl: m.controller, fx, at: key(m.controller, m.location, m.sequence) });
+      addAll(i, v => ({ k: 'present', code: m.code, ctrl: m.controller, fx, n: m.chain_size, tg: tg.map(c => seenTg(c, v)).filter(Boolean), du: G.tag ? actDu(m) : 0 })); addAll(i, { k: 'chain', s: 'add', code: m.code, ctrl: m.controller, fx, at: key(m.controller, m.location, m.sequence), own: m._own });
     }
     if (m.type === t.CHAIN_SOLVING) addAll(i, { k: 'chain', s: 'solve', n: m.chain_size });
     if (m.type === t.CHAIN_NEGATED || m.type === t.CHAIN_DISABLED) addAll(i, { k: 'chain', s: 'neg', n: m.chain_size, mode: m.type === t.CHAIN_NEGATED ? 'activation' : 'effet' });
@@ -405,7 +405,7 @@ function logEv(events) {
     // 2 contre 2 : qui a activé chaque maillon ; pendant sa résolution, ses choix (cartes à chercher, cibles…) reviennent à ce duelliste
     if (G.tag && G.mode !== 'guest') {
       if (m.type === t.NEW_TURN) G.actor = {};
-      if (m.type === t.CHAINING) { const lp = G.lastPick; G.lastPick = null; const du = lp && lp.t === m.controller ? lp.du : whoDid(m); /* celui qui vient de choisir d'activer, sinon d'après la carte */ (G.links ||= [])[(m.chain_size || G.links.length + 1) - 1] = { t: m.controller, du }; (G.actor ||= {})[m.controller] = du; }
+      if (m.type === t.CHAINING) { const lp = G.lastPick; G.lastPick = null; const du = pileDu(m) ?? (lp && lp.t === m.controller ? lp.du : whoDid(m)); /* celui qui vient de choisir d'activer, sinon d'après la carte */ (G.links ||= [])[(m.chain_size || G.links.length + 1) - 1] = { t: m.controller, du }; (G.actor ||= {})[m.controller] = du; }
       if (m.type === t.CHAIN_SOLVING) { const k = G.links?.[(m.chain_size || 1) - 1]; if (k) (G.actor ||= {})[k.t] = k.du; }
       if (m.type === t.CHAIN_END) G.links = [];
     }
@@ -414,12 +414,27 @@ function logEv(events) {
   G.log = G.log.slice(-40); if (G.rlog) G.rlog = G.rlog.slice(-40); return visible;
 }
 
+// Cimetière et bannis : quelle carte, et à qui, à l'instant exact de chaque événement (après l'étape, elle a souvent déjà changé de place)
+export function pileCards(was, events) {
+  const t = T(), l = L(), P_ = was.map(s => ({ [l.GRAVE]: [...s.grave], [l.REMOVED]: [...s.banished] })), at = c => P_[c.controller]?.[c.location]?.[c.sequence];
+  for (const m of events) {
+    if (m.type === t.CHAINING) { const c = at(m); if (c?.code === m.code) m._own = c.owner; }
+    else if (m.type === t.BECOME_TARGET) (m.cards || []).forEach(x => { const c = at(x); if (c) { x._own = c.owner; x._code = c.code; x._down = !!(c.position & P().FACEDOWN); } });
+    else if (m.type === t.MOVE && m.from && m.to) {
+      const a = m.from.overlay_sequence == null && P_[m.from.controller]?.[m.from.location], b = m.to.overlay_sequence == null && P_[m.to.controller]?.[m.to.location]; let c = null;
+      if (a) { [c] = a.splice(m.from.sequence, 1); if (c && c.code === m.card) m._own = c.owner; }
+      if (b) { const w = was[m.from.controller], x = !a && ({ [l.HAND]: w?.hand, [l.MZONE]: w?.m, [l.SZONE]: w?.s })[m.from.location]?.[m.from.sequence]; b.splice(m.to.sequence, 0, { code: m.card, owner: m._own ?? (x?.code === m.card ? x.owner : undefined), position: m.to.position }); }
+    }
+  }
+}
+const pileDu = m => m._own != null && m._own % 2 === m.controller ? m._own >> 1 : null; // effet activé depuis le Cimetière ou les bannis : le duelliste à qui est la carte
+
 async function pump() {
   if (!G || G.busy) return; G.busy = true;
   try {
     for (let guard = 0; guard < 5000 && G && !G.done; guard++) {
-      if (G.tag && G.mode !== 'guest') G.handWas = [0, 1].map(p => [...(G.duel.side(p)?.hand || [])]);
-      let { events, ask } = G.duel.step(); track(events);
+      const was = [0, 1].map(p => G.duel.side(p)); if (G.tag) G.handWas = was.map(x => [...x.hand]);
+      let { events, ask } = G.duel.step(); pileCards(was, events); track(events);
       if (G.puzzle && G.duel.turn > 2 && !G.duel.ended) { const ok = goalMet(G.puzzle, G.duel); draw(); await G.animP; if (G) puzzleEnd(ok); return; } // ton tour est fini : objectif atteint ?
       // les matériaux quittent le terrain, puis le moteur demande la case : on attend l'invocation pour tout montrer ensemble
       const seq_ = [...(G.held || []), ...events]; G.held = null; const wait_ = [T().SELECT_PLACE, T().SELECT_POSITION].includes(ask?.type) && seq_.findLastIndex(e => e.type === T().MOVE && e.reason & 8) > seq_.findLastIndex(e => e.type === T().SPSUMMONING || e.type === T().SUMMONING);
@@ -928,7 +943,7 @@ function tagWho(team, code) {
   return team === G.duel.turnPlayer ? tagActive(team) : 1 - tagActive(G.duel.turnPlayer);
 }
 // duelliste qui active / invoque : la carte à sa place (son propriétaire, ou à qui est la zone), sinon d'après les decks
-const actDu = m => m._du != null ? m._du : G.lastPick && G.lastPick.t === m.controller ? G.lastPick.du : whoDid(m); // activation : celui qui vient de choisir, sinon d'après la carte
+const actDu = m => m._du != null ? m._du : pileDu(m) ?? (G.lastPick && G.lastPick.t === m.controller ? G.lastPick.du : whoDid(m)); // activation : celui qui vient de choisir, sinon d'après la carte
 function whoDid(m) {
   if (m._du != null) return m._du;
   const l = L(), c = m.controller, loc = m.location, seq = m.sequence;
@@ -1007,8 +1022,8 @@ function tagOwners(events) {
   const byCode = (team, code) => { const sets = G.codes?.[team]; if (!code || !sets) return null; const a = sets[0].has(code), b = sets[1].has(code); return a !== b ? team + 2 * (a ? 0 : 1) : null; };
   events.forEach((m, i) => {
     if (m.type === t.MOVE && m.from && m.to) {
-      const to = m.to, f = m.from; let o = null;
-      if (to.location && to.location !== l.DECK && to.overlay_sequence == null) { const s = G.duel.side(to.controller); const arr = to.location === l.HAND ? s.hand : to.location === l.MZONE ? s.m : to.location === l.SZONE ? s.s : to.location === l.GRAVE ? s.grave : to.location === l.REMOVED ? s.banished : to.location === l.EXTRA ? s.extra : null; o = pick(arr, m.card, to.sequence); }
+      const to = m.to, f = m.from; let o = m._own ?? null;
+      if (o == null && to.location && to.location !== l.DECK && to.overlay_sequence == null) { const s = G.duel.side(to.controller); const arr = to.location === l.HAND ? s.hand : to.location === l.MZONE ? s.m : to.location === l.SZONE ? s.s : to.location === l.GRAVE ? s.grave : to.location === l.REMOVED ? s.banished : to.location === l.EXTRA ? s.extra : null; o = pick(arr, m.card, to.sequence); }
       if (o == null) o = byCode(to.location === l.DECK || to.location === l.EXTRA ? to.controller : f.controller, m.card) ?? byCode(1 - f.controller, m.card);
       if (o == null && (to.location === l.DECK || f.location === l.DECK)) o = focusOf(to.location === l.DECK ? to.controller : f.controller);
       if (o != null) { out[i] = o; if (to.location === l.DECK) lastDeck[to.controller] = o; if (f.location === l.DECK) lastDeck[f.controller] = o; }
@@ -1017,6 +1032,7 @@ function tagOwners(events) {
       for (let j = h.length - 1; j >= 0 && o == null; j--) if (h[j] && codes.includes(h[j].code)) o = h[j].owner;
       out[i] = o ?? focusOf(m.player); lastDeck[m.player] = out[i];
     } else if (m.type === t.SHUFFLE_DECK) out[i] = lastDeck[m.player] ?? focusOf(m.player);
+    else if (m.type === t.CHAINING && m._own != null) out[i] = m._own;
     else if (m.type === t.CHAINING && m.location === l.HAND) out[i] = m.controller + 2 * whoDid(m);
   });
   return out;

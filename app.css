@@ -1038,6 +1038,7 @@ a.pn.row-p{text-decoration:none;color:inherit}
 @media (prefers-reduced-motion:reduce){.reader,.reader.out{animation:none}}
 /* v46 : cartes en vol au-dessus du plateau */
 .flyl{z-index:56}
+.flyl.low{z-index:49}
 /* v47 : 2 contre 2 — deux face-à-face, un terrain à la fois en portrait, les deux en paysage */
 .tagm .tsel{display:flex;align-items:center;gap:5px;padding:0 12px;position:relative;z-index:3}
 .tagm .tsw{flex:1;display:flex;padding:3px;border-radius:12px;border:1px solid rgba(212,166,81,.35);background:rgba(10,7,4,.75)}
@@ -2347,6 +2348,7 @@ body:has(#mdask:not(.min)) #sim [data-g=reopen]{display:none}
 /* accueil « du jour » */
 .hday{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:58%}
 .hpill{display:inline-flex;align-items:center;gap:5px;min-height:30px;padding:4px 10px;border-radius:15px;background:rgba(10,8,12,.62);border:1px solid rgba(212,166,81,.45);color:var(--gold2,#f0cf7f);font:600 12px/1 inherit;text-decoration:none;white-space:nowrap}
+.hpill{position:relative}.hpill::after{content:"";position:absolute;inset:-7px 0} /* zone à toucher de 44 px, dessin inchangé */
 .hpill .ogi{width:16px;height:16px}.hpill.red{border-color:#e0574f;color:#ffd6d2;background:rgba(120,20,20,.55)}
 @media (orientation:portrait){.hday{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;max-width:52%;justify-content:flex-start}.hday::-webkit-scrollbar{display:none}}
 .bc-face.ext-art::after{content:"ÉTENDUE";background:linear-gradient(90deg,#8a5a12,#f0cf7f);color:#1a1206}

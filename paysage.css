@@ -99,6 +99,9 @@ main.scr>*{flex:none}
 .seg button{padding:0 3px}
 .sim-hero{padding:9px 13px;margin-bottom:9px}.sim-hero .sim-bot{font-size:32px}.sim-hero .gt{font-size:16px!important}.sim-hero .sb{font-size:11px}
 body[data-page=sim] .seg button,body[data-page=train] .seg button{font-size:10px;letter-spacing:0}
+/* duel contre l'IA : choix de 44 px (taille du doigt) ; écran bas : le pied se resserre pour que « Qui commence ? » reste entier */
+body[data-page=sim] .seg{height:44px}
+@media (max-height:400px){body[data-page=sim] .cols.foot-r>.pb .lab{margin:0 0 4px!important}body[data-page=sim] .cols.foot-r>.pb .sb{margin:4px 0 5px!important;font-size:11px;line-height:1.24}body[data-page=sim] #sgo{margin-top:2px!important;height:46px}body[data-page=sim] #srp{margin-top:6px!important}}
 /* nouveau duel : les deux actions côte à côte */
 body[data-page=new] .pc{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 body[data-page=new] .pc .sp{display:none}

@@ -1,7 +1,7 @@
 From 59fc95e2ef8fc1e83f66a5ca53a9b8f67a37ddc9 Mon Sep 17 00:00:00 2001
 From: Versus <versus@app>
 Date: Sun, 20 Dec 2026 07:46:40 +0100
-Subject: [PATCH 01/11] Versus : mode Tag Duel TCG (DUEL_TCG_TAG)
+Subject: [PATCH 01/12] Versus : mode Tag Duel TCG (DUEL_TCG_TAG)
 
 ---
  field.cpp          | 57 +++++++++++++++++++++++++++++++++-------------
@@ -207,7 +207,7 @@ index ab8a51d..8cf445c 100644
 From f09e4fa5a3f2e9e30bb74c0ca55796a9ce52ad67 Mon Sep 17 00:00:00 2001
 From: Versus <versus@app>
 Date: Sun, 20 Dec 2026 07:56:24 +0100
-Subject: [PATCH 02/11] =?UTF-8?q?Face-=C3=A0-face=201A/2B=20et=201B/2A?=
+Subject: [PATCH 02/12] =?UTF-8?q?Face-=C3=A0-face=201A/2B=20et=201B/2A?=
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
@@ -242,7 +242,7 @@ index 8cf445c..51fa1e8 100644
 From bd7d38e2f7094275595800b23a495c9a15888b75 Mon Sep 17 00:00:00 2001
 From: Versus <versus@app>
 Date: Sun, 20 Dec 2026 08:19:33 +0100
-Subject: [PATCH 03/11] =?UTF-8?q?Propri=C3=A9taire=20par=20duelliste=20dan?=
+Subject: [PATCH 03/12] =?UTF-8?q?Propri=C3=A9taire=20par=20duelliste=20dan?=
  =?UTF-8?q?s=20QUERY=5FOWNER?=
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
@@ -306,7 +306,7 @@ index 26dc09c..b500bbe 100644
 From ca290a0497e787bbb5dd5859de64a754a8b761c1 Mon Sep 17 00:00:00 2001
 From: Versus <versus@app>
 Date: Sun, 20 Dec 2026 08:21:27 +0100
-Subject: [PATCH 04/11] =?UTF-8?q?Ordre=20des=20tours=20TCG=20:=20pas=20de?=
+Subject: [PATCH 04/12] =?UTF-8?q?Ordre=20des=20tours=20TCG=20:=20pas=20de?=
  =?UTF-8?q?=20changement=20de=20duelliste=20au=20premier=20tour=20de=20cha?=
  =?UTF-8?q?que=20=C3=A9quipe?=
 MIME-Version: 1.0
@@ -344,7 +344,7 @@ index 51fa1e8..5f4949b 100644
 From 86e6663a590f8ebc39c0147723519da3db218752 Mon Sep 17 00:00:00 2001
 From: Versus <versus@app>
 Date: Sun, 20 Dec 2026 15:12:13 +0100
-Subject: [PATCH 05/11] =?UTF-8?q?Tag=20Duel=20TCG=20:=20mains=20des=20deux?=
+Subject: [PATCH 05/12] =?UTF-8?q?Tag=20Duel=20TCG=20:=20mains=20des=20deux?=
  =?UTF-8?q?=20co=C3=A9quipiers=20en=20jeu,=20actions=20r=C3=A9serv=C3=A9es?=
  =?UTF-8?q?=20au=20duelliste=20qui=20joue,=20limite=20de=206=20cartes=20pa?=
  =?UTF-8?q?r=20duelliste,=20Deck=20du=20bon=20duelliste=20pendant=20un=20e?=
@@ -567,7 +567,7 @@ index 5f4949b..a1bba13 100644
 From 6b7aea8c44ee5857903a46eed08b2fc8fb9fbb9b Mon Sep 17 00:00:00 2001
 From: Versus <versus@app>
 Date: Sun, 20 Dec 2026 15:21:41 +0100
-Subject: [PATCH 06/11] =?UTF-8?q?Tag=20Duel=20TCG=20:=20choix=20de=20l'adv?=
+Subject: [PATCH 06/12] =?UTF-8?q?Tag=20Duel=20TCG=20:=20choix=20de=20l'adv?=
  =?UTF-8?q?ersaire=20vis=C3=A9,=20=C2=AB=20votre=20main=20=C2=BB=20=3D=20c?=
  =?UTF-8?q?elle=20du=20duelliste=20qui=20active,=20Decks=20intacts=20avant?=
  =?UTF-8?q?=20le=20premier=20tour?=
@@ -848,7 +848,7 @@ index a1bba13..41527ac 100644
 From 8301bab131f5963b5bc4ea4795232cf98500f734 Mon Sep 17 00:00:00 2001
 From: Versus <versus@app>
 Date: Sun, 20 Dec 2026 16:32:42 +0100
-Subject: [PATCH 07/11] =?UTF-8?q?Tag=20Duel=20TCG=20:=20zone=20Terrain=20p?=
+Subject: [PATCH 07/12] =?UTF-8?q?Tag=20Duel=20TCG=20:=20zone=20Terrain=20p?=
  =?UTF-8?q?ar=20duelliste,=20zones=20du=20co=C3=A9quipier=20reconnues=20co?=
  =?UTF-8?q?mme=20les=20m=C3=AAmes=20types=20de=20zones?=
 MIME-Version: 1.0
@@ -937,7 +937,7 @@ index 69e1771..0377c5f 100644
 From a2175ddcdc1681f24e0ecd0cdf1c19a5b2c52d25 Mon Sep 17 00:00:00 2001
 From: Versus <versus@app>
 Date: Sun, 20 Dec 2026 16:48:29 +0100
-Subject: [PATCH 08/11] =?UTF-8?q?Tag=20Duel=20TCG=20:=20la=20carte=20pos?=
+Subject: [PATCH 08/12] =?UTF-8?q?Tag=20Duel=20TCG=20:=20la=20carte=20pos?=
  =?UTF-8?q?=C3=A9e=20par=20le=20co=C3=A9quipier=20qui=20n'est=20pas=20en?=
  =?UTF-8?q?=20face=20arrive=20sur=20son=20propre=20terrain?=
 MIME-Version: 1.0
@@ -1020,7 +1020,7 @@ index 66efb0d..e4541f7 100644
 From 3a5d28a54faa227d44f94538887a449a76cca270 Mon Sep 17 00:00:00 2001
 From: Versus <versus@app>
 Date: Sun, 20 Dec 2026 20:23:13 +0100
-Subject: [PATCH 09/11] =?UTF-8?q?Tag=20Duel=20TCG=20:=20une=20carte=20qui?=
+Subject: [PATCH 09/12] =?UTF-8?q?Tag=20Duel=20TCG=20:=20une=20carte=20qui?=
  =?UTF-8?q?=20retourne=20au=20Deck=20ou=20=C3=A0=20l'Extra=20Deck=20va=20d?=
  =?UTF-8?q?ans=20celui=20de=20son=20propri=C3=A9taire?=
 MIME-Version: 1.0
@@ -1068,7 +1068,7 @@ index dcf16c2..a47a013 100644
 From 90657ff99e3380074890dc67096b860c0fa56a76 Mon Sep 17 00:00:00 2001
 From: Versus <versus@app>
 Date: Mon, 21 Dec 2026 00:28:11 +0100
-Subject: [PATCH 10/11] =?UTF-8?q?Tag=20Duel=20TCG=20:=20nombre=20de=20cart?=
+Subject: [PATCH 10/12] =?UTF-8?q?Tag=20Duel=20TCG=20:=20nombre=20de=20cart?=
  =?UTF-8?q?es=20du=20Deck/Extra=20Deck=20de=20chaque=20duelliste=20(=C3=A9?=
  =?UTF-8?q?quipe=202-5),=20main=20mise=20de=20c=C3=B4t=C3=A9=20visible,=20?=
  =?UTF-8?q?contr=C3=B4le=20des=20Decks=20(6-9)?=
@@ -1130,7 +1130,7 @@ index b500bbe..3423efc 100644
 From 44f56d15f7a2839185f96e01db9b3013b10dfc14 Mon Sep 17 00:00:00 2001
 From: Versus <versus@app>
 Date: Thu, 31 Dec 2026 01:30:04 +0100
-Subject: [PATCH 11/11] Tag Duel TCG (DUEL_TCG_TAG2) : votre terrain, Deck et
+Subject: [PATCH 11/12] Tag Duel TCG (DUEL_TCG_TAG2) : votre terrain, Deck et
  main = ceux du duelliste a qui est l'effet, effets imbriques, retrait sur des
  cartes
 
@@ -1586,6 +1586,543 @@ index e4541f7..71fb502 100644
  };
  struct ExecuteTarget : public Process<false> {
 +	int8_t tcg_prev[4]{ -1, -1, -1, -1 }; // Versus : Decks et mains en jeu avant cet effet
+ 	uint8_t triggering_player;
+ 	bool shuffle_check_was_disabled;
+ 	effect* triggering_effect;
+-- 
+2.43.0
+
+
+From 611c6eb6d927a50c27c61624d02eed4abd31eb86 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 31 Dec 2026 05:26:15 +0100
+Subject: [PATCH 12/12] Tag Duel TCG (DUEL_TCG_TAG3) : terrains toujours face a
+ face, une Magie de Terrain par equipe, une fois par tour par duelliste, zones
+ et Sacrifices du coequipier, parametres d'effet proteges
+
+---
+ card.cpp           |  6 ++++
+ duel.cpp           |  8 +++++
+ effect.cpp         |  6 ++--
+ effect.h           |  1 +
+ field.cpp          | 83 +++++++++++++++++++++++++++++++++++++++++++---
+ field.h            |  9 +++--
+ libcard.cpp        |  8 ++++-
+ libduel.cpp        |  9 ++---
+ ocgapi_constants.h |  2 ++
+ operations.cpp     |  8 ++++-
+ processor.cpp      | 20 +++++------
+ processor_unit.h   |  6 ++--
+ 12 files changed, 136 insertions(+), 30 deletions(-)
+
+diff --git a/card.cpp b/card.cpp
+index 2e36057..8e09065 100644
+--- a/card.cpp
++++ b/card.cpp
+@@ -1388,6 +1388,7 @@ uint32_t card::get_linked_zone(bool free) {
+ 	return zones;
+ }
+ void card::get_linked_cards(card_set* cset, uint32_t zones) {
++	tcg_view tcg_v(pduel->game_field, (pduel->game_field->is_flag(DUEL_TCG_TAG3) && (current.location & LOCATION_ONFIELD)) ? current.controler : 2, pduel->game_field->tcg_duelist(this), false);
+ 	cset->clear();
+ 	if(!(data.type & TYPE_LINK) || !(current.location & LOCATION_ONFIELD) || get_status(STATUS_SUMMONING | STATUS_SPSUMMON_STEP))
+ 		return;
+@@ -1421,6 +1422,7 @@ uint32_t card::get_mutual_linked_zone() {
+ 	return zones;
+ }
+ void card::get_mutual_linked_cards(card_set* cset) {
++	tcg_view tcg_v(pduel->game_field, (pduel->game_field->is_flag(DUEL_TCG_TAG3) && (current.location & LOCATION_ONFIELD)) ? current.controler : 2, pduel->game_field->tcg_duelist(this), false);
+ 	cset->clear();
+ 	if(!(data.type & TYPE_LINK) || !(current.location & LOCATION_ONFIELD))
+ 		return;
+@@ -1430,6 +1432,7 @@ void card::get_mutual_linked_cards(card_set* cset) {
+ 	pduel->game_field->get_cards_in_zone(cset, mutual_linked_zone >> 16, 1 - p, LOCATION_ONFIELD);
+ }
+ int32_t card::is_link_state() {
++	tcg_view tcg_v(pduel->game_field, (pduel->game_field->is_flag(DUEL_TCG_TAG3) && (current.location & LOCATION_ONFIELD)) ? current.controler : 2, pduel->game_field->tcg_duelist(this), false);
+ 	if(!(current.location & LOCATION_ONFIELD))
+ 		return FALSE;
+ 	card_set cset;
+@@ -1458,6 +1461,7 @@ int32_t card::is_mutual_linked(card* pcard, uint32_t zones1, uint32_t zones2) {
+ 	return ret;
+ }
+ int32_t card::is_extra_link_state() {
++	tcg_view tcg_v(pduel->game_field, (pduel->game_field->is_flag(DUEL_TCG_TAG3) && (current.location & LOCATION_ONFIELD)) ? current.controler : 2, pduel->game_field->tcg_duelist(this), false);
+ 	if(current.location != LOCATION_MZONE)
+ 		return FALSE;
+ 	uint32_t checked = (current.location == LOCATION_MZONE) ? (1u << current.sequence) : (1u << (current.sequence + 8));
+@@ -1532,6 +1536,7 @@ uint32_t card::get_column_zone(int32_t loc1, int32_t left, int32_t right) {
+ 	return zones;
+ }
+ void card::get_column_cards(card_set* cset, int32_t left, int32_t right) {
++	tcg_view tcg_v(pduel->game_field, (pduel->game_field->is_flag(DUEL_TCG_TAG3) && (current.location & LOCATION_ONFIELD)) ? current.controler : 2, pduel->game_field->tcg_duelist(this), false);
+ 	cset->clear();
+ 	if(!(current.location & LOCATION_ONFIELD))
+ 		return;
+@@ -1541,6 +1546,7 @@ void card::get_column_cards(card_set* cset, int32_t left, int32_t right) {
+ 	pduel->game_field->get_cards_in_zone(cset, column_zone >> 16, 1 - p, LOCATION_ONFIELD);
+ }
+ int32_t card::is_all_column() {
++	tcg_view tcg_v(pduel->game_field, (pduel->game_field->is_flag(DUEL_TCG_TAG3) && (current.location & LOCATION_ONFIELD)) ? current.controler : 2, pduel->game_field->tcg_duelist(this), false);
+ 	if(!(current.location & LOCATION_ONFIELD))
+ 		return FALSE;
+ 	card_set cset;
+diff --git a/duel.cpp b/duel.cpp
+index d58294b..62f9215 100644
+--- a/duel.cpp
++++ b/duel.cpp
+@@ -143,6 +143,14 @@ int32_t duel::get_next_integer(int32_t l, int32_t h) {
+ 	return static_cast<int32_t>((n % range) + l);
+ }
+ duel::duel_message* duel::new_message(uint8_t message) {
++	// Versus, Tag Duel TCG : prévient l'appli quand les terrains au cadre changent (HINT 201), les positions des messages en dépendent
++	if(game_field && game_field->is_flag(DUEL_TCG_TAG3) && game_field->tcg_told != static_cast<int8_t>(game_field->player[0].tcg_frame)) {
++		game_field->tcg_told = static_cast<int8_t>(game_field->player[0].tcg_frame);
++		auto& m = messages.emplace_back(static_cast<uint8_t>(MSG_HINT));
++		m.write<uint8_t>(201);
++		m.write<uint8_t>(0);
++		m.write<uint64_t>(game_field->player[0].tcg_frame);
++	}
+ 	return &(messages.emplace_back(message));
+ }
+ const card_data& duel::read_card(uint32_t code) {
+diff --git a/effect.cpp b/effect.cpp
+index d32a28f..a7ee273 100644
+--- a/effect.cpp
++++ b/effect.cpp
+@@ -133,7 +133,7 @@ int32_t effect::check_count_limit(uint8_t playerid) const {
+ 				if(pduel->game_field->get_effect_code(get_handler()->fieldid, count_flag, count_hopt_index, PLAYER_NONE) >= count)
+ 					return FALSE;
+ 			} else {
+-				if(pduel->game_field->get_effect_code(count_code, count_flag, count_hopt_index, playerid) >= count)
++				if(pduel->game_field->get_effect_code(count_code, count_flag, count_hopt_index, pduel->game_field->tcg_count_id(const_cast<effect*>(this), playerid)) >= count)
+ 					return FALSE;
+ 			}
+ 		}
+@@ -592,7 +592,7 @@ void effect::dec_count(uint32_t playerid) {
+ 		if(count_flag & EFFECT_COUNT_CODE_SINGLE)
+ 			pduel->game_field->add_effect_code(get_handler()->fieldid, count_flag, count_hopt_index, PLAYER_NONE);
+ 		else
+-			pduel->game_field->add_effect_code(count_code, count_flag, count_hopt_index, playerid);
++			pduel->game_field->add_effect_code(count_code, count_flag, count_hopt_index, pduel->game_field->tcg_count_id(const_cast<effect*>(this), playerid));
+ 	}
+ }
+ void effect::inc_count(uint32_t playerid) {
+@@ -606,7 +606,7 @@ void effect::inc_count(uint32_t playerid) {
+ 		if(count_flag & EFFECT_COUNT_CODE_SINGLE)
+ 			pduel->game_field->dec_effect_code(get_handler()->fieldid, count_flag, count_hopt_index, PLAYER_NONE);
+ 		else
+-			pduel->game_field->dec_effect_code(count_code, count_flag, count_hopt_index, playerid);
++			pduel->game_field->dec_effect_code(count_code, count_flag, count_hopt_index, pduel->game_field->tcg_count_id(const_cast<effect*>(this), playerid));
+ 	}
+ }
+ void effect::recharge() {
+diff --git a/effect.h b/effect.h
+index e2ef45e..db21400 100644
+--- a/effect.h
++++ b/effect.h
+@@ -27,6 +27,7 @@ public:
+ 	uint8_t count_limit_max{};
+ 	uint8_t count_flag{};
+ 	uint8_t count_hopt_index{};
++	int8_t tcg_frame{ -1 }; // Versus : terrain de l'équipe 0 au cadre quand l'effet a été posé (zones bloquées)
+ 	uint8_t effect_owner{ PLAYER_NONE };
+ 	uint16_t type{};
+ 	uint16_t copy_id{};
+diff --git a/field.cpp b/field.cpp
+index 9943cf7..e10b087 100644
+--- a/field.cpp
++++ b/field.cpp
+@@ -601,8 +601,10 @@ card* field::get_field_card(uint32_t playerid, uint32_t location, uint32_t seque
+ 		return nullptr;
+ 	}
+ 	case LOCATION_FZONE: {
+-		if(sequence == 0)
+-			return player[playerid].list_szone[5];
++		if(sequence == 0) {
++			card* pcard = player[playerid].list_szone[5];
++			return (pcard || !is_flag(DUEL_TCG_TAG3)) ? pcard : player[playerid].list_szone[13]; // une seule Magie de Terrain par équipe
++		}
+ 		return nullptr;
+ 	}
+ 	case LOCATION_PZONE: {
+@@ -941,6 +943,11 @@ uint32_t field::get_linked_zone(int32_t playerid, bool free, bool actually_linke
+ 	return zones;
+ }
+ void field::get_linked_cards(uint8_t self, uint8_t location1, uint8_t location2, card_set* cset) {
++	if(self < 2 && is_flag(DUEL_TCG_TAG3)) { // les cartes pointées des deux paires de terrains
++		tcg_view tcg_v(this, self, static_cast<uint8_t>(1 - player[self].tcg_frame), false);
++		get_cards_in_zone(cset, get_linked_zone(self), self, location1);
++		get_cards_in_zone(cset, get_linked_zone(1 - self), 1 - self, location2);
++	}
+ 	get_cards_in_zone(cset, get_linked_zone(self), self, location1);
+ 	get_cards_in_zone(cset, get_linked_zone(1 - self), 1 - self, location2);
+ }
+@@ -1242,6 +1249,25 @@ void field::tag_swap(uint8_t playerid) {
+ }
+ // Versus, Tag Duel TCG : met le terrain du duelliste voulu dans les zones normales (celles que voient les effets de zone)
+ void field::tcg_set_frame(uint8_t playerid, uint8_t duelist) {
++	tcg_set_one(playerid, duelist);
++	if(is_flag(DUEL_TCG_TAG3)) // toujours face à face : 1A et 2B, 1B et 2A
++		tcg_set_one(1 - playerid, static_cast<uint8_t>(1 - duelist));
++}
++// zones bloquées par un effet : seulement celles des terrains qui étaient face à face quand il a été posé
++void field::tcg_disable(effect* peffect, uint32_t mask) {
++	bool back = is_flag(DUEL_TCG_TAG3) && peffect->tcg_frame >= 0 && peffect->tcg_frame != static_cast<int8_t>(player[0].tcg_frame);
++	(back ? player[0].tcg_disabled_back : player[0].disabled_location) |= mask & 0xff7f;
++	(back ? player[1].tcg_disabled_back : player[1].disabled_location) |= (mask >> 16) & 0xff7f;
++}
++// « une fois par tour » : chaque duelliste a son propre compte, même si le coéquipier joue la même carte
++uint8_t field::tcg_count_id(effect* peffect, uint32_t playerid) {
++	if(!is_flag(DUEL_TCG_TAG3) || playerid > 1)
++		return static_cast<uint8_t>(playerid);
++	card* h = peffect->get_handler();
++	uint8_t d = (h && h->current.controler == playerid) ? tcg_duelist(h) : player[playerid].tcg_frame;
++	return static_cast<uint8_t>(playerid | (d << 2));
++}
++void field::tcg_set_one(uint8_t playerid, uint8_t duelist) {
+ 	auto& pl = player[playerid];
+ 	if(!is_flag(DUEL_TCG_TAG) || pl.tcg_frame == duelist)
+ 		return;
+@@ -1258,13 +1284,24 @@ void field::tcg_set_frame(uint8_t playerid, uint8_t duelist) {
+ 	for(uint32_t i = 0; i < 7; ++i) if(pl.list_mzone[i]) used |= 1u << i;
+ 	for(uint32_t i = 0; i < 8; ++i) if(pl.list_szone[i]) used |= 256u << i;
+ 	pl.used_location = used;
++	std::swap(pl.disabled_location, pl.tcg_disabled_back);
+ 	pl.tcg_frame = duelist;
+ }
++// Versus : remettre un Deck ou une main en jeu peut faire vérifier des effets continus ; les paramètres déjà préparés pour l'effet suivant sont mis de côté pendant ce temps
++struct tcg_params_guard {
++	interpreter* l = nullptr;
++	interpreter::param_list kept;
++	explicit tcg_params_guard(field* f) {
++		if(f->is_flag(DUEL_TCG_TAG3)) { l = f->pduel->lua; kept.swap(l->params); }
++	}
++	~tcg_params_guard() { if(l) l->params.swap(kept); }
++};
+ // Versus, Tag Duel TCG : met en jeu le Deck et l'Extra Deck du duelliste voulu (l'autre est rangé)
+ void field::tcg_focus(uint8_t playerid, uint8_t duelist) {
+ 	auto& pl = player[playerid];
+ 	if(!is_flag(DUEL_TCG_TAG) || pl.extra_lists_main.empty() || pl.tcg_deck == duelist)
+ 		return;
++	tcg_params_guard guard(this);
+ 	for(auto& pcard : pl.list_main) { pcard->enable_field_effect(false); pcard->cancel_field_effect(); }
+ 	for(auto& pcard : pl.list_extra) { pcard->enable_field_effect(false); pcard->cancel_field_effect(); }
+ 	std::swap(pl.list_main, pl.extra_lists_main[0]);
+@@ -1287,6 +1324,7 @@ void field::tcg_restore() {
+ void field::tcg_unpark() {
+ 	if(!is_flag(DUEL_TCG_TAG))
+ 		return;
++	tcg_params_guard guard(this);
+ 	for(uint8_t p = 0; p < 2; ++p) {
+ 		auto& pl = player[p];
+ 		tcg_hand[p] = -1;
+@@ -1304,6 +1342,7 @@ void field::tcg_unpark() {
+ }
+ // ne garde en main que les cartes du duelliste voulu (le reste est rangé)
+ static void tcg_keep_hand(field* f, uint8_t p, uint8_t duelist) {
++	tcg_params_guard guard(f);
+ 	auto& pl = f->player[p];
+ 	f->tcg_hand[p] = static_cast<int8_t>(duelist);
+ 	card_vector keep;
+@@ -1342,9 +1381,13 @@ void field::tcg_effect_focus(effect* peffect, uint8_t playerid) {
+ 	tcg_focus(1 - playerid, op);
+ 	tcg_keep_hand(this, playerid, me);
+ 	tcg_keep_hand(this, 1 - playerid, op);
++	if(is_flag(DUEL_TCG_TAG3))
++		tcg_set_frame(playerid, me);
+ }
+ // un effet qui s'exécute au milieu d'un autre : on retient les Decks et mains en jeu, puis on les remet pour la suite du premier
+-void field::tcg_save(int8_t (&st)[4]) {
++void field::tcg_save(int8_t (&st)[5]) {
++	if(is_flag(DUEL_TCG_TAG3) && infos.turn_id != 0)
++		st[4] = static_cast<int8_t>(player[0].tcg_frame);
+ 	if(!is_flag(DUEL_TCG_TAG2) || core.check_level == 0 || infos.turn_id == 0)
+ 		return;
+ 	for(uint8_t p = 0; p < 2; ++p) {
+@@ -1352,7 +1395,9 @@ void field::tcg_save(int8_t (&st)[4]) {
+ 		st[2 + p] = tcg_hand[p];
+ 	}
+ }
+-void field::tcg_reload(const int8_t (&st)[4]) {
++void field::tcg_reload(const int8_t (&st)[5]) {
++	if(st[4] >= 0)
++		tcg_set_frame(0, static_cast<uint8_t>(st[4]));
+ 	if(st[0] < 0)
+ 		return;
+ 	tcg_unpark();
+@@ -1564,6 +1609,8 @@ void field::add_effect(effect* peffect, uint8_t owner_player) {
+ 		peffect->id = peffect->initial_id = infos.field_id++;
+ 	}
+ 	peffect->card_type = peffect->owner->data.type;
++	if(is_flag(DUEL_TCG_TAG3) && peffect->tcg_frame < 0)
++		peffect->tcg_frame = static_cast<int8_t>(player[0].tcg_frame);
+ 	effect_container::iterator it;
+ 	if (!(peffect->type & EFFECT_TYPE_ACTIONS)) {
+ 		it = effects.aura_effect.emplace(peffect->code, peffect);
+@@ -1925,6 +1972,17 @@ int32_t field::filter_matching_card(int32_t findex, uint8_t self, uint32_t locat
+ 			if((location & LOCATION_PZONE) && (pzonechk(player[self].list_szone[get_pzone_index(0, self)]) || pzonechk(player[self].list_szone[get_pzone_index(1, self)])))
+ 				return TRUE;
+ 		}
++		if(is_flag(DUEL_TCG_TAG3)) { // zones Monstre principales, zones Magie/Piège, Terrain, Pendule… du coéquipier
++			const auto& mz = player[self].list_mzone;
++			const auto& sz = player[self].list_szone;
++			for(uint32_t i = 7; !(location & LOCATION_MZONE) && i < 14; ++i)
++				if((location & (i < 12 ? LOCATION_MMZONE : LOCATION_EMZONE)) && mzonechk(mz[i]))
++					return TRUE;
++			for(uint32_t i = 8; !(location & LOCATION_SZONE) && i < 14; ++i) {
++				if((location & (i < 13 ? LOCATION_STZONE : LOCATION_FZONE)) ? szonechk(sz[i]) : ((location & LOCATION_PZONE) && pzonechk(sz[i])))
++					return TRUE;
++			}
++		}
+ 		if((location & LOCATION_DECK) && check_list(player[self].list_main, checkc))
+ 			return TRUE;
+ 		if((location & LOCATION_EXTRA) && check_list(player[self].list_extra, checkc))
+@@ -2025,6 +2083,19 @@ int32_t field::filter_field_card(uint8_t self, uint32_t location1, uint32_t loca
+ 				}
+ 			}
+ 		}
++		if(is_flag(DUEL_TCG_TAG3)) {
++			auto put = [&](card* pcard, uint32_t loc) {
++				if(pcard && ((location & loc) || ((location & LOCATION_PZONE) && pcard->current.location == LOCATION_SZONE && pcard->current.pzone))) {
++					if(pgroup)
++						pgroup->container.insert(pcard);
++					++count;
++				}
++			};
++			for(uint32_t i = 7; !(location & LOCATION_MZONE) && i < 14; ++i)
++				put(player[self].list_mzone[i], i < 12 ? LOCATION_MMZONE : LOCATION_EMZONE);
++			for(uint32_t i = 8; !(location & LOCATION_SZONE) && i < 14; ++i)
++				put(player[self].list_szone[i], i < 13 ? LOCATION_STZONE : LOCATION_FZONE);
++		}
+ 		if(location & LOCATION_HAND) {
+ 			if(pgroup)
+ 				pgroup->container.insert(player[self].list_hand.begin(), player[self].list_hand.end());
+@@ -2168,6 +2239,10 @@ int32_t field::check_release_list(uint8_t playerid, int32_t min, int32_t /*max*/
+ // return: the max release count of mg or all monsters on field
+ int32_t field::get_summon_release_list(card* target, card_set* release_list, card_set* ex_list, card_set* ex_list_oneof, group* mg, uint32_t ex, uint32_t releasable, uint32_t pos) {
+ 	uint8_t p = target->current.controler;
++	if(is_flag(DUEL_TCG_TAG3)) { // les monstres du coéquipier (zones 7 à 13) peuvent être Sacrifiés eux aussi
++		if((releasable & 0xff) == 0xff) releasable |= 0x3f00;
++		if((releasable & 0xff0000) == 0xff0000) releasable |= 0x3f000000;
++	}
+ 	card_set ex_tribute;
+ 	effect_set eset;
+ 	target->filter_effect(EFFECT_ADD_EXTRA_TRIBUTE, &eset);
+diff --git a/field.h b/field.h
+index 53c6633..76fec5b 100644
+--- a/field.h
++++ b/field.h
+@@ -87,6 +87,7 @@ struct player_info {
+ 	int32_t draw_count;
+ 	uint32_t used_location{ 0 };
+ 	uint32_t disabled_location{ 0 };
++	uint32_t tcg_disabled_back{ 0 }; // Versus : zones bloquées de l'autre duelliste
+ 	uint32_t extra_p_count{ 0 };
+ 	uint32_t exchanges{ 0 };
+ 	uint32_t tag_index{ 0 };
+@@ -466,8 +467,12 @@ public:
+ 	uint8_t tcg_duelist(card* pcard);
+ 	uint8_t tcg_dest(card* target, uint8_t playerid);
+ 	int8_t tcg_hand[2]{ -1, -1 }; // Versus : duelliste dont la main est seule en jeu (-1 : les deux)
+-	void tcg_save(int8_t (&st)[4]);
+-	void tcg_reload(const int8_t (&st)[4]);
++	void tcg_save(int8_t (&st)[5]);
++	void tcg_reload(const int8_t (&st)[5]);
++	void tcg_set_one(uint8_t playerid, uint8_t duelist);
++	void tcg_disable(effect* peffect, uint32_t mask);
++	int8_t tcg_told{ -1 }; // Versus : dernier cadre annoncé à l'appli
++	uint8_t tcg_count_id(effect* peffect, uint32_t playerid);
+ 	int8_t tcg_force[2]{ -1, -1 }; // Versus : duelliste imposé pendant la vérification d'un effet
+ 	void tcg_filter_idle(uint8_t playerid, bool battle);
+ 	bool relay_check(uint8_t playerid);
+diff --git a/libcard.cpp b/libcard.cpp
+index 9fc90ff..518f14a 100644
+--- a/libcard.cpp
++++ b/libcard.cpp
+@@ -496,7 +496,13 @@ LUA_FUNCTION(GetPreviousLocation) {
+ 	return 1;
+ }
+ LUA_FUNCTION(GetSequence) {
+-	lua_pushinteger(L, self->current.sequence);
++	// Versus, Tag Duel TCG : GetSequence(true) = numéro de la zone sur son propre terrain (0-6), même si elle est rangée comme celle du coéquipier
++	auto seq = self->current.sequence;
++	if(lua_gettop(L) > 1 && (self->current.location & LOCATION_ONFIELD)) {
++		if(self->current.location == LOCATION_MZONE && seq >= 7) seq -= 7;
++		else if(self->current.location == LOCATION_SZONE && seq >= 8) seq -= 8;
++	}
++	lua_pushinteger(L, seq);
+ 	return 1;
+ }
+ LUA_FUNCTION(GetPreviousSequence) {
+diff --git a/libduel.cpp b/libduel.cpp
+index 0377c5f..cd6a23b 100644
+--- a/libduel.cpp
++++ b/libduel.cpp
+@@ -1035,7 +1035,7 @@ LUA_STATIC_FUNCTION(GetEnvironment) {
+ 		}
+ 		return false;
+ 	};
+-	if(!IsEnabled(pduel->game_field->player[0].list_szone[5]) && !IsEnabled(pduel->game_field->player[1].list_szone[5])) {
++	if(!IsEnabled(pduel->game_field->get_field_card(0, LOCATION_FZONE, 0)) && !IsEnabled(pduel->game_field->get_field_card(1, LOCATION_FZONE, 0))) {
+ 		effect_set eset;
+ 		pduel->game_field->filter_field_effect(EFFECT_CHANGE_ENVIRONMENT, &eset);
+ 		if(eset.size()) {
+@@ -1094,7 +1094,7 @@ LUA_STATIC_FUNCTION(IsEnvironment) {
+ 	auto ShouldApplyChangeEnv = [&]() {
+ 		if((loc & (LOCATION_FZONE | LOCATION_SZONE)) == 0)
+ 			return false;
+-		return !(IsEnabled(pduel->game_field->player[0].list_szone[5]) || IsEnabled(pduel->game_field->player[1].list_szone[5]));
++		return !(IsEnabled(pduel->game_field->get_field_card(0, LOCATION_FZONE, 0)) || IsEnabled(pduel->game_field->get_field_card(1, LOCATION_FZONE, 0)));
+ 	};
+ 
+ 	if(loc & LOCATION_FZONE && (CheckFzone(0) || CheckFzone(1)))
+@@ -1400,7 +1400,8 @@ LUA_STATIC_FUNCTION(ShuffleSetCard) {
+ 		return 0;
+ 	if(ms[ct]->current.position & POS_FACEUP)
+ 		return 0;
+-	if(ms[ct]->current.sequence > 4)
++	const bool tcg_all = pduel->game_field->is_flag(DUEL_TCG_TAG3); // les cartes du coéquipier aussi
++	if(ms[ct]->current.sequence > 4 && !(tcg_all && ms[ct]->current.sequence > 6))
+ 		return 0;
+ 	seq[ct] = ms[ct]->current.sequence;
+ 	++it;
+@@ -1412,7 +1413,7 @@ LUA_STATIC_FUNCTION(ShuffleSetCard) {
+ 			return 0;
+ 		if(current.position & POS_FACEUP)
+ 			return 0;
+-		if(current.sequence > 4)
++		if(current.sequence > 4 && !(tcg_all && current.sequence > 6))
+ 			return 0;
+ 		if(current.controler != tp)
+ 			return 0;
+diff --git a/ocgapi_constants.h b/ocgapi_constants.h
+index 2c5c525..3497d0d 100644
+--- a/ocgapi_constants.h
++++ b/ocgapi_constants.h
+@@ -417,6 +417,8 @@
+ #define DUEL_TCG_TAG 0x2000000000
+ // Versus : « votre terrain / Deck / main » = ceux du duelliste à qui est l'effet, aussi pendant la vérification d'activation (sans l'option : anciennes parties enregistrées)
+ #define DUEL_TCG_TAG2 0x4000000000
++// Versus v108 : pendant un effet, le terrain « au cadre » est celui de son duelliste ; les deux cadres sont toujours face à face ; « une fois par tour » par duelliste ; une seule Magie de Terrain par équipe
++#define DUEL_TCG_TAG3 0x8000000000
+ #define DUEL_MODE_SPEED        (DUEL_3_COLUMNS_FIELD | DUEL_NO_MAIN_PHASE_2 | DUEL_TRAP_MONSTERS_NOT_USE_ZONE | DUEL_TRIGGER_ONLY_IN_LOCATION)
+ #define DUEL_MODE_RUSH         (DUEL_3_COLUMNS_FIELD | DUEL_NO_MAIN_PHASE_2 | DUEL_NO_STANDBY_PHASE | DUEL_1ST_TURN_DRAW | DUEL_INVERTED_QUICK_PRIORITY | DUEL_DRAW_UNTIL_5 | DUEL_NO_HAND_LIMIT | DUEL_UNLIMITED_SUMMONS | DUEL_TRAP_MONSTERS_NOT_USE_ZONE | DUEL_TRIGGER_ONLY_IN_LOCATION | DUEL_EXTRA_DECK_RITUAL)
+ #define DUEL_MODE_MR1          (DUEL_OCG_OBSOLETE_IGNITION | DUEL_1ST_TURN_DRAW | DUEL_1_FACEUP_FIELD | DUEL_SPSUMMON_ONCE_OLD_NEGATE | DUEL_RETURN_TO_DECK_TRIGGERS | DUEL_CANNOT_SUMMON_OATH_OLD)
+diff --git a/operations.cpp b/operations.cpp
+index 8d0a2a4..7c1f90d 100644
+--- a/operations.cpp
++++ b/operations.cpp
+@@ -4925,6 +4925,11 @@ bool field::process(Processors::MoveToField& arg) {
+ 			}
+ 		}
+ 		if(location == LOCATION_SZONE && zone == (0x1 << 5) && (target->data.type & TYPE_FIELD) && (target->data.type & (TYPE_SPELL | TYPE_TRAP))) {
++			if(is_flag(DUEL_TCG_TAG3) && player[playerid].list_szone[13]) { // Tag Duel TCG : une seule Magie de Terrain par équipe
++				card* mate = player[playerid].list_szone[13];
++				send_to(mate, nullptr, REASON_RULE, mate->current.controler, PLAYER_NONE, LOCATION_GRAVE, 0, 0);
++				adjust_all();
++			}
+ 			card* pcard = get_field_card(playerid, LOCATION_SZONE, 5);
+ 			if(pcard) {
+ 				if(!is_flag(DUEL_1_FACEUP_FIELD))
+@@ -5099,10 +5104,11 @@ bool field::process(Processors::MoveToField& arg) {
+ 			target->overlay_target->xyz_remove(target);
+ 		// call move_card()
+ 		move_card(playerid, target, location, target->temp.sequence, pzone);
+-		if(arg.tcg_old >= 0) { tcg_set_frame(playerid, static_cast<uint8_t>(arg.tcg_old)); arg.tcg_old = -1; }
++		if(arg.tcg_old >= 0 && !is_flag(DUEL_TCG_TAG3)) { tcg_set_frame(playerid, static_cast<uint8_t>(arg.tcg_old)); arg.tcg_old = -1; }
+ 		target->current.position = returns.at<int32_t>(0);
+ 		target->set_status(STATUS_LEAVE_CONFIRMED, FALSE);
+ 		message->write(target->get_info_location());
++		if(arg.tcg_old >= 0) { tcg_set_frame(playerid, static_cast<uint8_t>(arg.tcg_old)); arg.tcg_old = -1; }
+ 		message->write<uint32_t>(target->current.reason);
+ 		if((target->current.location != LOCATION_MZONE)) {
+ 			if(target->equiping_cards.size()) {
+diff --git a/processor.cpp b/processor.cpp
+index 764113f..1afcc41 100644
+--- a/processor.cpp
++++ b/processor.cpp
+@@ -4494,13 +4494,12 @@ void field::adjust_all() {
+ void field::refresh_location_info_instant() {
+ 	effect_set eset;
+ 	uint32_t dis1 = player[0].disabled_location | (player[1].disabled_location << 16);
+-	player[0].disabled_location = 0;
+-	player[1].disabled_location = 0;
++	player[0].disabled_location = player[0].tcg_disabled_back = 0;
++	player[1].disabled_location = player[1].tcg_disabled_back = 0;
+ 	filter_field_effect(EFFECT_DISABLE_FIELD, &eset);
+ 	for(const auto& peff : eset) {
+ 		uint32_t value = peff->get_value();
+-		player[0].disabled_location |= value & 0xff7f;
+-		player[1].disabled_location |= (value >> 16) & 0xff7f;
++		tcg_disable(peff, value);
+ 	}
+ 	eset.clear();
+ 	filter_field_effect(EFFECT_USE_EXTRA_MZONE, &eset);
+@@ -4533,8 +4532,8 @@ bool field::process(Processors::RefreshLoc& arg) {
+ 			player[1].used_location |= 0x1111;
+ 		}
+ 		arg.previously_disabled_locations = (player[0].disabled_location & 0xffff) | (player[1].disabled_location << 16);
+-		player[0].disabled_location = 0;
+-		player[1].disabled_location = 0;
++		player[0].disabled_location = player[0].tcg_disabled_back = 0;
++		player[1].disabled_location = player[1].tcg_disabled_back = 0;
+ 		core.disfield_effects.clear();
+ 		core.extra_mzone_effects.clear();
+ 		core.extra_szone_effects.clear();
+@@ -4542,8 +4541,7 @@ bool field::process(Processors::RefreshLoc& arg) {
+ 		for(const auto& peff : eset) {
+ 			uint32_t value = peff->get_value();
+ 			if(value && !peff->is_flag(EFFECT_FLAG_REPEAT)) {
+-				player[0].disabled_location |= value & 0xff7f;
+-				player[1].disabled_location |= (value >> 16) & 0xff7f;
++				tcg_disable(peff, value);
+ 			} else
+ 				core.disfield_effects.push_back(peff);
+ 		}
+@@ -4591,12 +4589,10 @@ bool field::process(Processors::RefreshLoc& arg) {
+ 			disabled_locations = 0x80;
+ 		if(arg.current_disable_field_effect->get_handler_player() == 0) {
+ 			arg.current_disable_field_effect->value = disabled_locations;
+-			player[0].disabled_location |= disabled_locations & 0xff7f;
+-			player[1].disabled_location |= (disabled_locations >> 16) & 0xff7f;
++			tcg_disable(arg.current_disable_field_effect, disabled_locations);
+ 		} else {
+ 			arg.current_disable_field_effect->value = ((disabled_locations << 16) | (disabled_locations >> 16));
+-			player[1].disabled_location |= disabled_locations & 0xff7f;
+-			player[0].disabled_location |= (disabled_locations >> 16) & 0xff7f;
++			tcg_disable(arg.current_disable_field_effect, (disabled_locations << 16) | (disabled_locations >> 16));
+ 		}
+ 		returns.set<uint32_t>(0, disabled_locations);
+ 		arg.step = 0;
+diff --git a/processor_unit.h b/processor_unit.h
+index 71fb502..8f8ed9e 100644
+--- a/processor_unit.h
++++ b/processor_unit.h
+@@ -283,7 +283,7 @@ struct SolveContinuous : public Process<false> {
+ 		Process(step_), reason_player(0), reason_effect(nullptr) {}
+ };
+ struct ExecuteCost : public Process<false> {
+-	int8_t tcg_prev[4]{ -1, -1, -1, -1 }; // Versus : Decks et mains en jeu avant cet effet
++	int8_t tcg_prev[5]{ -1, -1, -1, -1, -1 }; // Versus : Decks et mains en jeu avant cet effet
+ 	uint8_t triggering_player;
+ 	bool shuffle_check_was_disabled;
+ 	effect* triggering_effect;
+@@ -292,7 +292,7 @@ struct ExecuteCost : public Process<false> {
+ 		triggering_effect(triggering_effect_) {}
+ };
+ struct ExecuteOperation : public Process<false> {
+-	int8_t tcg_prev[4]{ -1, -1, -1, -1 }; // Versus : Decks et mains en jeu avant cet effet
++	int8_t tcg_prev[5]{ -1, -1, -1, -1, -1 }; // Versus : Decks et mains en jeu avant cet effet
+ 	uint8_t triggering_player;
+ 	bool shuffle_check_was_disabled;
+ 	effect* triggering_effect;
+@@ -301,7 +301,7 @@ struct ExecuteOperation : public Process<false> {
+ 		triggering_effect(triggering_effect_) {}
+ };
+ struct ExecuteTarget : public Process<false> {
+-	int8_t tcg_prev[4]{ -1, -1, -1, -1 }; // Versus : Decks et mains en jeu avant cet effet
++	int8_t tcg_prev[5]{ -1, -1, -1, -1, -1 }; // Versus : Decks et mains en jeu avant cet effet
  	uint8_t triggering_player;
  	bool shuffle_check_was_disabled;
  	effect* triggering_effect;

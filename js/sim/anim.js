@@ -67,7 +67,9 @@ export function collect(events, v) {
     else if (m.type === T.FLIPSUMMONING && isField(m.location)) out.push({ k: 'flip', at: key(m.controller, m.location, m.sequence) });
     else if (m.type === T.CHAINING) out.push({ k: 'act', at: key(m.controller, m.location, m.sequence), hand: m.location === LOC.HAND, code: m.code, p: m.controller });
     else if (m.type === T.ATTACK) { const a = m.card, d = m.target; out.push({ k: 'atk', from: key(a.controller, LOC.MZONE, a.sequence), to: d ? key(d.controller, LOC.MZONE, d.sequence) : null, side: a.controller }); }
-    else if (m.type === T.CONFIRM_CARDS && m.cards?.length) out.push({ k: 'reveal', codes: m.cards.map(c => c.code).slice(0, 5) });
+    else if (m.type === T.CONFIRM_CARDS && m.cards?.length) { // carte cherchée : on la montre d'abord, puis elle vient se ranger dans la main (et la main est mélangée)
+      let i = out.length; while (i && out[i - 1].k === 'move' && out[i - 1].to[1] === LOC.HAND && m.cards.some(c => c.code === out[i - 1].code)) i--;
+      out.splice(i, 0, { k: 'reveal', codes: m.cards.map(c => c.code).slice(0, 5) }); }
     else if (m.type === T.SHUFFLE_HAND) { if (!out.some(x => x.k === 'hshuf' && x.p === m.player)) out.push({ k: 'hshuf', p: m.player }); }
     else if (m.type === T.SHUFFLE_DECK) out.push({ k: 'shuffle', pile: m.player + ':' + LOC.DECK });
     else if (m.type === 93) out.push({ k: 'sfx', id: 'card_equip' });
@@ -112,7 +114,20 @@ function cardBox(z) {
 const box = el => { if (!el) return null; const r = el.getBoundingClientRect(); return r.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height } : null; };
 
 // positions de départ, lues sur le plateau AVANT qu'il soit redessiné
+// ma main avant l'arrivée d'une carte : le moteur la mélange aussitôt, mais à l'écran la carte arrive d'abord au bout de la main, puis on mélange
+const HANDS = ['.shand', '.mhand'], WAS = new WeakMap(), SEAT = new WeakMap(), toMyHand = (it, me) => it?.k === 'move' && it.to[1] === LOC.HAND && it.to[0] === me;
+function seatHand(list, root, me) {
+  const rel = list.filter(it => WAS.has(it)); if (!rel.length) return; const was = WAS.get(rel[0]), moves = rel.filter(it => toMyHand(it, me));
+  HANDS.forEach((q, h) => {
+    const els = [...root.querySelectorAll(q + ' .hcd')].filter(e => e.offsetWidth), rest = [...els], order = []; if (!els.length) return;
+    was[h].forEach(c => { const i = rest.findIndex(e => e.dataset.code === c); if (i >= 0) order.push(rest.splice(i, 1)[0]); });
+    const free = [...rest]; moves.forEach(it => { const i = free.findIndex(e => +e.dataset.code === it.code); if (i >= 0) SEAT.set(it, free.splice(i, 1)[0]); });
+    if (!rest.length || !rel.some(it => it.k === 'hshuf')) return;
+    const xs = els.map(e => e.getBoundingClientRect().left); [...order, ...rest].forEach((e, j) => { const dx = xs[j] - xs[els.indexOf(e)]; e.style.translate = Math.abs(dx) > .5 ? dx + 'px 0' : '0.01px 0'; });
+  });
+}
 export function capture(list, root, me) {
+  if (list.some(it => toMyHand(it, me))) { const was = HANDS.map(q => [...root.querySelectorAll(q + ' .hcd')].map(e => e.dataset.code)); list.forEach(it => { if (toMyHand(it, me) || it.k === 'hshuf' && it.p === me) WAS.set(it, was); }); }
   return list.map(it => {
     if (globalThis.__animTrace) { (globalThis.__animFrom ||= new WeakMap()).set(it, desc(it.k === 'move' ? (it.from[2] < 0 ? null : spot(root, me, ...it.from, it.own)) : it.k === 'draw' ? spot(root, me, it.p, LOC.DECK, -1, it.own) : null)); }
     if (it.k === 'move') { const z = it.from[2] < 0 ? root.querySelector(`[data-zone="${key(it.from[0], LOC.MZONE, 0)}"]`) : spot(root, me, ...it.from, it.own); return isField(it.from[1]) ? cardBox(z) : box(z); }
@@ -137,12 +152,12 @@ export const release = list => list.forEach(it => DUE.delete(it));
 const STAND = new WeakMap();
 export function conceal(list, root, me, pre) {
   if (pre) list.forEach(it => { if (it.k === 'draw') DUE.set(it, { src: it.codes.length, dst: 0 }); else if (it.k === 'move') DUE.set(it, { src: 1, dst: it.overlay ? 0 : 1 }); });
-  pileCounts(root, me);
+  pileCounts(root, me); seatHand(list, root, me);
   list.forEach((it, i) => {
     if (it.k === 'draw') (it.p === me ? myDrawn(root, it) : oppDrawn(root, it)).filter(e => !e.classList.contains('tmini')).forEach(e => { e.style.visibility = 'hidden'; });
     else if (it.k === 'move') {
       const [c, l, s] = it.to;
-      if (!it.conv && !it.overlay) { const e = isField(l) ? root.querySelector(`[data-zone="${key(c, l, s)}"] .scd`) : l === LOC.HAND ? spot(root, me, c, l, s, it.own) : null; if (e && !e.matches('.shand, .ohand, .mhand, .tmini')) e.style.visibility = 'hidden'; }
+      if (!it.conv && !it.overlay) { const e = isField(l) ? root.querySelector(`[data-zone="${key(c, l, s)}"] .scd`) : l === LOC.HAND ? SEAT.get(it) || spot(root, me, c, l, s, it.own) : null; if (e && !e.matches('.shand, .ohand, .mhand, .tmini')) e.style.visibility = 'hidden'; }
       if (l === LOC.GRAVE || l === LOC.REMOVED) { const t = spot(root, me, c, l, s, it.own)?.querySelector(':scope > .scd'); if (t) t.style.visibility = 'hidden'; }
       // la carte reste visible à son point de départ (terrain ou main) jusqu'à son animation : pas de « doublure »
       const a = pre && pre[i]; const fl = it.from[1];
@@ -322,7 +337,7 @@ export function play(list, pre, root, me, speed = 1) {
       els.forEach((el, j) => { const b = geo(el); const d = t + j * DG; const mini = el.classList.contains('tmini'); if (!mini) hide(el, (d + DD) * sp + 20); setTimeout(() => { moved(it, 'src', root, me); sfx('card_draw'); pulse(deckEl?.querySelector('.scd') || deckEl, 1.06, 240); fly(a, b, { code: it.codes[j], back: !it.codes[j], flip: !!it.codes[j], dur: DD, lift: 1.3, rot: b.rot || 0 }); }, d * sp); setTimeout(() => pulse(el, mini ? 1.1 : 1.05, 260), (d + DD) * sp); });
       t += DG * els.length + 360; end = Math.max(end, t + DD - DG + 120);
     } else if (it.k === 'move') {
-      const [tc, tl, ts] = it.to; let dest = isField(tl) ? root.querySelector(`[data-zone="${key(tc, tl, ts)}"]`) : spot(root, me, tc, tl, ts, it.own);
+      const [tc, tl, ts] = it.to; let dest = isField(tl) ? root.querySelector(`[data-zone="${key(tc, tl, ts)}"]`) : (tl === LOC.HAND && SEAT.get(it)?.isConnected ? SEAT.get(it) : spot(root, me, tc, tl, ts, it.own));
       if (it.conv) dest = root.querySelector(`[data-zone="${it.conv}"]`);
       const b = tl === LOC.HAND ? geo(dest) : box(dest); trace(it, a, dest); if (!a || !b) return;
       const real = dest.classList.contains('tmini') ? null : isField(tl) && !it.conv && !it.overlay ? dest.querySelector('.scd') : tl === LOC.HAND ? dest : null;
@@ -337,6 +352,7 @@ export function play(list, pre, root, me, speed = 1) {
       if (real) hide(real, (start + dur + (it.destroy ? 260 : 0)) * sp + 30);
       const pileTop = (toGy || toBan) ? dest.querySelector(':scope > .scd') : null; if (pileTop) hide(pileTop, (start + dur) * sp + 30);
       if (tl === LOC.MZONE && it.def && !it.conv && !it.overlay) { o.rot = 90; o.shrink = .86; }
+      if (tl === LOC.HAND && it.code && it.from[1] === LOC.DECK) { o.back = false; o.flip = true; } // carte cherchée : elle se retourne en volant, comme à la pioche
       if (it.fdef) o.fromRot = 90;
       const ev = massDestroy && it.destroy ? null : moveSfx(it); if (ev) { const imp = IMPACT[ev]; const when = imp != null ? Math.max(0, start + dur - imp * 1000) : start; setTimeout(() => sfx(ev), when * sp); }
       const fl0 = it.from[1]; const srcPile = !isField(fl0) && fl0 !== LOC.HAND ? spot(root, me, ...it.from, it.own) : null;
@@ -437,13 +453,25 @@ async function b3Atk(it, me, speed) {
   if (done && !to) { const lp = root.querySelector(it.side === me ? '.slp.o' : '.slp:not(.o)'); lp?.classList.add('hitme'); setTimeout(() => lp?.classList.remove('hitme'), 450); } return done;
 }
 
-// main mélangée (après une recherche) : les cartes se rassemblent, se croisent et se redéploient, sans jamais se déformer
-async function handShuffle(root, mine, speed) {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches || hurried || document.hidden) return; const L = [...root.querySelectorAll(mine ? '.shand .hcd' : '.ohand i')].filter(e => e.offsetWidth && e.style.visibility !== 'hidden'); if (L.length < 2 || L.length > 14) return;
-  const R = L.map(e => { const r = e.getBoundingClientRect(); return r.left + r.width / 2; }), c = R.reduce((a, b) => a + b, 0) / R.length, n = L.length, ms = 620 * speed; sfx('card_shuffle');
-  L.forEach((e, i) => { const x = c - R[i], j = (i * 2 + 1) % n - (n - 1) / 2, base = getComputedStyle(e).transform, t = base === 'none' ? '' : ' ' + base; e.animate([{ transform: 'translate(0,0)' + t }, { transform: `translate(${x + j * 5}px,0) rotate(${j * 1.6}deg)${t}`, offset: .34 }, { transform: `translate(${x - j * 9}px,${(i % 2 ? -1 : 1) * 7}px) rotate(${j * -2.2}deg)${t}`, offset: .56 }, { transform: 'translate(0,0)' + t }], { duration: ms, easing: 'cubic-bezier(.45,0,.3,1)' }); });
-  await wait(ms);
+// main mélangée (après une recherche) : les cartes se rassemblent, se croisent en deux paquets et se redéploient à leur nouvelle place, sans jamais se déformer
+async function handShuffle(root, it, me, speed) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || hurried || document.hidden) return settle(root);
+  const mine = it.p === me, on = q => [...root.querySelectorAll(q)].filter(e => e.offsetWidth && e.style.visibility !== 'hidden');
+  const own = !mine && cur?.list.findLast(x => x.k === 'move' && x.to[1] === LOC.HAND && x.to[0] === it.p && x.own != null)?.own;
+  const hands = mine ? ['.shand', '.mhand'].map(q => on(q + ' .hcd')).filter(l => l.some(e => e.style.translate)) : [];
+  if (!hands.length) hands.push(on(mine ? '.shand .hcd' : own != null && own !== false && root.querySelector(`.ohand[data-hown="${own}"]`) ? `.ohand[data-hown="${own}"] i` : '.ohand i'));
+  const ms = 500 * speed; let any = false;
+  for (const L of hands) {
+    if (L.length < 2 || L.length > 14) continue; any = true;
+    const n = L.length, w = L[0].offsetWidth, from = L.map(e => parseFloat(e.style.translate) || 0), X = L.map((e, i) => { const r = e.getBoundingClientRect(); return r.left + r.width / 2 - from[i]; }), c = X.reduce((a, b) => a + b, 0) / n;
+    const now = [...L.keys()].sort((a, b) => X[a] + from[a] - X[b] - from[b]); // ordre visible avant le mélange
+    now.forEach((i, k) => { const e = L[i], x = c - X[i], s = k % 2 ? 1 : -1, d = (k - (n - 1) / 2) * 2; e.style.translate = '';
+      e.animate([{ translate: `${from[i]}px 0`, rotate: '0deg', easing: 'cubic-bezier(.5,0,.3,1)' }, { translate: `${x + d}px 0`, rotate: `${d * .5}deg`, offset: .3, easing: 'cubic-bezier(.4,0,.4,1)' }, { translate: `${x + s * w * .5}px ${s * -4}px`, rotate: `${s * 5}deg`, offset: .48, easing: 'cubic-bezier(.4,0,.4,1)' }, { translate: `${x + d}px 0`, rotate: '0deg', offset: .66, easing: 'cubic-bezier(.2,.8,.2,1)' }, { translate: '0 0', rotate: '0deg' }], { duration: ms, fill: 'backwards' }); });
+  }
+  if (any) { sfx('card_shuffle'); await wait(ms); }
 }
+// range la main sans animation (mode rapide, animations réduites)
+const settle = root => root.querySelectorAll('.shand .hcd, .mhand .hcd').forEach(e => { e.style.translate = ''; });
 
 // ---------- le metteur en scène : joue toutes les scènes dans l'ordre exact du moteur ----------
 let cur = null;
@@ -462,7 +490,7 @@ export async function direct(list, pre, root, me, speed, hooks) {
       if (it.k === 'ban') await hooks.ban(it);
       else if (it.k === 'chain') await hooks.chain(it);
       else if (it.k === 'present') { if (!await b3Act(list, pre, i, me, speed)) await hooks.present(it); }
-      else if (it.k === 'hshuf') await handShuffle(root, it.p === me, speed);
+      else if (it.k === 'hshuf') { if (toMyHand(list[i - 1], me)) await wait(30 * speed); await handShuffle(root, it, me, speed); }
       else if (it.k === 'sfx') { sfx(it.id); await wait(250); }
       else if (it.k === 'lp') {
         const el = root.querySelector(it.p === me ? '.slp:not(.o)' : '.slp.o'); const from = mine.lp ? mine.lp[it.p] : it.to;
@@ -473,7 +501,7 @@ export async function direct(list, pre, root, me, speed, hooks) {
       else await play([it], [pre[i]], root, me, speed);
       i++;
     }
-  } finally { list.forEach(unstand); release(list); pileCounts(root, me); if (cur === mine) { cur = null; hurried = false; } hooks.end?.(); }
+  } finally { settle(root); list.forEach(unstand); release(list); pileCounts(root, me); if (cur === mine) { cur = null; hurried = false; } hooks.end?.(); }
 }
 // le plateau a été redessiné pendant une scène : on recache ce qui n'est pas encore arrivé
 export function afterRender(root) {

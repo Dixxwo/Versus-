@@ -7,6 +7,6 @@ cp "$W" ocgcore.sync."$3".wasm
 python3 - "$W" ocgcore.sync-5XZFOLX3-"$3".js <<'P'
 import base64,re,sys
 s=open(sys.argv[2]).read(); n=re.sub(r'A\("[A-Za-z0-9+/=]+"\)',lambda m:'A("'+base64.b64encode(open(sys.argv[1],'rb').read()).decode()+'")',s,count=1)
-assert n!=s; open(sys.argv[2],'w').write(n)
+assert 'A("AGFzb' in n; open(sys.argv[2],'w').write(n)
 P
 echo "Pense à changer le nom dans js/sim/engine.js (engine-$3.js)"

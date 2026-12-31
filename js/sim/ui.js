@@ -6,7 +6,7 @@ import { ensure, cname, typeLine, refreshEnglish } from '../cards.js';
 import { addLog, MIN as TIP_MIN } from '../conseils.js';
 import { sound } from '../fx.js';
 import { matchFx } from './fx.js';
-import { loadAll, Duel, getO, enName, descText, frDesc, fxHints, hasCard, freePlaces, stat } from './engine.js';
+import { loadAll, Duel, getO, enName, descText, frDesc, fxHints, hasCard, freePlaces, declarable, sumOk, stat } from './engine.js';
 import { decide, safe } from './ai.js';
 import * as b3 from './b3d.js';
 import * as PD from '../predual.js';
@@ -150,7 +150,7 @@ async function startTag(mine, txt) {
   txt('Préparation des cartes…'); const all = [...new Set([me, mate.deck, oa.deck, ob.deck].flatMap(x => [...x.main, ...x.extra]))]; await ensure(all).catch(() => {}); await refreshEnglish(all);
   const toss = await localToss([PD.meP(mine.name, myTitle()), PD.aiP('IA alliée', mate.name, -1, topCard(mate.deck)), PD.aiP('IA 2A', oa.name, 1, topCard(oa.deck)), PD.aiP('IA 2B', ob.name, 1, topCard(ob.deck))]), humanFirst = toss.first, D0 = toss.du || 0, E0 = toss.odu || 0; // D0 : ma place dans l'équipe (1 = mon coéquipier joue avant moi)
   const ord = (a, b, k) => k ? [b, a] : [a, b], mine2 = ord(me, mate.deck, D0), opp2 = ord(oa.deck, ob.deck, E0);
-  const duel = new Duel({ seed: Math.floor(Math.random() * 2 ** 31), tag: true, tv: 2, lp: 16000, decks: humanFirst ? [mine2, opp2] : [opp2, mine2] });
+  const duel = new Duel({ seed: Math.floor(Math.random() * 2 ** 31), tag: true, tv: 3, lp: 16000, decks: humanFirst ? [mine2, opp2] : [opp2, mine2] });
   const M = humanFirst ? 0 : 1, A = 1 - M; const set = x => new Set([...x.main, ...x.extra]); const n = x => x.main.filter(hasCard).length - 5;
   G = { mode: 'ai', tag: true, oppName: 'Équipe adverse', mateName: 'IA alliée', oppNames: ord('IA 2A', 'IA 2B', E0), myDu: D0, vs: !!toss.done, vsP: toss.done, duel, me: M, ai: A, level: SET.level, deckId: mine.id, deckName: mine.name, aiName: oa.name + ' / ' + ob.name, log: [], ask: null, prev: {}, miss: miss.length, done: false, thinking: false,
     tv: D0, follow: true, xk: { [M]: xkOf(mine2[0], M), [M + 2]: xkOf(mine2[1], M + 2), [A]: xkOf(opp2[0], A), [A + 2]: xkOf(opp2[1], A + 2) }, codes: { [M]: mine2.map(set), [A]: opp2.map(set) }, dk: { [M]: n(mine2[0]), [M + 2]: n(mine2[1]), [A]: n(opp2[0]), [A + 2]: n(opp2[1]) } };
@@ -386,7 +386,7 @@ function logEv(events) {
     if (G.tag && [t.CHAINING, t.SUMMONING, t.SPSUMMONING, t.FLIPSUMMONING].includes(m.type) && m.controller != null) G.fxBy = { t: m.controller, du: m.type === t.CHAINING ? actDu(m) : whoDid(m), at: Date.now() };
     if (m.type === t.CHAINING) { G.lastChain = m.code; G.flash = m.code; if (m.controller === G.ai) G.slow = true; }
     if (m.type === t.CHAINING && [L().MZONE, L().SZONE].includes(m.location)) G.glow = key(m.controller, m.location, m.sequence);
-    if (m.type === t.CHAINING) G.duel.chainBy = m.controller; else if (m.type === t.CHAIN_END) G.duel.chainBy = null; // lu par ai.js
+    if (m.type === t.CHAINING) { G.duel.chainBy = m.controller; G.duel.lastCode = m.code; } else if (m.type === t.CHAIN_END) G.duel.chainBy = null; // lu par ai.js
     if (m.type === t.CHAIN_END) G.glow = null;
     if (m.type === t.CHAIN_END || m.type === t.NEW_PHASE) G.tgt = null;
     if (m.type === t.BECOME_TARGET) { const tg = (m.cards || []).map(c => ({ code: G.duel.side(c.controller)?.[c.location === L().MZONE ? 'm' : 's']?.[c.sequence]?.code, ctrl: c.controller })).filter(x => x.code);
@@ -516,10 +516,9 @@ function autoAnswer(m, events, acted) {
     const PHASE_ONLY = 0x1 | 0x2 | 0x4 | 0x8 | 0x10 | 0x20 | 0x1000000; // pioche, préparation, fin de Main, début/fin de combat, fin, Battle Phase
     const happened = ((m.hint_timing || 0) | (m.hint_timing_other || 0)) & ~PHASE_ONLY;
     if (!oppActed && !happened && !events.some(e => ev.includes(e.type))) return { type: r.SELECT_CHAIN, index: null }; }
-  if (m.type === t.SORT_CARD || m.type === t.SORT_CHAIN) return { type: r.SORT_CARD, order: null };
-  if (m.type === t.SELECT_PLACE) { const fp = freePlaces(m).filter(x => x.mine); if (m.count !== 1 || fp.length <= 1 || m.player !== G.me) return { type: r.SELECT_PLACE, places: freePlaces(m).slice(0, m.count).map(({ player, location, sequence }) => ({ player, location, sequence })) }; return null; }
-  if (m.type === t.SELECT_DISFIELD) return { type: r.SELECT_DISFIELD, places: freePlaces(m, false).filter(x => !x.mine).concat(freePlaces(m)).slice(0, m.count).map(({ player, location, sequence }) => ({ player, location, sequence })) };
-  if (m.type === t.SELECT_COUNTER) return decide('novice', m, G.duel, G.me);
+  if ((m.type === t.SORT_CARD || m.type === t.SORT_CHAIN) && m.cards.length < 2) return { type: r.SORT_CARD, order: null };
+
+  if (m.type === t.SELECT_COUNTER && m.cards.filter(c => c.count).length < 2) return decide('novice', m, G.duel, G.me); // un seul choix possible
   if (m.type === t.SELECT_POSITION && !(m.positions & (m.positions - 1))) return { type: r.SELECT_POSITION, position: m.positions };
   return null;
 }
@@ -561,7 +560,7 @@ function tagWaitText() {
 // l'hôte vérifie chaque réponse : bon type, choix qui existent, et en chaîne une carte qui appartient vraiment au duelliste qui répond
 function tagValid(m, du, team, resp) {
   const t = T(), r = RT(); if (!resp || typeof resp !== 'object') return false;
-  const want = { [t.SELECT_CHAIN]: r.SELECT_CHAIN, [t.SELECT_IDLECMD]: r.SELECT_IDLECMD, [t.SELECT_BATTLECMD]: r.SELECT_BATTLECMD, [t.SELECT_EFFECTYN]: r.SELECT_EFFECTYN, [t.SELECT_YESNO]: r.SELECT_YESNO, [t.SELECT_CARD]: r.SELECT_CARD, [t.SELECT_PLACE]: r.SELECT_PLACE, [t.SELECT_OPTION]: r.SELECT_OPTION }[m.type];
+  const want = { [t.SELECT_CHAIN]: r.SELECT_CHAIN, [t.SELECT_IDLECMD]: r.SELECT_IDLECMD, [t.SELECT_BATTLECMD]: r.SELECT_BATTLECMD, [t.SELECT_EFFECTYN]: r.SELECT_EFFECTYN, [t.SELECT_YESNO]: r.SELECT_YESNO, [t.SELECT_CARD]: r.SELECT_CARD, [t.SELECT_PLACE]: r.SELECT_PLACE, [t.SELECT_DISFIELD]: r.SELECT_DISFIELD, [t.SELECT_COUNTER]: r.SELECT_COUNTER, [t.SORT_CARD]: r.SORT_CARD, [t.SORT_CHAIN]: r.SORT_CARD, [t.SELECT_OPTION]: r.SELECT_OPTION }[m.type];
   if (want != null && resp.type !== want) return false;
   const inR = (i, n) => Number.isInteger(i) && i >= 0 && i < n;
   if (m.type === t.SELECT_CHAIN) {
@@ -579,6 +578,7 @@ function tagValid(m, du, team, resp) {
   }
   if (m.type === t.SELECT_CARD && resp.indicies) { const n = m.selects.length, ix = resp.indicies; return Array.isArray(ix) && new Set(ix).size === ix.length && ix.every(i => inR(i, n)) && ix.length >= m.min && ix.length <= m.max; }
   if (m.type === t.SELECT_OPTION) return inR(resp.index, m.options.length);
+  if (m.type === t.SELECT_PLACE || m.type === t.SELECT_DISFIELD) { const fp = freePlaces(m).map(x => key(x.player, x.location, x.sequence)), ps = resp.places; return Array.isArray(ps) && ps.length === m.count && new Set(ps.map(x => key(x.player, x.location, x.sequence))).size === ps.length && ps.every(x => fp.includes(key(x.player, x.location, x.sequence))); }
   return true;
 }
 // réponse d'un duelliste ; « Laisser passer » attend l'autre coéquipier, la première activation l'emporte
@@ -635,7 +635,7 @@ function slideHand(el, before) {
     const j = before.findIndex((o, i) => !used.has(i) && o.code === b.dataset.code); if (j < 0) return; used.add(j);
     const r = b.getBoundingClientRect(), o = before[j].r; const dx = o.left - r.left, dy = o.top - r.top;
     if (Math.abs(dx) < 1.5 && Math.abs(dy) < 1.5) return;
-    b.animate([{ translate: `${dx}px ${dy}px` }, { translate: '0 0' }], { duration: 320, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    b.animate([{ translate: `${dx}px ${dy}px` }, { translate: b.style.translate || '0 0' }], { duration: 320, easing: 'cubic-bezier(.2,.8,.2,1)' });
   });
 }
 // Master Duel : ATK/DEF sous la carte et niveau (étoile) sur la carte
@@ -647,7 +647,7 @@ const land1 = () => G && matchMedia('(orientation:landscape)').matches; // 1v1 e
 function detFx(code, desc) {
   let t = esc(desc); if (!G.ask) return t; const sel = G.askSel?.m === G.ask ? G.askSel : null;
   const subs = [...new Set(sel ? [sel] : (actionsFor(G.ask)[G.menu] || []))].filter(a => +a.code === +code && a.sub).map(a => esc(a.sub).trim()).filter(x => x.length > 8);
-  for (const sb of subs) { const i = t.indexOf(sb); if (i >= 0) t = t.slice(0, i) + '<mark class="dfx">' + sb + '</mark>' + t.slice(i + sb.length); }
+  for (const sb of subs) { const i = t.indexOf(sb); if (i >= 0) t = t.slice(0, i).trimEnd() + '<mark class="dfx">' + sb + '</mark>' + t.slice(i + sb.length).trimStart(); }
   return t;
 }
 // carte que l'adversaire vient de jouer : montrée à gauche quelques secondes, puis elle se retire toute seule (elle restait jusqu'au prochain toucher et cachait le terrain)
@@ -740,7 +740,7 @@ function draw() {
   if (G.tag) return drawTag(el);
   el.classList.remove('tagm', 'noh'); cosRoot(el);
   const d = G.duel, me = G.me, ai = G.ai; const sm = d.side(me), so = d.side(ai); const acts = actionsFor(G.ask && G.ask.player === me ? G.ask : null);
-  const z = (side, p, kind, seq, opts) => { const c = side[kind][seq]; const loc = kind === 'm' ? L().MZONE : L().SZONE; const k = key(p, loc, seq); return `<div class="sz ${opts.opp ? 'o' : ''} ${G.place?.includes(k) ? 'pickz' : ''}" data-zone="${k}">${cardEl(c, k, acts[k], { ...opts, mon: kind === 'm' })}</div>`; };
+  const z = (side, p, kind, seq, opts) => { const c = side[kind][seq]; const loc = kind === 'm' ? L().MZONE : L().SZONE; const k = key(p, loc, seq); return `<div class="sz ${opts.opp ? 'o' : ''} ${G.place?.includes(k) ? 'pickz' + (G.placeSel?.includes(k) ? ' got' : '') : ''}" data-zone="${k}">${cardEl(c, k, acts[k], { ...opts, mon: kind === 'm' })}</div>`; };
   const pile = (label, arr, p, loc, opts = {}) => { const top = Array.isArray(arr) ? arr.filter(Boolean).slice(-1)[0] : null; const n = typeof arr === 'number' ? arr : arr.filter(Boolean).length; const can = Object.keys(acts).some(k => k.startsWith(p + ':' + loc + ':')); const th = Math.min(9, Math.ceil(n / 5)), fn = fxPile(p, loc); return `<button class="sz pile pk${loc} ${opts.opp ? 'o' : ''} ${can ? 'can' : ''} ${fn ? 'fxa' : ''}" style="--th:${th}" data-pile="${p}:${loc}" aria-label="${label} : ${n}">${opts.back ? (n ? `<span class="scd down" data-sv="${opts.opp ? (G.tag ? '' : 'o') : (G.tag && side?.own !== G.me + 2 * MYD() ? '' : 'm')}"></span>` : '') : top ? `<span class="scd"><img src="${img(top.code)}" alt=""></span>` : ''}<b>${label}</b><em class="num">${n}</em>${fxBdg(fn)}</button>`; };
   const rowO = arr => [4, 3, 2, 1, 0].map(i => arr(i)).join(''); const rowM = arr => [0, 1, 2, 3, 4].map(i => arr(i)).join('');
   const handActs = k => acts[k];
@@ -952,7 +952,7 @@ function drawTag(el) {
   if (G.tv == null) G.tv = MYD();
   if (G.follow && G.viewTurn !== d.turn) { G.viewTurn = d.turn; const a = tagActive(d.turnPlayer); G.tv = d.turnPlayer === me ? a : 1 - a; }
   const hotKeys = new Set([...Object.keys(acts), ...Object.keys(G.fxk), ...(G.place || [])]); // seulement ce que TU peux choisir
-  const z = (side, p, kind, seq, opts) => { const real = (kind === 'm' ? side.mi : side.si)[seq]; if (real < 0) return '<div class="sz none"></div>'; const c = side[kind][seq]; const loc = kind === 'm' ? L().MZONE : L().SZONE; const k = key(p, loc, real); return `<div class="sz ${opts.opp ? 'o' : ''} ${G.place?.includes(k) ? 'pickz' : ''}" data-zone="${k}">${cardEl(c, k, acts[k], { ...opts, mon: kind === 'm' })}</div>`; };
+  const z = (side, p, kind, seq, opts) => { const real = (kind === 'm' ? side.mi : side.si)[seq]; if (real < 0) return '<div class="sz none"></div>'; const c = side[kind][seq]; const loc = kind === 'm' ? L().MZONE : L().SZONE; const k = key(p, loc, real); return `<div class="sz ${opts.opp ? 'o' : ''} ${G.place?.includes(k) ? 'pickz' + (G.placeSel?.includes(k) ? ' got' : '') : ''}" data-zone="${k}">${cardEl(c, k, acts[k], { ...opts, mon: kind === 'm' })}</div>`; };
   const fz = (side, p, opts) => { const real = side.si[5]; if (real < 0) return `<div class="sz side ${opts.opp ? 'o' : ''} shared" title="Zone Terrain partagée par l’équipe"><b>TERRAIN</b></div>`; const k = key(p, L().SZONE, real); return `<div class="sz side ${opts.opp ? 'o' : ''}" data-zone="${k}">${cardEl(side.s[5], k, acts[k], opts)}<b>TERRAIN</b></div>`; };
   const pile = (label, side, p, loc, cur, opts = {}) => {
     const arr = loc === L().DECK ? side.deck : loc === L().EXTRA ? side.extra : loc === L().GRAVE ? side.grave : side.banished;
@@ -1073,7 +1073,10 @@ document.addEventListener('click', async e => {
   const pv = e.target.closest('[data-popv]'); if (pv) { viewCard(+pv.dataset.popv); return; }
   const nav = e.target.closest('[data-g]')?.dataset.g; // changer de terrain reste possible pendant un choix de zone (la zone peut être sur l'autre terrain)
   if (G.tag && /^(tv[01pn]|follow|hands)$/.test(nav || '')) { if (nav === 'follow') { G.follow = !G.follow; toast(G.follow ? '👁 Le terrain suit l’action' : 'Le terrain ne change plus tout seul'); if (G.follow) G.viewTurn = null; } else if (nav === 'hands') G.noHands = !G.noHands; else G.tv = nav === 'tv0' ? 0 : nav === 'tv1' ? 1 : 1 - (G.tv || 0); buzz(5); draw(); return; }
-  if (G.place) { const zc = e.target.closest('.sz.pickz'); if (zc) { const [pl, lo, se] = zc.dataset.zone.split(':').map(Number); document.querySelectorAll('.toast').forEach(x => x.remove()); G.place = null; G.placeAsk = null; answer({ type: RT().SELECT_PLACE, places: [{ player: pl, location: lo, sequence: se }] }); } else toast('Touche une des zones qui brillent'); return; }
+  if (G.place) { const zc = e.target.closest('.sz.pickz'); if (zc) { const [pl, lo, se] = zc.dataset.zone.split(':').map(Number); document.querySelectorAll('.toast').forEach(x => x.remove()); const k0 = zc.dataset.zone, m = G.placeAsk;
+      if (m.count > 1) { const had = G.placeSel.includes(k0); G.placeSel = had ? G.placeSel.filter(x => x !== k0) : [...G.placeSel, k0]; buzz(5); if (G.placeSel.length < m.count) { draw(); toast(placeText(m)); return; } }
+      const ks = m.count > 1 ? G.placeSel : [k0]; G.place = G.placeAsk = null; G.placeSel = [];
+      answer({ type: m.type === T().SELECT_DISFIELD ? RT().SELECT_DISFIELD : RT().SELECT_PLACE, places: ks.map(k => { const [player, location, sequence] = k.split(':').map(Number); return { player, location, sequence }; }) }); } else toast('Touche une des zones qui brillent'); return; }
   if (G.pop) { G.pop = null; root.querySelector('.spop')?.remove(); }
   if (G.det && !e.target.closest('.sdet, [data-k], [data-code], .mdmenu, [data-g], [data-zone], [data-pile]')) { G.det = null; draw(); } // toucher ailleurs ferme le détail
   if (G.phaseOpen && !e.target.closest('[data-g]')) { G.phaseOpen = false; draw(); }
@@ -1198,7 +1201,9 @@ function askNow(m) {
     const P2 = P(); const ps = [[P2.FACEUP_ATTACK, 'Attaque'], [P2.FACEDOWN_ATTACK, 'Attaque face cachée'], [P2.FACEUP_DEFENSE, 'Défense'], [P2.FACEDOWN_DEFENSE, 'Défense face cachée']].filter(([v]) => m.positions & v);
     return askSheet(`<div class="center"><img class="ask-img" src="${img(m.code)}" alt=""></div><div class="gt h2 center" style="margin:8px 0 12px">Position de ${esc(nameOf(m.code))}</div><div class="col">${ps.map(([v, l]) => `<button class="pg md ${v === P2.FACEUP_ATTACK ? '' : 'dark'}" data-p="${v}">${l}</button>`).join('')}</div>`, el => el.addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (b) answer({ type: r.SELECT_POSITION, position: +b.dataset.p }); }));
   }
-  if (m.type === t.SELECT_PLACE) { G.det = G.pop = null; G.place = freePlaces(m).filter(x => x.mine).map(x => key(x.player, x.location, x.sequence)); G.placeAsk = m; draw(); toast('Touche la zone où poser la carte'); return; }
+  if (m.type === t.SELECT_PLACE || m.type === t.SELECT_DISFIELD) { G.det = G.pop = null; G.place = freePlaces(m).map(x => key(x.player, x.location, x.sequence)); G.placeAsk = m; G.placeSel = []; draw(); toast(placeText(m)); return; }
+  if (m.type === t.SORT_CARD || m.type === t.SORT_CHAIN) return sortCards(m);
+  if (m.type === t.SELECT_COUNTER) return pickCounters(m);
   if (m.type === t.SELECT_CARD || m.type === t.SELECT_TRIBUTE || m.type === t.SELECT_SUM) return pickCards(m);
   if (m.type === t.SELECT_UNSELECT_CARD) {
     m = maskAsk(m, G.me);
@@ -1214,7 +1219,7 @@ function askNow(m) {
   if (m.type === t.ANNOUNCE_NUMBER) return askSheet(`<div class="gt h2 center" style="margin-bottom:10px">Déclare un nombre</div><div class="chips-w">${m.options.map((o, i) => `<button class="chip" data-n="${i}">${Number(o)}</button>`).join('')}</div>`, el => el.addEventListener('click', e => { const b = e.target.closest('[data-n]'); if (b) answer({ type: r.ANNOUNCE_NUMBER, value: +b.dataset.n }); }));
   if (m.type === t.ANNOUNCE_CARD) {
     return askSheet(`<div class="gt h2 center" style="margin-bottom:10px">Déclare le nom d’une carte</div><div class="pn srch"><input class="inp" id="anq" placeholder="Nom de la carte (FR ou EN)" autocomplete="off"><button class="pg sm" data-s>Chercher</button></div><div id="anr" class="pick-list" style="margin-top:8px"></div>`,
-      el => { const run = () => { const q = el.querySelector('#anq').value.trim().toLowerCase(); if (q.length < 2) return; const res = []; for (const [id, c] of S.cards) if ((c.name || '').toLowerCase().includes(q) || (c.en || '').toLowerCase().includes(q)) res.push(id); el.querySelector('#anr').innerHTML = res.slice(0, 20).map(id => `<button class="pick wide" data-c="${id}"><img src="${img(id)}" alt=""><span><b class="ell">${esc(nameOf(id))}</b></span></button>`).join('') || '<div class="empty">Aucune carte connue ; essaie le nom anglais.</div>'; };
+      el => { const ok = declarable(m.opcodes); const run = () => { const q = el.querySelector('#anq').value.trim().toLowerCase(); if (q.length < 2 && ok.length > 60) return; const res = ok.filter(id => (S.cards.get(id)?.name || '').toLowerCase().includes(q) || enName(id).toLowerCase().includes(q)); el.querySelector('#anr').innerHTML = res.slice(0, 60).map(id => `<button class="pick wide" data-c="${id}"><img src="${img(id)}" alt=""><span><b class="ell">${esc(nameOf(id))}</b></span></button>`).join('') || '<div class="empty">Aucune carte autorisée par cet effet ne porte ce nom.</div>'; }; if (ok.length <= 60) run();
         el.querySelector('[data-s]').onclick = run; el.querySelector('#anq').onkeydown = e => { if (e.key === 'Enter') run(); };
         el.addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (b) answer({ type: r.ANNOUNCE_CARD, card: +b.dataset.c }); }); });
   }
@@ -1270,16 +1275,38 @@ function cardGroups(list, idx = (c, i) => i) {
     if (byKey[k]) byKey[k].ids.push(idx(c, i)); else { byKey[k] = { c, ids: [idx(c, i)] }; G2.push(byKey[k]); } });
   return G2;
 }
+const placeText = m => { const n = freePlaces(m).length, dis = m.type === T().SELECT_DISFIELD, left = m.count - (G.placeSel?.length || 0);
+  return m.count > 1 ? `Touche encore ${left} zone${left > 1 ? 's' : ''}` : n === 1 ? 'Une seule zone autorisée ici : touche-la' : dis ? 'Touche la zone à choisir' : 'Touche la zone où poser la carte'; };
+// ordre choisi par le joueur : effets qui se déclenchent ensemble, ou cartes à remettre sur / sous le Deck
+function sortCards(m) {
+  const chain = m.type === T().SORT_CHAIN; let ord = [];
+  const el = askSheet(`<div class="gt h2 center" style="margin-bottom:4px">${chain ? 'Dans quel ordre activer ces effets ?' : 'Dans quel ordre ranger ces cartes ?'}</div><p class="sb center" style="margin:0 0 10px">${chain ? 'La première touchée est le maillon 1 (elle se résout en dernier)' : 'La première touchée sera au-dessus'}</p><div class="pick-grid">${m.cards.map((c, i) => `<div class="pick-w"><button class="pick" data-i="${i}">${pickFace(c)}<em class="pk-n" hidden></em></button></div>`).join('')}</div><button class="pg md off" data-ok aria-disabled="true" style="margin-top:10px">Valider</button>`);
+  el.addEventListener('click', e => { const b = e.target.closest('[data-i]');
+    if (b) { const i = +b.dataset.i; ord = ord.includes(i) ? ord.filter(x => x !== i) : [...ord, i];
+      if (ord.length === m.cards.length - 1) ord.push(m.cards.findIndex((_, x) => !ord.includes(x)));
+      el.querySelectorAll('[data-i]').forEach(x => { const n = ord.indexOf(+x.dataset.i); x.classList.toggle('on', n >= 0); const k = x.querySelector('.pk-n'); k.hidden = n < 0; k.textContent = n + 1; });
+      const ok = el.querySelector('[data-ok]'), off = ord.length < m.cards.length; ok.classList.toggle('off', off); ok.setAttribute('aria-disabled', off); }
+    if (e.target.closest('[data-ok]') && ord.length === m.cards.length) answer({ type: RT().SORT_CARD, order: m.cards.map((_, i) => ord.indexOf(i)) }); });
+}
+// retirer des compteurs : sur quelles cartes
+function pickCounters(m) {
+  const n = m.cards.map(() => 0), sum = () => n.reduce((a, b) => a + b, 0);
+  const el = askSheet(`<div class="gt h2 center" style="margin-bottom:4px">Retire ${m.count} compteur${m.count > 1 ? 's' : ''}</div><p class="sb center" style="margin:0 0 10px">Touche une carte pour lui en retirer un</p><div class="pick-grid">${m.cards.map((c, i) => `<div class="pick-w"><button class="pick" data-i="${i}">${pickFace(c)}<em class="pk-n">0/${c.count}</em></button></div>`).join('')}</div><button class="pg md off" data-ok aria-disabled="true" style="margin-top:10px">Valider</button>`);
+  el.addEventListener('click', e => { const b = e.target.closest('[data-i]');
+    if (b) { const i = +b.dataset.i; n[i] = n[i] < m.cards[i].count && sum() < m.count ? n[i] + 1 : 0; b.classList.toggle('on', n[i] > 0); b.querySelector('.pk-n').textContent = n[i] + '/' + m.cards[i].count;
+      const ok = el.querySelector('[data-ok]'), off = sum() !== m.count; ok.classList.toggle('off', off); ok.setAttribute('aria-disabled', off); }
+    if (e.target.closest('[data-ok]') && sum() === m.count) answer({ type: RT().SELECT_COUNTER, counters: n }); });
+}
 function pickCards(m) {
   m = maskAsk(m, G.me);
   const t = T(), r = RT(); const list = m.type === t.SELECT_SUM ? [...m.selects_must.map(c => ({ ...c, must: true })), ...m.selects] : m.selects;
   let chosen = m.type === t.SELECT_SUM ? m.selects_must.map((_, i) => i) : [];
-  const groups = cardGroups(list);
+  const groups = cardGroups(list), ml = m.selects_must?.length || 0, isSum = m.type === t.SELECT_SUM, good = () => isSum ? sumOk(m, chosen.filter(i => i >= ml).map(i => i - ml)) : chosen.length >= min;
   const min = m.type === t.SELECT_SUM ? 1 : m.min, max = m.type === t.SELECT_SUM ? list.length : m.max;
   if (m.type !== t.SELECT_SUM && min > 0 && list.length === min) chosen = list.map((_, i) => i); // pas de vrai choix : la carte est déjà prise, il reste à valider
   const hint = m.type === t.SELECT_TRIBUTE ? 'Choisis les monstres à Sacrifier' : m.type === t.SELECT_SUM ? `Choisis des cartes pour un total de ${m.amount}` : 'Choisis ' + (min === max ? min : min + ' à ' + max) + ' carte' + (max > 1 ? 's' : '');
   const el = askSheet(`${askSource()}<div class="gt h2 center" style="margin-bottom:4px">${hint}</div><p class="sb center" style="margin:0 0 10px" id="pkc">0 / ${max}</p><div class="pick-grid">${groups.map((g, gi) => { const c = g.c, i = g.ids[0]; return `<div class="pick-w"><button class="pick ${g.ids.some(x => chosen.includes(x)) ? 'on' : ''}" data-gp="${gi}" data-i="${i}" ${c.must ? 'disabled' : ''}>${g.ids.length > 1 ? `<em class="pk-n">×${g.ids.length}</em>` : ''}${pickFace(c)}<small>${G.tag ? (o => o != null ? esc(tagName(c.controller, o >> 1)) + ' · ' : '')(ownerAt(c.controller, c.location, c.sequence)) : c.controller === G.me ? '' : 'Adv. · '}${locFr(c.location)}</small></button>${c.hidden ? '' : readBtn(c.code)}</div>`; }).join('')}</div><button class="pg md" data-ok style="margin-top:10px">Valider</button>${m.can_cancel ? '<button class="lnk" data-cancel style="display:block;margin:10px auto 0">Annuler</button>' : ''}`);
-  const upd = () => { el.querySelectorAll('[data-gp]').forEach(b => { const g = groups[+b.dataset.gp], k = g.ids.filter(x => chosen.includes(x)).length; b.classList.toggle('on', k > 0); const n = b.querySelector('.pk-n'); if (n) n.textContent = k ? k + '/' + g.ids.length : '×' + g.ids.length; }); el.querySelector('#pkc').textContent = chosen.length + ' / ' + max; const ok = el.querySelector('[data-ok]'); const off = chosen.length < min; ok.classList.toggle('off', off); ok.setAttribute('aria-disabled', off); ok.style.filter = off ? 'grayscale(.85) brightness(.55)' : 'none'; ok.textContent = chosen.length < min ? (min - chosen.length > 1 ? 'Touche encore ' + (min - chosen.length) + ' cartes' : 'Touche une carte') : 'Valider'; };
+  const upd = () => { el.querySelectorAll('[data-gp]').forEach(b => { const g = groups[+b.dataset.gp], k = g.ids.filter(x => chosen.includes(x)).length; b.classList.toggle('on', k > 0); const n = b.querySelector('.pk-n'); if (n) n.textContent = k ? k + '/' + g.ids.length : '×' + g.ids.length; }); el.querySelector('#pkc').textContent = chosen.length + ' / ' + max; const ok = el.querySelector('[data-ok]'); const off = !good(); ok.classList.toggle('off', off); ok.setAttribute('aria-disabled', off); ok.style.filter = off ? 'grayscale(.85) brightness(.55)' : 'none'; ok.textContent = isSum && off ? 'Il faut un total de ' + m.amount : chosen.length < min ? (min - chosen.length > 1 ? 'Touche encore ' + (min - chosen.length) + ' cartes' : 'Touche une carte') : 'Valider'; };
   upd();
   el.addEventListener('click', e => {
     const rd = e.target.closest('[data-read]'); if (rd) { e.stopPropagation(); return readCard(+rd.dataset.read); }
@@ -1288,7 +1315,7 @@ function pickCards(m) {
       else if (free != null && chosen.length < max) chosen = [...chosen, free];
       else if (took.length) chosen = chosen.filter(x => x !== took[took.length - 1]);
       upd(); return; }
-    if (e.target.closest('[data-ok]') && chosen.length >= min) answer({ type: m.type === t.SELECT_TRIBUTE ? r.SELECT_TRIBUTE : m.type === t.SELECT_SUM ? r.SELECT_SUM : r.SELECT_CARD, indicies: chosen });
+    if (e.target.closest('[data-ok]') && good()) answer({ type: m.type === t.SELECT_TRIBUTE ? r.SELECT_TRIBUTE : isSum ? r.SELECT_SUM : r.SELECT_CARD, indicies: isSum ? chosen.filter(i => i >= ml).map(i => i - ml) : chosen });
     if (e.target.closest('[data-cancel]')) answer({ type: m.type === t.SELECT_TRIBUTE ? r.SELECT_TRIBUTE : r.SELECT_CARD, indicies: null });
   });
 }
@@ -1808,7 +1835,7 @@ async function onlineTag(rm, me, id) {
       wt('Mélange des decks…'); const all = [...new Set(Object.values(got).flatMap(d => [...d.main, ...d.extra]))]; await ensure(all).catch(() => {}); await refreshEnglish(all);
       const eng = rt => rt === team ? 0 : 1; const decksT = [[null, null], [null, null]], names = [['', ''], ['', '']], labs = [['', ''], ['', '']], seatAt = [[null, null], [null, null]], seatBy = {};
       for (const st of seatsR) { const t = eng(st.rt); decksT[t][st.du] = got[st.key]; names[t][st.du] = st.name; labs[t][st.du] = st.lab; const o = { key: st.key, kind: st.kind === 'me' ? 'host' : st.kind, t, du: st.du, name: st.name }; seatAt[t][st.du] = o; seatBy[st.key] = o; }
-      const duel = new Duel({ seed: Math.floor(Math.random() * 2 ** 31), tag: true, tv: 2, lp, decks: decksT });
+      const duel = new Duel({ seed: Math.floor(Math.random() * 2 ** 31), tag: true, tv: 3, lp, decks: decksT });
       const M = eng(mySeat.rt); const n = x => x.main.filter(hasCard).length - 5;
       G = { ...G0, mode: 'host', duel, vs: !!tagDone, vsP: tagDone, me: M, ai: 1 - M, myDu: mySeat.du, names, labs, seatAt, seatBy, seats: Object.values(seatBy), rlog: [], seq: 0, rask: null, P: null, mounted: true, tv: mySeat.du, follow: true,
         dk: { 0: n(decksT[0][0]), 2: n(decksT[0][1]), 1: n(decksT[1][0]), 3: n(decksT[1][1]) }, xk: { 0: xkOf(decksT[0][0], 0), 2: xkOf(decksT[0][1], 2), 1: xkOf(decksT[1][0], 1), 3: xkOf(decksT[1][1], 3) } };

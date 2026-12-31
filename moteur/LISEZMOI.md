@@ -27,3 +27,6 @@ Activée par `opts.tv: 2` (js/sim/engine.js) pour toutes les nouvelles parties 2
 - `remove_card` retire toujours la bonne carte (avant : carte fantôme, puis gel de la partie).
 - `count(10 + équipe, DECK)` = duelliste dont le terrain est dans les zones normales (`duel.frame(équipe)`).
 - Outils : Emscripten 3.1.69 (`git clone -b 3.1.69`, puis `bootstrap.py`), clang 19 (apt), binaryen 119 (GitHub) ; `build-sync.sh`, puis `pack-engine.sh <wasm> <ancienne> <nouvelle version>`.
+
+## t52 (v108)
+Drapeau `DUEL_TCG_TAG3` (0x8000000000, `opts.tv >= 3`), à ajouter aux deux précédents. Voir CLAUDE.md, v108. Le 1 contre 1 et les anciennes parties 2 contre 2 donnent exactement le même résultat qu'avant.

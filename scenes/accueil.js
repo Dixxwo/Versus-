@@ -184,7 +184,7 @@ function drawCardAt(c, dt) {
 // ---- décor vivant. Le décor est décalé : la salle est centrée sur la carte, à gauche du menu
 const OX = 0, OY = 0, ZM = 1 / .965, SX = .16 / .965 / F, SY = .0652 / .965 / F / AR, fix = (x, y, z) => [x * ZM + SX * z, y * ZM - SY * z, z];
 const PT_ = [fix(...w2c(-2.36, 3.25, 1.40)), fix(...w2c(2.36, 3.25, 1.40))], CZ = ZP + 1.1, CX = fix(0, 0, CZ)[0], SEAL = fix(...w2c(0, 0, .53)), PF = 1.12, AX = fix(...w2c(1, 0, .53)).map((v, i) => v - SEAL[i]), AY = fix(...w2c(0, 1, .53)).map((v, i) => v - SEAL[i]); // autel : centre et axes du sol
-const MOOD = { matin: { b: 2.1, f: .34, tn: [1.12, 1.02, .84], bm: [2.3, 1.7, .95], ba: .62, h: .75 }, soir: { b: .72, f: .92, tn: [1.18, .90, .68], bm: [2.0, .8, .25], ba: .12, h: 1.05 }, nuit: { b: 1.05, f: .42, tn: [.48, .72, 1.42], bm: [.5, .75, 1.6], ba: .50, h: .85 } };
+const MOOD = { matin: { b: 2.1, f: .34, tn: [1.12, 1.02, .84], bm: [2.3, 1.7, .95], ba: .62, h: .75 }, soir: { b: .72, f: .92, tn: [1.18, .90, .68], bm: [2.0, .8, .25], ba: .12, h: 1.05 }, nuit: { b: 1.05, f: .42, tn: [1, 1, 1], bm: [1, 1, 1], ba: .50, h: .85 } };
 const M_ = { b: 0, f: 0, r: 1, g: 1, l: 1, br: 1, bg: 1, bb: 1, ba: 0, h: 1 }, G = { lod: 1.2, gl: 0, st: 0, sh: 0, zoom: 0, fl: 0, up: 0 }, H = { y: 0, al: 0, r: 0, sh: 9, gl: 0, s: 1.24, pil: 0 }, FL = [{ k: 0, x: 0 }, { k: 0, x: 0 }], tilt = { x: 0, y: 0, tx: 0, ty: 0 };
 const DK = [[D.deck || '', D.code, 0, D.glow || [2.4, 1.5, .5], D.fin || 0]]; let di = 0, clock = 0, phase = 'load', mood = 'soir', serie = D.serie || 0;
 const depth = on => { if (on) { gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT); } else { gl.disable(gl.DEPTH_TEST); gl.depthMask(false); } }, halo = (x, y, z, w, h, c, a) => { if (a < .004) return; use(P.halo); f1({ a, t: clock, rn: 0 }); gl.uniform3fv(cur.A, c); quad([x, y, z], [w, 0, 0], [0, h, 0]); q4(); }, beam = (o, X, Y, A_, H_, a) => { if (a < .004) return; use(P.beam); f1({ t: clock, a }); gl.uniform3fv(cur.A, A_); gl.uniform3fv(cur.H, H_); quad(o, X, Y); q4(); };
@@ -257,6 +257,6 @@ const img = s => new Promise((ok, no) => { const i = new Image(); i.onload = () 
   const so = SORCIER(gl, { prog, PJ, NOISE, ENV }).then(x => { SO = x; }, e => { SO = null; ON.fail && window.parent.__vxLog?.('error', 'sorcier : ' + e.message); }); await Promise.race([so, new Promise(k => setTimeout(k, 2500))]);
   if (SO === false) so.then(() => { if (phase === 'home') { sfx('card_reveal', .45); gsap.fromTo(H, { al: 0 }, { al: 1, duration: 1.4, ease: 'power1.inOut' }); } });
   phase = 'busy'; if (TEST) { gsap.ticker.remove(gsap.updateRoot); let t = 0; window.__step = (n, dt = 1 / 60) => { const m = window.__m || 5; for (let i = 0; i < n; i++) { t += dt; gsap.updateRoot(t); if (i % m === m - 1 || i === n - 1) frame(i === n - 1 && n % m ? dt * (n % m) : dt * m); } }; }
-  say('Fais tourner la carte, touche les flammes.'); intro(); if (D.vite) { tl.progress(1, true); Object.assign(M_, MOOD[mood]); phase = 'home'; } kick(); window.__ok = 1; ON.ready();
+  say('Fais tourner la carte, touche les flammes.'); intro(); if (D.vite) { tl.progress(1, true); setMood(mood, 0); phase = 'home'; } kick(); window.__ok = 1; ON.ready();
 })().catch(e => { say('Impossible de charger l’aperçu : ' + e.message); ON.fail(e.message); });
 }

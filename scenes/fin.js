@@ -35,7 +35,7 @@ const QUAD = PJ + 'uniform vec3 O,X,Y;out vec2 v;void main(){v=vec2(gl_VertexID&
 const P = {
   bg: prog(FULL, NOISE + `in vec2 v;out vec4 o;uniform sampler2D b,f,g;uniform vec3 G;uniform vec2 k,of;uniform float t,lod;vec3 d(sampler2D s,vec2 q){return pow(texture(s,vec2(q.x,1.-q.y),lod).rgb,vec3(2.4))*4.;}
     void main(){vec2 q=(v-.5)*.965+.5+of;vec3 z=(d(b,q)*k.x+d(f,q)*k.y+d(g,q)*G);vec2 w=v*vec2(${AR.toFixed(3)},1.);float n=fb(w*1.7+vec2(t*.03,-t*.02)+fb(w*2.6-t*.025)*.9);z+=vec3(.075,.050,.022)*smoothstep(.42,.9,n)*(1.-smoothstep(.0,.75,v.y))*k.x;o=vec4(z,1.);}`),
-  flame: prog(QUAD, NOISE + `in vec2 v;out vec4 o;uniform float t,s,a;void main(){float y=v.y*.5+.5,x=v.x;
+  flame: prog(QUAD, NOISE + `in vec2 v;out vec4 o;uniform float t,s,a;void main(){float y=clamp(v.y*.5+.5,0.,1.),x=v.x;
     x+=(ns(vec2(y*2.2-t*1.5,s))-.5)*.75*y;float n=fb(vec2(x*2.4+s*9.,y*2.1-t*1.9)),n2=fb(vec2(x*5.+s*3.,y*4.-t*3.1));
     float w=mix(.80,.06,pow(y,.8))*smoothstep(-.02,.12,y+.1*(1.-x*x));float e=1.-abs(x)/w;float g=e*.9+(n-.5)*1.9+(n2-.5)*.7-y*.45;
     float i=smoothstep(.0,.9,g)*smoothstep(0.,.26,y+.10*(ns(vec2(x*5.+s*7.,t*2.))-.5))*(1.-smoothstep(.72,1.,y));
@@ -54,7 +54,7 @@ const P = {
       if(u.x>-.5){vec3 q=texture(m,u).xyz;vec3 z=vec3(q.xy*2.-1.,0.);z.z=sqrt(max(.02,1.-dot(z,z)));vec3 T=normalize(tx-N*dot(N,tx)),B=cross(N,T);N=normalize(T*z.x+B*z.y+N*z.z);mt=smoothstep(.75,.95,q.z);ck=smoothstep(.12,.45,q.z)*(1.-smoothstep(.7,.85,q.z));}
       else if(u.x>-2.5&&u.x<-1.5)mt=1.;else if(u.x<-2.5)ck=.35;
       if(dot(N,V)<0.)N=normalize(N+V*(.02-dot(N,V)));
-      vec3 r=reflect(-V,N),E=env(r,0.)*(u.x<-.5?.4:1.);float fr=pow(1.-max(dot(N,V),0.),4.)*(u.x<-.5?.25:1.),df=max(dot(N,normalize(vec3(-.45,.75,.6))),0.);
+      vec3 r=reflect(-V,N),E=env(r,0.)*(u.x<-.5?.4:1.);float fr=pow(1.-clamp(dot(N,V),0.,1.),4.)*(u.x<-.5?.25:1.),df=max(dot(N,normalize(vec3(-.45,.75,.6))),0.);
       vec3 gold=vec3(1.,.60,.21),sil=vec3(.74,.75,.96);vec3 A=bd>.5&&bd<1.5?sil:gold;float gr=.88+.24*ns(w.xy*vec2(38.,9.));
       vec3 me=A*(E*(1.35+.35*step(1.5,bd))+df*.34+.035)*gr+E*fr*.5;vec3 ob=vec3(.006,.005,.008)+E*vec3(.085,.078,.10)+E*fr*.55+vec3(.05,.035,.08)*df*.22;
       vec3 vn=gold*(E*.9+.12)+hot*heat*1.3;vec3 c=mix(mix(ob,vn,ck),me,mt);
@@ -82,13 +82,13 @@ const P = {
   // pièce : une face d'or (V), une face d'argent (dragon)
   coin: prog(PJ + `layout(location=0)in vec3 a;layout(location=1)in vec3 b;layout(location=2)in vec3 c;uniform mat3 M;uniform vec3 O;uniform float s;out vec3 u,n,w,tx,ty;void main(){u=c;n=M*b;tx=M*vec3(1.,0.,0.);ty=M*vec3(0.,c.z<0.?-1.:1.,0.);w=M*(a*s)+O;gl_Position=pj(w);}`,
     ENV + `in vec3 u,n,w,tx,ty;out vec4 o;uniform sampler2D m;uniform float hot;uniform vec3 LC;void main(){vec3 N=normalize(n),V=normalize(-w),A=u.z<0.?vec3(.78,.79,.98):vec3(1.,.62,.22);float ao=1.;if(abs(u.z)>.5){vec3 q=texture(m,u.xy).xyz;vec3 z=vec3(q.xy*2.-1.,0.);z.z=sqrt(max(.02,1.-dot(z,z)));N=normalize(tx*z.x+ty*z.y+N*z.z);ao=q.z;}else A=vec3(1.,.72,.42);
-    vec3 r=reflect(-V,N),E=env(r,0.);float fr=pow(1.-max(dot(N,V),0.),4.);vec3 c=A*(E*1.55+.05+max(dot(N,normalize(vec3(-.45,.75,.6))),0.)*.45)*mix(.30,1.,ao)+E*fr*.4;c+=LC*hot*ao*(.05+pow(max(dot(N,V),0.),3.)*.14);o=vec4(c,1.);}`),
+    vec3 r=reflect(-V,N),E=env(r,0.);float fr=pow(1.-clamp(dot(N,V),0.,1.),4.);vec3 c=A*(E*1.55+.05+max(dot(N,normalize(vec3(-.45,.75,.6))),0.)*.45)*mix(.30,1.,ao)+E*fr*.4;c+=LC*hot*ao*(.05+pow(max(dot(N,V),0.),3.)*.14);o=vec4(c,1.);}`),
   // dé d'obsidienne, points et arêtes en or
   die: prog(PJ + `layout(location=0)in vec3 a;layout(location=1)in vec3 b;layout(location=2)in vec3 c;uniform mat3 M;uniform vec3 O;uniform float s;out vec3 u,n,w,tx,ty;void main(){u=c;n=M*b;vec3 k=abs(b);vec3 X=c.z<2.5&&c.z>1.5||c.z>4.5&&c.z<5.5?vec3(1.,0.,0.):c.z>2.5&&c.z<4.5?vec3(0.,1.,0.):vec3(1.,0.,0.);tx=M*X;ty=vec3(0.);w=M*(a*s)+O;gl_Position=pj(w);}`,
     NOISE + ENV + `in vec3 u,n,w,tx,ty;out vec4 o;uniform float hot;uniform vec3 LC;float dot_(vec2 p,vec2 c){return length(p-c);}void main(){vec3 N=normalize(n),V=normalize(-w);vec2 p=u.xy;float k=floor(u.z+.5),d=9.;vec2 q=abs(p);float g=.46;if(mod(k,2.)>.5)d=length(p);if(k>1.5)d=min(d,min(length(p-g),length(p+g)));if(k>3.5)d=min(d,min(length(p-vec2(g,-g)),length(p-vec2(-g,g))));if(k>5.5)d=min(d,min(length(p-vec2(0.,g)*0.-vec2(-g,0.)),length(p-vec2(g,0.))));
     vec2 c=vec2(9.);float bd=9.;for(int i=0;i<9;i++){vec2 e=vec2(float(i%3)-1.,float(i/3)-1.)*g;bool on=(i==4&&mod(k,2.)>.5)||((i==0||i==8)&&k>1.5)||((i==2||i==6)&&k>3.5)||((i==3||i==5)&&k>5.5);if(on&&length(p-e)<bd){bd=length(p-e);c=p-e;}}
     vec3 T=normalize(tx-N*dot(N,tx)),B=cross(N,T);float pip=1.-smoothstep(.150,.162,bd),rim=smoothstep(.135,.150,bd)*pip;if(bd<.16)N=normalize(N-(T*c.x+B*c.y)*(bd<.14?3.2:-5.));float ln=smoothstep(.030,.012,abs(max(q.x,q.y)-.80))*step(min(q.x,q.y),.82);
-    vec3 r=reflect(-V,N),E=env(r,0.);float fr=pow(1.-max(dot(N,V),0.),4.),df=max(dot(N,normalize(vec3(-.45,.75,.6))),0.);vec3 G=vec3(1.,.62,.22);vec3 ob=vec3(.010,.008,.012)+E*vec3(.11,.10,.125)+E*fr*.9+vec3(.09,.06,.13)*df*.26*(.6+.8*fb(p*2.+k*3.));vec3 au=G*(E*1.5+.06+df*.45);vec3 cc=mix(ob,au,max(pip,ln));cc+=LC*hot*(pip*.9+.03);o=vec4(cc,1.);}`),
+    vec3 r=reflect(-V,N),E=env(r,0.);float fr=pow(1.-clamp(dot(N,V),0.,1.),4.),df=max(dot(N,normalize(vec3(-.45,.75,.6))),0.);vec3 G=vec3(1.,.62,.22);vec3 ob=vec3(.010,.008,.012)+E*vec3(.11,.10,.125)+E*fr*.9+vec3(.09,.06,.13)*df*.26*(.6+.8*fb(p*2.+k*3.));vec3 au=G*(E*1.5+.06+df*.45);vec3 cc=mix(ob,au,max(pip,ln));cc+=LC*hot*(pip*.9+.03);o=vec4(cc,1.);}`),
   // écran qui se brise : triangles portant l'image du plateau
   glass: prog(`layout(location=0)in vec2 a;layout(location=1)in vec2 b;layout(location=2)in vec2 c;uniform float t,cr;out vec2 u;out float sh;void main(){u=a*.5+.5;float g=max(0.,t-c.x*.35-length(b)*.10);vec2 d=(a-b)*(1.-.012*cr);float p=g*(2.+c.y*5.),q=g*(c.x-.5)*7.;d.x*=2.172;vec3 v=vec3(d.x,d.y*cos(p),d.y*sin(p));v=vec3(v.x*cos(q)-v.y*sin(q),v.x*sin(q)+v.y*cos(q),v.z);v.x/=2.172;vec2 o=b+normalize(b+.001)*g*(.25+c.y*.5)-vec2(0.,g*g*5.2*(.7+c.x*.6));float z=1.+v.z*.35-g*.35*c.y;gl_Position=vec4(o+v.xy,0.,1.)*max(.3,z);gl_Position.z=0.;sh=1.+sin(p)*.8+cr*(c.x-.5)*.35;}`,
     `in vec2 u;in float sh;out vec4 o;uniform sampler2D m;uniform float dk;vec3 iv(vec3 y){y=clamp(pow(y,vec3(2.2)),0.,.985);vec3 a=2.51-2.43*y,b=.03-.59*y;return (-b+sqrt(b*b+.56*a*y))/(2.*a)/1.08;}void main(){if(u.x<0.||u.x>1.||u.y<0.||u.y>1.)discard;vec3 c=iv(texture(m,vec2(u.x,1.-u.y)).rgb)*sh*dk;o=vec4(c+vec3(.012,.006,.005)*dk,1.);}`),
@@ -96,7 +96,7 @@ const P = {
   seg: prog(QUAD, 'in vec2 v;out vec4 o;uniform float a;uniform vec3 A;void main(){float d=abs(v.x);o=vec4((A*exp(-d*d*9.)*.55+vec3(4.,3.6,3.)*exp(-d*d*260.))*a,0.);}'),
   shadow: prog(QUAD, 'in vec2 v;out vec4 o;uniform float a;void main(){vec2 q=max(abs(v)-.45,0.)/.55;o=vec4(0.,0.,0.,a*pow(max(0.,1.-length(q)),1.7));}'),
   halo: prog(QUAD, NOISE + 'in vec2 v;out vec4 o;uniform vec3 A;uniform float a,t,rn;void main(){vec2 q=max(abs(v)-vec2(.30,.40),0.)/vec2(.70,.60);float d=length(q),g=pow(max(0.,1.-d),2.6);float an=atan(v.y,v.x);vec3 c=mix(A,mix(vec3(1.),rb(an/6.28318+t*.18),.5)*1.35,rn);o=vec4(c*g*a*(.75+.35*ns(normalize(v+1e-5)*2.6+9.+t*.8)),0.);}'),
-  beam: prog(QUAD, NOISE + `in vec2 v;out vec4 o;uniform float t,a;uniform vec3 A,H;void main(){float y=v.y*.5+.5,x=v.x/mix(.42,1.,y);float n=fb(vec2(x*6.+t*.25,t*.35))*.6+ns(vec2(x*17.-t*.4,2.))*.55;float g=exp(-x*x*3.4)*(1.-smoothstep(.55,1.,abs(v.x)));o=vec4((A*(.25+pow(n,2.2)*2.6)*g+H*exp(-x*x*16.)*.45)*a*smoothstep(0.,.03,y)*pow(1.-y,1.5),0.);}`),
+  beam: prog(QUAD, NOISE + `in vec2 v;out vec4 o;uniform float t,a;uniform vec3 A,H;void main(){float y=clamp(v.y*.5+.5,0.,1.),x=v.x/mix(.42,1.,y);float n=fb(vec2(x*6.+t*.25,t*.35))*.6+ns(vec2(x*17.-t*.4,2.))*.55;float g=exp(-x*x*3.4)*(1.-smoothstep(.55,1.,abs(v.x)));o=vec4((A*(.25+pow(n,2.2)*2.6)*g+H*exp(-x*x*16.)*.45)*a*smoothstep(0.,.03,y)*pow(1.-y,1.5),0.);}`),
   rays: prog(FULL, NOISE + `in vec2 v;out vec4 o;uniform vec2 c;uniform float t,a,rn;uniform vec3 A,B,H;void main(){vec2 p=(v-c)*vec2(${AR},1.);float r=length(p),an=atan(p.y,p.x);
     vec2 dd=p/max(r,1e-4),e1=mat2(cos(t*.1),-sin(t*.1),sin(t*.1),cos(t*.1))*dd,e2=mat2(cos(t*.06),sin(t*.06),-sin(t*.06),cos(t*.06))*dd;float s=pow(ns(e1*4.6+20.+t*.12)*.5+ns(e2*12.+40.)*.6,2.6);s+=.12*pow(abs(sin(an*8.+t*.35)),14.);vec3 q=mix(vec3(.9),rb(an/6.28318+t*.10+r*.35),.6)*1.9;
     vec3 z=mix(mix(B,A,smoothstep(.1,.75,r)),q,rn)*s*exp(-r*1.5)*2.2+H*exp(-r*r*7.)*.7;o=vec4(z*a,0.);}`),

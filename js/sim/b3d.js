@@ -94,7 +94,7 @@ const P = {
     else if(g<1.5){float b=el(p,vec2(0.,-.10),vec2(.36,.52),0.),h=el(p,vec2(0.,.50),vec2(.20,.20),0.),l=0.;for(int i=0;i<3;i++){float y=.28-float(i)*.32,x=p.x;l=max(l,(1.-smoothstep(.030,.055,abs(p.y-y-(x-.3)*(.5-float(i)*.45)-.05*sin(t*11.+float(i)*2.1+(v.x>0.?1.6:0.)))))*step(x,.66)*step(.2,x));}m=max(max(b,h),l);c=mix(vec3(.02),C*(.4+.9*(1.-smoothstep(0.,.5,length(v-vec2(-.12,.1)))))+vec3(.6,.7,.55)*(1.-smoothstep(.02,.14,length(v-vec2(-.13,.12)))),b);c*=1.-.7*(1.-smoothstep(.012,.03,p.x))*b;}
     else{float w=.42*pow(max(0.,1.-p.y*p.y),.8)*(1.-.35*p.y);m=(1.-smoothstep(w-.05,w,p.x))*step(abs(p.y),.98);c=C*(.7+.5*p.x)+C*.9*(1.-smoothstep(.015,.05,p.x));c*=.8+.2*sin((p.y-p.x)*26.);}
     m*=a;o=o_>.5?vec4(0.,0.,0.,m):vec4(c*m,m);}`),
-  flame: prog(QUAD, NOISE + `in vec2 v;out vec4 o;uniform float t,s,a;void main(){float y=v.y*.5+.5,x=v.x;
+  flame: prog(QUAD, NOISE + `in vec2 v;out vec4 o;uniform float t,s,a;void main(){float y=clamp(v.y*.5+.5,0.,1.),x=v.x;
     x+=(ns(vec2(y*2.2-t*1.5,s))-.5)*.75*y;float n=fb(vec2(x*2.4+s*9.,y*2.1-t*1.9)),n2=fb(vec2(x*5.+s*3.,y*4.-t*3.1));
     float w=mix(.80,.06,pow(y,.8))*smoothstep(-.02,.12,y+.1*(1.-x*x));float e=1.-abs(x)/w;float g=e*.9+(n-.5)*1.9+(n2-.5)*.7-y*.45;
     float i=smoothstep(.0,.9,g)*smoothstep(0.,.26,y+.10*(ns(vec2(x*5.+s*7.,t*2.))-.5))*(1.-smoothstep(.72,1.,y));
@@ -121,7 +121,7 @@ const P = {
     vec3 z=col*g*rev*a;z+=A*.36*exp(-r*r*9.)*a*k*(st==2?.12:1.);
     float w=.02+shock*.05,d=(r-shock)/w;z+=(SH*exp(-d*d)+vec3(2.5,1.3,.4)*exp(-d*d*7.))*sa*(.6+.8*na(an*9.071832,t*4.,57.));
     o=vec4(z*(1.-smoothstep(.93,1.,r)),dk*a);}`),
-  beam: prog(QUAD, NOISE + `in vec2 v;out vec4 o;uniform float t,a,w;uniform vec3 A,B,H;void main(){float y=v.y*.5+.5;float x=v.x/w;float st=fb(vec2(v.x*9.,y*1.6-t*5.));
+  beam: prog(QUAD, NOISE + `in vec2 v;out vec4 o;uniform float t,a,w;uniform vec3 A,B,H;void main(){float y=clamp(v.y*.5+.5,0.,1.);float x=v.x/w;float st=fb(vec2(v.x*9.,y*1.6-t*5.));
     float c=exp(-x*x*26.),h=exp(-x*x*3.2);vec3 z=H*c+mix(A,B,st*.7)*h*(.2+st*1.);
     o=vec4(z*a*smoothstep(0.,.05,y)*(1.-smoothstep(.55,1.,y))*(1.-smoothstep(.75,1.,abs(v.x))),0.);}`),
   rays: prog(FULL, NOISE + `in vec2 v;out vec4 o;uniform vec2 c;uniform float t,a;uniform vec3 A,B,H;void main(){vec2 p=(v-c)*vec2(${AR},1.);float r=length(p),an=atan(p.y,p.x);

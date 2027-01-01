@@ -13,12 +13,12 @@ window.SORCIER = async function (gl, { prog, PJ, NOISE, ENV }) {
     uniform mat3 M;uniform vec3 O,lo,hi;uniform float s;out vec2 ua,ub;out vec3 n,w,l;out vec2 ao;out vec3 vi;void main(){vec3 q=mix(lo,hi,p),r=m;${d ? 'int i=int(k+.5)*3;vec4 h=vec4(q,1.);q=vec3(dot(B[i],h),dot(B[i+1],h),dot(B[i+2],h));r=vec3(dot(B[i].xyz,r),dot(B[i+1].xyz,r),dot(B[i+2].xyz,r));' : ''}
     l=q;w=M*(vec3(-q.x,q.z,-q.y)*s)+O;n=M*vec3(-r.x,r.z,-r.y);ua=a;ub=b;ao=e;vi=f;gl_Position=pj(w);}`;
   const FS = d => NOISE + ENV + `in vec2 ua,ub;in vec3 n,w,l;in vec2 ao;in vec3 vi;out vec4 o;uniform sampler2D C,R,Z;uniform float al,t,gw,fc,so;uniform vec3 tn,fl,fr,hp,hc,dc,PL,PR;
-    vec3 lum(vec3 N,vec3 V,vec3 L,vec3 k,vec3 df,vec3 f0,float a){float nl=max(dot(N,L),0.),nv=max(dot(N,V),.05);vec3 H=normalize(L+V);float nh=max(dot(N,H),0.),a2=a*a,q=nh*nh*(a2-1.)+1.;float D=a2/(3.1416*q*q),g=.25/mix(nl*nv*2.+.001,nl+nv,.5+.5*a);vec3 F=f0+(1.-f0)*pow(1.-max(dot(H,V),0.),5.);return k*nl*(df+min(D*g,14.)*F);}
+    vec3 lum(vec3 N,vec3 V,vec3 L,vec3 k,vec3 df,vec3 f0,float a){float nl=max(dot(N,L),0.),nv=max(dot(N,V),.05);vec3 H=normalize(L+V);float nh=max(dot(N,H),0.),a2=a*a,q=nh*nh*(a2-1.)+1.;float D=a2/(3.1416*q*q),g=.25/mix(nl*nv*2.+.001,nl+nv,.5+.5*a);vec3 F=f0+(1.-f0)*pow(1.-clamp(dot(H,V),0.,1.),5.);return k*nl*(df+min(D*g,14.)*F);}
     void main(){bool fa=${d ? 'true' : 'gl_FrontFacing'};vec2 u=fa?ua:ub;vec3 z=texture(Z,u).xyz;${d ? '' : 'if(z.z<.27)discard;'}
       float re=l.z*.30+ns(l.xy*9.+l.z*4.)*.16+ns(l.xz*31.)*.09,ds=al*1.06-re;if(ds<0.)discard;float fe=smoothstep(.040,.0,ds)*step(al,.999);
       vec3 V=normalize(-w),G=normalize(n)*(fa?1.:-1.);${d ? 'if(dot(G,V)<-.12)G=-G;' : ''}
       vec3 x=dFdx(w),y=dFdy(w);vec2 ux=dFdx(u),uy=dFdy(u);vec3 c1=cross(y,G),c2=cross(G,x),T=c1*ux.x+c2*uy.x,B=c1*ux.y+c2*uy.y;float iv=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-20));vec2 nm=z.xy*2.-1.;vec3 N=normalize((T*nm.x+B*nm.y)*iv*${d ? '1.' : '1.6'}+G*sqrt(max(.05,1.-dot(nm,nm))));
-      float nv=dot(N,V);if(nv<.02)N=normalize(N+V*(.04-nv));nv=max(dot(N,V),.02);
+      float nv=dot(N,V);if(nv<.02)N=normalize(N+V*(.04-nv));nv=clamp(dot(N,V),.02,1.);
       vec3 A=texture(C,u).rgb,q=texture(R,u).xyz;float me=q.z,ro=clamp(q.y,.08,1.),a=max(ro*ro,.012),oc=q.x*mix(1.,fa?ao.x:ao.y,.92);oc*=oc*.35+.65;vec3 df=A*(1.-me),f0=mix(vec3(${d ? '.055' : '.035'}),A,me),r=reflect(-V,N);vec3 vs=mix(vec3(oc),vi,so);
       vec3 K=normalize(vec3(-.42,.78,.62)),dl=PL-w,dr=PR-w;float il=1./(.25+dot(dl,dl)),ir=1./(.25+dot(dr,dr));
       vec3 c=lum(N,V,K,vec3(2.15,2.,1.78)*tn*vs.x,df,f0,a)+lum(N,V,normalize(dl),fl*il*vs.y,df,f0,a)+lum(N,V,normalize(dr),fr*ir*vs.z,df,f0,a);
